@@ -1,6 +1,6 @@
 FROM oven/bun:1.4.4-alpine AS deps
 WORKDIR /app
-COPY package.json bun.lock ./
+COPY package.json bun.lock bunfig.toml ./
 COPY backend/package.json ./backend/
 COPY frontend/package.json ./frontend/
 COPY database/package.json ./database/
@@ -11,7 +11,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache,sharing=locked \
 
 FROM oven/bun:1.4.4-alpine AS runtime-deps
 WORKDIR /app
-COPY package.json bun.lock ./
+COPY package.json bun.lock bunfig.toml ./
 COPY backend/package.json ./backend/
 COPY database/package.json ./database/
 COPY contract/package.json ./contract/

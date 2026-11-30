@@ -16,6 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import WordleLeaderboardList from '@/pages/wordle/components/WordleLeaderboardList.vue'
 import { useWordle } from '@/pages/wordle/composables/use-wordle'
 import { useWordleSettings } from '@/pages/wordle/composables/use-wordle-settings'
+import { distributionTooltip, type DistributionDatum } from '@/pages/wordle/wordle-stats-chart'
 import type { WordleLeaderboardMode } from '@/pages/wordle/constants/wordle-constants'
 
 defineProps<{ open: boolean }>()
@@ -37,11 +38,6 @@ const summary = computed(() => [
   },
 ])
 
-interface DistributionDatum {
-  attempts: number
-  count: number
-}
-
 const distributionData = computed<DistributionDatum[]>(() =>
   (stats.value?.distribution ?? []).map((count, index) => ({ attempts: index + 1, count })),
 )
@@ -53,8 +49,7 @@ const distributionTotal = computed(() =>
 )
 
 const distributionTriggers = {
-  [StackedBar.selectors.bar]: (datum: DistributionDatum) =>
-    `<div>${datum.attempts} попыток: <b>${datum.count}</b></div>`,
+  [StackedBar.selectors.bar]: distributionTooltip,
 }
 
 const distributionTickValues = [1, 2, 3, 4, 5, 6]

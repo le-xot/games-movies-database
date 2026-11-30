@@ -1,14 +1,14 @@
 import { describe, expect, it, mock } from 'bun:test'
 import { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
 import type { TelegramCommandContext } from '@backend/modules/telegram/telegram-bot.types'
-import type { UserFromGetMe } from 'grammy/types'
+import type { BotFullInfo } from 'grammy/types'
 
 const BOT_INFO = {
   id: 1,
   is_bot: true,
   first_name: 'Wordle',
   username: 'wordle_bot',
-} as unknown as UserFromGetMe
+} as unknown as BotFullInfo
 
 type SentCall = [string, string, { text: string; url: string }?]
 

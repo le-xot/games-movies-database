@@ -7,7 +7,7 @@ import type {
   TelegramMenuItem,
   TelegramStartHandler,
 } from '@backend/modules/telegram/telegram-bot.types'
-import type { Update, UserFromGetMe } from 'grammy/types'
+import type { BotFullInfo, Update } from 'grammy/types'
 
 export const TELEGRAM_HELP_HEADER = 'Вот что я умею:'
 
@@ -51,7 +51,7 @@ export interface TelegramBotConfig {
   /** Подмена транспорта: тесты и прокси. По умолчанию — fetch из grammY. */
   fetch?: typeof fetch
   /** Готовая информация о боте; в рантайме её подтягивает `bot.init()`. */
-  botInfo?: UserFromGetMe
+  botInfo?: BotFullInfo
 }
 
 /**
@@ -278,7 +278,7 @@ export class TelegramBotService {
   async getBotUsername(): Promise<string | null> {
     if (this.botUsername) return this.botUsername
     if (this.bot.isInited()) {
-      this.botUsername = this.bot.botInfo.username
+      this.botUsername = this.bot.botInfo.username ?? null
       return this.botUsername
     }
 

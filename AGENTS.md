@@ -68,8 +68,7 @@ Full-stack personal media tracker (games, movies, anime, cartoons, series, PC ga
 - **Stores**: Pinia 4 stores in `frontend/src/stores/`, plain composables in `frontend/src/composables/`
 - **Icons**: @lucide/vue primary, vue3-simple-icons for brands. No other icon libs
 - **Path alias**: frontend uses `@/` → `frontend/src/`; backend uses `@backend/*` → `backend/src/*`. `@backend/*` во фронте — **только для типов** (tsconfig path, стирается компилятором); значения берутся из `@gmdb/contract` или из самого фронта
-- **TypeScript**: Backend, database и contract type-check через `bun check -b` (Bun's built-in TS 7 checker, port of typescript-go). `-b` включает shared declaration parse и кэш резолва модулей, но у нас пока no-op — project references в `tsconfig` нет; сам 1.4.4 и так ускорил `bun check`. Frontend uses `vue-tsc` with `typescript` aliased to `typescript-native-bridge` (TS 6 API driving tsgo 7.0.2; ~2x faster typecheck). TNB needs glibc — the Alpine Docker image only runs `build:ci`, never typecheck
-- **vue-tsc pinned to 3.3.11**: 3.3.12+ corrupts template codegen when a component prop value contains `//` (any URL) — see language-tools #6240/#6264. Bump only after the fix lands
+- **TypeScript**: Backend, database и contract type-check через `bun check -b` (Bun's built-in TS 7 checker, port of typescript-go). `-b` включает shared declaration parse и кэш резолва модулей, но у нас пока no-op — project references в `tsconfig` нет; сам 1.4.4 и так ускорил `bun check`. Frontend type-check через нативный `tsc --runExternalCode` (`typescript@7.1.0-beta` + `@vue/content-mapper@4.0.0-alpha.5` в `frontend/tsconfig.json`, `vue-tsc` и `typescript-native-bridge` удалены). Нативный бинарь TS 7 требует glibc — Alpine Docker image по-прежнему запускает только `build:ci`, не typecheck
 - **API client**: `frontend/src/lib/api.ts` — Eden Treaty (`@elysia/eden`), `treaty<App>`, где `App` — `import type { App } from '@backend/gateway'`. Типы домена переэкспортируются из `@backend/api-types`, значения (enum'ы, WS-события) — из `@gmdb/contract`. Кодогена нет: ни `openapi.json`, ни `api-types.ts` не генерятся. Хелперы `unwrap()` / `assertOk()` достают данные или бросают `Response` с телом ошибки, поэтому `parseApiError` работает как раньше. `useApi()` — обычная функция, возвращающая клиент (не Pinia store)
 - **Database**: Drizzle ORM. Schema lives in `database/src/schema/`, migrations are generated SQL committed under `database/migrations/`. Never edit `database/migrations/` by hand — use `bun db:generate`.
 
@@ -165,7 +164,7 @@ bun lint                       # Lint check (oxlint)
 bun lint:fix                   # Auto-fix (oxlint)
 bun format                     # Format codebase (bun fmt)
 bun format:check               # Check formatting (bun fmt --check)
-bun typecheck                  # Type check: bun check -b (backend, database, contract) + vue-tsc (frontend)
+bun typecheck                  # Type check: bun check -b (backend, database, contract) + tsc --runExternalCode (frontend)
 bun hooks:install              # Enable .githooks (core.hooksPath): pre-commit runs bun fmt --staged
 
 # Database

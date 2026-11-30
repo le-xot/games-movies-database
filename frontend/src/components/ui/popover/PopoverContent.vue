@@ -9,13 +9,15 @@ defineOptions({
   inheritAttrs: false,
 })
 
-const props = withDefaults(
-  defineProps<PopoverContentProps & { class?: HTMLAttributes['class'] }>(),
-  {
-    align: 'center',
-    sideOffset: 4,
-  },
-)
+interface Props
+  extends PopoverContentProps, /* @vue-ignore */ Omit<HTMLAttributes, keyof PopoverContentProps> {
+  class?: HTMLAttributes['class']
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  align: 'center',
+  sideOffset: 4,
+})
 const emits = defineEmits<PopoverContentEmits>()
 
 const delegatedProps = reactiveOmit(props, 'class')

@@ -8,7 +8,7 @@ const { name, formMessageId } = useFormField()
 
 <template>
   <ErrorMessage
-    :id="formMessageId"
+    v-bind="{ id: formMessageId }"
     as="p"
     :name="toValue(name)"
     class="text-[0.8rem] font-medium text-destructive"

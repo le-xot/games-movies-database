@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "typecheck": "vue-tsc",
+    "typecheck": "tsc --runExternalCode",
     "test": "bun test src",
     "test:e2e": "playwright test",
     "build": "bun run --parallel build:types build:ci",
-    "build:types": "vue-tsc",
+    "build:types": "tsc --runExternalCode",
     "build:ci": "bunx --bun vite build",
     "preview": "bunx --bun vite preview"
   },
@@ -42,12 +42,12 @@
     "@types/bun": "1.4.4",
     "@types/node": "26.6.5",
     "@vitejs/plugin-vue": "6.0.10",
+    "@vue/content-mapper": "4.0.0-alpha.5",
     "@vue/tsconfig": "0.9.1",
     "autoprefixer": "10.6.1",
     "elysia": "1.4.30",
     "tailwindcss": "4.3.3",
-    "typescript": "npm:typescript-native-bridge@6.0.3-bridge.18.tsgo.7.0.2",
-    "vite": "8.3.5",
-    "vue-tsc": "3.3.11"
+    "typescript": "7.1.0-beta",
+    "vite": "8.3.5"
   }
 }

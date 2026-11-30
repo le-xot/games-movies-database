@@ -133,12 +133,15 @@ const {
             Уже добавлено
           </Badge>
 
-          <template v-if="selected.has(game.appid) && !existingAppIds.has(String(game.appid))">
+          <div
+            v-if="selected.has(game.appid) && !existingAppIds.has(String(game.appid))"
+            class="flex items-center gap-2 shrink-0"
+            @click.stop
+          >
             <!-- reka-ui SelectRoot эмитит AcceptableValue, поэтому нужен узкий каст на границе UI-библиотеки -->
             <Select
               :model-value="selected.get(game.appid)?.status ?? RecordStatus.DONE"
               @update:model-value="(v) => updateStatus(game.appid, v as RecordStatus)"
-              @click.stop
             >
               <SelectTrigger class="w-28 h-8 text-xs shrink-0">
                 <SelectValue />
@@ -158,7 +161,6 @@ const {
             <Select
               :model-value="selected.get(game.appid)?.grade ?? '__none__'"
               @update:model-value="(v) => updateGrade(game.appid, v as RecordGrade | '__none__')"
-              @click.stop
             >
               <SelectTrigger class="w-28 h-8 text-xs shrink-0">
                 <SelectValue placeholder="Нет оценки" />
@@ -173,7 +175,7 @@ const {
                 </SelectItem>
               </SelectContent>
             </Select>
-          </template>
+          </div>
         </div>
       </div>
     </template>

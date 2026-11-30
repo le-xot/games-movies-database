@@ -43,7 +43,6 @@
     "@parcel/watcher",
     "esbuild",
     "vite",
-    "vue-demi",
-    "vue-tsc"
+    "vue-demi"
   ]
 }

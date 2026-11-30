@@ -4,9 +4,9 @@ import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { ButtonVariants } from '@/components/ui/button'
 import type { PrimitiveProps } from 'reka-ui'
-import type { HTMLAttributes } from 'vue'
+import type { ButtonHTMLAttributes, HTMLAttributes } from 'vue'
 
-interface Props extends PrimitiveProps {
+interface Props extends PrimitiveProps, /* @vue-ignore */ ButtonHTMLAttributes {
   variant?: ButtonVariants['variant']
   size?: ButtonVariants['size']
   class?: HTMLAttributes['class']

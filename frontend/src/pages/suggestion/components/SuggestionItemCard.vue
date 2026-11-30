@@ -120,7 +120,6 @@ function adminActions(item: RecordEntity) {
             <button
               v-if="!isQueuedRecord(item)"
               :data-like-btn="item.id"
-              size="sm"
               :disabled="likingStates.get(item.id)"
               :class="
                 isLikedByCurrentUser(item)

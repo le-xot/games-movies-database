@@ -216,7 +216,7 @@ describe('WordleNotificationService.runSlot', () => {
 
   it('does not send twice for the same slot and date', async () => {
     const { service, notifications, telegram, redis } = createService()
-    redis.send = mock((command: string) => Promise.resolve(command === 'EXISTS' ? 1 : 'OK'))
+    redis.send = mock((command: string) => Promise.resolve(command === 'SET' ? null : 'OK'))
     stubAudience(notifications, telegram)
 
     await service.runSlot('morning', NOW)
@@ -224,33 +224,80 @@ describe('WordleNotificationService.runSlot', () => {
     expect(telegram.sendMessage).not.toHaveBeenCalled()
   })
 
-  it('marks the dedup key only after a successful send', async () => {
+  it('atomically claims the dedup key with SET NX before sending', async () => {
     const { service, notifications, telegram, redis } = createService()
-    const sent: string[][] = []
+    const calls: Array<{ command: string; args: string[] }> = []
     redis.send = mock((command: string, args: string[]) => {
-      if (command === 'EXISTS') return Promise.resolve(0)
-      sent.push(args)
+      calls.push({ command, args })
       return Promise.resolve('OK')
     })
     stubAudience(notifications, telegram)
 
     await service.runSlot('morning', NOW)
 
-    expect(sent).toEqual([['wordle:notify:morning:2026-09-20:user-1', '1', 'EX', '259200']])
+    expect(calls).toEqual([
+      {
+        command: 'SET',
+        args: ['wordle:notify:morning:2026-09-20:user-1', '1', 'EX', '259200', 'NX'],
+      },
+    ])
   })
 
-  it('does not mark the dedup key when the send fails', async () => {
+  it('releases the dedup claim when the send fails', async () => {
     const { service, notifications, telegram, redis } = createService()
-    const commands: string[] = []
-    redis.send = mock((command: string) => {
-      commands.push(command)
-      return Promise.resolve(command === 'EXISTS' ? 0 : 'OK')
+    const calls: Array<{ command: string; args: string[] }> = []
+    redis.send = mock((command: string, args: string[]) => {
+      calls.push({ command, args })
+      return Promise.resolve('OK')
     })
     stubAudience(notifications, telegram, { send: () => Promise.resolve(false) })
 
     await service.runSlot('morning', NOW)
 
-    expect(commands).toEqual(['EXISTS'])
+    expect(calls).toEqual([
+      {
+        command: 'SET',
+        args: ['wordle:notify:morning:2026-09-20:user-1', '1', 'EX', '259200', 'NX'],
+      },
+      {
+        command: 'DEL',
+        args: ['wordle:notify:morning:2026-09-20:user-1'],
+      },
+    ])
+  })
+
+  it('sends only once when two replicas race on the same slot', async () => {
+    const {
+      service: replicaA,
+      notifications: notifA,
+      telegram: tgA,
+      redis: redisA,
+    } = createService()
+    const {
+      service: replicaB,
+      notifications: notifB,
+      telegram: tgB,
+      redis: redisB,
+    } = createService()
+    const claimedKeys = new Set<string>()
+    const sharedRedisSend = mock((command: string, args: string[]) => {
+      const key = args[0] ?? ''
+      if (command === 'SET') {
+        if (claimedKeys.has(key)) return Promise.resolve(null)
+        claimedKeys.add(key)
+        return Promise.resolve('OK')
+      }
+      if (command === 'DEL') claimedKeys.delete(key)
+      return Promise.resolve(1)
+    })
+    redisA.send = sharedRedisSend
+    redisB.send = sharedRedisSend
+    stubAudience(notifA, tgA)
+    stubAudience(notifB, tgB)
+
+    await Promise.all([replicaA.runSlot('morning', NOW), replicaB.runSlot('morning', NOW)])
+
+    expect(sentCalls(tgA).length + sentCalls(tgB).length).toBe(1)
   })
 
   it('keeps sending to other recipients when one fails', async () => {

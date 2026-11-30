@@ -46,23 +46,61 @@ else
   esac
 fi
 
-# 3. успешный откат: тег переставлен, контейнер поднят, health ответил
-write_shim docker 'printf "docker %s\n" "$*" >> "$DOCKER_LOG"; exit 0'
+# 3. успешный откат без docker-rollout: фолбэк на compose up --force-recreate
+write_shim docker '
+printf "docker %s\n" "$*" >> "$DOCKER_LOG"
+if [ "$1" = "rollout" ] && [ "$2" = "--version" ]; then exit 1; fi
+exit 0
+'
 write_shim curl 'exit 0'
 export DOCKER_LOG="$work/docker.log"
 : > "$DOCKER_LOG"
 if output="$(run)"; then
   if grep -q '^docker tag sha256:deadbeef ghcr.io/le-xot/games-movies-database:latest$' "$DOCKER_LOG" \
     && grep -q '^docker compose up -d --force-recreate --no-deps application$' "$DOCKER_LOG"; then
-    pass "retags the previous image and recreates the container"
+    pass "retags the previous image and falls back to compose recreate without rollout plugin"
   else
-    fail "retags the previous image and recreates the container"
+    fail "retags the previous image and falls back to compose recreate without rollout plugin"
   fi
 else
-  fail "retags the previous image and recreates the container"
+  fail "retags the previous image and falls back to compose recreate without rollout plugin"
 fi
 
-# 4. если health так и не ответил — падаем, а не рапортуем об успехе
+# 4. успешный откат через docker rollout, когда плагин установлен
+write_shim docker 'printf "docker %s\n" "$*" >> "$DOCKER_LOG"; exit 0'
+: > "$DOCKER_LOG"
+if output="$(run)"; then
+  if grep -q '^docker tag sha256:deadbeef ghcr.io/le-xot/games-movies-database:latest$' "$DOCKER_LOG" \
+    && grep -q '^docker rollout -t 60 --wait-after-healthy 5 application$' "$DOCKER_LOG" \
+    && ! grep -q '^docker compose up' "$DOCKER_LOG"; then
+    pass "uses docker rollout when the plugin is installed"
+  else
+    fail "uses docker rollout when the plugin is installed"
+  fi
+else
+  fail "uses docker rollout when the plugin is installed"
+fi
+
+# 5. если docker rollout упал — откатываем через compose up --force-recreate
+write_shim docker '
+printf "docker %s\n" "$*" >> "$DOCKER_LOG"
+if [ "$1" = "rollout" ] && [ "$2" != "--version" ]; then exit 1; fi
+exit 0
+'
+: > "$DOCKER_LOG"
+if output="$(run)"; then
+  if grep -q '^docker rollout -t 60 --wait-after-healthy 5 application$' "$DOCKER_LOG" \
+    && grep -q '^docker compose up -d --force-recreate --no-deps application$' "$DOCKER_LOG"; then
+    pass "falls back to compose recreate when docker rollout fails"
+  else
+    fail "falls back to compose recreate when docker rollout fails"
+  fi
+else
+  fail "falls back to compose recreate when docker rollout fails"
+fi
+
+# 6. если health так и не ответил — падаем, а не рапортуем об успехе
+write_shim docker 'printf "docker %s\n" "$*" >> "$DOCKER_LOG"; exit 0'
 write_shim curl 'exit 22'
 if output="$(run)"; then
   fail "fails when the rolled-back app stays unhealthy"

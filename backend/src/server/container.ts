@@ -60,6 +60,8 @@ export interface Container {
   deps: GatewayDeps
   /** Доменная шина: через неё же идут события в WebSocket. */
   emitter: DomainEvents
+  /** Переводит readiness-пробу в 503 на время drain перед остановкой. */
+  markDraining(): void
   /**
    * Запускает хуки инициализации сервисов. Раньше это делал Nest; теперь
    * composition root вызывает их сам, иначе прогрев погоды, расписание
@@ -192,8 +194,13 @@ export function createContainer(): Container {
     users: { getById: (id) => users.getUserById(id) },
   })
 
+  let draining = false
+
   return {
     emitter: events,
+    markDraining() {
+      draining = true
+    },
     async init() {
       await lifecycle.init()
     },
@@ -214,6 +221,11 @@ export function createContainer(): Container {
       }),
       ...wordlePorts({ wordle, wordlePractice, wordleNotifications }),
       ...cocktailPorts({ cocktails }),
+      health: {
+        // Redis сознательно не проверяем: он fail-open по архитектуре,
+        // а вот без Postgres реплика не должна получать трафик.
+        isReady: async () => !draining && (await drizzle.ping()),
+      },
       rateLimit,
     },
     async close() {

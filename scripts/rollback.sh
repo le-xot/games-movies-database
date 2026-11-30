@@ -13,7 +13,7 @@ set -euo pipefail
 
 IMAGE="ghcr.io/le-xot/games-movies-database:latest"
 STATE=".rollback-image"
-HEALTH_URL="${HEALTH_URL:-https://le-xot.dev/api/health}"
+HEALTH_URL="${HEALTH_URL:-https://le-xot.dev/api/health/ready}"
 ATTEMPTS="${ROLLBACK_ATTEMPTS:-30}"
 
 cd "$(dirname "$0")"
@@ -23,7 +23,7 @@ if [ ! -s "$STATE" ]; then
   exit 1
 fi
 
-previous="$(cat "$STATE")"
+previous="$(head -n 1 "$STATE")"
 
 if ! docker image inspect "$previous" >/dev/null 2>&1; then
   echo "rollback.sh: образ $previous отсутствует локально (удалён prune'ом)" >&2
@@ -33,7 +33,15 @@ fi
 
 echo "rollback.sh: возвращаю $IMAGE на $previous"
 docker tag "$previous" "$IMAGE"
-docker compose up -d --force-recreate --no-deps application
+
+if docker rollout --version >/dev/null 2>&1; then
+  if ! docker rollout -t 60 --wait-after-healthy 5 application; then
+    echo "rollback.sh: docker rollout не удался — переключаю через compose up --force-recreate" >&2
+    docker compose up -d --force-recreate --no-deps application
+  fi
+else
+  docker compose up -d --force-recreate --no-deps application
+fi
 
 for _ in $(seq 1 "$ATTEMPTS"); do
   if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null 2>&1; then

@@ -1,9 +1,10 @@
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { createGateway } from '@backend/gateway'
-import { bridgeWsEvents } from '@backend/gateway/ws'
+import { bridgeWsEvents, createWsRegistry } from '@backend/gateway/ws'
 import { createContainer } from '@backend/server/container'
 import { createHttpServer } from '@backend/server/http'
+import { createShutdownHandler } from '@backend/server/shutdown'
 import { parseCorsOrigins } from '@backend/utils/cors-origins'
 import { env } from '@backend/utils/enviroments'
 import { configureLogger } from '@backend/utils/logger'
@@ -20,13 +21,16 @@ const MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024
 
 configureLogger(env.LOG_LEVEL)
 
+const production = env.NODE_ENV === 'production'
 const container = createContainer()
+const wsRegistry = createWsRegistry()
 
 const app = createHttpServer(createGateway(container.deps), {
   corsOrigins: parseCorsOrigins(env.CORS_ORIGINS),
-  production: env.NODE_ENV === 'production',
+  production,
   staticRoot: resolve(import.meta.dir, '../../frontend/dist'),
   siteUrl: env.APP_PUBLIC_URL,
+  wsRegistry,
 })
 
 const port = env.APP_PORT
@@ -43,12 +47,15 @@ app.listen({ port, hostname: '0.0.0.0', maxRequestBodySize: MAX_REQUEST_BODY_BYT
   console.log(`   WebSocket: ws://localhost:${port}/ws`)
 })
 
-async function shutdown(signal: string) {
-  console.log(`Gateway: получен ${signal}, закрываюсь`)
-  await app.stop()
-  await container.close()
-  process.exit(0)
-}
+const shutdown = createShutdownHandler({
+  markDraining: () => container.markDraining(),
+  closeSockets: () => wsRegistry.closeAll(1001, 'Server shutting down'),
+  stopServer: () => app.stop(),
+  closeContainer: () => container.close(),
+  exit: (code) => process.exit(code),
+  // В dev не тормозим Ctrl+C пятисекундным drain'ом для Traefik.
+  drainDelayMs: production ? 5_000 : 0,
+})
 
 process.on('SIGTERM', () => void shutdown('SIGTERM'))
 process.on('SIGINT', () => void shutdown('SIGINT'))

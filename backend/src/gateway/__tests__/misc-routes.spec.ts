@@ -36,6 +36,34 @@ describe('health', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ status: 'ok' })
   })
+
+  it('reports ready without hitting rate limit when dependencies are healthy', async () => {
+    const hit = mock(async () => ({ allowed: true, retryAfterSeconds: 0 }))
+    const gateway = build(null, {
+      health: { isReady: async () => true },
+      rateLimit: { hit },
+    })
+
+    const response = await gateway.handle(request('/health/ready', {}, false))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ status: 'ok' })
+    expect(hit).not.toHaveBeenCalled()
+  })
+
+  it('returns 503 ApiErrorDto when readiness fails or draining', async () => {
+    const gateway = build(null, {
+      health: { isReady: async () => false },
+    })
+
+    const response = await gateway.handle(request('/health/ready', {}, false))
+
+    expect(response.status).toBe(503)
+    expect(await response.json()).toMatchObject({
+      statusCode: 503,
+      error: 'Service Unavailable',
+    })
+  })
 })
 
 describe('users', () => {

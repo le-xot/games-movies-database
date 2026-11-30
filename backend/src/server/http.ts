@@ -1,5 +1,5 @@
 import { errorBody } from '@backend/gateway/errors'
-import { wsRoutes } from '@backend/gateway/ws'
+import { wsRoutes, type WsRegistry } from '@backend/gateway/ws'
 import { buildSitemap, DEFAULT_SITE_URL } from '@backend/server/page-meta'
 import { createStaticHandler } from '@backend/server/static'
 import { isOriginAllowed } from '@backend/utils/cors-origins'
@@ -14,6 +14,8 @@ export interface HttpOptions {
   staticRoot?: string | undefined
   /** Публичный адрес сайта: из него собираются canonical, og и sitemap. */
   siteUrl?: string | undefined
+  /** Реестр активных WebSocket-подключений для корректного закрытия при drain. */
+  wsRegistry?: WsRegistry | undefined
 }
 
 const PREFLIGHT_MAX_AGE_SECONDS = 600
@@ -47,7 +49,13 @@ function apiNotFound(): Response {
  * (`credentials: true`, только перечисленные origin'ы, первый хоп прокси).
  */
 export function createHttpServer(gateway: Gateway, options: HttpOptions) {
-  const { corsOrigins, production = false, staticRoot, siteUrl = DEFAULT_SITE_URL } = options
+  const {
+    corsOrigins,
+    production = false,
+    staticRoot,
+    siteUrl = DEFAULT_SITE_URL,
+    wsRegistry,
+  } = options
   const security = buildSecurityHeaders(production)
   const miniAppSecurity = buildSecurityHeaders(production, { telegramMiniApp: true })
   const sitemap = buildSitemap(siteUrl)
@@ -77,7 +85,7 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
       set.status = 204
       return null
     })
-    .use(wsRoutes({ corsOrigins }))
+    .use(wsRoutes({ corsOrigins, registry: wsRegistry }))
     .use(new Elysia({ prefix: '/api' }).use(gateway))
     // Неизвестный метод/путь под `/api` не должен уходить в статику и не должен
     // отдавать plain-text: контракт обещает `ApiErrorDto`.

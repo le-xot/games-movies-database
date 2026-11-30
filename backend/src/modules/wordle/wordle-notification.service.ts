@@ -163,16 +163,24 @@ export class WordleNotificationService {
     today: string,
   ): Promise<boolean> {
     const key = this.dedupKey(slot, today, recipient.userId)
-    if (await this.wasSent(key)) return false
+    if (!(await this.claimSend(key))) return false
 
     const text =
       slot === 'morning' ? buildMorningText(recipient.streak) : buildEveningText(recipient.streak)
-    const ok = await this.telegram.sendMessage(
-      recipient.chatId,
-      text,
-      buildPlayButton(this.appPublicUrl),
-    )
-    if (ok) await this.markSent(key)
+
+    let ok = false
+    try {
+      ok = await this.telegram.sendMessage(
+        recipient.chatId,
+        text,
+        buildPlayButton(this.appPublicUrl),
+      )
+    } catch (error) {
+      await this.releaseClaim(key)
+      throw error
+    }
+
+    if (!ok) await this.releaseClaim(key)
     return ok
   }
 
@@ -180,20 +188,26 @@ export class WordleNotificationService {
     return `${DEDUP_KEY_PREFIX}:${slot}:${date}:${userId}`
   }
 
-  private async wasSent(key: string): Promise<boolean> {
+  /**
+   * Атомарный захват слота через `SET ... NX`: при двух репликах на время
+   * zero-downtime деплоя только одна получит `'OK'` и отправит сообщение.
+   * При недоступном Redis — fail-open, чтобы напоминания не пропадали.
+   */
+  private async claimSend(key: string): Promise<boolean> {
     try {
-      return (await this.redis.send('EXISTS', [key])) === 1
+      const result = await this.redis.send('SET', [key, '1', 'EX', String(DEDUP_TTL_SECONDS), 'NX'])
+      return result === 'OK'
     } catch (error) {
       this.logger.warn(`Redis недоступен, дедуп пропущен: ${String(error)}`)
-      return false
+      return true
     }
   }
 
-  private async markSent(key: string): Promise<void> {
+  private async releaseClaim(key: string): Promise<void> {
     try {
-      await this.redis.send('SET', [key, '1', 'EX', String(DEDUP_TTL_SECONDS)])
+      await this.redis.send('DEL', [key])
     } catch (error) {
-      this.logger.warn(`Redis недоступен, отметка отправки не сохранена: ${String(error)}`)
+      this.logger.warn(`Redis недоступен, снятие отметки отправки пропущено: ${String(error)}`)
     }
   }
 

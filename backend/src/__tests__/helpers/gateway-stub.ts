@@ -191,6 +191,7 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       getWebhookSecret: () => null,
       handleUpdate: async () => {},
     },
+    health: { isReady: async () => true },
     auth: { resolve: async () => null },
     rateLimit: { hit: async () => ({ allowed: true, retryAfterSeconds: 0 }) },
     ...overrides,

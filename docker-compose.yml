@@ -116,8 +116,25 @@ services:
   application:
     image: ghcr.io/le-xot/games-movies-database:latest
     restart: unless-stopped
+    stop_grace_period: 30s
     mem_limit: 1g
     cpus: '1.5'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'wget',
+          '-q',
+          '-T',
+          '2',
+          '-O',
+          '/dev/null',
+          'http://127.0.0.1:3000/api/health/ready',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
     depends_on:
       postgres:
         condition: service_healthy
@@ -143,6 +160,9 @@ services:
       - traefik.http.routers.gmd-app.middlewares=gmd-gzip
       - traefik.http.routers.gmd-app.service=gmd-app
       - traefik.http.services.gmd-app.loadbalancer.server.port=3000
+      - traefik.http.services.gmd-app.loadbalancer.healthcheck.path=/api/health/ready
+      - traefik.http.services.gmd-app.loadbalancer.healthcheck.interval=2s
+      - traefik.http.services.gmd-app.loadbalancer.healthcheck.timeout=1s
       - traefik.http.routers.gmd-app-web.rule=Host(`le-xot.dev`)
       - traefik.http.routers.gmd-app-web.entrypoints=web
       - traefik.http.routers.gmd-app-web.service=gmd-app

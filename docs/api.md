@@ -52,11 +52,13 @@ Elysia через Eden (`import type { App }`). Этот файл — справ
 
 ## Служебные
 
-| Метод | Путь      | Доступ | Лимит  |
-| ----- | --------- | ------ | ------ |
-| `GET` | `/health` | public | public |
+| Метод | Путь            | Доступ | Лимит  | Назначение                                            |
+| ----- | --------------- | ------ | ------ | ----------------------------------------------------- |
+| `GET` | `/health`       | public | public | liveness: процесс запущен (`{ "status": "ok" }`)      |
+| `GET` | `/health/ready` | public | нет    | readiness: не в drain и доступен Postgres (200 / 503) |
 
-Ответ: `{ "status": "ok" }`. Используется health-check'ом деплоя.
+`/health/ready` используется Docker `healthcheck`, активной проверкой Traefik и post-deploy проверкой.
+Redis в readiness не проверяется — он fail-open по архитектуре.
 
 ## Сессия и аккаунт
 

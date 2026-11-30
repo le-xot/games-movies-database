@@ -10,6 +10,10 @@ describe('createContainer', () => {
       expect(await container.deps.auth.resolve('not-a-jwt')).toBeNull()
       expect(typeof container.deps.weather.getWeatherData).toBe('function')
       expect(typeof container.deps.rateLimit.hit).toBe('function')
+      expect(typeof container.deps.health.isReady).toBe('function')
+
+      container.markDraining()
+      expect(await container.deps.health.isReady()).toBe(false)
     } finally {
       await container.close()
     }

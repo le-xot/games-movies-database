@@ -70,6 +70,8 @@ jobs:
       SERVER_HOST: ${{ secrets.SERVER_HOST }}
       SERVER_USER: ${{ secrets.SERVER_USER }}
       DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/home/lexot/games-movies-database' }}
+      DOCKER_ROLLOUT_VERSION: v0.14
+      DOCKER_ROLLOUT_SHA256: cdeaba6ae9eee3b0b606286e585bbda6787283d801a6ad6d9b9d2bc347fda05b
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -93,15 +95,38 @@ jobs:
       - name: Deploy
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "$SERVER_USER@$SERVER_HOST" \
-            "set -e; cd $DEPLOY_DIR && \
-             docker compose ps -q application | xargs -r docker inspect --format '{{.Image}}' > .rollback-image || true; \
-             bash render-env.sh && docker compose pull application migrations logs rustfs && \
-             docker compose up -d --remove-orphans && docker image prune -f --filter until=168h"
+            "DEPLOY_DIR='$DEPLOY_DIR' DOCKER_ROLLOUT_VERSION='$DOCKER_ROLLOUT_VERSION' DOCKER_ROLLOUT_SHA256='$DOCKER_ROLLOUT_SHA256' bash -se" <<'EOF'
+          set -euo pipefail
+
+          # Ставим/обновляем docker-rollout до закреплённой версии с проверкой sha256.
+          if [ "$(docker rollout --version 2>/dev/null || true)" != "docker-rollout version $DOCKER_ROLLOUT_VERSION" ]; then
+            mkdir -p "$HOME/.docker/cli-plugins"
+            tmp="$(mktemp)"
+            curl -fsSL "https://raw.githubusercontent.com/wowu/docker-rollout/$DOCKER_ROLLOUT_VERSION/docker-rollout" -o "$tmp"
+            echo "$DOCKER_ROLLOUT_SHA256  $tmp" | sha256sum -c -
+            chmod +x "$tmp"
+            mv "$tmp" "$HOME/.docker/cli-plugins/docker-rollout"
+          fi
+
+          cd "$DEPLOY_DIR"
+          docker compose ps -q application | head -n 1 | xargs -r docker inspect --format '{{.Image}}' > .rollback-image || true
+
+          bash render-env.sh
+          docker compose pull application migrations logs rustfs
+
+          # Сначала обновляем инфраструктуру, затем прогоняем one-shot миграции,
+          # и только после этого поднимаем новую реплику приложения через docker rollout.
+          docker compose up -d --remove-orphans postgres rustfs redis dbx logs
+          docker compose up --exit-code-from migrations migrations
+          docker rollout -t 60 --wait-after-healthy 5 application
+
+          docker image prune -f --filter until=168h
+          EOF
 
       - name: Health check
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "$SERVER_USER@$SERVER_HOST" \
             "set -e; cd $DEPLOY_DIR; \
-             for _ in \$(seq 1 30); do curl -fsS --max-time 5 https://le-xot.dev/api/health > /dev/null && exit 0; sleep 2; done; \
+             for _ in \$(seq 1 30); do curl -fsS --max-time 5 https://le-xot.dev/api/health/ready > /dev/null && exit 0; sleep 2; done; \
              echo 'health check failed'; docker compose logs --tail 50 application || true; \
              bash rollback.sh || echo 'rollback failed — нужен ручной разбор'; exit 1"

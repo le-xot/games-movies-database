@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
-import { WS_PATH, WS_TOPIC } from '@backend/gateway/ws'
+import { createWsRegistry, WS_PATH, WS_TOPIC } from '@backend/gateway/ws'
 import { createHttpServer } from '@backend/server/http'
 
 const servers: Array<{ stop: () => Promise<void> }> = []
@@ -10,7 +10,8 @@ afterEach(async () => {
 })
 
 async function startServer(corsOrigins: string[] = []) {
-  const app = createHttpServer(createTestGateway(), { corsOrigins, production: false })
+  const wsRegistry = createWsRegistry()
+  const app = createHttpServer(createTestGateway(), { corsOrigins, production: false, wsRegistry })
   const server = await app.listen({ port: 0, hostname: '127.0.0.1' })
 
   servers.push({
@@ -20,7 +21,7 @@ async function startServer(corsOrigins: string[] = []) {
     },
   })
 
-  return { app, port: server.server!.port }
+  return { app, port: server.server!.port, wsRegistry }
 }
 
 function nextMessage(socket: WebSocket, timeoutMs = 2000): Promise<string> {
@@ -92,5 +93,34 @@ describe('native websocket', () => {
 
     expect(allowed.status).toBe(101)
     expect(foreign.status).toBe(403)
+  })
+
+  it('closes active sockets with 1001 and lets graceful app.stop() finish', async () => {
+    const { app, port, wsRegistry } = await startServer()
+    const socket = new WebSocket(`ws://127.0.0.1:${port}${WS_PATH}`)
+
+    await opened(socket)
+    expect(wsRegistry.size()).toBe(1)
+
+    const closed = new Promise<CloseEvent>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('сокет не закрылся')), 2000)
+      socket.addEventListener(
+        'close',
+        (event) => {
+          clearTimeout(timer)
+          resolve(event)
+        },
+        { once: true },
+      )
+    })
+
+    wsRegistry.closeAll(1001, 'Server shutting down')
+
+    const closeEvent = await closed
+    expect(closeEvent.code).toBe(1001)
+    expect(wsRegistry.size()).toBe(0)
+
+    // Без force=true: раз сокеты закрыты, graceful stop не должен висеть.
+    await app.stop()
   })
 })

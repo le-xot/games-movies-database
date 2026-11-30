@@ -20,6 +20,25 @@ export class DrizzleService {
     this.logger.log('✅ Connected to database')
   }
 
+  /** Быстрая проверка живости соединения с БД для readiness-пробы. */
+  async ping(timeoutMs = 2000): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    try {
+      await Promise.race([
+        this.pool.query('select 1'),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Database ping timeout')), timeoutMs)
+        }),
+      ])
+      return true
+    } catch {
+      return false
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
+  }
+
   async onModuleDestroy() {
     this.logger.log('Closing database pool')
     await this.pool.end()

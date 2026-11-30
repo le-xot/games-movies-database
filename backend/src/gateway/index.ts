@@ -2,7 +2,7 @@ import { oauthRoutes, type OAuthConfig, type OAuthPort } from '@backend/gateway/
 import { authSessionRoutes, type AuthSessionPort } from '@backend/gateway/auth-session'
 import { cocktailRoutes, type CocktailsPort } from '@backend/gateway/cocktails'
 import { errorBody } from '@backend/gateway/errors'
-import { healthRoutes } from '@backend/gateway/health'
+import { healthRoutes, type HealthPort } from '@backend/gateway/health'
 import { likeRoutes, type LikesService } from '@backend/gateway/likes'
 import { limitRoutes, type LimitsService } from '@backend/gateway/limits'
 import { meRoutes } from '@backend/gateway/me'
@@ -55,6 +55,7 @@ export interface GatewayDeps {
   wordleNotifications: WordleNotificationsPort
   cocktails: CocktailsPort
   telegramWebhook: TelegramWebhookPort
+  health: HealthPort
   auth: Authenticator
   rateLimit: RateLimiter
 }

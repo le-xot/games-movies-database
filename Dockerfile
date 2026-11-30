@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.4-alpine AS deps
+FROM oven/bun:1.4.5-alpine AS deps
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 COPY backend/package.json ./backend/
@@ -9,7 +9,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache,sharing=locked \
     bun install --frozen-lockfile && \
     mkdir -p /app/frontend/node_modules
 
-FROM oven/bun:1.4.4-alpine AS runtime-deps
+FROM oven/bun:1.4.5-alpine AS runtime-deps
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 COPY backend/package.json ./backend/
@@ -19,7 +19,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache,sharing=locked \
     bun install --frozen-lockfile --production && \
     mkdir -p /app/backend/node_modules /app/database/node_modules
 
-FROM oven/bun:1.4.4-alpine AS frontend-builder
+FROM oven/bun:1.4.5-alpine AS frontend-builder
 WORKDIR /app
 
 COPY package.json ./
@@ -30,7 +30,7 @@ COPY ./contract ./contract
 
 RUN bun --filter=./frontend run build:ci
 
-FROM oven/bun:1.4.4-alpine
+FROM oven/bun:1.4.5-alpine
 WORKDIR /app
 
 RUN apk add --no-cache fontconfig font-dejavu

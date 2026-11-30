@@ -16,7 +16,8 @@ COPY backend/package.json ./backend/
 COPY database/package.json ./database/
 COPY contract/package.json ./contract/
 RUN --mount=type=cache,target=/root/.bun/install/cache,sharing=locked \
-    bun install --frozen-lockfile --production
+    bun install --frozen-lockfile --production && \
+    mkdir -p /app/backend/node_modules /app/database/node_modules
 
 FROM oven/bun:1.4.4-alpine AS frontend-builder
 WORKDIR /app

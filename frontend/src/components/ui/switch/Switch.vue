@@ -3,9 +3,14 @@ import { reactiveOmit } from '@vueuse/core'
 import { SwitchRoot, SwitchThumb } from 'reka-ui'
 import { cn } from '@/lib/utils'
 import type { SwitchRootProps } from 'reka-ui'
-import type { HTMLAttributes } from 'vue'
+import type { ButtonHTMLAttributes, HTMLAttributes } from 'vue'
 
-const props = defineProps<SwitchRootProps & { class?: HTMLAttributes['class'] }>()
+interface Props
+  extends SwitchRootProps, /* @vue-ignore */ Omit<ButtonHTMLAttributes, keyof SwitchRootProps> {
+  class?: HTMLAttributes['class']
+}
+
+const props = defineProps<Props>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 
 const delegatedProps = reactiveOmit(props, 'class', 'modelValue')

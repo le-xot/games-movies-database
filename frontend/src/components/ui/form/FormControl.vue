@@ -7,9 +7,11 @@ const { error, formItemId, formDescriptionId, formMessageId } = useFormField()
 
 <template>
   <Slot
-    :id="formItemId"
-    :aria-describedby="!error ? `${formDescriptionId}` : `${formDescriptionId} ${formMessageId}`"
-    :aria-invalid="!!error"
+    v-bind="{
+      id: formItemId,
+      'aria-describedby': !error ? `${formDescriptionId}` : `${formDescriptionId} ${formMessageId}`,
+      'aria-invalid': !!error,
+    }"
   >
     <slot />
   </Slot>

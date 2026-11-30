@@ -4,13 +4,13 @@ import { cn } from '@/lib/utils'
 import type { HTMLAttributes } from 'vue'
 
 const props = defineProps<{
-  defaultValue?: string | number
-  modelValue?: string | number
+  defaultValue?: string
+  modelValue?: string
   class?: HTMLAttributes['class']
 }>()
 
 const emits = defineEmits<{
-  (e: 'update:modelValue', payload: string | number): void
+  (e: 'update:modelValue', payload: string): void
 }>()
 
 const modelValue = useVModel(props, 'modelValue', emits, {

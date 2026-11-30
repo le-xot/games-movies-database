@@ -4,9 +4,13 @@ import { AlertDialogCancel } from 'reka-ui'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { AlertDialogCancelProps } from 'reka-ui'
-import type { HTMLAttributes } from 'vue'
+import type { ButtonHTMLAttributes, HTMLAttributes } from 'vue'
 
-const props = defineProps<AlertDialogCancelProps & { class?: HTMLAttributes['class'] }>()
+interface Props extends AlertDialogCancelProps, /* @vue-ignore */ ButtonHTMLAttributes {
+  class?: HTMLAttributes['class']
+}
+
+const props = defineProps<Props>()
 
 const delegatedProps = reactiveOmit(props, 'class')
 </script>

@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { AvatarImage } from 'reka-ui'
 import type { AvatarImageProps } from 'reka-ui'
+import type { ImgHTMLAttributes } from 'vue'
 
-const props = defineProps<AvatarImageProps>()
+interface Props
+  extends AvatarImageProps, /* @vue-ignore */ Omit<ImgHTMLAttributes, keyof AvatarImageProps> {}
+
+const props = defineProps<Props>()
 </script>
 
 <template>

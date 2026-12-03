@@ -22,9 +22,10 @@ const dialog = useDialog()
         </AlertDialogTitle>
         <div
           v-if="dialog.dialogState?.description"
-          class="text-muted-foreground text-sm"
-          v-html="dialog.dialogState?.description"
-        />
+          class="text-muted-foreground text-sm whitespace-pre-line"
+        >
+          {{ dialog.dialogState.description }}
+        </div>
         <component
           :is="dialog.dialogState.customContent"
           v-if="dialog.dialogState?.customContent"

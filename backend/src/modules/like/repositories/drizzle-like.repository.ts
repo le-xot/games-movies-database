@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import { DrizzleService } from '@backend/database/drizzle.service'
-import { likes } from '@gmd/database/schema'
+import { likes, records } from '@gmd/database/schema'
 import { and, count, eq } from 'drizzle-orm'
 import { LikeDomain } from '../entities/like-domain.entity'
 
@@ -15,13 +15,22 @@ export class DrizzleLikeRepository {
     )
   }
 
-  async create(userId: string, recordId: number): Promise<LikeDomain> {
+  async recordExists(recordId: number): Promise<boolean> {
+    const record = await this.drizzle.db.query.records.findFirst({
+      where: eq(records.id, recordId),
+      columns: { id: true },
+    })
+
+    return Boolean(record)
+  }
+
+  async create(userId: string, recordId: number): Promise<LikeDomain | null> {
     const [like] = await this.drizzle.db
       .insert(likes)
       .values({ id: crypto.randomUUID(), userId, recordId })
+      .onConflictDoNothing({ target: [likes.userId, likes.recordId] })
       .returning()
-    if (!like) throw new Error('Failed to create like')
-    return like
+    return like ?? null
   }
 
   async deleteByUserAndRecord(userId: string, recordId: number): Promise<number> {

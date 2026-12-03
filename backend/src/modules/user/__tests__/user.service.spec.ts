@@ -306,6 +306,7 @@ describe('UserService', () => {
 
     it('links the platform account when it is free', async () => {
       mockRepo.findByPlatformId = mock(() => Promise.resolve(null)) as any
+      mockRepo.findAccountsByUserId = mock(() => Promise.resolve([])) as any
       mockRepo.linkPlatformAccount = mock(() => Promise.resolve()) as any
 
       await service.linkPlatformAccount('user-1', linkData)
@@ -326,6 +327,25 @@ describe('UserService', () => {
       expect((error as ConflictError).statusCode).toBe(409)
       expect(mockRepo.linkPlatformAccount).not.toHaveBeenCalled()
     })
+
+    it.each([AccountPlatform.TWITCH, AccountPlatform.KICK, AccountPlatform.TELEGRAM])(
+      'throws ConflictError with status 409 when the user already has %s linked',
+      async (platform) => {
+        mockRepo.findByPlatformId = mock(() => Promise.resolve(null)) as any
+        mockRepo.findAccountsByUserId = mock(() =>
+          Promise.resolve([{ id: 1, userId: 'user-1', platform }]),
+        ) as any
+        mockRepo.linkPlatformAccount = mock(() => Promise.resolve()) as any
+
+        const error = await service
+          .linkPlatformAccount('user-1', { ...linkData, platform })
+          .catch((thrown: unknown) => thrown)
+
+        expect(error).toBeInstanceOf(ConflictError)
+        expect((error as ConflictError).statusCode).toBe(409)
+        expect(mockRepo.linkPlatformAccount).not.toHaveBeenCalled()
+      },
+    )
   })
 
   describe('deleteAvatar', () => {

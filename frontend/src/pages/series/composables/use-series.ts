@@ -7,6 +7,4 @@ export const useSeries = createRecordsStore({
   storeId: 'series/use-series',
   queryKey: GENRE_QUERY_KEYS[RecordGenre.SERIES],
   paramsStore: useSeriesParams,
-  itemsName: 'videos',
-  refetchName: 'refetchVideos',
 })

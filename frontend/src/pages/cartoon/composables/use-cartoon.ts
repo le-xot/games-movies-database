@@ -7,6 +7,4 @@ export const useCartoon = createRecordsStore({
   storeId: 'cartoon/use-cartoon',
   queryKey: GENRE_QUERY_KEYS[RecordGenre.CARTOON],
   paramsStore: useCartoonParams,
-  itemsName: 'videos',
-  refetchName: 'refetchVideos',
 })

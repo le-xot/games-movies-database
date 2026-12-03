@@ -109,24 +109,28 @@ jobs:
           fi
 
           cd "$DEPLOY_DIR"
-          docker compose ps -q application | head -n 1 | xargs -r docker inspect --format '{{.Image}}' > .rollback-image || true
+          rollback_image="$(docker compose ps -q application | head -n 1 | xargs -r docker inspect --format '{{.Image}}' || true)"
+          if [ -n "$rollback_image" ]; then
+            printf '%s\n' "$rollback_image" > .rollback-image
+            # Тег защищает предыдущий образ от `docker image prune`, даже если
+            # он был собран больше недели назад.
+            docker tag "$rollback_image" ghcr.io/le-xot/games-movies-database:rollback
+          fi
 
           bash render-env.sh
-          docker compose pull application migrations logs rustfs
+          docker compose pull application migrations
 
           # Сначала обновляем инфраструктуру, затем прогоняем one-shot миграции,
           # и только после этого поднимаем новую реплику приложения через docker rollout.
           docker compose up -d --remove-orphans postgres rustfs redis dbx logs
           docker compose up --exit-code-from migrations migrations
           docker rollout -t 60 --wait-after-healthy 5 application
-
-          docker image prune -f --filter until=168h
           EOF
 
       - name: Health check
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "$SERVER_USER@$SERVER_HOST" \
             "set -e; cd $DEPLOY_DIR; \
-             for _ in \$(seq 1 30); do curl -fsS --max-time 5 https://le-xot.dev/api/health/ready > /dev/null && exit 0; sleep 2; done; \
+             for _ in \$(seq 1 30); do if curl -fsS --max-time 5 https://le-xot.dev/api/health/ready > /dev/null; then docker image prune -f --filter until=168h || true; exit 0; fi; sleep 2; done; \
              echo 'health check failed'; docker compose logs --tail 50 application || true; \
              bash rollback.sh || echo 'rollback failed — нужен ручной разбор'; exit 1"

@@ -24,21 +24,21 @@ describe('LikeService', () => {
   })
 
   describe('createLike', () => {
-    it('creates a like when none exists', async () => {
+    it('creates a like when record exists and none exists yet', async () => {
       const like = makeLike()
-      mockRepo.findByUserAndRecord = mock(() => Promise.resolve(null))
+      mockRepo.recordExists = mock(() => Promise.resolve(true))
       mockRepo.create = mock(() => Promise.resolve(like))
 
       const result = await service.createLike('user-1', 1)
 
-      expect(mockRepo.findByUserAndRecord).toHaveBeenCalledWith('user-1', 1)
+      expect(mockRepo.recordExists).toHaveBeenCalledWith(1)
       expect(mockRepo.create).toHaveBeenCalledWith('user-1', 1)
       expect(result).toEqual(like)
     })
 
     it('emits update-likes event with action created', async () => {
       const like = makeLike()
-      mockRepo.findByUserAndRecord = mock(() => Promise.resolve(null))
+      mockRepo.recordExists = mock(() => Promise.resolve(true))
       mockRepo.create = mock(() => Promise.resolve(like))
 
       await service.createLike('user-1', 1)
@@ -53,11 +53,20 @@ describe('LikeService', () => {
       )
     })
 
-    it('throws BadRequestError if like already exists', async () => {
-      mockRepo.findByUserAndRecord = mock(() => Promise.resolve(makeLike()))
+    it('throws NotFoundError if record does not exist', async () => {
+      mockRepo.recordExists = mock(() => Promise.resolve(false))
+
+      await expect(service.createLike('user-1', 999_999)).rejects.toThrow(NotFoundError)
+      expect(mockRepo.create).not.toHaveBeenCalled()
+      expect(mockEventEmitter.emit).not.toHaveBeenCalled()
+    })
+
+    it('throws BadRequestError if like already exists (conflict)', async () => {
+      mockRepo.recordExists = mock(() => Promise.resolve(true))
+      mockRepo.create = mock(() => Promise.resolve(null))
 
       await expect(service.createLike('user-1', 1)).rejects.toThrow(BadRequestError)
-      expect(mockRepo.create).not.toHaveBeenCalled()
+      expect(mockEventEmitter.emit).not.toHaveBeenCalled()
     })
   })
 

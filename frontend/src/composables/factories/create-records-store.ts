@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { useRecordMutations } from '@/composables/factories/record-mutations'
 import { RECORDS_PAGE_SIZE, useRecordsList } from '@/composables/factories/records-list'
-import { unwrap, type RecordEntity, type RecordUpdateDTO } from '@/lib/api'
+import { unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import type { RecordsQueryParams } from '@/composables/factories/create-params-store'
 
@@ -9,37 +9,19 @@ export interface ParamsStoreReturn {
   params: RecordsQueryParams
 }
 
-export interface RecordsStoreConfig<TItems extends string, TRefetch extends string> {
+export interface RecordsStoreConfig {
   storeId: string
   queryKey: string
   paramsStore: () => ParamsStoreReturn
-  itemsName: TItems
-  refetchName: TRefetch
   pageSize?: number
 }
-
-export type RecordsStoreReturn<TItems extends string, TRefetch extends string> = {
-  items: RecordEntity[]
-  isLoading: boolean
-  error: string | null
-  hasNextPage: boolean
-  isLoadingNext: boolean
-  loadNextPage: () => Promise<unknown>
-  retry: () => Promise<unknown>
-  updateRecord: (payload: { id: number; data: RecordUpdateDTO }) => Promise<unknown>
-  updatePoster: (payload: { id: number; url: string }) => Promise<unknown>
-  deleteRecord: (id: number) => Promise<unknown>
-} & Record<TItems, RecordEntity[]> &
-  Record<TRefetch, () => Promise<unknown>>
 
 /**
  * Стор жанрового списка: тонкая надстройка над `useRecordsList` (пагинация и
  * ошибки) и `useRecordMutations` (правка/постер/удаление). Собственной
  * механики списка здесь больше нет.
  */
-export function createRecordsStore<TItems extends string, TRefetch extends string>(
-  config: RecordsStoreConfig<TItems, TRefetch>,
-) {
+export function createRecordsStore(config: RecordsStoreConfig) {
   return defineStore(config.storeId, () => {
     const api = useApi()
     const paramsStoreInstance = config.paramsStore()
@@ -69,9 +51,6 @@ export function createRecordsStore<TItems extends string, TRefetch extends strin
       onChanged: () => list.retry(),
     })
 
-    // Setup-стор обязан возвращать refs, а потребитель видит уже развёрнутые значения;
-    // при generic-ключах ([config.itemsName]) TS не может проверить пересечение типов,
-    // поэтому нужна двойная ассерция — цель при этом полностью типизирована.
     return {
       items: list.items,
       isLoading: list.isLoading,
@@ -80,9 +59,7 @@ export function createRecordsStore<TItems extends string, TRefetch extends strin
       isLoadingNext: list.isLoadingNext,
       loadNextPage: list.loadNextPage,
       retry: () => list.retry(),
-      [config.itemsName]: list.items,
-      [config.refetchName]: () => list.retry(),
       ...mutations,
-    } as unknown as RecordsStoreReturn<TItems, TRefetch>
+    }
   })
 }

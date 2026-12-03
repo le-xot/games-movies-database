@@ -7,6 +7,4 @@ export const useAnime = createRecordsStore({
   storeId: 'anime/use-anime',
   queryKey: GENRE_QUERY_KEYS[RecordGenre.ANIME],
   paramsStore: useAnimeParams,
-  itemsName: 'videos',
-  refetchName: 'refetchVideos',
 })

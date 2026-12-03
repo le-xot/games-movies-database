@@ -14,7 +14,7 @@ import {
   Clock8,
   Clock9,
 } from '@lucide/vue'
-import { useNow } from '@vueuse/core'
+import { useIntervalFn, useNow } from '@vueuse/core'
 import { computed, type Component } from 'vue'
 import { getHourInTimeZone, UFA_TIME_ZONE } from '@/utils/time'
 
@@ -34,7 +34,7 @@ const clockIcons: Record<number, Component> = {
   12: Clock12,
 }
 
-const now = useNow()
+const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 1000) })
 const time = computed(() =>
   now.value.toLocaleTimeString('en-US', {
     timeZone: UFA_TIME_ZONE,

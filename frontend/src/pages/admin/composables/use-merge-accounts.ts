@@ -122,12 +122,12 @@ export function useMergeAccounts(options: {
       .map((account) => `${account.platform} (@${account.platformLogin})`)
       .join(', ')
     const conflictsNote = conflicts
-      ? `<br><br>У поглощаемого будут отброшены привязки: ${conflicts} — у основного уже есть эти платформы.`
+      ? `\n\nУ поглощаемого будут отброшены привязки: ${conflicts} — у основного уже есть эти платформы.`
       : ''
 
     dialog.openDialog({
       title: 'Объединить аккаунты?',
-      description: `«${source.login}» будет удалён, его привязки и данные перейдут к «${target.login}».<br><br>Отменить это действие нельзя.${conflictsNote}`,
+      description: `«${source.login}» будет удалён, его привязки и данные перейдут к «${target.login}».\n\nОтменить это действие нельзя.${conflictsNote}`,
       onSubmit: async () => {
         const result = await merge()
         if (result) onSuccess?.()

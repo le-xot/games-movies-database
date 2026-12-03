@@ -2,7 +2,6 @@ import { KickService } from '@backend/modules/kick/kick.service'
 import { formatTelegramLogin } from '@backend/modules/telegram/telegram.utils'
 import { TwitchService } from '@backend/modules/twitch/twitch.service'
 import { UserService } from '@backend/modules/user/user.service'
-import { ConflictError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import { SignJWT } from 'jose'
 import type { TelegramProfile } from '@backend/modules/telegram/telegram.types'
@@ -118,11 +117,6 @@ export class AuthService {
 
   async linkTelegramOidc(userId: string, profile: TelegramProfile): Promise<void> {
     this.logger.log(`linkTelegramOidc: userId=${userId}, telegramId=${profile.id}`)
-
-    const accounts = await this.userService.getLinkedAccounts(userId)
-    if (accounts.some((account) => account.platform === 'TELEGRAM')) {
-      throw new ConflictError('Telegram account is already linked')
-    }
 
     await this.userService.linkPlatformAccount(userId, {
       platform: 'TELEGRAM',

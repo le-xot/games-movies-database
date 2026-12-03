@@ -251,5 +251,63 @@ describe('ImgService', () => {
         restore()
       }
     })
+
+    it('aborts reading a chunked stream without content-length as soon as it exceeds the limit', async () => {
+      mockS3.fileExists = mock(() => Promise.resolve(false))
+      const originalFetch = globalThis.fetch
+      const chunkSize = 2 * 1024 * 1024
+      let chunksPulled = 0
+      let cancelled = false
+
+      const stream = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          chunksPulled += 1
+          if (chunksPulled > 20) {
+            controller.close()
+            return
+          }
+          controller.enqueue(new Uint8Array(chunkSize))
+        },
+        cancel() {
+          cancelled = true
+        },
+      })
+
+      globalThis.fetch = mock(() =>
+        Promise.resolve(
+          new Response(stream, {
+            status: 200,
+            headers: { 'content-type': 'image/jpeg' },
+          }),
+        ),
+      ) as any
+
+      try {
+        await expect(
+          service.getImageContent(toBase64('https://93.184.216.34/stream.jpg')),
+        ).rejects.toThrow(BadRequestError)
+        expect(cancelled).toBe(true)
+        expect(chunksPulled).toBeLessThan(10)
+      } finally {
+        globalThis.fetch = originalFetch
+      }
+    })
+
+    it('passes a timeout signal when fetching via PROXY', async () => {
+      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.uploadFile = mock(() => Promise.resolve()) as any
+      const proxiedService = new ImgService(mockS3, 'https://proxy.example.com/fetch')
+      const { fetchMock, restore } = installFetch(fixture)
+
+      try {
+        await proxiedService.getImageContent(toBase64('https://93.184.216.34/via-proxy.jpg'))
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+        expect(init.signal).toBeInstanceOf(AbortSignal)
+      } finally {
+        restore()
+      }
+    })
   })
 })

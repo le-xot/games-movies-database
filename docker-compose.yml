@@ -1,7 +1,14 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
 services:
   postgres:
     image: postgres:17
     restart: unless-stopped
+    logging: *default-logging
     mem_limit: 512m
     cpus: '0.5'
     environment:
@@ -20,6 +27,7 @@ services:
   rustfs:
     image: rustfs/rustfs:latest
     restart: unless-stopped
+    logging: *default-logging
     mem_limit: 1g
     cpus: '0.5'
     volumes:
@@ -33,6 +41,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging: *default-logging
     mem_limit: 256m
     cpus: '0.25'
     volumes:
@@ -41,6 +50,7 @@ services:
   migrations:
     image: ghcr.io/le-xot/games-movies-database-migrations:latest
     restart: 'no'
+    logging: *default-logging
     mem_limit: 256m
     cpus: '0.25'
     depends_on:
@@ -54,6 +64,7 @@ services:
   dbx:
     image: t8y2/dbx:0.6.45
     restart: unless-stopped
+    logging: *default-logging
     mem_limit: 512m
     cpus: '0.5'
     volumes:
@@ -85,6 +96,7 @@ services:
   logs:
     image: amir20/dozzle:latest
     restart: unless-stopped
+    logging: *default-logging
     mem_limit: 256m
     cpus: '0.25'
     volumes:
@@ -116,6 +128,7 @@ services:
   application:
     image: ghcr.io/le-xot/games-movies-database:latest
     restart: unless-stopped
+    logging: *default-logging
     stop_grace_period: 30s
     mem_limit: 1g
     cpus: '1.5'

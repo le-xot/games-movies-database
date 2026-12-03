@@ -2,7 +2,7 @@
 import { BarChart3, Trophy } from '@lucide/vue'
 import { useMediaQuery } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { WordleGameStatus } from '@/lib/api'
@@ -11,10 +11,14 @@ import WordleDragGhost from '@/pages/wordle/components/WordleDragGhost.vue'
 import WordleKeyboard from '@/pages/wordle/components/WordleKeyboard.vue'
 import WordleResultDialog from '@/pages/wordle/components/WordleResultDialog.vue'
 import WordleSidePanel from '@/pages/wordle/components/WordleSidePanel.vue'
-import WordleStatsDialog from '@/pages/wordle/components/WordleStatsDialog.vue'
 import { useWordle } from '@/pages/wordle/composables/use-wordle'
 import { useWordleKeyboard } from '@/pages/wordle/composables/use-wordle-keyboard'
 import { WORDLE_MAX_ATTEMPTS, WORDLE_WORD_LENGTH } from '@/pages/wordle/constants/wordle-constants'
+
+// Графики распределения тянут @unovis/d3 — грузим диалог только при первом открытии.
+const WordleStatsDialog = defineAsyncComponent(
+  () => import('@/pages/wordle/components/WordleStatsDialog.vue'),
+)
 
 const wordle = useWordle()
 const {
@@ -30,8 +34,13 @@ const {
 
 const isDesktop = useMediaQuery('(min-width: 1280px)')
 const isStatsOpen = ref(false)
+const hasOpenedStats = ref(false)
 const isResultOpen = ref(false)
 const timeLeft = ref<number | null>(null)
+
+watch(isStatsOpen, (open) => {
+  if (open) hasOpenedStats.value = true
+})
 
 let timer: ReturnType<typeof setInterval> | undefined
 
@@ -182,7 +191,7 @@ const dayProgress = computed(() => {
       :progress="dayProgress"
     />
 
-    <WordleStatsDialog v-model:open="isStatsOpen" />
+    <WordleStatsDialog v-if="hasOpenedStats || isStatsOpen" v-model:open="isStatsOpen" />
     <WordleResultDialog
       v-model:open="isResultOpen"
       :status="state?.status ?? WordleGameStatus.IN_PROGRESS"

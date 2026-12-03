@@ -60,8 +60,10 @@ describe('AuthService telegram oidc', () => {
     })
   })
 
-  it('rejects linking when telegram is already linked', async () => {
-    userService.getLinkedAccounts = mock(() => Promise.resolve([{ platform: 'TELEGRAM' }]))
+  it('propagates ConflictError when telegram is already linked', async () => {
+    userService.linkPlatformAccount = mock(() =>
+      Promise.reject(new ConflictError('This platform is already linked to your account')),
+    )
 
     await expect(service.linkTelegramOidc('user-1', profile)).rejects.toThrow(ConflictError)
   })

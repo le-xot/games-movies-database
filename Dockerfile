@@ -32,6 +32,7 @@ RUN bun --filter=./frontend run build:ci
 
 FROM oven/bun:1.4.5-alpine
 WORKDIR /app
+ENV NODE_ENV=production
 
 RUN apk add --no-cache fontconfig font-dejavu
 

@@ -186,6 +186,13 @@ export class UserService {
       )
       throw new ConflictError('This platform account is already linked to another user')
     }
+    const userAccounts = await this.userRepository.findAccountsByUserId(userId)
+    if (userAccounts.some((account) => account.platform === data.platform)) {
+      this.logger.warn(
+        `linkPlatformAccount: userId=${userId} already has platform=${data.platform} linked`,
+      )
+      throw new ConflictError('This platform is already linked to your account')
+    }
     await this.userRepository.linkPlatformAccount(userId, data)
     this.logger.log(
       `linkPlatformAccount: successfully linked ${data.platform}/${data.platformUserId} to userId=${userId}`,

@@ -7,6 +7,4 @@ export const useMovie = createRecordsStore({
   storeId: 'movies/use-movie',
   queryKey: GENRE_QUERY_KEYS[RecordGenre.MOVIE],
   paramsStore: useMovieParams,
-  itemsName: 'videos',
-  refetchName: 'refetchVideos',
 })

@@ -10,17 +10,21 @@ setupIntegrationSuite('DrizzleLikeRepository / DrizzleLimitRepository (integrati
   const likeRepository = new DrizzleLikeRepository({ db } as unknown as DrizzleService)
   const limitRepository = new DrizzleLimitRepository({ db } as unknown as DrizzleService)
 
-  it('creates a like and rejects a duplicate for the same user and record', async () => {
+  it('creates a like and returns null on duplicate for the same user and record', async () => {
     const user = await seedUser(db, 'liker')
     const [record] = await db.insert(records).values(seedRecord()).returning()
     if (!record) throw new Error('seed failed')
 
+    expect(await likeRepository.recordExists(record.id)).toBe(true)
+    expect(await likeRepository.recordExists(record.id + 999_999)).toBe(false)
+
     const created = await likeRepository.create(user.id, record.id)
 
-    expect(created.userId).toBe(user.id)
-    expect(created.recordId).toBe(record.id)
-    expect((await likeRepository.findByUserAndRecord(user.id, record.id))?.id).toBe(created.id)
-    await expect(likeRepository.create(user.id, record.id)).rejects.toThrow()
+    expect(created).not.toBeNull()
+    expect(created!.userId).toBe(user.id)
+    expect(created!.recordId).toBe(record.id)
+    expect((await likeRepository.findByUserAndRecord(user.id, record.id))?.id).toBe(created!.id)
+    expect(await likeRepository.create(user.id, record.id)).toBeNull()
   })
 
   it('deletes a like and reports the affected count', async () => {
@@ -68,18 +72,18 @@ setupIntegrationSuite('DrizzleLikeRepository / DrizzleLimitRepository (integrati
     await expect(limitRepository.update('SUGGESTION', 1)).rejects.toThrow('not found')
   })
 
-  it('rejects one of two concurrent duplicate likes', async () => {
+  it('creates only one like on concurrent duplicates and returns null for the second', async () => {
     const user = await seedUser(db, 'liker')
     const [record] = await db.insert(records).values(seedRecord()).returning()
     if (!record) throw new Error('seed failed')
 
-    const results = await Promise.allSettled([
+    const results = await Promise.all([
       likeRepository.create(user.id, record.id),
       likeRepository.create(user.id, record.id),
     ])
 
-    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
-    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1)
+    expect(results.filter((result) => result !== null)).toHaveLength(1)
+    expect(results.filter((result) => result === null)).toHaveLength(1)
     expect(await likeRepository.countAll()).toBe(1)
   })
 })

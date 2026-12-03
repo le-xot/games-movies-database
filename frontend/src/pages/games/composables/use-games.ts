@@ -7,6 +7,4 @@ export const useGames = createRecordsStore({
   storeId: 'games/use-games',
   queryKey: GENRE_QUERY_KEYS[RecordGenre.GAME],
   paramsStore: useGamesParams,
-  itemsName: 'games',
-  refetchName: 'refetchGames',
 })

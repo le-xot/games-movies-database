@@ -13,13 +13,15 @@ export class LikeService {
 
   async createLike(userId: string, recordId: number) {
     this.logger.log(`Creating like userId=${userId} recordId=${recordId}`)
-    const existingLike = await this.likeRepository.findByUserAndRecord(userId, recordId)
-
-    if (existingLike) {
-      throw new BadRequestError('Вы уже поставили лайк этой записи')
+    if (!(await this.likeRepository.recordExists(recordId))) {
+      throw new NotFoundError('Record not found')
     }
 
     const createdLike = await this.likeRepository.create(userId, recordId)
+    if (!createdLike) {
+      throw new BadRequestError('Вы уже поставили лайк этой записи')
+    }
+
     emitWs(this.eventEmitter, WsEvents.UPDATE_LIKES, {
       recordId,
       userId,

@@ -53,4 +53,17 @@ describe('router', () => {
 
     expect(untitled).toEqual([])
   })
+
+  it('сохраняет редиректы со старых адресов пространств и резолвит главную', () => {
+    const router = build()
+
+    expect(router.resolve('/').name).toBe('home')
+    expect(router.resolve('/bar').name).toBe('bar')
+    expect(router.resolve('/wordle').name).toBe('wordle')
+    expect(router.resolve('/admin/users').name).toBe('admin-users')
+    expect(router.resolve('/db/wordle').matched.at(-1)?.redirect).toBe('/wordle')
+    expect(router.resolve('/db/cocktails').matched.at(-1)?.redirect).toBe('/bar')
+    expect(router.resolve('/cocktails').matched.at(-1)?.redirect).toBe('/bar')
+    expect(router.resolve('/db/admin').matched.at(-1)?.redirect).toBe('/admin/users')
+  })
 })

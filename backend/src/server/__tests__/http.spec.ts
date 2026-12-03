@@ -42,7 +42,7 @@ describe('HTTP layer', () => {
 
   it('lets Telegram frame the Mini App page only', async () => {
     const miniApp = await get('/tg/wordle')
-    const site = await get('/db/wordle')
+    const site = await get('/wordle')
 
     expect(miniApp.headers.get('x-frame-options')).toBeNull()
     expect(miniApp.headers.get('content-security-policy')).toContain('https://web.telegram.org')

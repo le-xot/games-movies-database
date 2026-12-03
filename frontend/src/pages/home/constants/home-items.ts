@@ -1,4 +1,4 @@
-import { Cpu, LibraryBig } from '@lucide/vue'
+import { Cpu, LibraryBig, Martini, Puzzle } from '@lucide/vue'
 import { h, type VNode } from 'vue'
 import {
   DiscordIcon,
@@ -19,21 +19,40 @@ export interface GridItem {
   icon: VNode
 }
 
-export const HOME_GRID_ITEMS: GridItem[] = [
+/** Основные пространства и разделы самого сайта (2×2 рядом с фото на главной). */
+export const HOME_APP_ITEMS: GridItem[] = [
   {
     title: 'Кладовка',
-    description: 'База данных игр и кинолент',
+    description: 'База данных игр, кино и оценок',
     path: ROUTER_PATHS.dbSuggestion,
     color: '#166534',
     icon: h(LibraryBig),
   },
   {
+    title: 'Бар',
+    description: 'Домашняя полка и рецепты коктейлей',
+    path: ROUTER_PATHS.bar,
+    color: '#92400e',
+    icon: h(Martini),
+  },
+  {
+    title: 'Вордли',
+    description: 'Слово дня, тренировка и таблица лидеров',
+    path: ROUTER_PATHS.wordle,
+    color: '#5b21b6',
+    icon: h(Puzzle),
+  },
+  {
     title: 'Железяки',
     description: 'Конфигурация компьютера и периферия',
     path: ROUTER_PATHS.pc,
-    color: '#925f0d',
+    color: '#3f3f46',
     icon: h(Cpu),
   },
+]
+
+/** Внешние площадки и контакты — отдельный ряд под основными разделами. */
+export const HOME_SOCIAL_ITEMS: GridItem[] = [
   {
     title: 'Telegram',
     description: 'Быстрый способ достучаться',

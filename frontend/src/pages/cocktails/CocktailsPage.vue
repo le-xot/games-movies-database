@@ -167,9 +167,9 @@ function retry() {
   <div class="flex flex-col gap-6">
     <header class="flex flex-col gap-4">
       <div class="flex flex-col gap-1">
-        <h1 class="text-2xl font-semibold tracking-tight">Коктейли</h1>
+        <h1 class="text-2xl font-semibold tracking-tight">Бар</h1>
         <p class="text-sm text-muted-foreground">
-          Отметьте, что стоит у вас на полке, и посмотрите, что из этого можно смешать.
+          Отметьте, что стоит у вас на полке, и посмотрите, какие коктейли можно смешать.
         </p>
       </div>
 

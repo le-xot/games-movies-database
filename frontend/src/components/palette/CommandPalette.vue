@@ -3,7 +3,7 @@ import { Search } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useDbNavigation } from '@/components/layout/db/use-db-navigation'
+import { useAppNavigation } from '@/components/layout/app/use-app-navigation'
 import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
 import { useCommandPaletteHotkey } from '@/components/palette/composables/use-command-palette-hotkey'
 import { useCommandPaletteSearch } from '@/components/palette/composables/use-command-palette-search'
@@ -14,12 +14,12 @@ import { genreLabel } from '@/lib/genre-registry'
 import { useCommandPalette } from '@/stores/use-command-palette'
 import { generateWatchLink } from '@/utils/generate-watch-link'
 import { getImageUrl } from '@/utils/image'
-import type { RouteItem } from '@/components/layout/db/use-db-navigation'
 import type { RecordEntity, RecordGrade } from '@/lib/api'
+import type { NavItemEntry } from '@/lib/workspaces'
 
 interface PaletteCommandItem {
   kind: 'command'
-  command: RouteItem
+  command: NavItemEntry
 }
 
 interface PaletteRecordItem {
@@ -32,13 +32,8 @@ type PaletteItem = PaletteCommandItem | PaletteRecordItem
 const router = useRouter()
 const palette = useCommandPalette()
 const { isOpen } = storeToRefs(palette)
-const { sections, bottomItems } = useDbNavigation()
+const { paletteCommands: commands } = useAppNavigation()
 const { gradeTags } = useBadgeSelect()
-
-const commands = computed<RouteItem[]>(() => [
-  ...sections.value.flatMap((section) => section.items),
-  ...bottomItems.value,
-])
 
 const { query, commandResults, records, isLoading, isSearching } = useCommandPaletteSearch({
   isOpen,
@@ -163,6 +158,12 @@ const emptyText = computed(() => {
           >
             <component :is="command.icon" class="size-4 shrink-0 text-muted-foreground" />
             <span class="truncate">{{ command.name }}</span>
+            <span
+              v-if="command.workspaceLabel"
+              class="ml-auto shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-muted-foreground"
+            >
+              {{ command.workspaceLabel }}
+            </span>
           </button>
         </template>
 

@@ -29,7 +29,7 @@ async function dragOnto(page: Page, from: Locator, to: Locator): Promise<void> {
 }
 
 test('guest sees the placeholder and the leaderboard', async ({ page }) => {
-  await page.goto('/db/wordle')
+  await page.goto('/wordle')
   await expect(page.getByRole('heading', { name: 'Вордли' })).toBeVisible()
   await expect(page.getByText('Угадайте слово дня и попадите в таблицу лидеров')).toBeVisible()
   await expect(
@@ -46,7 +46,7 @@ test.describe('authorized player', () => {
   })
 
   test('board and stats dialog render for an authorized player', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
     await expect(page.getByRole('grid', { name: 'Игровое поле' })).toBeVisible()
     await expect(page.locator('[aria-label="Клавиатура"]')).toBeVisible()
     await page.getByRole('button', { name: 'Статистика' }).click()
@@ -56,7 +56,7 @@ test.describe('authorized player', () => {
   })
 
   test('tapping a player in the stats dialog expands their grid inline', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
     await page.getByRole('button', { name: 'Статистика' }).click()
     const dialog = page.getByRole('dialog')
 
@@ -69,7 +69,7 @@ test.describe('authorized player', () => {
   })
 
   test('physical keyboard drives the board when no input is focused', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
     await expect(page.getByRole('grid', { name: 'Игровое поле' })).toBeVisible()
 
     await page.keyboard.press('KeyT')
@@ -79,7 +79,7 @@ test.describe('authorized player', () => {
   })
 
   test('dragging a key onto an empty cell places the letter exactly there', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
 
     await wordleKey(page, 'а').click()
     await wordleKey(page, 'б').click()
@@ -101,7 +101,7 @@ test.describe('authorized player', () => {
   })
 
   test('dragging a key onto an occupied cell replaces the letter', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
 
     await wordleKey(page, 'а').click()
     await wordleKey(page, 'б').click()
@@ -118,7 +118,7 @@ test.describe('authorized player', () => {
   })
 
   test('dragging a tile onto an empty cell moves it there and leaves a hole', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
 
     await wordleKey(page, 'а').click()
 
@@ -132,7 +132,7 @@ test.describe('authorized player', () => {
   })
 
   test('dragging a tile outside the board removes the letter', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
 
     await wordleKey(page, 'а').click()
     await wordleKey(page, 'б').click()
@@ -156,7 +156,7 @@ test.describe('authorized player', () => {
   })
 
   test('dragging a tile inside the board but not onto a cell changes nothing', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
 
     await wordleKey(page, 'а').click()
 
@@ -173,7 +173,7 @@ test.describe('authorized player', () => {
   })
 
   test('dragging a tile onto an occupied cell swaps the letters', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
 
     await wordleKey(page, 'а').click()
     await wordleKey(page, 'б').click()
@@ -195,7 +195,7 @@ test.describe('authorized player', () => {
 
     const statsBefore = await readStats()
 
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
     await page.getByRole('tab', { name: 'Тренировка' }).click()
     await expect(page.locator('[data-wordle-practice]')).toBeVisible()
     await expect(page.getByText('Тренировка не влияет на статистику и серию')).toBeVisible()
@@ -253,7 +253,7 @@ test.describe('practice layout', () => {
       test.use({ viewport })
 
       test('daily fits the layout and the practice keyboard is aligned', async ({ page }) => {
-        await page.goto('/db/wordle')
+        await page.goto('/wordle')
         await expect(page.getByRole('grid', { name: 'Игровое поле' })).toBeVisible()
 
         const overflowing = await page.evaluate(
@@ -290,7 +290,7 @@ test.describe('practice result on desktop', () => {
   })
 
   test('the finished round reveals the word without the dialog', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
     await page.getByRole('tab', { name: 'Тренировка' }).click()
     await expect(page.locator('[data-wordle-practice]')).toBeVisible()
 
@@ -341,7 +341,7 @@ test.describe('green letter hints', () => {
   test('shows the guessed green letter in gray in the next row', async ({ page }) => {
     await page.route('**/api/wordle/practice', (route) => route.fulfill({ json: practiceState }))
 
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
     await page.getByRole('tab', { name: 'Тренировка' }).click()
     await expect(page.locator('[data-wordle-practice]')).toBeVisible()
 
@@ -379,7 +379,7 @@ test.describe('daily leaderboard preview', () => {
   })
 
   test('hovering a finished player shows their attempt grid', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
 
     await page.getByRole('button', { name: /e2e-wordle-player/ }).hover()
 
@@ -390,7 +390,7 @@ test.describe('daily leaderboard preview', () => {
   })
 
   test('moving hover to another player keeps the second grid open', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
 
     const first = page.getByRole('button', { name: /e2e-wordle-player не угадал/ })
     const second = page.getByRole('button', { name: /e2e-wordle-rival не угадал/ })

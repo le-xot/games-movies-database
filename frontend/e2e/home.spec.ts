@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test'
 
-test('home page shows the banner and database card', async ({ page }) => {
+test('home page shows the banner and site space cards', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('img[data-hero]')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Кладовка' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: /Кладовка/ })).toHaveAttribute(
     'href',
     '/db/suggestion',
   )
+  await expect(page.getByRole('link', { name: /Бар/ })).toHaveAttribute('href', '/bar')
+  await expect(page.getByRole('link', { name: /Вордли/ })).toHaveAttribute('href', '/wordle')
 })
 
 test('weather widget is hidden when the API fails', async ({ page }) => {

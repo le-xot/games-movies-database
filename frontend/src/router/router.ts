@@ -6,6 +6,9 @@ import { useTitle } from '@/stores/use-title'
 import { useUser } from '@/stores/use-user'
 import type { RouteMap, RouteRecordRaw, RouterHistory } from 'vue-router'
 
+/** Единая оболочка рабочих пространств: один и тот же компонент для переиспользования без мерцания. */
+const AppLayout = () => import('@/components/layout/app/AppLayout.vue')
+
 /** Жанровые маршруты генерируются из реестра: новый жанр — одна запись там. */
 const GENRE_ROUTES = GENRES.map((entry) => ({
   path: entry.path,
@@ -56,16 +59,10 @@ const ROUTES: RouteRecordRaw[] = [
   {
     path: ROUTER_PATHS.db,
     name: 'db',
-    component: () => import('@/components/layout/db/LayoutDatabase.vue'),
-    meta: { title: 'База' },
+    component: AppLayout,
+    meta: { title: 'Кладовка' },
     redirect: { path: ROUTER_PATHS.dbSuggestion },
     children: [
-      {
-        path: ROUTER_PATHS.admin,
-        name: 'admin',
-        component: () => import('@/pages/admin/AdminPage.vue'),
-        meta: { requiresAdmin: true, title: 'Админка' },
-      },
       {
         path: ROUTER_PATHS.dbSuggestion,
         name: 'suggestion',
@@ -97,20 +94,66 @@ const ROUTES: RouteRecordRaw[] = [
         component: () => import('@/pages/ratings/UserRatingsPage.vue'),
       },
       ...GENRE_ROUTES,
+    ],
+  },
+  {
+    path: ROUTER_PATHS.bar,
+    component: AppLayout,
+    meta: { title: 'Бар' },
+    children: [
       {
-        path: ROUTER_PATHS.wordle,
-        name: 'wordle',
-        meta: { title: 'Вордли' },
-        component: () => import('@/pages/wordle/WordlePage.vue'),
-      },
-      {
-        path: ROUTER_PATHS.cocktails,
-        name: 'cocktails',
-        meta: { title: 'Коктейли' },
+        path: '',
+        name: 'bar',
+        meta: { title: 'Бар' },
         component: () => import('@/pages/cocktails/CocktailsPage.vue'),
       },
     ],
   },
+  {
+    path: ROUTER_PATHS.wordle,
+    component: AppLayout,
+    meta: { title: 'Вордли' },
+    children: [
+      {
+        path: '',
+        name: 'wordle',
+        meta: { title: 'Вордли' },
+        component: () => import('@/pages/wordle/WordlePage.vue'),
+      },
+    ],
+  },
+  {
+    path: ROUTER_PATHS.admin,
+    name: 'admin',
+    component: AppLayout,
+    meta: { requiresAdmin: true, title: 'Админка' },
+    redirect: { path: ROUTER_PATHS.adminUsers },
+    children: [
+      {
+        path: ROUTER_PATHS.adminUsers,
+        name: 'admin-users',
+        meta: { requiresAdmin: true, title: 'Пользователи · Админка' },
+        component: () => import('@/pages/admin/AdminUsersPage.vue'),
+      },
+      {
+        path: ROUTER_PATHS.adminMerge,
+        name: 'admin-merge',
+        meta: { requiresAdmin: true, title: 'Склейка аккаунтов · Админка' },
+        component: () => import('@/pages/admin/AdminMergePage.vue'),
+      },
+      {
+        path: ROUTER_PATHS.adminSteam,
+        name: 'admin-steam',
+        meta: { requiresAdmin: true, title: 'Steam Sync · Админка' },
+        component: () => import('@/pages/admin/AdminSteamPage.vue'),
+      },
+    ],
+  },
+  // Обратная совместимость со старыми ссылками до выноса пространств из `/db/*`.
+  { path: '/db/wordle', redirect: ROUTER_PATHS.wordle },
+  { path: '/db/cocktails', redirect: ROUTER_PATHS.bar },
+  { path: '/cocktails', redirect: ROUTER_PATHS.bar },
+  { path: '/db/admin', redirect: ROUTER_PATHS.adminUsers },
   {
     // Telegram Mini App: своя оболочка без сайтовой, вход по initData.
     path: ROUTER_PATHS.wordleMiniApp,
@@ -193,7 +236,7 @@ export function createAppRouter(history: RouterHistory = defaultHistory()) {
 
     const untitled = router
       .getRoutes()
-      .filter((route) => !route.redirect && !route.meta.title)
+      .filter((route) => !route.redirect && !route.meta.title && route.name)
       .map((route) => route.name)
     if (untitled.length > 0)
       console.warn(`[router] маршруты без meta.title: ${untitled.join(', ')}`)
@@ -213,13 +256,16 @@ export const ROUTE_NAMES_USED = [
   'pc',
   'db',
   'admin',
+  'admin-users',
+  'admin-merge',
+  'admin-steam',
   'suggestion',
   'stats',
   'friends',
   'my-ratings',
   'user-ratings',
   'wordle',
-  'cocktails',
+  'bar',
   'wordle-miniapp',
   'auth-twitch',
   'auth-kick',

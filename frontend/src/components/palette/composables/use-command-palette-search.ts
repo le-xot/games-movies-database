@@ -2,18 +2,22 @@ import { refDebounced } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import { RecordDirection, RecordOrderBy, RecordType, unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
-import type { RouteItem } from '@/components/layout/db/use-db-navigation'
 import type { RecordEntity } from '@/lib/api'
+import type { NavItemEntry } from '@/lib/workspaces'
 import type { Ref } from 'vue'
 
-export function filterCommands<T extends { name: string }>(
+export function filterCommands<T extends { name: string; workspaceLabel?: string }>(
   commands: readonly T[],
   query: string,
 ): T[] {
   const normalized = query.trim().toLowerCase()
   if (!normalized) return [...commands]
 
-  return commands.filter((command) => command.name.toLowerCase().includes(normalized))
+  return commands.filter(
+    (command) =>
+      command.name.toLowerCase().includes(normalized) ||
+      (command.workspaceLabel?.toLowerCase().includes(normalized) ?? false),
+  )
 }
 
 export interface LatestGuard {
@@ -40,7 +44,7 @@ const SEARCH_DEBOUNCE_MS = 300
 
 export function useCommandPaletteSearch(options: {
   isOpen: Ref<boolean>
-  commands: Ref<RouteItem[]>
+  commands: Ref<NavItemEntry[]>
 }) {
   const api = useApi()
 

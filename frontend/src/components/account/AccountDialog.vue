@@ -31,7 +31,7 @@ onMounted(() => {
 
 function goToAdmin() {
   accountDialog.close()
-  router.push(ROUTER_PATHS.admin)
+  router.push(ROUTER_PATHS.adminUsers)
 }
 
 async function logout() {

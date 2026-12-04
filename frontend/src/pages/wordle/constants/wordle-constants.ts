@@ -13,6 +13,7 @@ export const WORDLE_KEYBOARD_ROWS = [
 ] as const
 
 export const KEYBOARD_CODE_MAP: Record<string, string> = {
+  Backquote: 'ё',
   KeyQ: 'й',
   KeyW: 'ц',
   KeyE: 'у',

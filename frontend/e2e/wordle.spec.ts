@@ -78,6 +78,16 @@ test.describe('authorized player', () => {
     await expect(cells.nth(0)).toHaveText('е')
   })
 
+  test('Backquote physical key inserts ye as an alias for yo', async ({ page }) => {
+    await page.goto('/wordle')
+    await expect(page.getByRole('grid', { name: 'Игровое поле' })).toBeVisible()
+
+    const cells = page.locator('[data-wordle-drop]')
+
+    await page.keyboard.press('Backquote')
+    await expect(cells.nth(0)).toHaveText('е')
+  })
+
   test('dragging a key onto an empty cell places the letter exactly there', async ({ page }) => {
     await page.goto('/wordle')
 

@@ -6,7 +6,6 @@ import {
   COLORBLIND_KEY_STATE_CLASS,
   KEY_STATE_CLASS,
   WORDLE_KEYBOARD_ROWS,
-  normalizeWordleWord,
 } from '@/pages/wordle/constants/wordle-constants'
 import type { WordleLetterState } from '@/lib/api'
 
@@ -25,7 +24,7 @@ const { isColorblind } = useWordleSettings()
 const { startDrag } = useWordleDrag()
 
 function keyClass(key: string) {
-  const state = props.letterStates[normalizeWordleWord(key)]
+  const state = props.letterStates[key]
   if (!state) return 'bg-zinc-500 text-white'
   const classes = isColorblind.value ? COLORBLIND_KEY_STATE_CLASS : KEY_STATE_CLASS
   return classes[state]
@@ -71,7 +70,6 @@ function handleKey(key: string) {
         class="flex h-[var(--wordle-key,48px)] min-w-0 flex-1 select-none items-center justify-center rounded text-[length:var(--wordle-key-text,0.875rem)] font-semibold uppercase transition-colors active:opacity-70 disabled:opacity-50"
         :class="[keyClass(key), key.length > 1 ? 'grow-[1.5]' : 'touch-none']"
         :aria-label="key === 'enter' ? 'Ввод' : key === 'backspace' ? 'Удалить' : undefined"
-        :title="key === 'ё' ? 'Ё засчитывается как Е' : undefined"
         :disabled="disabled"
         @pointerdown="onKeyPointerDown($event, key)"
         @click="handleKey(key)"

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 import { WordleLetterState } from '@/lib/api'
 import {
   KEYBOARD_CODE_MAP,
-  WORDLE_KEYBOARD_ROWS,
   firstEmptyIndex,
   hintLetters,
   lastFilledIndex,
@@ -20,9 +19,7 @@ describe('yo support', () => {
     expect(normalizeWordleWord('ё')).toBe('е')
   })
 
-  it('exposes yo on the on-screen keyboard and Backquote on the physical map', () => {
-    const keys: readonly string[] = WORDLE_KEYBOARD_ROWS.flat()
-    expect(keys).toContain('ё')
+  it('maps physical Backquote to yo', () => {
     expect(KEYBOARD_CODE_MAP.Backquote).toBe('ё')
   })
 })

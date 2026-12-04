@@ -7,6 +7,13 @@ const LEVEL_PRIORITY: Record<LogLevel, number> = {
   error: 40,
 }
 
+const LEVEL_TAG: Record<LogLevel, string> = {
+  debug: 'DEBUG',
+  info: 'INFO',
+  warn: 'WARN',
+  error: 'ERROR',
+}
+
 let minLevel: LogLevel = 'info'
 
 /**
@@ -18,8 +25,8 @@ export function configureLogger(level: LogLevel): void {
 }
 
 /**
- * Логгер без фреймворка. Формат повторяет Nest-логгер, чтобы записи в проде
- * не изменились: `[Context] message`. Уровни фильтруются по `minLevel`.
+ * Логгер без фреймворка. Префикс уровня (`[INFO]` / `[WARN]` / `[ERROR]` / `[DEBUG]`)
+ * позволяет Dozzle раскрашивать и фильтровать логи в проде; уровни отсекаются по `minLevel`.
  */
 export class Logger {
   constructor(private readonly context?: string) {}
@@ -44,7 +51,8 @@ export class Logger {
     if (LEVEL_PRIORITY[level] < LEVEL_PRIORITY[minLevel]) return
 
     const text = typeof message === 'string' ? message : String(message)
-    const line = this.context ? `[${this.context}] ${text}` : text
+    const tag = `[${LEVEL_TAG[level]}]`
+    const line = this.context ? `${tag} [${this.context}] ${text}` : `${tag} ${text}`
 
     if (level === 'error') console.error(line, ...params)
     else if (level === 'warn') console.warn(line, ...params)

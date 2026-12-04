@@ -3,8 +3,11 @@ import * as schema from '@gmd/database/schema'
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 
+const PING_WARNING_INTERVAL_MS = 10_000
+
 export class DrizzleService {
   private readonly logger = new Logger(DrizzleService.name)
+  private lastPingWarning = 0
   readonly pool: Pool
   readonly db: NodePgDatabase<typeof schema>
 
@@ -32,7 +35,14 @@ export class DrizzleService {
         }),
       ])
       return true
-    } catch {
+    } catch (error) {
+      const now = Date.now()
+      if (now - this.lastPingWarning >= PING_WARNING_INTERVAL_MS) {
+        this.lastPingWarning = now
+        this.logger.warn(
+          `Database ping failed: ${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
       return false
     } finally {
       if (timer) clearTimeout(timer)

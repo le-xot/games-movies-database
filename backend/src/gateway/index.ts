@@ -62,10 +62,28 @@ export interface GatewayDeps {
 
 const logger = new Logger('Gateway')
 
+function formatRequest(request: Request): { label: string; pathname: string } {
+  try {
+    const pathname = new URL(request.url).pathname
+    return { label: `${request.method} ${pathname}`, pathname }
+  } catch {
+    return { label: `${request.method} ${request.url}`, pathname: '' }
+  }
+}
+
+function isReadinessProbe(pathname: string): boolean {
+  return pathname === '/health/ready' || pathname === '/api/health/ready'
+}
+
 export function createGateway(deps: GatewayDeps) {
   return new Elysia({ name: 'gateway' })
-    .onError(({ code, error, set }) => {
+    .onError(({ code, error, request, set }) => {
+      const req = formatRequest(request)
+
       if (error instanceof HttpError) {
+        if (error.statusCode >= 500 && !isReadinessProbe(req.pathname)) {
+          logger.error(`${req.label} -> ${error.statusCode}: ${error.message}`)
+        }
         set.status = error.statusCode
         if (error.headers) set.headers = { ...set.headers, ...error.headers }
 
@@ -80,7 +98,7 @@ export function createGateway(deps: GatewayDeps) {
         if ((error as { type?: string }).type === 'response') {
           // Тело ошибки содержит сам ответ (а значит и данные из БД) —
           // наружу и в лог отдаём только место расхождения.
-          logger.error('response schema violation', {
+          logger.error(`response schema violation on ${req.label}`, {
             type: (error as { type?: string }).type,
             path: (error as { valueError?: { path?: string } }).valueError?.path,
           })
@@ -111,7 +129,7 @@ export function createGateway(deps: GatewayDeps) {
         return errorBody(status, error instanceof Error ? error.message : 'Bad Request')
       }
 
-      logger.error('unhandled error', error)
+      logger.error(`unhandled error on ${req.label}`, error)
       set.status = 500
       return errorBody(500, 'Internal server error')
     })

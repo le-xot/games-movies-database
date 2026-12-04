@@ -74,7 +74,6 @@ export class RecordService {
   }
 
   async createRecordFromLink(data: CreateRecordFromLinkInput): Promise<RecordEntity> {
-    this.logger.log(`Creating record from link link=${data.link}`)
     const preparedData = await this.recordsProviderService.prepareData({
       link: data.link,
     })
@@ -97,7 +96,6 @@ export class RecordService {
   }
 
   async patchRecord(id: number, data: UpdateRecordData): Promise<RecordEntity> {
-    this.logger.log(`Patching record id=${id}`)
     const foundedRecord = await this.recordRepository.findById(id)
     if (!foundedRecord) {
       throw new NotFoundError('Record not found')
@@ -126,7 +124,6 @@ export class RecordService {
   }
 
   async updatePoster(id: number, url: string): Promise<RecordEntity> {
-    this.logger.log(`Updating poster for record id=${id}`)
     const record = await this.recordRepository.findById(id)
     if (!record) {
       throw new NotFoundError('Record not found')
@@ -144,7 +141,6 @@ export class RecordService {
   }
 
   async deleteRecord(id: number): Promise<void> {
-    this.logger.log(`Deleting record id=${id}`)
     const foundedRecord = await this.recordRepository.findById(id)
 
     if (!foundedRecord) {

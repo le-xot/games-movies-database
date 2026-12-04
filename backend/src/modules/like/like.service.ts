@@ -12,7 +12,6 @@ export class LikeService {
   ) {}
 
   async createLike(userId: string, recordId: number) {
-    this.logger.log(`Creating like userId=${userId} recordId=${recordId}`)
     if (!(await this.likeRepository.recordExists(recordId))) {
       throw new NotFoundError('Record not found')
     }
@@ -27,12 +26,11 @@ export class LikeService {
       userId,
       action: 'created',
     })
-    this.logger.log(`Like created id=${createdLike.id}`)
+    this.logger.debug(`Like created id=${createdLike.id} userId=${userId} recordId=${recordId}`)
     return createdLike
   }
 
   async deleteLike(userId: string, recordId: number) {
-    this.logger.log(`Deleting like userId=${userId} recordId=${recordId}`)
     const deletedCount = await this.likeRepository.deleteByUserAndRecord(userId, recordId)
 
     if (deletedCount === 0) {
@@ -44,7 +42,7 @@ export class LikeService {
       userId,
       action: 'deleted',
     })
-    this.logger.log(`Like deleted count=${deletedCount}`)
+    this.logger.debug(`Like deleted userId=${userId} recordId=${recordId}`)
   }
 
   async getLikesByRecordId(recordId: number) {

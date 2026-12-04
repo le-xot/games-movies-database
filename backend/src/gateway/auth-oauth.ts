@@ -16,9 +16,12 @@ import {
   TELEGRAM_OIDC_TTL_SECONDS,
   TELEGRAM_OIDC_VERIFIER_COOKIE,
 } from '@backend/modules/telegram/telegram.constants'
-import { BadRequestError, UnauthorizedError } from '@backend/utils/errors'
+import { BadRequestError, HttpError, UnauthorizedError } from '@backend/utils/errors'
+import { Logger } from '@backend/utils/logger'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 import { Elysia, t } from 'elysia'
+
+const logger = new Logger('OAuth')
 
 export const oauthModels = {
   CallbackDto: t.Object({
@@ -405,6 +408,11 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
             return redirect(`${config.telegramCallbackUrl}?mode=login`)
           } catch (error) {
             const message = error instanceof Error ? error.message : 'Telegram authorization failed'
+            if (error instanceof HttpError && error.statusCode < 500) {
+              logger.warn(`Telegram OIDC ${mode} failed: ${message}`)
+            } else {
+              logger.error(`Telegram OIDC ${mode} failed`, error)
+            }
             const params = new URLSearchParams({ mode, error: message })
 
             return redirect(`${config.telegramCallbackUrl}?${params.toString()}`)

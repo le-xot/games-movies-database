@@ -67,7 +67,7 @@ export class AvatarService {
 
     const key = `${userId}.webp`
     await this.s3Service.uploadFile(key, processed, env.S3_BUCKET_AVATARS, 'image/webp')
-    this.logger.log(`Avatar stored: ${key}`)
+    this.logger.debug(`Avatar stored: ${key}`)
 
     return `/api/avatar/${userId}?t=${Date.now()}`
   }
@@ -90,7 +90,8 @@ export class AvatarService {
       const exists = await this.s3Service.fileExists(key, env.S3_BUCKET_AVATARS)
       if (!exists) return null
       return await this.s3Service.getFileBytes(key, env.S3_BUCKET_AVATARS)
-    } catch {
+    } catch (error) {
+      this.logger.error(`Failed to read avatar from S3: ${key}`, error)
       return null
     }
   }

@@ -8,26 +8,36 @@ function capture(level: 'log' | 'warn' | 'error') {
 afterEach(() => configureLogger('info'))
 
 describe('Logger', () => {
-  it('prefixes messages with the context', () => {
+  it('prefixes messages with the level tag and context', () => {
     const log = capture('log')
 
     new Logger('Weather').log('fetched')
 
-    expect(log).toHaveBeenCalledWith('[Weather] fetched')
+    expect(log).toHaveBeenCalledWith('[INFO] [Weather] fetched')
     log.mockRestore()
   })
 
-  it('keeps the level-specific console method', () => {
+  it('keeps the level-specific console method and level tag', () => {
     const error = capture('error')
     const warn = capture('warn')
 
     new Logger('X').error('boom')
     new Logger('X').warn('hmm')
 
-    expect(error).toHaveBeenCalledWith('[X] boom')
-    expect(warn).toHaveBeenCalledWith('[X] hmm')
+    expect(error).toHaveBeenCalledWith('[ERROR] [X] boom')
+    expect(warn).toHaveBeenCalledWith('[WARN] [X] hmm')
     error.mockRestore()
     warn.mockRestore()
+  })
+
+  it('tags debug messages when debug level is enabled', () => {
+    configureLogger('debug')
+    const log = capture('log')
+
+    new Logger('S3').debug('uploaded')
+
+    expect(log).toHaveBeenCalledWith('[DEBUG] [S3] uploaded')
+    log.mockRestore()
   })
 
   it('filters out messages below the configured level', () => {
@@ -60,7 +70,7 @@ describe('Logger', () => {
 
     new Logger().log({ a: 1 })
 
-    expect(log).toHaveBeenCalledWith('[object Object]')
+    expect(log).toHaveBeenCalledWith('[INFO] [object Object]')
     log.mockRestore()
   })
 })

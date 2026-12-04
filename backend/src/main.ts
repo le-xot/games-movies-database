@@ -7,7 +7,7 @@ import { createHttpServer } from '@backend/server/http'
 import { createShutdownHandler } from '@backend/server/shutdown'
 import { parseCorsOrigins } from '@backend/utils/cors-origins'
 import { env } from '@backend/utils/enviroments'
-import { configureLogger } from '@backend/utils/logger'
+import { Logger, configureLogger } from '@backend/utils/logger'
 
 /**
  * Продовая точка входа: HTTP-обвязка вокруг Elysia-гейтвея, раздача собранного
@@ -37,14 +37,15 @@ const port = env.APP_PORT
 
 await container.init()
 
+const logger = new Logger('Server')
+
 app.listen({ port, hostname: '0.0.0.0', maxRequestBodySize: MAX_REQUEST_BODY_BYTES }, () => {
   bridgeWsEvents({
     emitter: container.emitter,
     publisher: () => app.server ?? undefined,
   })
 
-  console.log(`🌿 Gateway слушает http://localhost:${port}/api`)
-  console.log(`   WebSocket: ws://localhost:${port}/ws`)
+  logger.log(`Gateway слушает http://localhost:${port}/api (WS: ws://localhost:${port}/ws)`)
 })
 
 const shutdown = createShutdownHandler({

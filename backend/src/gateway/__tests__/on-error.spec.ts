@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
 import {
   BadGatewayError,
@@ -10,6 +10,7 @@ import {
   TooManyRequestsError,
   UnauthorizedError,
 } from '@backend/utils/errors'
+import { Logger } from '@backend/utils/logger'
 
 /** Порт погоды — самый дешёвый способ бросить ошибку из реального роута. */
 function gatewayThrowing(error: unknown) {
@@ -63,14 +64,42 @@ describe('gateway onError envelope', () => {
   })
 
   it('turns an unknown error into 500 without leaking details', async () => {
-    const { status, body } = await requestWeather(new Error('secret database detail'))
+    const errorSpy = spyOn(Logger.prototype, 'error').mockImplementation(() => {})
+    try {
+      const { status, body } = await requestWeather(new Error('secret database detail'))
 
-    expect(status).toBe(500)
-    expect(body).toEqual({
-      statusCode: 500,
-      message: 'Internal server error',
-      error: 'Internal Server Error',
-    })
-    expect(JSON.stringify(body)).not.toContain('secret')
+      expect(status).toBe(500)
+      expect(body).toEqual({
+        statusCode: 500,
+        message: 'Internal server error',
+        error: 'Internal Server Error',
+      })
+      expect(JSON.stringify(body)).not.toContain('secret')
+      expect(errorSpy).toHaveBeenCalledTimes(1)
+      expect(errorSpy.mock.calls[0]?.[0]).toBe('unhandled error on GET /weather')
+    } finally {
+      errorSpy.mockRestore()
+    }
+  })
+
+  it('logs 5xx HttpError with request context, skips 4xx and readiness probe 503', async () => {
+    const errorSpy = spyOn(Logger.prototype, 'error').mockImplementation(() => {})
+    try {
+      await requestWeather(new BadRequestError('bad input'))
+      expect(errorSpy).not.toHaveBeenCalled()
+
+      await requestWeather(new BadGatewayError('upstream failed'))
+      expect(errorSpy).toHaveBeenCalledTimes(1)
+      expect(errorSpy.mock.calls[0]?.[0]).toBe('GET /weather -> 502: upstream failed')
+
+      errorSpy.mockClear()
+      const readyResponse = await createTestGateway({
+        health: { isReady: async () => false },
+      }).handle(new Request('http://localhost/health/ready'))
+      expect(readyResponse.status).toBe(503)
+      expect(errorSpy).not.toHaveBeenCalled()
+    } finally {
+      errorSpy.mockRestore()
+    }
   })
 })

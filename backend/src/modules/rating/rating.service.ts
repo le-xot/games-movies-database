@@ -18,7 +18,6 @@ export class RatingService {
   ) {}
 
   async rate(userId: string, recordId: number, grade: RecordGrade) {
-    this.logger.log(`Rating record userId=${userId} recordId=${recordId} grade=${grade}`)
     if (!(await this.ratingRepository.recordExists(recordId))) {
       throw new NotFoundError('Record not found')
     }
@@ -31,12 +30,11 @@ export class RatingService {
       grade,
       action: existing ? 'updated' : 'created',
     })
-    this.logger.log(`Rating saved userId=${userId} recordId=${recordId}`)
+    this.logger.debug(`Rating saved userId=${userId} recordId=${recordId} grade=${grade}`)
     return rating
   }
 
   async unrate(userId: string, recordId: number) {
-    this.logger.log(`Removing rating userId=${userId} recordId=${recordId}`)
     const deletedCount = await this.ratingRepository.deleteByUserAndRecord(userId, recordId)
 
     if (deletedCount === 0) {
@@ -49,7 +47,7 @@ export class RatingService {
       grade: null,
       action: 'deleted',
     })
-    this.logger.log(`Rating removed userId=${userId} recordId=${recordId}`)
+    this.logger.debug(`Rating removed userId=${userId} recordId=${recordId}`)
   }
 
   async getUserRatings(

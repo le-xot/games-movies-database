@@ -41,22 +41,10 @@ export class WeatherService {
   private readonly CACHE_DURATION = 5 * 60 * 1000
 
   async onModuleInit() {
-    this.logger.log('Initializing WeatherService and fetching initial data')
-    try {
-      await this.fetchWeatherData()
-      this.logger.log('Initial weather data fetched successfully')
-      this.timer = setInterval(() => {
-        this.fetchWeatherData().catch((e) => {
-          this.logger.error(`Failed to fetch weather data: ${e.message}`, e.stack)
-        })
-      }, this.CACHE_DURATION)
-    } catch (e) {
-      this.logger.error(
-        `Failed to initialize WeatherService: ${(e as Error).message}`,
-        (e as Error).stack,
-      )
-      throw new Error(`Failed to initialize WeatherService: ${(e as Error).message}`, { cause: e })
-    }
+    await this.fetchWeatherData()
+    this.timer = setInterval(() => {
+      void this.fetchWeatherData()
+    }, this.CACHE_DURATION)
   }
 
   onModuleDestroy(): void {
@@ -68,13 +56,12 @@ export class WeatherService {
 
   private async fetchWeatherData(): Promise<void> {
     try {
-      this.logger.log('Fetching weather data from OpenWeatherMap')
       const response = await fetch(
         `https://api.openweathermap.org/data/2.5/weather?lat=${env.WEATHER_LAT}&lon=${env.WEATHER_LON}&appid=${env.WEATHER_API_KEY}&units=metric&lang=ru`,
       )
 
       if (!response.ok) {
-        throw new Error('Weather API request failed')
+        throw new Error(`Weather API request failed (${response.status})`)
       }
 
       const data: unknown = await response.json()
@@ -83,7 +70,6 @@ export class WeatherService {
       }
       this.cachedData = data
       this.lastFetch = Date.now()
-      this.logger.log('Weather data updated')
     } catch (error) {
       this.logger.error('Failed to fetch weather data:', error)
     }

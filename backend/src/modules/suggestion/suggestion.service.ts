@@ -18,7 +18,6 @@ export class SuggestionService {
     link: string
     userId: string
   }): Promise<{ title: string; genre: RecordGenre }> {
-    this.logger.log(`User suggesting link=${data.link} userId=${data.userId}`)
     const limit = await this.suggestionRepository.findLimit(LimitType.SUGGESTION)
     if (!limit) {
       throw new BadRequestError('Лимит предложений не настроен')
@@ -51,7 +50,9 @@ export class SuggestionService {
       id: createdRecord.id,
       action: 'created',
     })
-    this.logger.log(`Suggestion created title=${preparedData.title} genre=${preparedData.genre}`)
+    this.logger.log(
+      `Suggestion created id=${createdRecord.id} userId=${data.userId} title=${preparedData.title} genre=${preparedData.genre}`,
+    )
     return {
       title: preparedData.title,
       genre: preparedData.genre,
@@ -87,5 +88,6 @@ export class SuggestionService {
       id,
       action: 'deleted',
     })
+    this.logger.log(`Suggestion deleted id=${id} userId=${userId}`)
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { isEditableTarget } from './use-wordle-keyboard'
+import { isEditableTarget, resolveWordleLetter } from './use-wordle-keyboard'
 
 describe('isEditableTarget', () => {
   it('treats inputs as editable', () => {
@@ -21,5 +21,29 @@ describe('isEditableTarget', () => {
   it('handles a missing target', () => {
     expect(isEditableTarget(null)).toBe(false)
     expect(isEditableTarget(undefined)).toBe(false)
+  })
+})
+
+describe('resolveWordleLetter', () => {
+  it('accepts cyrillic letters including yo in any case', () => {
+    expect(resolveWordleLetter({ key: 'ё', code: 'Backquote' })).toBe('ё')
+    expect(resolveWordleLetter({ key: 'Ё', code: 'Backquote' })).toBe('ё')
+    expect(resolveWordleLetter({ key: 'А', code: 'KeyF' })).toBe('а')
+  })
+
+  it('maps physical Backquote to yo when latin or dead layout is active', () => {
+    expect(resolveWordleLetter({ key: '`', code: 'Backquote' })).toBe('ё')
+    expect(resolveWordleLetter({ key: '~', code: 'Backquote' })).toBe('ё')
+    expect(resolveWordleLetter({ key: 'Dead', code: 'Backquote' })).toBe('ё')
+  })
+
+  it('maps physical latin key codes to russian letters', () => {
+    expect(resolveWordleLetter({ key: 't', code: 'KeyT' })).toBe('е')
+    expect(resolveWordleLetter({ key: 'f', code: 'KeyF' })).toBe('а')
+  })
+
+  it('returns null for non-letter keys', () => {
+    expect(resolveWordleLetter({ key: ' ', code: 'Space' })).toBeNull()
+    expect(resolveWordleLetter({ key: 'Escape', code: 'Escape' })).toBeNull()
   })
 })

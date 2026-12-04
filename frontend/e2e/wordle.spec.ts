@@ -78,6 +78,22 @@ test.describe('authorized player', () => {
     await expect(cells.nth(0)).toHaveText('е')
   })
 
+  test('yo button and Backquote key insert ye as an alias', async ({ page }) => {
+    await page.goto('/wordle')
+    await expect(page.getByRole('grid', { name: 'Игровое поле' })).toBeVisible()
+
+    const cells = page.locator('[data-wordle-drop]')
+
+    await wordleKey(page, 'ё').click()
+    await expect(cells.nth(0)).toHaveText('е')
+
+    await page.keyboard.press('Backquote')
+    await expect(cells.nth(1)).toHaveText('е')
+
+    await dragOnto(page, wordleKey(page, 'ё'), cells.nth(4))
+    await expect(cells.nth(4)).toHaveText('е')
+  })
+
   test('dragging a key onto an empty cell places the letter exactly there', async ({ page }) => {
     await page.goto('/wordle')
 
@@ -349,6 +365,10 @@ test.describe('green letter hints', () => {
     await expect(hint).toHaveCount(1)
     await expect(hint).toHaveText('е')
     await expect(hint).toHaveClass(/text-zinc-500/)
+
+    // «ё» делит состояние подсветки с «е».
+    await expect(wordleKey(page, 'е')).toHaveClass(/bg-\[#538d4e\]/)
+    await expect(wordleKey(page, 'ё')).toHaveClass(/bg-\[#538d4e\]/)
 
     // Подсказка — не буква: набор идёт в первую пустую клетку и не заполняет строку.
     const activeCells = page.locator('[data-wordle-drop]')

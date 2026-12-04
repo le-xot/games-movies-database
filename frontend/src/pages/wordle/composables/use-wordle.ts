@@ -136,8 +136,9 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
 
     for (const guess of activeState.value?.guesses ?? []) {
       guess.states.forEach((letterState, index) => {
-        const letter = guess.word[index]
-        if (!letter) return
+        const rawLetter = guess.word[index]
+        if (!rawLetter) return
+        const letter = normalizeWordleWord(rawLetter)
         const current = result[letter]
         if (!current || LETTER_STATE_RANK[letterState] > LETTER_STATE_RANK[current]) {
           result[letter] = letterState

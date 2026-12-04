@@ -1,14 +1,31 @@
 import { describe, expect, it } from 'bun:test'
 import { WordleLetterState } from '@/lib/api'
 import {
+  KEYBOARD_CODE_MAP,
+  WORDLE_KEYBOARD_ROWS,
   firstEmptyIndex,
   hintLetters,
   lastFilledIndex,
   moveLetterInCells,
+  normalizeWordleWord,
   placeLetterInCells,
 } from '@/pages/wordle/constants/wordle-constants'
 
 const { CORRECT, PRESENT, ABSENT } = WordleLetterState
+
+describe('yo support', () => {
+  it('normalizes yo to ye in words and single letters', () => {
+    expect(normalizeWordleWord('Актёр')).toBe('актер')
+    expect(normalizeWordleWord('Ё')).toBe('е')
+    expect(normalizeWordleWord('ё')).toBe('е')
+  })
+
+  it('exposes yo on the on-screen keyboard and Backquote on the physical map', () => {
+    const keys: readonly string[] = WORDLE_KEYBOARD_ROWS.flat()
+    expect(keys).toContain('ё')
+    expect(KEYBOARD_CODE_MAP.Backquote).toBe('ё')
+  })
+})
 
 describe('placeLetterInCells', () => {
   it('puts the letter exactly into the target cell, keeping holes around it', () => {

@@ -24,6 +24,13 @@ export function isEditableTarget(target: unknown): boolean {
   )
 }
 
+export function resolveWordleLetter(event: Pick<KeyboardEvent, 'key' | 'code'>): string | null {
+  const key = event.key.toLowerCase()
+  if (/^[а-яё]$/.test(key)) return key
+
+  return KEYBOARD_CODE_MAP[event.code] ?? null
+}
+
 export function useWordleKeyboard(handlers: WordleKeyboardHandlers) {
   function handleKeydown(event: KeyboardEvent) {
     if (isEditableTarget(event.target)) return
@@ -41,14 +48,8 @@ export function useWordleKeyboard(handlers: WordleKeyboardHandlers) {
       return
     }
 
-    const key = event.key.toLowerCase()
-    if (/^[а-яё]$/.test(key)) {
-      handlers.onLetter(key)
-      return
-    }
-
-    const mapped = KEYBOARD_CODE_MAP[event.code]
-    if (mapped) handlers.onLetter(mapped)
+    const letter = resolveWordleLetter(event)
+    if (letter) handlers.onLetter(letter)
   }
 
   onMounted(() => window.addEventListener('keydown', handleKeydown))

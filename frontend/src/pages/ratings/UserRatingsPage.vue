@@ -45,10 +45,6 @@ const {
         :has-next-page="hasNextPage"
         :has-episode-column="true"
         :suppress-empty-state="!!error"
-        delete-confirm-title="Удалить запись?"
-        @update="ratings.updateRecord"
-        @update-poster="ratings.updatePoster"
-        @delete="ratings.deleteRecord"
         @load-more="ratings.loadNextPage"
       />
     </template>

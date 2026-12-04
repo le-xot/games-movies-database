@@ -1,13 +1,25 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAppNavigation } from '@/components/layout/app/use-app-navigation'
 import { Toaster } from '@/components/ui/sonner'
 import { provideScrollContainer } from '@/composables/use-scroll-container'
 
 const route = useRoute()
+const { activeWorkspace } = useAppNavigation()
 const bodyRef = ref<HTMLElement | null>(null)
 
 provideScrollContainer(bodyRef)
+
+const contentWidthClass = computed(() => {
+  if (activeWorkspace.value.contentWidth === 'game') {
+    return 'max-w-6xl px-4 py-3 sm:px-6 sm:py-4'
+  }
+  if (activeWorkspace.value.contentWidth === 'focused') {
+    return 'max-w-6xl p-4 sm:p-6'
+  }
+  return 'max-w-[1440px] p-4 sm:p-6'
+})
 
 // Контейнер скроллится не окном, поэтому scrollBehavior роутера его не трогает.
 watch(
@@ -18,8 +30,8 @@ watch(
 </script>
 
 <template>
-  <div ref="bodyRef" class="body">
-    <div class="body-content relative">
+  <main ref="bodyRef" class="app-body">
+    <div class="app-body-content relative" :class="contentWidthClass">
       <Toaster />
       <RouterView v-slot="{ Component, route: currentRoute }">
         <Transition name="page" mode="out-in">
@@ -28,7 +40,7 @@ watch(
         </Transition>
       </RouterView>
     </div>
-  </div>
+  </main>
 </template>
 
 <style>
@@ -54,7 +66,7 @@ watch(
 </style>
 
 <style scoped>
-.body {
+.app-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -64,13 +76,12 @@ watch(
   scrollbar-color: oklch(0.4 0 0) transparent;
 }
 
-.body-content {
+.app-body-content {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 24px;
-  max-width: 1440px;
   margin: 0 auto;
   width: 100%;
+  transition: max-width 200ms ease-out;
 }
 </style>

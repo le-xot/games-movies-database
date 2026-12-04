@@ -42,7 +42,7 @@ describe('HTTP layer', () => {
 
   it('lets Telegram frame the Mini App page only', async () => {
     const miniApp = await get('/tg/wordle')
-    const site = await get('/db/wordle')
+    const site = await get('/wordle')
 
     expect(miniApp.headers.get('x-frame-options')).toBeNull()
     expect(miniApp.headers.get('content-security-policy')).toContain('https://web.telegram.org')
@@ -93,5 +93,24 @@ describe('HTTP layer', () => {
     expect(response.headers.get('access-control-allow-methods')).toContain('GET')
     expect(response.headers.get('access-control-allow-headers')).toContain('content-type')
     expect(response.headers.get('access-control-max-age')).toBe('600')
+  })
+
+  it('validates numeric path params over real Bun.serve RequestParams without 500', async () => {
+    const app = server()
+    const listening = app.listen({ port: 0, hostname: '127.0.0.1' })
+
+    try {
+      const port = listening.server?.port
+      expect(port).toBeDefined()
+
+      const response = await fetch(`http://127.0.0.1:${port}/api/likes/123`, {
+        method: 'DELETE',
+      })
+
+      // Без авторизации роут должен дойти до auth-гарда (401), а не упасть с 500 на парсинге params.
+      expect(response.status).toBe(401)
+    } finally {
+      await app.stop(true)
+    }
   })
 })

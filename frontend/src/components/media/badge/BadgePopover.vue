@@ -1,5 +1,4 @@
 <script setup lang="ts" generic="T extends RecordStatus | RecordGrade | RecordGenre">
-import { storeToRefs } from 'pinia'
 import { computed, toRef, type Ref } from 'vue'
 import { useBadgeCol } from '@/components/media/badge/composables/use-badge-col'
 import {
@@ -9,19 +8,20 @@ import {
 } from '@/components/media/badge/composables/use-badge-select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RecordGenre, RecordGrade, RecordStatus } from '@/lib/api'
-import { useUser } from '@/stores/use-user'
 
 type ValueSelect = T | undefined
 
-const props = defineProps<{
-  kind: SelectKind
-  value: ValueSelect
-  compact?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    kind: SelectKind
+    value: ValueSelect
+    compact?: boolean
+    editable?: boolean
+  }>(),
+  { compact: false, editable: false },
+)
 const emits = defineEmits<{ update: [ValueSelect] }>()
 const selectValue = toRef(props, 'value')
-
-const { isAdmin } = storeToRefs(useUser())
 
 const { handleUpdateValue } = useBadgeCol<T | undefined>(selectValue as Ref<T | undefined>, emits)
 
@@ -50,7 +50,7 @@ function handleSelect(value: string) {
 <template>
   <!-- COMPACT -->
   <template v-if="compact">
-    <Popover v-if="isAdmin">
+    <Popover v-if="editable">
       <PopoverTrigger as-child>
         <div
           class="inline-flex cursor-pointer h-6 px-2 text-[10px] sm:h-7 sm:px-3 sm:text-xs items-center justify-center font-semibold text-white/80! select-none rounded-full w-fit"
@@ -84,7 +84,7 @@ function handleSelect(value: string) {
 
   <!-- DEFAULT -->
   <template v-else>
-    <Popover v-if="isAdmin">
+    <Popover v-if="editable">
       <PopoverTrigger as-child>
         <div
           class="w-full cursor-pointer relative h-9 flex items-center justify-center text-xs font-semibold text-white/80! min-w-28 select-none rounded-md"

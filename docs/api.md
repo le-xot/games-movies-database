@@ -176,7 +176,7 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 
 `/tg/wordle` — та же игра в оболочке без сайтовой шапки и сайдбара. Открывается из бота
 командой `/wordle` (кнопка `web_app`) и кнопкой меню рядом с полем ввода; кнопка `web_app`
-требует https-адрес в `APP_PUBLIC_URL`, иначе бот ведёт на обычную `/db/wordle`.
+требует https-адрес в `APP_PUBLIC_URL`, иначе бот ведёт на обычную `/wordle`.
 
 Напоминания живут отдельными командами: `/wordle_notification` — включить,
 `/wordle_notification_off` — выключить.
@@ -184,7 +184,7 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 Вход: `POST /api/auth/telegram/webapp` с подписанным `initData` из `Telegram.WebApp`.
 Сервер проверяет HMAC по `TELEGRAM_BOT_TOKEN`, свежесть `auth_date` (сутки) и ставит тот же
 `httpOnly` cookie `token`, что и OIDC-вход. Без `initData` (прямой заход по адресу) страница
-перебрасывает на `/db/wordle`.
+перебрасывает на `/wordle`.
 
 > Входящий вебхук бота (`TELEGRAM_BOT_WEBHOOK_URL`) принимает `POST /telegram/webhook`:
 > секрет приходит в заголовке `x-telegram-bot-api-secret-token`, при незаданном секрете

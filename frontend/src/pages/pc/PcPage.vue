@@ -1,10 +1,20 @@
 <script lang="ts" setup>
 import { Cpu, Gamepad2, Monitor, ShieldCheck } from '@lucide/vue'
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { hardware } from '@/pages/pc/constants/parts-links'
 import { ROUTER_PATHS } from '@/router/router-paths'
+
+const router = useRouter()
+
+/** Внутренний предыдущий маршрут Vue Router (`history.state.back`), если пришли не с главной. */
+const rawBack = typeof window !== 'undefined' ? window.history.state?.back : null
+const canGoBack = typeof rawBack === 'string' && rawBack.length > 0 && rawBack !== ROUTER_PATHS.home
+
+function goBack() {
+  router.back()
+}
 
 const softwareParts = hardware['Софт']
 const systemParts = hardware.Железки
@@ -60,7 +70,17 @@ async function copyText(text: string) {
     <div
       class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 sm:gap-8 sm:px-6 sm:py-6 lg:px-8"
     >
+      <button
+        v-if="canGoBack"
+        type="button"
+        class="inline-flex w-fit cursor-pointer items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        @click="goBack"
+      >
+        <span class="text-primary">←</span>
+        Назад
+      </button>
       <RouterLink
+        v-else
         :to="ROUTER_PATHS.home"
         class="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >

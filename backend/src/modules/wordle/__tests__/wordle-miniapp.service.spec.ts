@@ -159,7 +159,7 @@ describe('WordleMiniAppService', () => {
 
     expect(sent[0]?.button).toEqual({
       text: 'Играть',
-      url: 'http://localhost:5173/db/wordle',
+      url: 'http://localhost:5173/wordle',
     })
   })
 

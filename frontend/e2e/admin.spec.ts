@@ -6,9 +6,21 @@ test.describe.configure({ retries: 0 })
 
 test.use({ storageState: ADMIN_STATE_FILE })
 
-test('admin page lists users and deletes the seeded victim', async ({ page }) => {
-  await page.goto('/db/admin')
-  await expect(page.getByRole('heading', { name: 'Админка' })).toBeVisible()
+test('studio workspace splits records, suggestions, users, merge and steam sync', async ({
+  page,
+}) => {
+  await page.goto('/studio')
+  await expect(page).toHaveURL(/\/studio\/records$/)
+  await expect(page.getByRole('heading', { name: 'Записи' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Разбор советов' }).click()
+  await expect(page).toHaveURL(/\/studio\/suggestions$/)
+  await expect(page.getByRole('heading', { name: 'Разбор советов' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Пользователи' }).click()
+  await expect(page).toHaveURL(/\/studio\/users$/)
+  await expect(page.getByRole('heading', { name: 'Пользователи' })).toBeVisible()
+
   const victim = page.getByTestId('user-card').filter({ hasText: 'e2e-victim' })
   await expect(victim).toBeVisible()
   await victim.getByTestId('user-delete').click()
@@ -16,16 +28,27 @@ test('admin page lists users and deletes the seeded victim', async ({ page }) =>
   await page.getByRole('button', { name: 'Подтвердить' }).click()
   await expect(page.getByTestId('user-card').filter({ hasText: 'e2e-victim' })).toBeHidden()
   await expect(page.getByTestId('user-card').filter({ hasText: 'e2e-admin' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Склейка аккаунтов' }).click()
+  await expect(page).toHaveURL(/\/studio\/merge$/)
+  await expect(page.getByRole('heading', { name: 'Склейка аккаунтов' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Steam Sync' }).click()
+  await expect(page).toHaveURL(/\/studio\/steam$/)
+  await expect(page.getByRole('heading', { name: 'Steam Sync' })).toBeVisible()
 })
 
-test('account dialog opens and navigates to the admin page', async ({ page }) => {
+test('top bar studio button and account dialog navigate to studio', async ({ page }) => {
   await page.goto('/db/games')
+  await expect(page.getByTestId('studio-link')).toBeVisible()
+  await expect(page.getByTestId('record-action-delete')).toHaveCount(0)
+
   await page.getByText('e2e-admin').first().click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Аккаунт' })).toBeVisible()
   await expect(dialog.getByText('Админ', { exact: true }).first()).toBeVisible()
-  await dialog.getByRole('button', { name: 'Админка' }).click()
-  await expect(page).toHaveURL(/\/db\/admin$/)
+  await dialog.getByRole('button', { name: 'Студия' }).click()
+  await expect(page).toHaveURL(/\/studio\/records$/)
 })
 
 test('logout returns to the guest state', async ({ page }) => {

@@ -12,14 +12,13 @@ import AccountNotifications from '@/components/account/AccountNotifications.vue'
 import ConnectedAccounts from '@/components/account/ConnectedAccounts.vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogHeader, DialogScrollContent, DialogTitle } from '@/components/ui/dialog'
-import { Switch } from '@/components/ui/switch'
 import { ROUTER_PATHS } from '@/router/router-paths'
 import { ACCOUNT_DIALOG_ON_LOAD_KEY, useAccountDialog } from '@/stores/use-account-dialog'
 import { useUser } from '@/stores/use-user'
 
 const accountDialog = useAccountDialog()
 const userStore = useUser()
-const { user, editorEnabled, isRealAdmin } = storeToRefs(userStore)
+const { user, isRealAdmin } = storeToRefs(userStore)
 const router = useRouter()
 
 onMounted(() => {
@@ -29,9 +28,9 @@ onMounted(() => {
   }
 })
 
-function goToAdmin() {
+function goToStudio() {
   accountDialog.close()
-  router.push(ROUTER_PATHS.admin)
+  router.push(ROUTER_PATHS.studioRecords)
 }
 
 async function logout() {
@@ -66,17 +65,12 @@ async function logout() {
 
         <template v-if="isRealAdmin">
           <div class="h-px bg-border" />
-          <div class="flex items-center justify-between gap-3 px-4 py-3">
-            <span class="text-sm">Редактор</span>
-            <Switch :model-value="editorEnabled" @update:model-value="editorEnabled = $event" />
-          </div>
-          <div class="h-px bg-border" />
           <button
             type="button"
             class="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/40"
-            @click="goToAdmin"
+            @click="goToStudio"
           >
-            <span class="text-sm">Админка</span>
+            <span class="text-sm">Студия</span>
             <ChevronRight class="size-4 text-muted-foreground" />
           </button>
         </template>

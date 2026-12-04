@@ -38,15 +38,28 @@ const {
 </script>
 
 <template>
-  <div class="border-t pt-6 mt-2">
-    <div class="flex items-center justify-between mb-4">
-      <h2 class="text-lg font-semibold text-muted-foreground flex items-center gap-2">
-        <Gamepad2Icon class="size-5" />
-        Steam Sync
-      </h2>
+  <div class="flex flex-col">
+    <div
+      class="mb-4 flex items-center justify-between gap-4 rounded-xl border border-border bg-white/[0.02] p-4"
+    >
+      <div class="flex items-center gap-3">
+        <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary">
+          <Gamepad2Icon class="size-5 text-muted-foreground" />
+        </span>
+        <div class="flex flex-col">
+          <span class="text-sm font-medium">Библиотека Steam</span>
+          <span class="text-xs text-muted-foreground">
+            {{
+              steamLoaded
+                ? 'Выберите игры для импорта и укажите статус'
+                : 'Нажмите, чтобы загрузить список игр из Steam'
+            }}
+          </span>
+        </div>
+      </div>
       <Button :disabled="isLoadingSteam" @click="loadSteamGames">
-        <Loader2Icon v-if="isLoadingSteam" class="size-4 mr-2 animate-spin" />
-        <DownloadIcon v-else class="size-4 mr-2" />
+        <Loader2Icon v-if="isLoadingSteam" class="mr-2 size-4 animate-spin" />
+        <DownloadIcon v-else class="mr-2 size-4" />
         Загрузить игры из Steam
       </Button>
     </div>

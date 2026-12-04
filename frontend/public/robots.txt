@@ -3,6 +3,8 @@ User-agent: *
 Allow: /
 
 # Личное и служебное в индексе не нужно
+Disallow: /studio
+Disallow: /admin
 Disallow: /db/admin
 Disallow: /db/ratings/my
 Disallow: /db/users/*/ratings

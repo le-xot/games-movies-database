@@ -1,19 +1,13 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { toast } from 'vue-sonner'
 import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
-import { useRating } from '@/composables/use-rating'
 import { RecordGrade } from '@/lib/api'
 import { GRADE_BUTTON_ORDER, GRADE_VOCABULARY } from '@/lib/record-vocabulary'
 import { useLoginDialog } from '@/stores/use-login-dialog'
+import { useRating } from '@/stores/use-rating'
 import { useUser } from '@/stores/use-user'
-import {
-  emptyFriendsCounts,
-  friendsTotal as sumFriendsCounts,
-  getTopGrade,
-  type FriendsCounts,
-} from '@/utils/friends-rating'
 import type { MediaCardItem } from '@/components/media/media-card.types'
 
 const props = defineProps<{ item: MediaCardItem }>()
@@ -21,29 +15,25 @@ const props = defineProps<{ item: MediaCardItem }>()
 const { isLoggedIn, isRealAdmin } = storeToRefs(useUser())
 const loginDialog = useLoginDialog()
 const { gradeTags } = useBadgeSelect()
-const { rateRecord, unrateRecord } = useRating()
-const ratingPending = ref(false)
+const rating = useRating()
 
-const friendsCounts = computed<FriendsCounts>(
-  () => (props.item.friendsCounts as FriendsCounts | null | undefined) ?? emptyFriendsCounts(),
-)
-const friendsTotalCount = computed(
-  () => props.item.friendsTotal ?? sumFriendsCounts(friendsCounts.value),
-)
+const ratingState = computed(() => rating.resolveRatingState(props.item))
+const friendsCounts = computed(() => ratingState.value.friendsCounts)
+const friendsTotalCount = computed(() => ratingState.value.friendsTotal)
 const friendsCaption = computed(() =>
   friendsTotalCount.value > 0 ? `Друзья · ${friendsTotalCount.value}` : 'Оценок пока нет',
 )
-const friendsTop = computed(() => props.item.friendsTop ?? getTopGrade(friendsCounts.value))
-const myGrade = computed(() => props.item.myGrade ?? null)
+const friendsTop = computed(() => ratingState.value.friendsTop)
+const myGrade = computed(() => ratingState.value.myGrade)
 const profileVote = computed(() =>
   props.item.userGrade && props.item.userLogin
     ? { emoji: gradeTags[props.item.userGrade].name, login: props.item.userLogin }
     : null,
 )
 
-async function handleFriendsRate(grade: RecordGrade) {
+function handleFriendsRate(grade: RecordGrade) {
   if (isRealAdmin.value) {
-    toast('Твоя оценка — плашка выше', {
+    toast('Твоя оценка меняется в Студии', {
       description: 'Кнопки друзей — для пользователей',
     })
     return
@@ -52,17 +42,7 @@ async function handleFriendsRate(grade: RecordGrade) {
     loginDialog.open()
     return
   }
-  if (ratingPending.value) return
-  ratingPending.value = true
-  try {
-    if (myGrade.value === grade) await unrateRecord(props.item.id)
-    else await rateRecord({ id: props.item.id, grade })
-  } catch (error) {
-    console.error('Failed to save friends rating:', error)
-    toast.error('Не удалось сохранить оценку')
-  } finally {
-    ratingPending.value = false
-  }
+  rating.toggleRating(props.item, grade)
 }
 
 const gradeButtons = GRADE_BUTTON_ORDER.map((grade) => {
@@ -85,13 +65,12 @@ const gradeButtons = GRADE_BUTTON_ORDER.map((grade) => {
     <span class="text-[11px] uppercase tracking-wide text-muted-foreground">{{
       friendsCaption
     }}</span>
-    <div class="flex items-center gap-1.5">
+    <div class="flex items-center gap-1 sm:gap-1.5">
       <button
         v-for="btn in gradeButtons"
         :key="btn.grade"
-        :disabled="ratingPending"
         :title="gradeTags[btn.grade].label"
-        class="flex-1 h-9 flex items-center justify-center gap-1 rounded-md border-2 text-base transition-all cursor-pointer"
+        class="flex h-8 flex-1 cursor-pointer items-center justify-center gap-0.5 rounded-md border-2 px-1 text-sm transition-all sm:h-9 sm:gap-1 sm:text-base"
         :class="[
           friendsTop === btn.grade
             ? `${btn.bg} ${btn.border}`

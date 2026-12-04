@@ -71,29 +71,45 @@ function handleMarkAllAsViewed() {
 
     <SuggestionCard :items="suggestion.suggestions || []" :sort-by="sortBy">
       <template #title>
-        <div class="flex flex-col gap-3 sm:flex-row sm:justify-between">
-          <Skeleton v-if="suggestion.isLoading" class="mt-1 h-6 w-28" aria-hidden="true" />
-          <span v-else>Советы: {{ suggestion.suggestions?.length ?? 0 }}</span>
-          <div class="flex flex-wrap gap-2">
-            <Button variant="outline" class="flex w-10" @click="handleMarkAllAsViewed">
-              <EyeOff class="icon" />
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-baseline gap-2">
+            <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">Советы</h1>
+            <Skeleton v-if="suggestion.isLoading" class="h-4 w-8" aria-hidden="true" />
+            <span v-else class="text-sm text-muted-foreground">
+              {{ suggestion.suggestions?.length ?? 0 }}
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              class="size-9"
+              title="Отметить все как просмотренные"
+              @click="handleMarkAllAsViewed"
+            >
+              <EyeOff class="size-4" />
             </Button>
             <Button
               variant="secondary"
-              class="flex items-center gap-2 px-3"
+              size="sm"
+              class="h-9 gap-1.5 px-3"
               :title="sortBy === 'date' ? 'Сортировка по дате' : 'Сортировка по лайкам'"
               @click="toggleSort"
             >
-              <ArrowUpDown class="icon" />
-              <span class="text-sm">{{ sortBy === 'date' ? 'Дата' : 'Лайки' }}</span>
+              <ArrowUpDown class="size-4" />
+              <span>{{ sortBy === 'date' ? 'Дата' : 'Лайки' }}</span>
             </Button>
-            <Button @click="handleSuggestClick">
-              <Skeleton v-if="!user.isInitialized" class="h-4 w-32" aria-hidden="true" />
-              <span v-else-if="user.isLoggedIn" class="flex items-center gap-2">
-                <span class="hidden sm:inline">Посоветовать</span>
-                <ListPlus class="icon" />
+            <Button size="sm" class="h-9 px-3" @click="handleSuggestClick">
+              <Skeleton v-if="!user.isInitialized" class="h-4 w-24" aria-hidden="true" />
+              <span v-else-if="user.isLoggedIn" class="flex items-center gap-1.5">
+                <ListPlus class="size-4" />
+                <span>Посоветовать</span>
               </span>
-              <span v-else> Авторизуйтесь, чтобы посоветовать </span>
+              <span v-else class="flex items-center gap-1.5">
+                <ListPlus class="size-4" />
+                <span class="hidden sm:inline">Войти, чтобы посоветовать</span>
+                <span class="sm:hidden">Войти</span>
+              </span>
             </Button>
           </div>
         </div>

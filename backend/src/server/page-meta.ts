@@ -88,13 +88,28 @@ const PAGES: Record<string, PageMeta> = {
     title: 'Друзья Лешота — их оценки',
     description: 'Оценки друзей Лешота на игры и киноленты в общей базе.',
   },
-  '/db/wordle': {
+  '/wordle': {
     title: 'Вордли Лешота — игра в слова',
     description: 'Вордли от Лешота: угадайте слово дня и попадите в таблицу лидеров.',
   },
+  '/bar': {
+    title: 'Бар Лешота — коктейли и рецепты',
+    description: 'Домашний бар Лешота: отметьте ингредиенты на полке и подберите коктейли.',
+  },
+  '/db/wordle': {
+    title: 'Вордли Лешота — игра в слова',
+    description: 'Вордли от Лешота: угадайте слово дня и попадите в таблицу лидеров.',
+    canonicalPath: '/wordle',
+  },
   '/db/cocktails': {
-    title: 'Коктейли Лешота — рецепты',
-    description: 'Коктейли Лешота: рецепты, состав и пропорции.',
+    title: 'Бар Лешота — коктейли и рецепты',
+    description: 'Домашний бар Лешота: отметьте ингредиенты на полке и подберите коктейли.',
+    canonicalPath: '/bar',
+  },
+  '/cocktails': {
+    title: 'Бар Лешота — коктейли и рецепты',
+    description: 'Домашний бар Лешота: отметьте ингредиенты на полке и подберите коктейли.',
+    canonicalPath: '/bar',
   },
   // Оболочка Telegram Mini App: та же игра, но адрес открывают только из бота.
   '/tg/wordle': {
@@ -106,6 +121,8 @@ const PAGES: Record<string, PageMeta> = {
 
 /** Личные и служебные адреса: в индексе им делать нечего. */
 const PRIVATE_PATHS: readonly RegExp[] = [
+  /^\/studio(\/|$)/,
+  /^\/admin(\/|$)/,
   /^\/db\/admin(\/|$)/,
   /^\/db\/ratings\/my(\/|$)/,
   /^\/db\/users\/[^/]+\/ratings(\/|$)/,
@@ -114,7 +131,7 @@ const PRIVATE_PATHS: readonly RegExp[] = [
 
 /** Адреса, которые попадают в `sitemap.xml` (без редиректов и приватных страниц). */
 const SITEMAP_PATHS = Object.keys(PAGES).filter(
-  (path) => path !== '/db' && PAGES[path]?.indexable !== false,
+  (path) => !PAGES[path]?.canonicalPath && PAGES[path]?.indexable !== false,
 )
 
 /** Адрес сайта по умолчанию; в проде приходит из `APP_PUBLIC_URL`. */

@@ -92,7 +92,7 @@ test.describe('on the wordle page', () => {
   test.use({ storageState: ADMIN_STATE_FILE })
 
   test('typing and deleting works in the palette input', async ({ page }) => {
-    await page.goto('/db/wordle')
+    await page.goto('/wordle')
     await expect(page.getByRole('grid', { name: 'Игровое поле' })).toBeVisible()
 
     await page.keyboard.press('Control+k')

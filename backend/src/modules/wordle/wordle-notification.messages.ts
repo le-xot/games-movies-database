@@ -25,7 +25,7 @@ export function buildEveningText(streak: number): string {
 }
 
 export function buildPlayUrl(appPublicUrl: string): string {
-  return `${appPublicUrl.replace(/\/+$/, '')}/db/wordle`
+  return `${appPublicUrl.replace(/\/+$/, '')}/wordle`
 }
 
 export function buildConnectedText(morningTime: string, eveningTime: string): string {

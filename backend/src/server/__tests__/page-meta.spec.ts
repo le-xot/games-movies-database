@@ -24,14 +24,24 @@ describe('page meta', () => {
     expect(meta.canonicalPath).toBe('/db/games')
   })
 
-  it('keeps the /db canonical on the page it redirects to', () => {
+  it('keeps redirect pages pointing to their canonical paths', () => {
     expect(resolvePageMeta('/db').canonicalPath).toBe('/db/suggestion')
+    expect(resolvePageMeta('/db/wordle').canonicalPath).toBe('/wordle')
+    expect(resolvePageMeta('/db/cocktails').canonicalPath).toBe('/bar')
+    expect(resolvePageMeta('/cocktails').canonicalPath).toBe('/bar')
   })
 
   it('closes private pages from the index', () => {
     for (const path of [
+      '/studio',
+      '/studio/records',
+      '/studio/suggestions',
+      '/studio/users',
+      '/studio/merge',
+      '/studio/steam',
+      '/admin',
+      '/admin/users',
       '/db/admin',
-      '/db/admin/records',
       '/db/ratings/my',
       '/db/users/58511e26-c706-44be-af4e-be39302f35a9/ratings',
       '/auth/callback/twitch',
@@ -81,7 +91,12 @@ describe('page meta', () => {
     expect(xml).toContain('<loc>https://le-xot.dev/</loc>')
     expect(xml).toContain('<loc>https://le-xot.dev/db/games</loc>')
     expect(xml).toContain('<loc>https://le-xot.dev/db/suggestion</loc>')
+    expect(xml).toContain('<loc>https://le-xot.dev/wordle</loc>')
+    expect(xml).toContain('<loc>https://le-xot.dev/bar</loc>')
     expect(xml).not.toContain('<loc>https://le-xot.dev/db</loc>')
-    expect(xml).not.toContain('/db/admin')
+    expect(xml).not.toContain('<loc>https://le-xot.dev/db/wordle</loc>')
+    expect(xml).not.toContain('<loc>https://le-xot.dev/db/cocktails</loc>')
+    expect(xml).not.toContain('<loc>https://le-xot.dev/cocktails</loc>')
+    expect(xml).not.toContain('/admin')
   })
 })

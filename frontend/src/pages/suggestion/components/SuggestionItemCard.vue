@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Crown, Heart, ListOrdered, PencilOff, Trash2 } from '@lucide/vue'
+import { Crown, ExternalLink, Heart, ListOrdered, PencilOff, Trash2 } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
-import { ref } from 'vue'
+import { computed } from 'vue'
 import MediaPoster from '@/components/media/MediaPoster.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import { RecordEntity, UserRole } from '@/lib/api'
@@ -16,56 +16,48 @@ import { useNewRecords } from '@/stores/use-new-records'
 import { useUser } from '@/stores/use-user'
 import { generateWatchLink } from '@/utils/generate-watch-link'
 
-defineProps<{ item: RecordEntity; isAdmin: boolean }>()
+const props = defineProps<{ item: RecordEntity; isAdmin: boolean }>()
 
 const suggestion = useSuggestion()
 const like = useLike()
 const newRecords = useNewRecords()
 const { currentUserId } = storeToRefs(useUser())
 
-const likingStates = ref<Map<number, boolean>>(new Map())
-const LIKE_THROTTLE_MS = 1000
-const likeThrottleTimestamps = new Map<number, number>()
+const isQueued = computed(() => isQueuedRecord(props.item))
+const isNew = computed(() => newRecords.isRecordNew(props.item.id))
+const isOwnSuggestion = computed(
+  () =>
+    !isQueued.value &&
+    props.item.suggestionOwnership?.user?.role === UserRole.USER &&
+    props.item.suggestionOwnership.user.id === currentUserId.value,
+)
+
+const effectiveLikes = computed(() => like.getEffectiveLikes(props.item))
+const isLiked = computed(() => like.isLiked(props.item))
+
+const sourceDomain = computed(() => {
+  try {
+    return new URL(props.item.link).hostname.replace(/^www\./, '')
+  } catch {
+    return props.item.link
+  }
+})
 
 function triggerAnimation(itemId: number, direction: 'like' | 'unlike') {
   const btn = document.querySelector(`[data-like-btn="${itemId}"]`) as HTMLElement | null
   if (!btn) return
   btn.animate(
     direction === 'like'
-      ? [{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }]
-      : [{ transform: 'scale(1)' }, { transform: 'scale(0.8)' }, { transform: 'scale(1)' }],
-    { duration: 300, easing: 'ease-out' },
+      ? [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }]
+      : [{ transform: 'scale(1)' }, { transform: 'scale(0.88)' }, { transform: 'scale(1)' }],
+    { duration: 240, easing: 'ease-out' },
   )
 }
 
-function isLikedByCurrentUser(item: RecordEntity) {
-  return item.likes?.some((likeItem) => likeItem.userId === currentUserId.value) || false
-}
-
-function getLikesCount(item: RecordEntity) {
-  return item.likes?.length || 0
-}
-
-async function handleLikeClick(item: RecordEntity) {
-  if (likingStates.value.get(item.id)) return
-
-  const now = Date.now()
-  const lastClick = likeThrottleTimestamps.get(item.id) ?? 0
-  if (now - lastClick < LIKE_THROTTLE_MS) return
-  likeThrottleTimestamps.set(item.id, now)
-
-  likingStates.value.set(item.id, true)
-  try {
-    if (isLikedByCurrentUser(item)) {
-      await like.deleteLike(item.id)
-      triggerAnimation(item.id, 'unlike')
-    } else {
-      await like.createLike(item.id)
-      triggerAnimation(item.id, 'like')
-    }
-  } finally {
-    likingStates.value.set(item.id, false)
-  }
+function handleLikeClick(item: RecordEntity) {
+  const nextLiked = like.toggleLike(item)
+  if (nextLiked === null) return
+  triggerAnimation(item.id, nextLiked ? 'like' : 'unlike')
 }
 
 function adminActions(item: RecordEntity) {
@@ -74,7 +66,8 @@ function adminActions(item: RecordEntity) {
       ? [
           {
             key: 'approve',
-            variant: 'default' as const,
+            label: 'В каталог',
+            variant: 'secondary' as const,
             icon: ListOrdered,
             action: () => suggestion.handleApproveSuggestion(item.id),
           },
@@ -82,14 +75,17 @@ function adminActions(item: RecordEntity) {
       : []),
     {
       key: 'patch',
+      label: 'Не интересно',
       variant: 'outline' as const,
       icon: PencilOff,
       action: () => suggestion.handlePatchSuggestion(item.id),
     },
     {
       key: 'delete',
-      variant: 'destructive' as const,
+      label: 'Удалить',
+      variant: 'ghost' as const,
       icon: Trash2,
+      destructive: true,
       action: () => suggestion.handleDeleteSuggestion(item.id),
     },
   ]
@@ -97,155 +93,158 @@ function adminActions(item: RecordEntity) {
 </script>
 
 <template>
-  <div class="relative" @mouseenter="newRecords.markRecordAsViewed(item.id)">
-    <transition name="fade">
-      <Badge
-        v-if="newRecords.isRecordNew(item.id)"
-        class="absolute -top-2 -right-2 z-10 bg-primary pointer-events-none text-primary-foreground text-base px-2 py-1"
-      >
-        Новое
-      </Badge>
-    </transition>
-    <Card
-      class="min-h-[250px] flex flex-col transition-[height,border-color,border-width] duration-300"
-      :class="{
-        'sm:h-[250px]': isAdmin,
-        'border-2 border-primary': newRecords.isRecordNew(item.id) && !isQueuedRecord(item),
-        'border-2 border-yellow-400': isQueuedRecord(item),
-      }"
-    >
-      <TooltipProvider :delay-duration="200">
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <button
-              v-if="!isQueuedRecord(item)"
-              :data-like-btn="item.id"
-              :disabled="likingStates.get(item.id)"
-              :class="
-                isLikedByCurrentUser(item)
-                  ? 'bg-red-500/50 border-red-500'
-                  : 'bg-[hsla(var(--primary-foreground))] border-white'
-              "
-              class="flex justify-center outline-1 backdrop-blur-lg items-center gap-2 absolute -bottom-4 -right-4 z-10 rounded-full w-20 h-10 p-0"
-              @click="handleLikeClick(item)"
+  <Card
+    class="group overflow-hidden transition-colors"
+    :class="{
+      'border-amber-500/45 bg-amber-500/[0.03]': isQueued,
+      'border-primary/60': isNew && !isQueued,
+    }"
+    @mouseenter="newRecords.markRecordAsViewed(item.id)"
+  >
+    <div class="flex h-full">
+      <MediaPoster
+        :url="item.posterUrl"
+        :label="item.title.slice(0, 2).toUpperCase()"
+        class="aspect-[2/3] w-24 shrink-0 sm:w-28"
+      />
+
+      <div class="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3 sm:p-3.5">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-start justify-between gap-2">
+            <a
+              :href="generateWatchLink(item.link) || item.link"
+              target="_blank"
+              class="line-clamp-2 text-base font-semibold leading-snug text-foreground hover:underline sm:text-lg"
             >
-              <Heart
-                v-if="isLikedByCurrentUser(item)"
-                color="red"
-                fill="rgb(239 68 68)"
-                class="w-6 h-6"
-              />
-              <Heart v-else class="w-6 h-6" />
-              <span class="ml-1">{{ getLikesCount(item) }}</span>
-            </button>
-            <div
-              v-else
-              class="flex justify-center outline-1 backdrop-blur-lg items-center gap-2 absolute -bottom-4 -right-4 z-10 rounded-full w-20 h-10 p-0 bg-yellow-400/30 border-yellow-400"
-            >
-              <Crown class="w-6 h-6 text-yellow-400" />
-            </div>
-          </TooltipTrigger>
-          <TooltipContent
-            v-if="!isQueuedRecord(item) && item.likes?.length"
-            side="top"
-            class="flex flex-col gap-1.5 p-2"
+              {{ item.title }}
+            </a>
+
+            <transition name="fade">
+              <Badge
+                v-if="isNew"
+                class="shrink-0 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
+              >
+                Новое
+              </Badge>
+            </transition>
+          </div>
+
+          <a
+            :href="item.link"
+            target="_blank"
+            class="inline-flex w-fit max-w-full items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
-            <div v-for="likeItem in item.likes" :key="likeItem.id" class="flex items-center gap-2">
+            <ExternalLink class="size-3 shrink-0" />
+            <span class="truncate">{{ sourceDomain }}</span>
+          </a>
+        </div>
+
+        <div class="flex flex-col gap-2 pt-1">
+          <div class="flex items-center justify-between gap-2">
+            <div v-if="item.suggestionOwnership?.user" class="flex min-w-0 items-center gap-2">
               <UserAvatar
-                v-if="likeItem.user"
-                :profile-image-url="likeItem.user.profileImageUrl"
-                :login="likeItem.user.login"
-                :frame-id="likeItem.user.avatarFrameId"
-                size="size-5"
+                :profile-image-url="item.suggestionOwnership.user.profileImageUrl"
+                :login="item.suggestionOwnership.user.login"
+                :frame-id="item.suggestionOwnership.user.avatarFrameId"
+                size="size-6"
               />
-              <span class="text-sm">{{ likeItem.user?.login }}</span>
+              <span class="truncate text-xs font-medium text-muted-foreground sm:text-sm">
+                {{ item.suggestionOwnership.user.login }}
+              </span>
             </div>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-      <div class="flex flex-1 h-full">
-        <MediaPoster
-          :url="item.posterUrl"
-          :label="`${item.title?.slice(0, 20)}...`"
-          class="w-[130px] aspect-[2/3] rounded-tl-[calc(var(--radius)+4px)] rounded-bl-[calc(var(--radius)+4px)]"
-        />
-        <div class="flex flex-col flex-1 justify-between overflow-hidden">
-          <CardHeader>
-            <CardTitle class="text-xl overflow-hidden line-clamp-2 max-w-full box-border">
-              <a
-                :href="generateWatchLink(item.link) || item.link"
-                target="_blank"
-                class="hover:underline"
+            <div v-else />
+
+            <div class="flex shrink-0 items-center gap-1.5">
+              <Button
+                v-if="isOwnSuggestion"
+                variant="ghost"
+                size="icon"
+                class="size-8 text-muted-foreground hover:text-destructive"
+                title="Удалить свой совет"
+                @click="suggestion.handleDeleteOwnSuggestion(item.id)"
               >
-                {{ item.title }}
-              </a>
-            </CardTitle>
-          </CardHeader>
-          <CardContent
-            class="text-sm text-[#1e90ff] underline italic block whitespace-nowrap overflow-hidden text-ellipsis"
-          >
-            <a :href="item.link" target="_blank">{{ item.link }}</a>
-          </CardContent>
-          <CardFooter class="flex flex-col items-start gap-3 w-full px-6 py-2">
-            <div class="flex justify-between w-full">
-              <div
-                v-if="
-                  !isQueuedRecord(item) &&
-                  item.suggestionOwnership?.user &&
-                  item.suggestionOwnership.user.role === UserRole.USER &&
-                  item.suggestionOwnership.user.id === currentUserId
-                "
-                class="flex justify-end w-full mt-auto gap-2"
+                <Trash2 class="size-4" />
+              </Button>
+
+              <span
+                v-if="isQueued"
+                class="inline-flex h-7 items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-400"
               >
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  class="text-sm text-white w-full"
-                  @click="suggestion.handleDeleteOwnSuggestion(item.id)"
-                >
-                  Удалить
-                </Button>
-              </div>
+                <Crown class="size-3.5 shrink-0" />
+                <span class="hidden sm:inline">В очереди</span>
+              </span>
+
+              <TooltipProvider v-else :delay-duration="200">
+                <Tooltip>
+                  <TooltipTrigger as-child>
+                    <button
+                      type="button"
+                      :data-like-btn="item.id"
+                      class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors"
+                      :class="
+                        isLiked
+                          ? 'border-red-500/50 bg-red-500/15 text-red-300 hover:bg-red-500/20'
+                          : 'border-border bg-secondary/50 text-muted-foreground hover:border-foreground/30 hover:text-foreground'
+                      "
+                      @click="handleLikeClick(item)"
+                    >
+                      <Heart
+                        class="size-3.5 shrink-0"
+                        :class="isLiked ? 'fill-red-500 text-red-500' : ''"
+                      />
+                      <span class="tabular-nums">{{ effectiveLikes.length }}</span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent
+                    v-if="effectiveLikes.length"
+                    side="top"
+                    class="flex flex-col gap-1.5 p-2"
+                  >
+                    <div
+                      v-for="likeItem in effectiveLikes"
+                      :key="likeItem.id"
+                      class="flex items-center gap-2"
+                    >
+                      <UserAvatar
+                        v-if="likeItem.user"
+                        :profile-image-url="likeItem.user.profileImageUrl"
+                        :login="likeItem.user.login"
+                        :frame-id="likeItem.user.avatarFrameId"
+                        size="size-5"
+                      />
+                      <span class="text-sm">{{ likeItem.user?.login }}</span>
+                    </div>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             </div>
-            <div class="flex justify-between w-full">
-              <div v-if="isAdmin" class="flex flex-wrap justify-between w-full mt-auto gap-2 mb-3">
-                <Button
-                  v-for="action in adminActions(item)"
-                  :key="action.key"
-                  :variant="action.variant"
-                  size="sm"
-                  class="text-sm flex-1 min-w-0"
-                  @click="action.action()"
-                >
-                  <component :is="action.icon" />
-                </Button>
-              </div>
-            </div>
-            <div v-if="item.suggestionOwnership?.user" class="flex justify-between w-full mb-3">
-              <div class="flex items-center">
-                <UserAvatar
-                  :profile-image-url="item.suggestionOwnership.user.profileImageUrl"
-                  :login="item.suggestionOwnership.user.login"
-                  :frame-id="item.suggestionOwnership.user.avatarFrameId"
-                  size="size-8"
-                  class="mr-2"
-                />
-                <div class="text-base text-white font-medium">
-                  {{ item.suggestionOwnership.user.login }}
-                </div>
-              </div>
-            </div>
-          </CardFooter>
+          </div>
+
+          <div v-if="isAdmin" class="flex items-center gap-1.5 border-t border-border/60 pt-2">
+            <Button
+              v-for="action in adminActions(item)"
+              :key="action.key"
+              :variant="action.variant"
+              size="sm"
+              class="h-7 flex-1 gap-1.5 px-2 text-xs"
+              :class="action.destructive ? 'text-muted-foreground hover:text-destructive' : ''"
+              :title="action.label"
+              @click="action.action()"
+            >
+              <component :is="action.icon" class="size-3.5 shrink-0" />
+              <span class="truncate">{{ action.label }}</span>
+            </Button>
+          </div>
         </div>
       </div>
-    </Card>
-  </div>
+    </div>
+  </Card>
 </template>
 
 <style scoped>
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.5s ease;
+  transition: opacity 0.3s ease;
 }
 .fade-enter-from,
 .fade-leave-to {

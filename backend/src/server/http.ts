@@ -61,7 +61,16 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
   const sitemap = buildSitemap(siteUrl)
 
   const app = new Elysia()
-    .onRequest(({ request, set }) => {
+    .onRequest((ctx) => {
+      // В Bun 1.4.5 `request.params` — экземпляр `RequestParams` с `configurable: false`.
+      // Elysia 1.4.32 не клонирует не-plain объекты в `prepareDefaultInput` и падает с
+      // TypeError на `Object.defineProperty` при валидации `params` каждого `:param`-роута.
+      const mutableCtx = ctx as unknown as { params?: Record<string, string> }
+      if (mutableCtx.params && Object.getPrototypeOf(mutableCtx.params) !== Object.prototype) {
+        mutableCtx.params = { ...mutableCtx.params }
+      }
+
+      const { request, set } = ctx
       set.headers = { ...(isMiniAppPath(request.url) ? miniAppSecurity : security) }
 
       const origin = request.headers.get('origin') ?? undefined

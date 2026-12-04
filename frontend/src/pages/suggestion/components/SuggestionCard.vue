@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Crown } from '@lucide/vue'
-import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { Separator } from '@/components/ui/separator'
 import { RecordEntity, RecordGenre } from '@/lib/api'
@@ -10,14 +9,15 @@ import {
   groupSuggestions,
   type SuggestionSortBy,
 } from '@/pages/suggestion/composables/suggestion-groups'
-import { useUser } from '@/stores/use-user'
 
-const props = defineProps<{
-  items: RecordEntity[]
-  sortBy: SuggestionSortBy
-}>()
-
-const { isAdmin } = storeToRefs(useUser())
+const props = withDefaults(
+  defineProps<{
+    items: RecordEntity[]
+    sortBy: SuggestionSortBy
+    editable?: boolean
+  }>(),
+  { editable: false },
+)
 
 const groupedItems = computed(() => groupSuggestions(props.items, props.sortBy))
 
@@ -44,39 +44,39 @@ function toggleGenreCollapse(genre: string) {
 
 <template>
   <div>
-    <p class="pb-4 text-white text-2xl">
+    <div v-if="$slots.title" class="pb-4">
       <slot name="title" />
-    </p>
+    </div>
 
     <template v-for="({ key: genre, items: groupItems }, index) in groupedItems" :key="genre">
-      <Separator v-if="genre !== 'queued' && index > 0" class="mb-6" />
-      <div class="mb-8">
-        <div v-if="genre === 'queued'" class="flex items-center justify-center gap-2 mb-4">
-          <Crown class="w-5 h-5 text-yellow-400" />
-          <h3 class="text-xl text-yellow-400 font-medium">В очереди</h3>
+      <Separator v-if="genre !== 'queued' && index > 0" class="mb-5" />
+      <div class="mb-6">
+        <div v-if="genre === 'queued'" class="mb-3 flex items-center gap-2">
+          <Crown class="size-4 text-amber-400" />
+          <h2 class="text-base font-semibold text-amber-400">В очереди</h2>
+          <span class="text-xs text-muted-foreground">{{ groupItems.length }}</span>
         </div>
-        <h3
+        <button
           v-else
-          class="text-xl text-white mb-4 font-medium text-center cursor-pointer select-none transition-opacity duration-300"
+          type="button"
+          class="mb-3 flex cursor-pointer items-center gap-2 text-base font-semibold text-foreground select-none transition-opacity"
           :class="{ 'opacity-60': collapsedGenres.has(genre) }"
           @click="toggleGenreCollapse(genre)"
         >
-          <component
-            :is="genreIcons[genre as GenreValue]"
-            class="w-5 h-5 inline-block mr-2 align-text-bottom"
-          />
-          {{ getGroupTitle(genre as GenreValue) }}
-        </h3>
+          <component :is="genreIcons[genre as GenreValue]" class="size-4 text-muted-foreground" />
+          <span>{{ getGroupTitle(genre as GenreValue) }}</span>
+          <span class="text-xs font-normal text-muted-foreground">{{ groupItems.length }}</span>
+        </button>
         <transition name="collapse">
           <div
             v-if="genre === 'queued' || !collapsedGenres.has(genre)"
-            class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,400px),1fr))] gap-4 sm:gap-8"
+            class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 sm:gap-4"
           >
             <SuggestionItemCard
               v-for="item in groupItems"
               :key="item.id"
               :item="item"
-              :is-admin="isAdmin"
+              :is-admin="editable"
             />
           </div>
         </transition>

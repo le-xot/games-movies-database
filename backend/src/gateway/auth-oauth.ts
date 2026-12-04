@@ -16,7 +16,7 @@ import {
   TELEGRAM_OIDC_TTL_SECONDS,
   TELEGRAM_OIDC_VERIFIER_COOKIE,
 } from '@backend/modules/telegram/telegram.constants'
-import { BadRequestError, HttpError, UnauthorizedError } from '@backend/utils/errors'
+import { BadRequestError, HttpError, NotFoundError, UnauthorizedError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 import { Elysia, t } from 'elysia'
@@ -60,6 +60,8 @@ export interface OAuthPort {
    * без подробностей, чтобы по ответу нельзя было подбирать подпись.
    */
   verifyTelegramWebApp(initData: string): TelegramProfile | null
+  /** Только для локальной разработки (`NODE_ENV !== 'production'`). */
+  loginDev?: () => Promise<string>
 }
 
 export interface OAuthConfig {
@@ -447,6 +449,23 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         },
         {
           body: 'TelegramWebAppAuthDto' as const,
+          response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
+        },
+      )
+      .post(
+        '/auth/dev',
+        async (ctx) => {
+          await limit(ctx, RATE_LIMITS.auth)
+          if (config.production || !oauth.loginDev) {
+            throw new NotFoundError('Not Found')
+          }
+
+          const token = await oauth.loginDev()
+          setToken(ctx.set, token)
+
+          return { success: true as const }
+        },
+        {
           response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
         },
       )

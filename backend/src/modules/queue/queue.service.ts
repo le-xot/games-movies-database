@@ -1,11 +1,8 @@
 import { RecordGenre, RecordType } from '@backend/enums'
-import { Logger } from '@backend/utils/logger'
 import { DrizzleQueueRepository } from './repositories/drizzle-queue.repository'
 import type { Queue, QueueItem } from '@backend/modules/queue/queue.entity'
 
 export class QueueService {
-  private readonly logger = new Logger(QueueService.name)
-
   constructor(private readonly queueRepository: DrizzleQueueRepository) {}
 
   async getQueue(): Promise<Queue> {
@@ -26,7 +23,6 @@ export class QueueService {
     const games = records.filter((r) => r.genre === RecordGenre.GAME)
     const videos = records.filter((r) => r.genre !== RecordGenre.GAME && r.genre !== null)
 
-    this.logger.log(`Queue fetched games=${games.length} videos=${videos.length}`)
     return {
       games: games.map((game) => toQueueItem(game, null)),
       videos: videos.map((video) => toQueueItem(video, video.genre ?? null)),

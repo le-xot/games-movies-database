@@ -91,7 +91,7 @@ export class WordleNotificationService {
     const recipients = await this.collectRecipients(slot, today, yesterday)
 
     if (recipients.length === 0) {
-      this.logger.log(`Слот «${slot}» (${today}): получателей нет`)
+      this.logger.debug(`Слот «${slot}» (${today}): получателей нет`)
       return
     }
 

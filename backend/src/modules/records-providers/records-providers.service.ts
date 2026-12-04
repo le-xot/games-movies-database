@@ -240,8 +240,10 @@ export class RecordsProvidersService {
     const response = await fetch(`https://shikimori.one/api/animes/${id}`, {
       headers: { Accept: 'application/json' },
     })
-    if (!response.ok)
+    if (!response.ok) {
+      this.logger.warn(`Shikimori API error status=${response.status} id=${id}`)
       throw new BadRequestError(`Не удалось получить данные из API Shikimori: ${response.status}`)
+    }
 
     const anime: unknown = await response.json()
     if (!isShikimoriAnime(anime)) {
@@ -285,8 +287,10 @@ export class RecordsProvidersService {
         'X-API-KEY': apiKey,
       },
     })
-    if (!response.ok)
+    if (!response.ok) {
+      this.logger.warn(`Kinopoisk API error status=${response.status} path=${path}`)
       throw new BadRequestError(`Не удалось получить данные из API Кинопоиска: ${response.status}`)
+    }
 
     return (await response.json()) as unknown
   }
@@ -347,8 +351,10 @@ export class RecordsProvidersService {
       },
       body: `fields name,cover.url,slug; where ${where};`,
     })
-    if (!response.ok)
+    if (!response.ok) {
+      this.logger.warn(`IGDB API error status=${response.status} where=${where}`)
       throw new BadRequestError(`Не удалось получить данные из API IGDB: ${response.status}`)
+    }
 
     const data: unknown = await response.json()
     const game = Array.isArray(data) ? data[0] : undefined
@@ -388,10 +394,12 @@ export class RecordsProvidersService {
       },
       body,
     })
-    if (!externalResp.ok)
+    if (!externalResp.ok) {
+      this.logger.warn(`IGDB external_games API error status=${externalResp.status} appId=${appId}`)
       throw new BadRequestError(
         `Не удалось получить данные external_games IGDB: ${externalResp.status}`,
       )
+    }
 
     const externalData: unknown = await externalResp.json()
     const externalGame = Array.isArray(externalData) ? externalData[0] : undefined

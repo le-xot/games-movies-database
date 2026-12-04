@@ -78,8 +78,7 @@ export class ImgService {
         return { buffer, contentType: 'image/webp' }
       }
     } catch (e) {
-      this.logger.warn(`S3 cache miss: ${key}`)
-      this.logger.error(e)
+      this.logger.error(`S3 cache read failed: ${key}`, e)
     }
 
     try {
@@ -137,8 +136,7 @@ export class ImgService {
           'image/webp',
         )
       } catch (e) {
-        this.logger.warn('Failed to cache image in S3')
-        this.logger.error(e)
+        this.logger.error(`Failed to cache image in S3: ${key}`, e)
       }
 
       return { buffer: Buffer.from(imageBytes), contentType: 'image/webp' }

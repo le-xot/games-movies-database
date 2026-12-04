@@ -17,13 +17,13 @@ export class S3Service {
   ): Promise<void> {
     const file = this.client.file(key, { bucket })
     await file.write(buffer, { type: contentType })
-    this.logger.log(`S3 upload: ${bucket}/${key}`)
+    this.logger.debug(`S3 upload: ${bucket}/${key}`)
   }
 
   async deleteFile(key: string, bucket: string): Promise<void> {
     const file = this.client.file(key, { bucket })
     await file.delete()
-    this.logger.log(`S3 delete: ${bucket}/${key}`)
+    this.logger.debug(`S3 delete: ${bucket}/${key}`)
   }
 
   async fileExists(key: string, bucket: string): Promise<boolean> {

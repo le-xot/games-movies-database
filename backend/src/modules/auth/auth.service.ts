@@ -19,8 +19,6 @@ export class AuthService {
   ) {}
 
   private async signJwt(userId: string): Promise<string> {
-    this.logger.log(`Signing JWT for userId=${userId}`)
-
     return await new SignJWT({ id: userId })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
@@ -35,7 +33,6 @@ export class AuthService {
   }
 
   async handleTwitchCallback(code: string) {
-    this.logger.log('Handling Twitch auth callback')
     const authorizationCode = await this.twitch.getAuthorizationCode(code)
     const twitchUser = await this.twitch.getTwitchUser(authorizationCode)
 
@@ -52,7 +49,6 @@ export class AuthService {
   }
 
   async handleKickCallback(code: string, codeVerifier: string) {
-    this.logger.log('Handling Kick auth callback')
     const accessToken = await this.kick.getAuthorizationCode(code, codeVerifier)
     const kickUser = await this.kick.getKickUser(accessToken)
 
@@ -69,10 +65,8 @@ export class AuthService {
   }
 
   async linkKickAccount(userId: string, code: string, codeVerifier: string) {
-    this.logger.log(`linkKickAccount: userId=${userId}`)
     const accessToken = await this.kick.getAuthorizationCode(code, codeVerifier)
     const kickUser = await this.kick.getKickUser(accessToken)
-    this.logger.log(`linkKickAccount: fetched Kick user=${kickUser.name} (id=${kickUser.user_id})`)
 
     await this.userService.linkPlatformAccount(userId, {
       platform: 'KICK',
@@ -81,17 +75,12 @@ export class AuthService {
       platformAvatar: kickUser.profile_picture,
     })
 
-    this.logger.log(`linkKickAccount: linked Kick/${kickUser.name} to userId=${userId}`)
     return kickUser
   }
 
   async linkTwitchAccount(userId: string, code: string) {
-    this.logger.log(`linkTwitchAccount: userId=${userId}`)
     const accessToken = await this.twitch.getAuthorizationCode(code)
     const twitchUser = await this.twitch.getTwitchUser(accessToken)
-    this.logger.log(
-      `linkTwitchAccount: fetched Twitch user=${twitchUser.login} (id=${twitchUser.id})`,
-    )
 
     await this.userService.linkPlatformAccount(userId, {
       platform: 'TWITCH',
@@ -100,12 +89,10 @@ export class AuthService {
       platformAvatar: twitchUser.profile_image_url,
     })
 
-    this.logger.log(`linkTwitchAccount: linked Twitch/${twitchUser.login} to userId=${userId}`)
     return twitchUser
   }
 
   async handleTelegramOidcLogin(profile: TelegramProfile): Promise<string> {
-    this.logger.log(`Handling Telegram OIDC login for telegramId=${profile.id}`)
     const user = await this.userService.upsertUser(
       profile.id,
       { login: formatTelegramLogin(profile), platformAvatar: profile.photoUrl },
@@ -116,15 +103,11 @@ export class AuthService {
   }
 
   async linkTelegramOidc(userId: string, profile: TelegramProfile): Promise<void> {
-    this.logger.log(`linkTelegramOidc: userId=${userId}, telegramId=${profile.id}`)
-
     await this.userService.linkPlatformAccount(userId, {
       platform: 'TELEGRAM',
       platformUserId: profile.id,
       platformLogin: formatTelegramLogin(profile),
       platformAvatar: profile.photoUrl,
     })
-
-    this.logger.log(`linkTelegramOidc: linked Telegram/${profile.id} to userId=${userId}`)
   }
 }

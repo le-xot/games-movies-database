@@ -52,8 +52,7 @@ export class UserService {
     try {
       return await this.avatarService.generateAndStoreDefaultAvatar(userId, login)
     } catch (e) {
-      this.logger.warn(`Failed to generate default avatar for userId=${userId}`)
-      this.logger.error(e)
+      this.logger.error(`Failed to generate default avatar for userId=${userId}`, e)
       return fallback
     }
   }
@@ -136,6 +135,7 @@ export class UserService {
     await this.userRepository.deleteWithCascade(id)
 
     this.emitUserUpdate(id, 'deleted')
+    this.logger.log(`User deleted userId=${id}`)
   }
 
   async mergeUsers(targetId: string, sourceId: string): Promise<MergeUsersResult> {
@@ -155,6 +155,7 @@ export class UserService {
 
     this.emitUserUpdate(targetId, 'updated')
     this.emitUserUpdate(sourceId, 'deleted')
+    this.logger.log(`Users merged sourceId=${sourceId} targetId=${targetId}`)
 
     return result
   }
@@ -176,9 +177,6 @@ export class UserService {
   }
 
   async linkPlatformAccount(userId: string, data: LinkPlatformData): Promise<void> {
-    this.logger.log(
-      `linkPlatformAccount: userId=${userId}, platform=${data.platform}, platformUserId=${data.platformUserId}`,
-    )
     const existing = await this.userRepository.findByPlatformId(data.platform, data.platformUserId)
     if (existing) {
       this.logger.warn(
@@ -195,7 +193,7 @@ export class UserService {
     }
     await this.userRepository.linkPlatformAccount(userId, data)
     this.logger.log(
-      `linkPlatformAccount: successfully linked ${data.platform}/${data.platformUserId} to userId=${userId}`,
+      `Linked ${data.platform}/${data.platformLogin} (${data.platformUserId}) to userId=${userId}`,
     )
   }
 
@@ -206,6 +204,7 @@ export class UserService {
     }
 
     await this.userRepository.unlinkPlatformAccount(userId, platform)
+    this.logger.log(`Unlinked ${platform} from userId=${userId}`)
   }
 
   getLinkedAccounts(userId: string) {

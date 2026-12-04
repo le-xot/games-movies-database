@@ -2,7 +2,9 @@ import { KickService } from '@backend/modules/kick/kick.service'
 import { formatTelegramLogin } from '@backend/modules/telegram/telegram.utils'
 import { TwitchService } from '@backend/modules/twitch/twitch.service'
 import { UserService } from '@backend/modules/user/user.service'
+import { NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
+import { UserRole } from '@gmdb/contract'
 import { SignJWT } from 'jose'
 import type { TelegramProfile } from '@backend/modules/telegram/telegram.types'
 import type { UserDomain } from '@backend/modules/user/entities/user-domain.entity'
@@ -109,5 +111,14 @@ export class AuthService {
       platformLogin: formatTelegramLogin(profile),
       platformAvatar: profile.photoUrl,
     })
+  }
+
+  /** Локальный вход в режиме разработки: выдаёт токен существующему админу из dev-БД. */
+  async loginDev(): Promise<string> {
+    const users = await this.userService.getAllUsers()
+    const admin = users.find((user) => user.role === UserRole.ADMIN)
+    if (!admin) throw new NotFoundError('В локальной базе нет пользователя с ролью ADMIN')
+
+    return this.completeLogin('Dev', admin)
   }
 }

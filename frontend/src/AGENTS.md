@@ -18,7 +18,7 @@ frontend/src/
 │   ├── account/   # AccountDialog, AccountHeader, AccountNickname, ConnectedAccounts, AccountDangerZone, AccountAvatarRow, AccountNotifications
 │   ├── dialog/    # Dialog
 │   ├── form/      # LoginForm, LoginDialog
-│   ├── layout/    # db/ (LayoutHeader, LayoutSidebar, LayoutBody, LayoutDatabase, NavItem, use-db-navigation) + home/ (LayoutHome)
+│   ├── layout/    # app/ (AppLayout, AppTopBar, AppSidebar, AppBody, AppNavItem, use-app-navigation) + home/ (LayoutHome)
 │   ├── media/     # DataCards, filters, search, badge/
 │   ├── palette/   # CommandPalette + composables/ + constants/
 │   └── ui/        # shadcn-vue primitives (managed, do not edit)
@@ -46,7 +46,7 @@ frontend/src/
 | Account UI       | `components/account/`        | Modal sections; opened via `use-account-dialog` store                                                                            |
 | Login modal      | `components/form/`           | `LoginDialog.vue`; opened via `use-login-dialog` store                                                                           |
 | Command palette  | `components/palette/`        | Hotkey + поиск; открытие через `use-command-palette` store                                                                       |
-| Sidebar / nav    | `components/layout/db/`      | `LayoutSidebar.vue`, `NavItem.vue`, `use-db-navigation.ts`                                                                       |
+| App shell / nav  | `components/layout/app/`     | `AppLayout.vue`, `AppTopBar.vue`, `AppSidebar.vue`, `use-app-navigation.ts`, реестр в `lib/workspaces.ts`                        |
 | Pinia stores     | `stores/`                    | `defineStore` pattern, import via `@/stores/use-{name}`                                                                          |
 | Image/link utils | `utils/`                     | `getImageUrl()`, `generateWatchLink()`                                                                                           |
 

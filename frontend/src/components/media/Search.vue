@@ -26,18 +26,18 @@ function clearSearch() {
 </script>
 
 <template>
-  <div class="flex gap-2 flex-wrap">
-    <div class="relative flex-1 min-w-0">
+  <div class="flex items-center gap-2">
+    <div class="relative min-w-0 flex-1">
       <Input v-model:model-value="searchValue" class="pr-10" :placeholder="placeholder" />
       <span
-        class="absolute cursor-pointer end-0 inset-y-0 flex items-center justify-center px-2"
+        class="absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center px-2"
         @click="clearSearch"
       >
         <XIcon class="size-4 text-muted-foreground" />
       </span>
     </div>
 
-    <template v-if="props.statusesFilter !== undefined">
+    <div v-if="props.statusesFilter !== undefined" class="flex shrink-0 items-center gap-2">
       <FilterStatus
         :value="props.statusesFilter ?? null"
         @update="emit('update:statusesFilter', $event)"
@@ -46,6 +46,6 @@ function clearSearch() {
         :value="props.gradeFilter ?? null"
         @update="emit('update:gradeFilter', $event)"
       />
-    </template>
+    </div>
   </div>
 </template>

@@ -47,8 +47,8 @@ describe('buildEveningText', () => {
 
 describe('buildPlayUrl', () => {
   it('joins the base url and the wordle path', () => {
-    expect(buildPlayUrl('https://le-xot.dev')).toBe('https://le-xot.dev/db/wordle')
-    expect(buildPlayUrl('https://le-xot.dev/')).toBe('https://le-xot.dev/db/wordle')
+    expect(buildPlayUrl('https://le-xot.dev')).toBe('https://le-xot.dev/wordle')
+    expect(buildPlayUrl('https://le-xot.dev/')).toBe('https://le-xot.dev/wordle')
   })
 })
 
@@ -90,7 +90,7 @@ describe('buildPlayButton', () => {
   it('falls back to the site page on http', () => {
     expect(buildPlayButton('http://localhost:5173/')).toEqual({
       text: PLAY_BUTTON_TEXT,
-      url: 'http://localhost:5173/db/wordle',
+      url: 'http://localhost:5173/wordle',
     })
   })
 })

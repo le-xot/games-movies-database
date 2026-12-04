@@ -44,7 +44,7 @@ describe('TelegramBotService', () => {
   it('sends a message with an inline URL button', async () => {
     const ok = await service.sendMessage('42', 'Привет', {
       text: 'Играть',
-      url: 'https://le-xot.dev/db/wordle',
+      url: 'https://le-xot.dev/wordle',
     })
 
     expect(ok).toBe(true)
@@ -56,7 +56,7 @@ describe('TelegramBotService', () => {
           text: 'Привет',
           link_preview_options: { is_disabled: true },
           reply_markup: {
-            inline_keyboard: [[{ text: 'Играть', url: 'https://le-xot.dev/db/wordle' }]],
+            inline_keyboard: [[{ text: 'Играть', url: 'https://le-xot.dev/wordle' }]],
           },
         },
       },

@@ -29,7 +29,7 @@ const {
 
 <template>
   <div
-    class="flex min-h-[calc(100dvh-132px)] flex-col items-center justify-center gap-8 px-4 py-8 xl:min-h-[calc(100dvh-64px)]"
+    class="flex min-h-[calc(100dvh-148px)] flex-col items-center justify-center gap-8 px-4 py-6 md:min-h-[calc(100dvh-96px)]"
   >
     <div class="flex max-w-md flex-col items-center gap-4 text-center">
       <span class="flex size-16 items-center justify-center rounded-full bg-secondary">

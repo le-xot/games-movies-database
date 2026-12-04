@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { Search } from '@lucide/vue'
+import { Pencil, Search } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useDbNavigation } from '@/components/layout/db/use-db-navigation'
+import { useAppNavigation } from '@/components/layout/app/use-app-navigation'
 import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
 import { useCommandPaletteHotkey } from '@/components/palette/composables/use-command-palette-hotkey'
 import { useCommandPaletteSearch } from '@/components/palette/composables/use-command-palette-search'
@@ -12,14 +12,16 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input'
 import { genreLabel } from '@/lib/genre-registry'
 import { useCommandPalette } from '@/stores/use-command-palette'
+import { useRecordEditor } from '@/stores/use-record-editor'
+import { useUser } from '@/stores/use-user'
 import { generateWatchLink } from '@/utils/generate-watch-link'
 import { getImageUrl } from '@/utils/image'
-import type { RouteItem } from '@/components/layout/db/use-db-navigation'
 import type { RecordEntity, RecordGrade } from '@/lib/api'
+import type { NavItemEntry } from '@/lib/workspaces'
 
 interface PaletteCommandItem {
   kind: 'command'
-  command: RouteItem
+  command: NavItemEntry
 }
 
 interface PaletteRecordItem {
@@ -31,14 +33,11 @@ type PaletteItem = PaletteCommandItem | PaletteRecordItem
 
 const router = useRouter()
 const palette = useCommandPalette()
+const user = useUser()
+const recordEditor = useRecordEditor()
 const { isOpen } = storeToRefs(palette)
-const { sections, bottomItems } = useDbNavigation()
+const { paletteCommands: commands } = useAppNavigation()
 const { gradeTags } = useBadgeSelect()
-
-const commands = computed<RouteItem[]>(() => [
-  ...sections.value.flatMap((section) => section.items),
-  ...bottomItems.value,
-])
 
 const { query, commandResults, records, isLoading, isSearching } = useCommandPaletteSearch({
   isOpen,
@@ -82,7 +81,12 @@ function moveActive(delta: number) {
   activeIndex.value = (activeIndex.value + delta + total) % total
 }
 
-function selectAt(index: number) {
+function editRecord(record: RecordEntity) {
+  palette.close()
+  recordEditor.open(record)
+}
+
+function selectAt(index: number, options?: { edit?: boolean }) {
   const item = items.value[index]
   if (!item) return
 
@@ -90,6 +94,11 @@ function selectAt(index: number) {
 
   if (item.kind === 'command') {
     void router.push(item.command.path)
+    return
+  }
+
+  if (options?.edit && user.isRealAdmin) {
+    recordEditor.open(item.record)
     return
   }
 
@@ -111,7 +120,7 @@ function handleInputKeydown(event: KeyboardEvent) {
 
   if (event.key === 'Enter') {
     event.preventDefault()
-    selectAt(activeIndex.value)
+    selectAt(activeIndex.value, { edit: event.altKey })
   }
 }
 
@@ -131,7 +140,7 @@ const emptyText = computed(() => {
 <template>
   <Dialog :open="isOpen" @update:open="handleOpenChange">
     <DialogContent class="top-[12%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
-      <DialogTitle class="sr-only">Поиск по кладовке</DialogTitle>
+      <DialogTitle class="sr-only">Поиск по сайту</DialogTitle>
       <DialogDescription class="sr-only">
         Начните вводить название или выберите страницу
       </DialogDescription>
@@ -142,7 +151,7 @@ const emptyText = computed(() => {
           ref="inputRef"
           v-model="query"
           data-testid="palette-input"
-          placeholder="Поиск по кладовке и страницам…"
+          placeholder="Поиск по записям и страницам…"
           class="h-12 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
           @keydown="handleInputKeydown"
         />
@@ -163,6 +172,12 @@ const emptyText = computed(() => {
           >
             <component :is="command.icon" class="size-4 shrink-0 text-muted-foreground" />
             <span class="truncate">{{ command.name }}</span>
+            <span
+              v-if="command.workspaceLabel"
+              class="ml-auto shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-muted-foreground"
+            >
+              {{ command.workspaceLabel }}
+            </span>
           </button>
         </template>
 
@@ -170,46 +185,62 @@ const emptyText = computed(() => {
           <p class="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
             {{ isSearching ? 'Записи' : 'Недавно добавленное' }}
           </p>
-          <button
+          <div
             v-for="(record, index) in records"
             :key="record.id"
             data-testid="palette-record"
             :data-active="isActive(commandResults.length + index)"
-            class="flex w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left text-sm"
+            class="flex w-full items-center gap-2 rounded-md pr-1 text-left text-sm"
             :class="
               isActive(commandResults.length + index) ? 'bg-accent text-accent-foreground' : ''
             "
-            @click="selectAt(commandResults.length + index)"
             @mousemove="activeIndex = commandResults.length + index"
           >
-            <img
-              v-if="record.posterUrl"
-              :src="getImageUrl(record.posterUrl, 'poster')"
-              alt=""
-              class="h-10 w-7 shrink-0 rounded object-cover"
-            />
-            <span
-              v-else
-              class="flex h-10 w-7 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-semibold"
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-2 py-2 text-left"
+              @click="selectAt(commandResults.length + index)"
             >
-              {{ initials(record.title) }}
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="block truncate">{{ record.title }}</span>
-              <span class="block truncate text-xs text-muted-foreground">
-                {{ recordGenreLabel(record.genre) }}
-                <template v-if="record.episode"> · {{ record.episode }}</template>
+              <img
+                v-if="record.posterUrl"
+                :src="getImageUrl(record.posterUrl, 'poster')"
+                alt=""
+                class="h-10 w-7 shrink-0 rounded object-cover"
+              />
+              <span
+                v-else
+                class="flex h-10 w-7 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-semibold"
+              >
+                {{ initials(record.title) }}
               </span>
-            </span>
-            <span
-              v-if="record.grade"
-              class="shrink-0 rounded-md px-1.5 py-1 text-sm leading-none"
-              :class="gradeChipClass(record.grade)"
-              :title="gradeTitle(record.grade)"
+              <span class="min-w-0 flex-1">
+                <span class="block truncate">{{ record.title }}</span>
+                <span class="block truncate text-xs text-muted-foreground">
+                  {{ recordGenreLabel(record.genre) }}
+                  <template v-if="record.episode"> · {{ record.episode }}</template>
+                </span>
+              </span>
+              <span
+                v-if="record.grade"
+                class="shrink-0 rounded-md px-1.5 py-1 text-sm leading-none"
+                :class="gradeChipClass(record.grade)"
+                :title="gradeTitle(record.grade)"
+              >
+                {{ gradeTags[record.grade].name }}
+              </span>
+            </button>
+
+            <button
+              v-if="user.isRealAdmin"
+              type="button"
+              data-testid="palette-record-edit"
+              title="Редактировать запись (Alt+Enter)"
+              class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
+              @click.stop="editRecord(record)"
             >
-              {{ gradeTags[record.grade].name }}
-            </span>
-          </button>
+              <Pencil class="size-3.5" />
+            </button>
+          </div>
         </template>
 
         <p
@@ -223,7 +254,11 @@ const emptyText = computed(() => {
       <div
         class="flex items-center justify-between border-t border-border px-4 py-2 text-[11px] text-muted-foreground"
       >
-        <span>↑↓ — навигация · Enter — выбрать · Esc — закрыть</span>
+        <span>
+          ↑↓ — навигация · Enter — открыть
+          <template v-if="user.isRealAdmin"> · Alt+Enter — править</template>
+          · Esc — закрыть
+        </span>
         <kbd class="rounded border border-border px-1.5 py-0.5">{{ PALETTE_SHORTCUT_HINT }}</kbd>
       </div>
     </DialogContent>

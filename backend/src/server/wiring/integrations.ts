@@ -114,6 +114,7 @@ export function integrationPorts({
 
         return user ? toTelegramProfile(user) : null
       },
+      ...(env.NODE_ENV !== 'production' ? { loginDev: () => auth.loginDev() } : {}),
     },
     oauthConfig: {
       twitchClientId: env.TWITCH_CLIENT_ID ?? '',

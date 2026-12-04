@@ -53,4 +53,30 @@ describe('router', () => {
 
     expect(untitled).toEqual([])
   })
+
+  it('сохраняет редиректы со старых адресов пространств и резолвит главную', () => {
+    const router = build()
+
+    expect(router.resolve('/').name).toBe('home')
+    expect(router.resolve('/bar').name).toBe('bar')
+    expect(router.resolve('/wordle').name).toBe('wordle')
+    expect(router.resolve('/studio/records').name).toBe('studio-records')
+    expect(router.resolve('/studio/suggestions').name).toBe('studio-suggestions')
+    expect(router.resolve('/studio/users').name).toBe('studio-users')
+    expect(router.resolve('/db/wordle').matched.at(-1)?.redirect).toBe('/wordle')
+    expect(router.resolve('/db/cocktails').matched.at(-1)?.redirect).toBe('/bar')
+    expect(router.resolve('/cocktails').matched.at(-1)?.redirect).toBe('/bar')
+    expect(router.resolve('/db/admin').matched.at(-1)?.redirect).toBe('/studio/records')
+    expect(router.resolve('/admin').matched.at(-1)?.redirect).toBe('/studio/records')
+    expect(router.resolve('/admin/users').matched.at(-1)?.redirect).toBe('/studio/users')
+  })
+
+  it('держит общую оболочку AppLayout смонтированной между пространствами', () => {
+    const router = build()
+    const parents = ['/db/games', '/bar', '/wordle', '/studio/records'].map(
+      (path) => router.resolve(path).matched[0],
+    )
+
+    expect(new Set(parents).size).toBe(1)
+  })
 })

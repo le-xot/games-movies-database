@@ -5,7 +5,7 @@ import { computed, nextTick, onMounted, ref, watch, type ComponentPublicInstance
 import MediaCard from '@/components/media/MediaCard.vue'
 import RecordCardSkeleton from '@/components/media/RecordCardSkeleton.vue'
 import { useScrollContainer } from '@/composables/use-scroll-container'
-import { RecordEntity, RecordUpdateDTO } from '@/lib/api'
+import { RecordEntity } from '@/lib/api'
 
 const props = defineProps<{
   items: RecordEntity[]
@@ -13,15 +13,11 @@ const props = defineProps<{
   isLoadingNext: boolean
   hasNextPage: boolean
   hasEpisodeColumn: boolean
-  deleteConfirmTitle: string
   /** Скрыть «пусто», когда ошибку показывает страница. */
   suppressEmptyState?: boolean
 }>()
 
 const emit = defineEmits<{
-  update: [{ id: number; data: RecordUpdateDTO }]
-  updatePoster: [{ id: number; url: string }]
-  delete: [id: number]
   loadMore: []
 }>()
 
@@ -30,8 +26,8 @@ const gridClass =
 
 /** Сколько карточек-скелетонов показываем до первого ответа. */
 const INITIAL_SKELETON_COUNT = 5
-/** Оценка высоты строки для виртуализатора: одна колонка выше. */
-const singleColumnRowHeight = 640
+/** Оценка высоты строки для виртуализатора: на мобилке карточка горизонтальная (~180px). */
+const singleColumnRowHeight = 180
 const multiColumnRowHeight = 520
 /** Порог «долистал почти до конца» для автоподгрузки, px. */
 const LOAD_MORE_THRESHOLD_PX = 600
@@ -132,10 +128,6 @@ watch([() => props.items.length, () => props.hasNextPage, () => props.isLoadingN
             :key="item.id"
             :item="item"
             :has-episode-column="hasEpisodeColumn"
-            :delete-confirm-title="deleteConfirmTitle"
-            @update="emit('update', $event)"
-            @update-poster="emit('updatePoster', $event)"
-            @delete="emit('delete', $event)"
           />
         </div>
 

@@ -79,7 +79,7 @@ async function playAgain() {
 <template>
   <div
     data-wordle-practice
-    class="wordle-practice relative flex min-h-[calc(100dvh-176px)] flex-col xl:min-h-[calc(100dvh-108px)] xl:justify-center"
+    class="wordle-practice relative flex min-h-[calc(100dvh-196px)] flex-col md:min-h-[calc(100dvh-144px)] xl:justify-center"
   >
     <p class="mb-3 text-center text-xs text-muted-foreground">
       Тренировка не влияет на статистику и серию

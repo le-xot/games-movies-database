@@ -36,11 +36,11 @@ const clockIcons: Record<number, Component> = {
 
 const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 1000) })
 const time = computed(() =>
-  now.value.toLocaleTimeString('en-US', {
+  now.value.toLocaleTimeString('ru-RU', {
     timeZone: UFA_TIME_ZONE,
-    hour: 'numeric',
+    hour: '2-digit',
     minute: '2-digit',
-    hour12: true,
+    hour12: false,
   }),
 )
 const icon = computed(() => {
@@ -50,10 +50,12 @@ const icon = computed(() => {
 </script>
 
 <template>
-  <div
-    class="absolute top-3 right-3 flex items-center gap-2 rounded-lg bg-black/50 px-4 py-2 text-base font-semibold text-white backdrop-blur-sm"
+  <time
+    aria-label="Время в Уфе"
+    title="Время в Уфе (UTC+5)"
+    class="absolute top-3 right-3 flex items-center gap-2 rounded-lg border border-white/15 bg-zinc-950/70 px-3.5 py-2 text-base font-semibold text-white backdrop-blur-md"
   >
-    <component :is="icon" :size="20" class="shrink-0" />
-    <span class="min-w-[5.5ch] text-center whitespace-nowrap tabular-nums">{{ time }}</span>
-  </div>
+    <component :is="icon" class="size-5 shrink-0" aria-hidden="true" />
+    <span class="whitespace-nowrap tabular-nums">{{ time }}</span>
+  </time>
 </template>

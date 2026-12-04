@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Loader2, Tv } from '@lucide/vue'
+import { Loader2, Shield, Tv } from '@lucide/vue'
 import { ref } from 'vue'
-import { TwitchIcon, TelegramIcon } from 'vue3-simple-icons'
+import { toast } from 'vue-sonner'
+import { TelegramIcon, TwitchIcon } from 'vue3-simple-icons'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -10,18 +11,41 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Separator } from '@/components/ui/separator'
+import { assertOk } from '@/lib/api'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
+import { useApi } from '@/stores/use-api'
 import { useLoginDialog } from '@/stores/use-login-dialog'
+import { useUser } from '@/stores/use-user'
+import { parseApiError } from '@/utils/api-error'
 
-type LoginPlatform = 'twitch' | 'kick' | 'telegram'
+type LoginPlatform = 'twitch' | 'kick' | 'telegram' | 'dev'
 
+const isDev = import.meta.env.DEV
 const loginDialog = useLoginDialog()
+const userStore = useUser()
+const api = useApi()
 const loadingPlatform = ref<LoginPlatform | null>(null)
 
-function handleLogin(platform: LoginPlatform) {
+function handleLogin(platform: Exclude<LoginPlatform, 'dev'>) {
   localStorage.setItem(STORAGE_KEYS.loginReturnUrl, window.location.pathname)
   loadingPlatform.value = platform
   window.location.href = `${window.location.origin}/api/auth/${platform}`
+}
+
+async function handleDevLogin() {
+  loadingPlatform.value = 'dev'
+  try {
+    await assertOk(api.auth.dev.post())
+    await userStore.refetchUser()
+    loginDialog.close()
+  } catch (err) {
+    toast.error('Не удалось войти', {
+      description: await parseApiError(err, 'Ошибка dev-входа'),
+    })
+  } finally {
+    loadingPlatform.value = null
+  }
 }
 </script>
 
@@ -64,6 +88,21 @@ function handleLogin(platform: LoginPlatform) {
           <TelegramIcon v-else class="size-4" />
           Telegram
         </Button>
+
+        <template v-if="isDev">
+          <Separator class="my-1" />
+          <Button
+            variant="outline"
+            class="w-full justify-start gap-2"
+            data-testid="dev-login-btn"
+            :disabled="loadingPlatform !== null"
+            @click="handleDevLogin"
+          >
+            <Loader2 v-if="loadingPlatform === 'dev'" class="size-4 animate-spin" />
+            <Shield v-else class="size-4" />
+            Войти как админ (dev)
+          </Button>
+        </template>
       </div>
     </DialogContent>
   </Dialog>

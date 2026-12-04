@@ -71,11 +71,7 @@ const items = computed(() => media.value?.records.items ?? [])
       :is-loading-next="media.records.isLoadingNext"
       :has-next-page="media.records.hasNextPage"
       :has-episode-column="media.entry.hasEpisodeColumn"
-      :delete-confirm-title="media.entry.deleteConfirmTitle"
       :suppress-empty-state="!!media.records.error"
-      @update="media.records.updateRecord"
-      @update-poster="media.records.updatePoster"
-      @delete="media.records.deleteRecord"
       @load-more="media.records.loadNextPage"
     />
   </div>

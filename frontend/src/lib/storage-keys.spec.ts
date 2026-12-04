@@ -43,7 +43,6 @@ describe('storage keys', () => {
       steamHidden: 'steam-hidden',
       viewedSuggestions: 'viewed-suggestions',
       suggestionSortBy: 'suggestion-sort-by',
-      editorEnabled: 'editorEnabled',
       wordleColorblind: 'wordle:colorblind',
       cocktailBar: 'cocktails:guest-bar',
     })

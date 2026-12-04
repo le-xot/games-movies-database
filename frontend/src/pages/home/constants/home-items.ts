@@ -1,5 +1,4 @@
 import { Cpu, LibraryBig } from '@lucide/vue'
-import { h, type VNode } from 'vue'
 import {
   DiscordIcon,
   GitHubIcon,
@@ -9,6 +8,7 @@ import {
   YouTubeIcon,
 } from 'vue3-simple-icons'
 import { ROUTER_PATHS } from '@/router/router-paths'
+import type { Component } from 'vue'
 
 export interface GridItem {
   title: string
@@ -16,31 +16,31 @@ export interface GridItem {
   path: string
   color: string
   external?: boolean
-  icon: VNode
+  icon: Component
 }
 
-export const HOME_GRID_ITEMS: GridItem[] = [
+export const HOME_GRID_ITEMS: readonly GridItem[] = [
   {
     title: 'Кладовка',
     description: 'База данных игр и кинолент',
     path: ROUTER_PATHS.dbSuggestion,
     color: '#166534',
-    icon: h(LibraryBig),
+    icon: LibraryBig,
   },
   {
     title: 'Железяки',
     description: 'Конфигурация компьютера и периферия',
     path: ROUTER_PATHS.pc,
     color: '#925f0d',
-    icon: h(Cpu),
+    icon: Cpu,
   },
   {
     title: 'Telegram',
     description: 'Быстрый способ достучаться',
     path: 'https://t.me/le_xot',
-    color: '#26A5E4',
+    color: '#0077b6',
     external: true,
-    icon: h(TelegramIcon),
+    icon: TelegramIcon,
   },
   {
     title: 'GitHub',
@@ -48,23 +48,23 @@ export const HOME_GRID_ITEMS: GridItem[] = [
     path: 'https://github.com/le-xot',
     color: '#181717',
     external: true,
-    icon: h(GitHubIcon),
+    icon: GitHubIcon,
   },
   {
     title: 'Steam',
     description: 'Архив пиксельных приключений',
     path: 'https://steamcommunity.com/id/le_xot',
-    color: '#000000',
+    color: '#0a0a0a',
     external: true,
-    icon: h(SteamIcon),
+    icon: SteamIcon,
   },
   {
     title: 'Discord',
-    description: 'Деревня "Лешотово"',
+    description: 'Деревня «Лешотово»',
     path: 'https://twir.app/s/lexotovo',
     color: '#5865F2',
     external: true,
-    icon: h(DiscordIcon),
+    icon: DiscordIcon,
   },
   {
     title: 'Twitch',
@@ -72,14 +72,14 @@ export const HOME_GRID_ITEMS: GridItem[] = [
     path: 'https://www.twitch.tv/etonelexot',
     color: '#9146FF',
     external: true,
-    icon: h(TwitchIcon),
+    icon: TwitchIcon,
   },
   {
     title: 'YouTube',
-    description: 'Канал, прямиком из эпохи летсплеев',
+    description: 'Канал прямиком из эпохи летсплеев',
     path: 'https://www.youtube.com/@le_xot',
-    color: '#FF0000',
+    color: '#dc2626',
     external: true,
-    icon: h(YouTubeIcon),
+    icon: YouTubeIcon,
   },
 ]

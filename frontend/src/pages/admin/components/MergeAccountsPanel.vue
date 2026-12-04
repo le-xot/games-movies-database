@@ -37,16 +37,7 @@ const {
 </script>
 
 <template>
-  <div class="mt-2 border-t pt-6">
-    <h2 class="mb-1 flex items-center gap-2 text-lg font-semibold text-muted-foreground">
-      <MergeIcon class="size-5" />
-      Склейка аккаунтов
-    </h2>
-    <p class="mb-4 text-sm text-muted-foreground">
-      Выбери основной аккаунт (останется) и поглощаемый (будет удалён, его привязки и данные
-      перейдут к основному).
-    </p>
-
+  <div class="flex flex-col">
     <div class="grid gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-center">
       <MergeUserPicker
         v-model:query="targetQuery"
@@ -95,7 +86,7 @@ const {
     </div>
 
     <Button
-      class="mt-4"
+      class="mt-4 w-fit"
       variant="destructive"
       :disabled="!canMerge"
       @click="confirmMerge(() => emit('merged'))"

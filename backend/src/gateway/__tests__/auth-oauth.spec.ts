@@ -236,3 +236,64 @@ describe('OAuth: telegram webapp', () => {
     expect(response.status).toBe(400)
   })
 })
+
+describe('OAuth: dev login', () => {
+  it('sets the session cookie in development when loginDev is provided', async () => {
+    const gateway = createTestGateway({
+      oauth: {
+        exchangeTwitch: async () => 'jwt',
+        exchangeKick: async () => 'jwt',
+        linkTwitch: async () => {},
+        linkKick: async () => {},
+        createTelegramRequest: () => ({ url: 'https://t.me', state: 's', codeVerifier: 'v' }),
+        exchangeTelegram: async () => ({ id: '1', firstName: 'A' }),
+        loginTelegram: async () => 'jwt',
+        linkTelegram: async () => {},
+        verifyTelegramWebApp: () => null,
+        loginDev: async () => 'dev-jwt-token',
+      },
+      oauthConfig: {
+        twitchClientId: 'twitch-client',
+        twitchCallbackUrl: 'http://localhost:5173/auth/callback/twitch',
+        kickClientId: 'kick-client',
+        kickCallbackUrl: 'http://localhost:5173/auth/callback/kick',
+        telegramCallbackUrl: 'http://localhost:5173/auth/callback/telegram',
+        production: false,
+      },
+    })
+
+    const response = await gateway.handle(request('/auth/dev', { method: 'POST' }))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.getSetCookie().join(';')).toContain('token=dev-jwt-token')
+  })
+
+  it('answers 404 in production even when loginDev is present', async () => {
+    const gateway = createTestGateway({
+      oauth: {
+        exchangeTwitch: async () => 'jwt',
+        exchangeKick: async () => 'jwt',
+        linkTwitch: async () => {},
+        linkKick: async () => {},
+        createTelegramRequest: () => ({ url: 'https://t.me', state: 's', codeVerifier: 'v' }),
+        exchangeTelegram: async () => ({ id: '1', firstName: 'A' }),
+        loginTelegram: async () => 'jwt',
+        linkTelegram: async () => {},
+        verifyTelegramWebApp: () => null,
+        loginDev: async () => 'dev-jwt-token',
+      },
+      oauthConfig: {
+        twitchClientId: 'twitch-client',
+        twitchCallbackUrl: 'http://localhost:5173/auth/callback/twitch',
+        kickClientId: 'kick-client',
+        kickCallbackUrl: 'http://localhost:5173/auth/callback/kick',
+        telegramCallbackUrl: 'http://localhost:5173/auth/callback/telegram',
+        production: true,
+      },
+    })
+
+    const response = await gateway.handle(request('/auth/dev', { method: 'POST' }))
+
+    expect(response.status).toBe(404)
+  })
+})

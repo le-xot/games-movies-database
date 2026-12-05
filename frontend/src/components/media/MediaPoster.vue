@@ -8,6 +8,7 @@ const props = defineProps<{
 }>()
 
 const isLoaded = ref(false)
+const hasError = ref(false)
 /**
  * Постер уже был в кэше браузера. Такой не нужно проявлять: фейд из серой заглушки
  * на каждом ремоунте карточки (переход между категориями, скролл виртуализированной
@@ -30,6 +31,7 @@ watch(
   () => props.url,
   async () => {
     isLoaded.value = false
+    hasError.value = false
     skipFade.value = false
     await nextTick()
     revealIfCached()
@@ -42,22 +44,15 @@ function handleImageLoad() {
   isLoaded.value = true
 }
 
-function handleImageError(event: Event) {
-  isLoaded.value = true
-  const img = event.target as HTMLImageElement
-  if (img.dataset.fallback) {
-    img.style.display = 'none'
-    return
-  }
-  img.dataset.fallback = '1'
-  img.src = '/images/aga.webp'
+function handleImageError() {
+  hasError.value = true
 }
 </script>
 
 <template>
   <div class="relative flex-shrink-0 bg-gradient-to-br from-zinc-700 to-zinc-800 overflow-hidden">
     <img
-      v-if="url"
+      v-if="url && !hasError"
       ref="image"
       :src="getImageUrl(url)"
       class="w-full h-full object-cover"

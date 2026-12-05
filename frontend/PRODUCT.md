@@ -46,7 +46,7 @@ web
 ## Evidence on Hand
 
 - Реальная база медиатеки (~768–810 записей по 5 жанрам с постерами, оценками автора и друзей, советами зрителей).
-- Реальные ассеты в `frontend/public/images/` (`lexot.webp`, `og.jpg`, `aga.webp`, `ogo.webp`) и шрифты `Inter Variable` / `JetBrains Mono Variable` в `frontend/public/fonts/`.
+- Реальные ассеты в `frontend/public/images/` (`lexot.webp`, `og.jpg`) и шрифты `Inter Variable` / `JetBrains Mono Variable` в `frontend/public/fonts/`.
 - Реальные живые данные: `/api/stats/records`, `/api/weather`, WebSocket-обновления, список железа в `frontend/src/pages/pc/constants/parts-links.ts`.
 - **Чего нет и нельзя выдумывать:** маркетинговых отзывов, «клиентов», метрик посещаемости или вымышленных цифр.
 

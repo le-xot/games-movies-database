@@ -421,3 +421,56 @@ test.describe('daily leaderboard preview', () => {
     await expect(visibleGrids.locator('..')).toContainText('e2e-wordle-rival')
   })
 })
+
+test.describe('telegram notification switches', () => {
+  test.use({
+    storageState: ADMIN_STATE_FILE,
+    viewport: { width: 1440, height: 900 },
+  })
+
+  test('toggles notification switches off and back on', async ({ page }) => {
+    let status = {
+      available: true,
+      connected: true,
+      telegramUsername: 'e2e_bot_user',
+      morningEnabled: true,
+      eveningEnabled: true,
+      morningTime: '12:00',
+      eveningTime: '20:00',
+    }
+    const patchPayloads: Array<Record<string, boolean>> = []
+
+    await page.route('**/api/wordle/notifications', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ json: status })
+        return
+      }
+      if (route.request().method() === 'PATCH') {
+        const body = route.request().postDataJSON() as Record<string, boolean>
+        patchPayloads.push(body)
+        status = { ...status, ...body }
+        await route.fulfill({ json: status })
+        return
+      }
+      await route.continue()
+    })
+
+    await page.goto('/wordle')
+    await page.getByRole('button', { name: 'Уведомления в Telegram' }).click()
+
+    const morningSwitch = page.getByRole('switch', { name: 'Утреннее напоминание' })
+    await expect(morningSwitch).toBeVisible()
+    await expect(morningSwitch).toHaveAttribute('aria-checked', 'true')
+    await expect(morningSwitch).toHaveAttribute('data-state', 'checked')
+
+    await morningSwitch.click()
+    await expect(morningSwitch).toHaveAttribute('aria-checked', 'false')
+    await expect(morningSwitch).toHaveAttribute('data-state', 'unchecked')
+
+    await morningSwitch.click()
+    await expect(morningSwitch).toHaveAttribute('aria-checked', 'true')
+    await expect(morningSwitch).toHaveAttribute('data-state', 'checked')
+
+    expect(patchPayloads).toEqual([{ morningEnabled: false }, { morningEnabled: true }])
+  })
+})

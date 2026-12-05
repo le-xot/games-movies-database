@@ -103,13 +103,15 @@ onBeforeUnmount(() => {
             :frame-id="entry.avatarFrameId"
             size="size-8"
           />
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-sm" :class="isCurrentUser ? 'font-semibold' : 'font-medium'">
-              {{ displayLogin }}
-            </p>
-            <p class="text-xs text-muted-foreground">{{ resultLabel }}</p>
-          </div>
           <span
+            class="min-w-0 flex-1 truncate text-sm"
+            :class="isCurrentUser ? 'font-semibold' : 'font-medium'"
+          >
+            {{ displayLogin }}
+          </span>
+          <span class="sr-only">{{ resultLabel }}</span>
+          <span
+            aria-hidden="true"
             class="shrink-0 pr-0.5 font-mono text-sm font-bold tabular-nums"
             :class="
               isWin

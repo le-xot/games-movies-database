@@ -60,39 +60,47 @@ for pkg in "$@"; do
     continue
   fi
 
-  to_delete="$(printf '%s\n' "$versions_jsonl" | python3 -c '
-import json, sys
+  to_delete="$(printf '%s\n' "$versions_jsonl" | bun -e '
+const keep = Number(process.argv[1]);
+const input = await Bun.stdin.text();
+const versions = input
+  .split("\n")
+  .map((line) => line.trim())
+  .filter(Boolean)
+  .map((line) => JSON.parse(line));
 
-keep = int(sys.argv[1])
-versions = [json.loads(line) for line in sys.stdin if line.strip()]
-if len(versions) <= 1:
-    sys.exit(0)
+if (versions.length <= 1) process.exit(0);
 
-versions.sort(key=lambda v: v.get("updated_at") or v.get("created_at") or "", reverse=True)
+versions.sort((a, b) =>
+  String(b.updated_at || b.created_at || "").localeCompare(
+    String(a.updated_at || a.created_at || ""),
+  ),
+);
 
-def get_tags(v):
-    return ((v.get("metadata") or {}).get("container") or {}).get("tags") or []
+const getTags = (v) => v?.metadata?.container?.tags ?? [];
+const untagged = versions.filter((v) => getTags(v).length === 0);
+const tagged = versions.filter((v) => getTags(v).length > 0);
+const oldTagged = tagged.slice(keep).filter((v) => !getTags(v).includes("latest"));
 
-untagged = [v for v in versions if not get_tags(v)]
-tagged = [v for v in versions if get_tags(v)]
-old_tagged = [v for v in tagged[keep:] if "latest" not in get_tags(v)]
+const seen = new Set();
+let candidates = [];
+for (const v of [...untagged, ...oldTagged]) {
+  if (!seen.has(v.id)) {
+    seen.add(v.id);
+    candidates.push(v);
+  }
+}
 
-seen = set()
-candidates = []
-for v in untagged + old_tagged:
-    vid = v["id"]
-    if vid not in seen:
-        seen.add(vid)
-        candidates.append(v)
+// Никогда не удаляем последнюю оставшуюся версию пакета.
+if (candidates.length === versions.length) {
+  candidates = candidates.slice(1);
+}
 
-# Никогда не удаляем последнюю оставшуюся версию пакета.
-if len(candidates) == len(versions):
-    candidates = candidates[1:]
-
-for v in candidates:
-    tags = get_tags(v)
-    label = ",".join(tags) if tags else "<untagged>"
-    print(v["id"], label, sep="\t")
+for (const v of candidates) {
+  const tags = getTags(v);
+  const label = tags.length > 0 ? tags.join(",") : "<untagged>";
+  console.log(`${v.id}\t${label}`);
+}
 ' "$KEEP_VERSIONS")"
 
   if [ -z "$to_delete" ]; then

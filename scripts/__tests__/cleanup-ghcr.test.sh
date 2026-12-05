@@ -34,10 +34,9 @@ if [ "$1" = "api" ]; then
   if [ "$method" = "DELETE" ]; then
     exit 0
   fi
-  python3 -c '
-import json, sys
-for item in json.load(open(sys.argv[1])):
-    print(json.dumps(item))
+  bun -e '
+const items = await Bun.file(process.argv[1]).json();
+for (const item of items) console.log(JSON.stringify(item));
 ' "$GH_FIXTURE"
 fi
 EOF

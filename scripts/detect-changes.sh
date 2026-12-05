@@ -30,7 +30,7 @@ else
     case "$path" in
       # Документация и агентские инструкции исключены из Docker-контекста (.dockerignore)
       # и не влияют на сборку или тесты.
-      AGENTS.md | */AGENTS.md | README*.md | CONTRIBUTING.md | docs/*)
+      AGENTS.md | */AGENTS.md | README*.md | docs/*)
         ;;
       docker-compose.infra.yml)
         infra=true

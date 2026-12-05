@@ -69,10 +69,17 @@ jobs:
     env:
       SERVER_HOST: ${{ secrets.SERVER_HOST }}
       SERVER_USER: ${{ secrets.SERVER_USER }}
-      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/home/lexot/games-movies-database' }}
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
       DOCKER_ROLLOUT_VERSION: v0.14
       DOCKER_ROLLOUT_SHA256: cdeaba6ae9eee3b0b606286e585bbda6787283d801a6ad6d9b9d2bc347fda05b
     steps:
+      - name: Validate deploy variables
+        run: |
+          if [ -z "$DEPLOY_DIR" ]; then
+            echo "DEPLOY_DIR repository variable is required" >&2
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -130,7 +137,24 @@ jobs:
       - name: Health check
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "$SERVER_USER@$SERVER_HOST" \
-            "set -e; cd $DEPLOY_DIR; \
-             for _ in \$(seq 1 30); do if curl -fsS --max-time 5 https://le-xot.dev/api/health/ready > /dev/null; then docker image prune -f --filter until=168h || true; exit 0; fi; sleep 2; done; \
-             echo 'health check failed'; docker compose logs --tail 50 application || true; \
-             bash rollback.sh || echo 'rollback failed — нужен ручной разбор'; exit 1"
+            "DEPLOY_DIR='$DEPLOY_DIR' bash -se" <<'EOF'
+          set -euo pipefail
+          cd "$DEPLOY_DIR"
+          app_domain="$(sed -nE "s/^APP_DOMAIN=['\"]?([^'\"]+)['\"]?\$/\1/p" .env | head -n 1)"
+          if [ -z "$app_domain" ]; then
+            echo 'APP_DOMAIN is missing in .env' >&2
+            exit 1
+          fi
+          health_url="https://${app_domain}/api/health/ready"
+          for _ in $(seq 1 30); do
+            if curl -fsS --max-time 5 "$health_url" > /dev/null; then
+              docker image prune -f --filter until=168h || true
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "health check failed ($health_url)"
+          docker compose logs --tail 50 application || true
+          bash rollback.sh || echo 'rollback failed — нужен ручной разбор'
+          exit 1
+          EOF

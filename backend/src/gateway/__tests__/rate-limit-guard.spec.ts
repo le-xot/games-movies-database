@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
-import { rateLimitGuard } from '@backend/gateway/rate-limit'
+import { clientIp, rateLimitGuard } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
 function capturingLimiter() {
@@ -80,5 +80,37 @@ describe('rateLimitGuard', () => {
     })
     expect(keys[2]).toBe('rl:DELETE /ratings/:id:unknown')
     expect(keys[2]).not.toBe(keys[1])
+  })
+})
+
+describe('clientIp', () => {
+  it('предпочитает X-Real-Ip даже при поддельном X-Forwarded-For', () => {
+    const req = new Request('http://localhost/records', {
+      headers: {
+        'x-real-ip': '203.0.113.5',
+        'x-forwarded-for': '1.1.1.1, 203.0.113.5',
+      },
+    })
+
+    expect(clientIp(req, '127.0.0.1')).toBe('203.0.113.5')
+  })
+
+  it('берёт последний хоп X-Forwarded-For, чтобы нельзя было подделать первый', () => {
+    const req1 = new Request('http://localhost/records', {
+      headers: { 'x-forwarded-for': '1.1.1.1, 203.0.113.5' },
+    })
+    const req2 = new Request('http://localhost/records', {
+      headers: { 'x-forwarded-for': '9.9.9.9, 8.8.8.8, 203.0.113.5, ' },
+    })
+
+    expect(clientIp(req1)).toBe('203.0.113.5')
+    expect(clientIp(req2)).toBe('203.0.113.5')
+  })
+
+  it('откатывается на fallback и unknown при отсутствии заголовков', () => {
+    const req = new Request('http://localhost/records')
+
+    expect(clientIp(req, '192.0.2.10')).toBe('192.0.2.10')
+    expect(clientIp(req)).toBe('unknown')
   })
 })

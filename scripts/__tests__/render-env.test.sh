@@ -19,10 +19,12 @@ write_shim() { # $1=name $2=body
   chmod +x "$work/bin/$1"
 }
 
-run() { (cd "$work" && PATH="$work/bin:$PATH" "$@"); }
+run() { (cd "$work" && PATH="$work/bin:$PATH" GMD_SECRETS_ENV="$work/nonexistent.env" "$@"); }
+
+REQUIRED_LINES='"POSTGRES_PASSWORD=x" "RUSTFS_ACCESS_KEY=rk" "RUSTFS_SECRET_KEY=rs" "APP_DOMAIN=app.example" "DBX_DOMAIN=dbx.example" "LOGS_DOMAIN=logs.example"'
 
 # 1. renders .env through the doppler branch
-write_shim doppler 'printf "%s\n" "POSTGRES_PASSWORD=x" "FOO=bar"'
+write_shim doppler "printf '%s\n' $REQUIRED_LINES 'FOO=bar'"
 if run bash "$SCRIPT" >/dev/null 2>&1 \
   && grep -q '^FOO=bar$' "$work/.env" 2>/dev/null; then
   pass "renders .env from doppler provider"
@@ -38,7 +40,7 @@ else
 fi
 
 # 3. infisical branch works and forwards optional project/env/domain flags
-write_shim infisical 'printf "%s\n" "POSTGRES_PASSWORD=x" "ARGS=$*" "BAZ=qux"'
+write_shim infisical "printf '%s\n' $REQUIRED_LINES \"ARGS=\$*\" 'BAZ=qux'"
 if run env SECRETS_PROVIDER=infisical \
      INFISICAL_PROJECT_ID=proj-1 INFISICAL_ENV=prod INFISICAL_DOMAIN=https://infisical.example \
      bash "$SCRIPT" >/dev/null 2>&1 \
@@ -74,7 +76,7 @@ else
 fi
 
 # 6. credentials are sourced from GMD_SECRETS_ENV
-write_shim doppler 'printf "%s\n" "POSTGRES_PASSWORD=x" "TOKEN=$DOPPLER_TOKEN"'
+write_shim doppler "printf '%s\n' $REQUIRED_LINES \"TOKEN=\$DOPPLER_TOKEN\""
 printf 'DOPPLER_TOKEN=dp.test.123\n' > "$work/secrets.env"
 if run env GMD_SECRETS_ENV="$work/secrets.env" bash "$SCRIPT" >/dev/null 2>&1 \
   && grep -q '^TOKEN=dp.test.123$' "$work/.env"; then
@@ -84,7 +86,7 @@ else
 fi
 
 # 7. reserved DOPPLER_* variables are filtered out of .env
-write_shim doppler 'printf "%s\n" "POSTGRES_PASSWORD=x" "FOO=bar" "DOPPLER_PROJECT=xyz" "DOPPLER_CONFIG=prd" "DOPPLER_ENVIRONMENT=Production" "BAZ=qux"'
+write_shim doppler "printf '%s\n' $REQUIRED_LINES 'FOO=bar' 'DOPPLER_PROJECT=xyz' 'DOPPLER_CONFIG=prd' 'DOPPLER_ENVIRONMENT=Production' 'BAZ=qux'"
 if run bash "$SCRIPT" >/dev/null 2>&1 \
   && [ "$(grep -c '^DOPPLER_' "$work/.env")" = "0" ] \
   && grep -q '^FOO=bar$' "$work/.env" && grep -q '^BAZ=qux$' "$work/.env"; then
@@ -103,8 +105,8 @@ else
   [ "$(cat "$work/.env")" = "KEEP=3" ] && pass "empty provider output leaves .env untouched" || fail "empty provider output leaves .env untouched"
 fi
 
-# 9. provider output without POSTGRES_PASSWORD: refuses (wrong config / partial render)
-write_shim doppler 'echo "SOME_OTHER_CONFIG=1"'
+# 9. provider output without required compose keys: refuses (wrong config / partial render)
+write_shim doppler 'printf "%s\n" "POSTGRES_PASSWORD=x" "SOME_OTHER_CONFIG=1"'
 echo "KEEP=4" > "$work/.env"
 if run bash "$SCRIPT" >/dev/null 2>&1; then
   fail "incomplete provider output exits non-zero"
@@ -114,10 +116,10 @@ else
 fi
 
 # 10. temp file uses a unique mktemp name (no fixed .env.tmp collisions)
-cat > "$work/bin/doppler" <<'SHIM'
+cat > "$work/bin/doppler" <<SHIM
 #!/usr/bin/env bash
-ls ./.env.tmp* | sed 's#^\./##' > "$SEEN_FILE"
-printf "%s\n" "POSTGRES_PASSWORD=x" "FOO=bar"
+ls ./.env.tmp* | sed 's#^\\./##' > "\$SEEN_FILE"
+printf '%s\n' $REQUIRED_LINES 'FOO=bar'
 SHIM
 chmod +x "$work/bin/doppler"
 if run env SEEN_FILE="$work/seen.txt" bash "$SCRIPT" >/dev/null 2>&1 \
@@ -131,10 +133,15 @@ fi
 # 11. real doppler --format docker output shape is preserved verbatim (minus reserved vars)
 cat > "$work/doppler-sample.env" <<'FIXTURE'
 POSTGRES_PASSWORD=s3cret
-DATASOURCE_URL=postgresql://le_xot:s3cret@postgres:5432/lists
-CORS_ORIGINS=http://localhost:3000,https://le-xot.dev
+RUSTFS_ACCESS_KEY=rustfs-key
+RUSTFS_SECRET_KEY=rustfs-secret
+APP_DOMAIN=app.example
+DBX_DOMAIN=dbx.example
+LOGS_DOMAIN=logs.example
+DATASOURCE_URL=postgresql://user:s3cret@postgres:5432/lists
+CORS_ORIGINS=http://localhost:3000,https://app.example
 JWT_SECRET="secret with spaces"
-DOPPLER_PROJECT=games-movies-database
+DOPPLER_PROJECT=sample-project
 DOPPLER_CONFIG=prd
 DOPPLER_ENVIRONMENT=Production
 FIXTURE
@@ -152,7 +159,7 @@ else
 fi
 
 # 12. host-hijacking vars (DOCKER_CONFIG) are filtered out of .env
-write_shim doppler 'printf "%s\n" "POSTGRES_PASSWORD=x" "FOO=bar" "DOCKER_CONFIG=/root/.docker"'
+write_shim doppler "printf '%s\n' $REQUIRED_LINES 'FOO=bar' 'DOCKER_CONFIG=/root/.docker'"
 if run bash "$SCRIPT" >/dev/null 2>&1 \
   && ! grep -q '^DOCKER_CONFIG=' "$work/.env" \
   && grep -q '^FOO=bar$' "$work/.env"; then

@@ -1,0 +1,169 @@
+# Конфигурация и интеграции
+
+## Переменные окружения
+
+Основной файл приложения — `backend/.env` (шаблон: `backend/.env.example`). Валидация выполняется через `envalid` в `backend/src/utils/enviroments.ts`.
+
+| Переменная                    | Описание                                                                          | Обязательна                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `DATASOURCE_URL`              | Строка подключения к PostgreSQL                                                   | Да                                                            |
+| `JWT_SECRET`                  | Секрет для подписи JWT-токенов                                                    | Да                                                            |
+| `NODE_ENV`                    | Режим: `production` включает CSP и требует `WORDLE_ANSWERS_SALT`                  | Нет (`development`)                                           |
+| `APP_PORT`                    | Порт backend-сервера                                                              | Нет (`3000`)                                                  |
+| `LOG_LEVEL`                   | Уровень логов: `debug` \| `info` \| `warn` \| `error`                             | Нет (`info`, dev — `debug`)                                   |
+| `CORS_ORIGINS`                | Список разрешённых origin через запятую                                           | Нет (dev: localhost)                                          |
+| `WORDLE_ANSWERS_SALT`         | Соль для перемешивания слова дня                                                  | Да в проде (в dev есть небезопасный дефолт)                   |
+| `REDIS_URL`                   | Строка подключения к Redis (rate limits)                                          | Нет (`redis://localhost:6379`)                                |
+| `TWITCH_CLIENT_ID`            | Twitch OAuth Client ID                                                            | Нет                                                           |
+| `TWITCH_CLIENT_SECRET`        | Twitch OAuth Client Secret                                                        | Нет                                                           |
+| `TWITCH_CALLBACK_URL`         | URL callback после Twitch-авторизации                                             | Да                                                            |
+| `KICK_CLIENT_ID`              | Kick OAuth Client ID                                                              | Нет                                                           |
+| `KICK_CLIENT_SECRET`          | Kick OAuth Client Secret                                                          | Нет                                                           |
+| `KICK_CALLBACK_URL`           | URL callback после Kick-авторизации                                               | Нет                                                           |
+| `TELEGRAM_CLIENT_ID`          | Telegram Login Client ID (OpenID Connect)                                         | Нет                                                           |
+| `TELEGRAM_CLIENT_SECRET`      | Telegram Login Client Secret                                                      | Нет                                                           |
+| `TELEGRAM_OIDC_REDIRECT_URI`  | Backend callback для Telegram OIDC                                                | Нет (`http://localhost:3000/api/auth/telegram/oidc/callback`) |
+| `TELEGRAM_CALLBACK_URL`       | Frontend-страница после Telegram OIDC                                             | Нет (`http://localhost:5173/auth/callback/telegram`)          |
+| `TELEGRAM_BOT_TOKEN`          | Bot API token бота для уведомлений Wordle                                         | Нет                                                           |
+| `TELEGRAM_BOT_WEBHOOK_URL`    | Публичный URL вебхука бота                                                        | Нет                                                           |
+| `TELEGRAM_BOT_WEBHOOK_SECRET` | Секрет вебхука (`[A-Za-z0-9_-]{1,256}`)                                           | Нет                                                           |
+| `APP_PUBLIC_URL`              | Публичный URL фронтенда для ссылок в боте и Mini App                              | Нет (prod — домен сайта, dev — `http://localhost:5173`)       |
+| `WORDLE_NOTIFY_MORNING`       | Время утреннего напоминания (МСК)                                                 | Нет (`12:00`)                                                 |
+| `WORDLE_NOTIFY_EVENING`       | Время вечернего напоминания (МСК)                                                 | Нет (`20:00`)                                                 |
+| `KINOPOISK_API`               | API-ключ Кинопоиска                                                               | Нет                                                           |
+| `STEAM_API_KEY`               | API-ключ Steam                                                                    | Нет                                                           |
+| `STEAM_ID`                    | Steam ID пользователя                                                             | Нет                                                           |
+| `WEATHER_API_KEY`             | OpenWeatherMap API-ключ                                                           | Нет                                                           |
+| `WEATHER_LAT`                 | Широта для виджета погоды                                                         | Нет                                                           |
+| `WEATHER_LON`                 | Долгота для виджета погоды                                                        | Нет                                                           |
+| `PROXY`                       | URL прокси для внешних API                                                        | Нет                                                           |
+| `TWIR_API`                    | API-ключ для TWIR-вебхуков                                                        | Нет                                                           |
+| `S3_ENDPOINT`                 | Endpoint S3-хранилища (RustFS); для хостового `bun dev` — `http://localhost:9000` | Нет (`http://rustfs:9000`)                                    |
+| `S3_ACCESS_KEY_ID`            | S3 Access Key                                                                     | Нет (`rustfsadmin`)                                           |
+| `S3_SECRET_ACCESS_KEY`        | S3 Secret Key                                                                     | Нет (`rustfsadmin`)                                           |
+| `S3_BUCKET_IMAGES`            | Bucket для изображений                                                            | Нет (`images`)                                                |
+| `S3_BUCKET_AVATARS`           | Bucket для аватаров                                                               | Нет (`avatars`)                                               |
+
+Отдельные dev-переменные (вне `envalid`):
+
+- `TEST_DATASOURCE_URL` — БД для интеграционных тестов при `RUN_DB_TESTS=1` (по умолчанию `postgresql://.../lists_test`).
+- `VITE_BACKEND_TARGET` — куда Vite проксирует `/api` и `/ws` в dev-режиме (по умолчанию `http://localhost:3000`).
+
+Прод-переменные `docker-compose.yml` описаны в [docs/deploy.md](deploy.md#прод-переменные-docker-composeyml).
+
+## Сторонние интеграции
+
+### Twitch
+
+Авторизация через Twitch OAuth.
+
+1. Перейдите в [Twitch Developer Console](https://dev.twitch.tv/console).
+2. Создайте новое приложение.
+3. Укажите OAuth Redirect URL: `http://localhost:5173/auth/callback/twitch`.
+4. Скопируйте Client ID и Client Secret в `backend/.env`:
+
+```env
+TWITCH_CLIENT_ID=your_client_id
+TWITCH_CLIENT_SECRET=your_client_secret
+TWITCH_CALLBACK_URL=http://localhost:5173/auth/callback/twitch
+```
+
+### Kick
+
+Авторизация через Kick OAuth.
+
+1. Перейдите в [Kick Developer Portal](https://developer.kick.com/).
+2. Создайте приложение.
+3. Укажите redirect URL: `http://localhost:5173/auth/callback/kick`.
+4. Скопируйте Client ID и Client Secret в `backend/.env`:
+
+```env
+KICK_CLIENT_ID=your_client_id
+KICK_CLIENT_SECRET=your_client_secret
+KICK_CALLBACK_URL=http://localhost:5173/auth/callback/kick
+```
+
+### Telegram (OIDC)
+
+Авторизация через Telegram Login (OpenID Connect, Authorization Code + PKCE). Поддерживаются вход и привязка аккаунта из окна «Аккаунт».
+
+1. Создайте бота в [@BotFather](https://t.me/botfather) и откройте мини-аппу BotFather (`https://t.me/botfather?startapp`).
+2. В настройках бота перейдите в **Login Widget** и включите **OpenID Connect Login**.
+3. В Redirect URIs (Allowed URLs) добавьте callback: `https://<домен>/api/auth/telegram/oidc/callback`.
+4. Скопируйте **Client ID** и **Client Secret** в `backend/.env`:
+
+```env
+TELEGRAM_CLIENT_ID=your_client_id
+TELEGRAM_CLIENT_SECRET=your_client_secret
+TELEGRAM_OIDC_REDIRECT_URI=http://localhost:3000/api/auth/telegram/oidc/callback
+TELEGRAM_CALLBACK_URL=http://localhost:5173/auth/callback/telegram
+```
+
+> Telegram требует HTTPS для redirect URI, поэтому локально вход работает только через HTTPS-туннель (ngrok, Cloudflare Tunnel или домен с сертификатом). В продакшене используйте `https://<домен>/api/auth/telegram/oidc/callback` и `https://<домен>/auth/callback/telegram`.
+
+### Бот Wordle (и Mini App)
+
+Уведомления и привязка чата идут через отдельного бота (`TELEGRAM_BOT_TOKEN`). При старте сервис сам регистрирует вебхук на `TELEGRAM_BOT_WEBHOOK_URL` — этот URL обязан указывать на `https://<домен>/api/telegram/webhook`. Секрет `TELEGRAM_BOT_WEBHOOK_SECRET` (`[A-Za-z0-9_-]{1,256}`) сверяется по заголовку `x-telegram-bot-api-secret-token`; без него вебхук отвечает `401`.
+
+Mini App (`/tg/wordle`) открывается кнопкой `web_app`, для которой Bot API требует HTTPS в `APP_PUBLIC_URL`; при HTTP кнопка ведёт на обычный сайт.
+
+```env
+TELEGRAM_BOT_TOKEN=your_bot_token
+TELEGRAM_BOT_WEBHOOK_URL=https://<домен>/api/telegram/webhook
+TELEGRAM_BOT_WEBHOOK_SECRET=your_webhook_secret
+```
+
+### Кинопоиск
+
+Получение метаданных о фильмах и сериалах с Кинопоиска:
+
+```env
+KINOPOISK_API=your_api_key
+```
+
+### Steam
+
+Импорт библиотеки игр из Steam (раздел админки):
+
+```env
+STEAM_API_KEY=your_api_key
+STEAM_ID=your_steam_id
+```
+
+### OpenWeatherMap
+
+Виджет погоды на главной странице:
+
+1. Создайте аккаунт на [OpenWeatherMap](https://openweathermap.org/).
+2. Сгенерируйте ключ в разделе API keys и добавьте в `backend/.env`:
+
+```env
+WEATHER_API_KEY=your_api_key
+WEATHER_LAT=your_latitude
+WEATHER_LON=your_longitude
+```
+
+### Kinobox
+
+Внешний сервис для просмотра контента по сгенерированным watch-ссылкам.
+
+Поддерживаемые источники (парсер в `backend/src/modules/records-providers/records-providers.service.ts`):
+
+| Хосты                                            | Пути                                               |
+| ------------------------------------------------ | -------------------------------------------------- |
+| `kinopoisk.ru`                                   | `/film/<id>`, `/series/<id>`                       |
+| `shikimori.one`, `shikimori.io`                  | `/animes/<id>`                                     |
+| `imdb.com`                                       | `/title/<tt-id>`                                   |
+| `igdb.com`                                       | `/games/<slug>`                                    |
+| `store.steampowered.com`, `steamcommunity.com`   | `/app/<id>`, `/agecheck/app/<id>`                  |
+| `kinobox.in`, `tv.kinohub.vip`, `on.kinohub.vip` | `/movie/<id>`, `/shikimori/<id>`, `/shikimor/<id>` |
+
+Генерация watch-ссылок возвращает каноничные URL Kinobox: `https://kinobox.in/movie/<id>` или `https://kinobox.in/shikimori/<id>`. Для смены каноничного хоста обновите `frontend/src/utils/generate-watch-link.ts`.
+
+### TWIR
+
+Вебхуки от внешнего TWIR-бота. Защищены API-ключом: `x-api-key` сверяется через `secretsMatch` в `backend/src/utils/secrets.ts` (сравнение в постоянном времени).
+
+```env
+TWIR_API=your_api_key
+```

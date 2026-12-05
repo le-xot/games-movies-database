@@ -55,8 +55,8 @@
 1. `onRequest` в `http.ts` ставит security-заголовки и CORS-origin, если он в списке `CORS_ORIGINS`
 2. Запрос попадает в `/api` → роут гейтвея
 3. `rateLimitGuard(rateLimit)` в каждом роут-плагине — фикс-окно в Redis по ключу
-   `rl:{METHOD} {path}:{ip}` (путь из `ctx.route`, не из URL — параметры в ключ не попадают);
-   при недоступном Redis лимит пропускается (fail-open) с таймаутом 250 мс
+   `rl:{METHOD} {path}:{ip}` (путь из `ctx.route`, не из URL — параметры в ключ не попадают;
+   IP — из `X-Real-Ip` или последнего хопа `X-Forwarded-For`)
 4. Аутентификация: `resolveUser` читает JWT из cookie `token`; `requireUser` / `requireRole`
    бросают 401/403
 5. Порт из `wiring/` превращает query/body в аргументы сервиса
@@ -183,4 +183,4 @@
 5. `backend/src/gateway/index.ts` — `.use(<домен>Routes(deps))`
 6. Если нужен realtime — эмитить событие в `DomainEvents` и добавить его в `contract/src/ws.ts`
 7. Тесты: юнит на сервис и роуты, при работе с БД — интеграционный спек
-8. Если поменялся контракт, env или команды — обновить `README.md` и [api.md](api.md)
+8. Если поменялся контракт, env или команды — обновить [api.md](api.md), [configuration.md](configuration.md) и [getting-started.md](getting-started.md)

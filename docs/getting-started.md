@@ -1,0 +1,137 @@
+# Быстрый старт и локальная разработка
+
+## Зависимости
+
+- [Bun](https://bun.sh/) — рантайм, пакетный менеджер, тест-раннер и форматтер (**npm/pnpm не поддерживаются**)
+- [Docker](https://docs.docker.com/engine/) — для dev-инфраструктуры (PostgreSQL, Redis, RustFS, DBX)
+
+## Установка и запуск
+
+### 1. Клонирование и зависимости
+
+```bash
+git clone https://github.com/le-xot/games-movies-database.git
+cd games-movies-database
+bun install
+```
+
+### 2. Dev-инфраструктура
+
+```bash
+bun infra:start
+```
+
+Поднимает в Docker:
+
+- **PostgreSQL 17** — `localhost:5432`
+- **Redis** — `localhost:6379`
+- **RustFS** (S3) — `127.0.0.1:9000` (только loopback)
+- **DBX** — `127.0.0.1:4224` (только loopback; веб-пароль из `DBX_PASSWORD`, по умолчанию `dbx`)
+
+Остановка: `bun infra:stop`.
+
+### 3. Переменные окружения
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Для старта обязательны три переменные (иначе `envalid` остановит запуск):
+
+- `DATASOURCE_URL`
+- `JWT_SECRET`
+- `TWITCH_CALLBACK_URL`
+
+Дефолты из `backend/.env.example` уже подходят для локальной dev-инфраструктуры. Полный список переменных и настройка OAuth/ботов — в [docs/configuration.md](configuration.md).
+
+### 4. Миграции базы данных
+
+Воркспейс `database` не читает `backend/.env`, поэтому скопируйте его отдельный `.env` (или экспортируйте `DATASOURCE_URL`):
+
+```bash
+cp database/.env.example database/.env
+bun db:migrate
+```
+
+Схема описана в `database/src/schema/`, SQL-миграции генерируются командой `bun db:generate` (руками `database/migrations/` не правятся). Если база ранее управлялась Prisma, однократно выполните `bun db:baseline`. Для наполнения каталога коктейлей в пустой базе есть `bun db:seed`.
+
+### 5. Запуск приложения
+
+```bash
+bun dev
+```
+
+- Frontend: `http://localhost:5173` (Vite проксирует `/api` и `/ws` на `http://localhost:3000`; переопределяется через `VITE_BACKEND_TARGET`)
+- Backend API: `http://localhost:3000/api`
+- DBX: `http://localhost:4224`
+
+## Доступные скрипты
+
+| Команда              | Описание                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| `bun dev`            | Запуск frontend и backend в режиме разработки                                                     |
+| `bun dev:frontend`   | Только frontend (порт 5173; бэкенд не обязателен — типы идут из Eden)                             |
+| `bun dev:backend`    | Только backend (порт 3000)                                                                        |
+| `bun build`          | Сборка frontend (Vite) + проверка типов backend/database/contract                                 |
+| `bun build:frontend` | Сборка только frontend                                                                            |
+| `bun build:backend`  | Проверка типов backend (отдельного артефакта нет: Bun запускает TS напрямую)                      |
+| `bun start:backend`  | Запуск backend в продакшене                                                                       |
+| `bun infra:start`    | Запуск dev-инфраструктуры (postgres, redis, rustfs, dbx)                                          |
+| `bun infra:stop`     | Остановка dev-инфраструктуры                                                                      |
+| `bun db:generate`    | Генерация SQL-миграции из изменений схемы                                                         |
+| `bun db:migrate`     | Применение миграций к базе данных                                                                 |
+| `bun db:baseline`    | Однократный baseline существующей Prisma-базы                                                     |
+| `bun db:seed`        | Одноразовый бутстрап каталога коктейлей (наполняет только пустую базу)                            |
+| `bun lint`           | Проверка кода `oxlint`                                                                            |
+| `bun lint:fix`       | Автоисправление `oxlint`                                                                          |
+| `bun format`         | Форматирование (`bun fmt`)                                                                        |
+| `bun format:check`   | Проверка форматирования без изменений                                                             |
+| `bun typecheck`      | Проверка типов: `bun check -b` (backend, database, contract) + `tsc --runExternalCode` (frontend) |
+| `bun hooks:install`  | Включить git-хук `.githooks/pre-commit` (`bun fmt --staged`)                                      |
+| `bun test:scripts`   | Тесты скриптов `render-env.sh` и `rollback.sh`                                                    |
+
+## Тестирование
+
+| Команда                            | Описание                                                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------------------------- |
+| `cd backend && bun test`           | Unit-тесты backend (без БД и внешних сервисов)                                           |
+| `bun --filter=./frontend run test` | Unit-тесты frontend (`bun test src`: коалесцер WS-событий, палитра, статистика, утилиты) |
+| `bun run test:integration`         | Интеграционные тесты репозиториев на реальном Postgres (см. ниже)                        |
+| `bun run test:e2e`                 | E2E (Playwright, Chromium): гости + админ на изолированных портах `3100`/`5273`          |
+| `bun run test:scripts`             | Тесты деплой-скриптов `render-env.sh` и `rollback.sh`                                    |
+
+Поведение роутов покрыто тестами в `backend/src/gateway/__tests__/`: конверты ошибок, авторизация, лимиты и коды ответов. Отдельного эталона OpenAPI нет — типы фронта выводятся из тех же схем через Eden, поэтому смена контракта ломает типизацию сама по себе.
+
+### Интеграционные тесты
+
+Используют отдельную БД `lists_test` в dev-контейнере postgres и включаются только явным флагом `RUN_DB_TESTS=1`:
+
+```bash
+bun infra:start
+RUN_DB_TESTS=1 TEST_DATASOURCE_URL=postgresql://le_xot:abc@127.0.0.1:5432/lists_test \
+  bun --filter=./backend run test:integration
+```
+
+- Рабочие данные (`lists`) не затрагиваются: guard разрешает только URL с суффиксом `_test`, между тестами таблицы очищаются (`TRUNCATE ... RESTART IDENTITY CASCADE`).
+- Схема тестовой БД обновляется миграциями автоматически; при структурном рассинхроне поможет `bun --filter=./backend run test:integration:reset` (пересоздаёт `lists_test`).
+- Без `RUN_DB_TESTS=1` интеграционные спеки скипаются, поэтому обычный `bun test` не требует БД.
+
+### E2E (Playwright)
+
+Требуют запущенной dev-инфраструктуры (`bun infra:start`): Playwright сам создаёт и мигрирует `lists_test`, сеет админа `e2e-admin` и демо-запись, поднимает backend на `3100` и frontend на `5273` (`bun dev` на `3000`/`5173` можно не останавливать).
+
+Артефакты прогона — `frontend/test-results` и `frontend/playwright-report` (в `.gitignore`). В GitHub Actions E2E намеренно не добавлен — набор гоняется локально.
+
+## Troubleshooting
+
+| Проблема                       | Решение                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Не подключается к БД           | Проверьте, что контейнер PostgreSQL запущен: `docker ps`                                                           |
+| Ошибки авторизации             | Проверьте Twitch/Kick/Telegram ключи в `backend/.env`                                                              |
+| Сервисы недоступны             | Проверьте порты: frontend `5173`, backend `3000`, БД `5432`                                                        |
+| Bun не установлен              | Поставьте [Bun](https://bun.sh): проект bun-only, npm/pnpm не работают (`bun check -b`, `bun fmt`, `bun --filter`) |
+| Ошибки TypeScript              | Выполните `bun install` и убедитесь, что зависимости во всех воркспейсах актуальны                                 |
+| Ошибки миграций базы данных    | Проверьте `database/.env` и выполните `bun db:migrate`                                                             |
+| Rate limits не срабатывают     | Проверьте, что контейнер Redis запущен (`bun infra:start`)                                                         |
+| S3 ошибки (InvalidAccessKeyId) | Убедитесь, что `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` совпадают с `RUSTFS_ACCESS_KEY`/`RUSTFS_SECRET_KEY`       |
+| Bucket не найден               | Создайте bucket через DBX: подключение `RustFS (dev)` (плагин S3 Browser)                                          |

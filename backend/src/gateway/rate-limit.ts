@@ -11,14 +11,27 @@ export interface RateLimiter {
 }
 
 /**
- * Первый хоп `X-Forwarded-For`, как в Nest с `trust proxy = 1`. Без него за
- * Traefik все клиенты получили бы лимит на один IP.
+ * IP клиента за reverse proxy (Traefik):
+ * 1. `X-Real-Ip` — выставляется и перезаписывается прокси.
+ * 2. Последний (правый) хоп `X-Forwarded-For` — его дописывает прокси; брать
+ *    первый нельзя, иначе клиент подделывает заголовок и обходит rate limit.
+ * 3. Fallback от сокета сервера (dev / прямые запросы).
  */
 export function clientIp(request: Request, fallback?: string | undefined): string {
-  const forwarded = request.headers.get('x-forwarded-for')
-  const first = forwarded?.split(',')[0]?.trim()
+  const realIp = request.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp
 
-  return first || fallback || 'unknown'
+  const forwarded = request.headers.get('x-forwarded-for')
+  if (forwarded) {
+    const hops = forwarded
+      .split(',')
+      .map((hop) => hop.trim())
+      .filter(Boolean)
+    const last = hops.at(-1)
+    if (last) return last
+  }
+
+  return fallback || 'unknown'
 }
 
 /**

@@ -7,7 +7,7 @@
 - [Bun](https://bun.sh/) — рантайм, пакетный менеджер, тест-раннер и форматтер. **npm/pnpm не поддерживаются**
 - [Docker](https://docs.docker.com/engine/) — dev-инфраструктура (PostgreSQL, Redis, RustFS, DBX)
 
-Установка и первый запуск — в [README](README.md#быстрый-старт).
+Установка и первый запуск — в [docs/getting-started.md](docs/getting-started.md).
 
 ## Ветки и рабочая копия
 
@@ -48,7 +48,7 @@ bun hooks:install
 ```bash
 bun fmt --check        # форматирование (bun fmt)
 bun lint               # oxlint
-bun typecheck          # bun check -b (backend, database, contract) + vue-tsc
+bun typecheck          # bun check -b (backend, database, contract) + tsc --runExternalCode
 ```
 
 Тесты — по тому, что затронуто:
@@ -63,7 +63,7 @@ bun run test:scripts                        # тесты render-env.sh и rollba
 
 Интеграционные тесты по умолчанию скипаются (нужен `RUN_DB_TESTS=1`) и работают только с БД, имя которой оканчивается на `_test` — продовые данные они не тронут.
 
-Подробности по слоям тестов — [README](README.md#тестирование).
+Подробности по слоям тестов — [docs/getting-started.md](docs/getting-started.md#тестирование).
 
 ## Стиль
 
@@ -91,5 +91,5 @@ bun run test:scripts                        # тесты render-env.sh и rollba
 - [ ] `bun fmt --check`, `bun lint`, `bun typecheck` — зелёные
 - [ ] Тесты, покрывающие изменение, добавлены или обновлены
 - [ ] Миграция сгенерирована через `bun db:generate`, а не написана руками
-- [ ] Документация обновлена, если поменялось поведение, env или команды (`README.md`, профильный `AGENTS.md`)
+- [ ] Документация обновлена, если поменялось поведение, env или команды (`docs/`, `README.md`, профильный `AGENTS.md`)
 - [ ] В описании PR: что изменилось, как проверено, что осталось за скобками

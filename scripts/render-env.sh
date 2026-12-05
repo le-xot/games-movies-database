@@ -11,8 +11,8 @@
 #   SECRETS_PROVIDER=infisical   # optional provider override
 #   INFISICAL_PROJECT_ID / INFISICAL_ENV / INFISICAL_DOMAIN  # optional infisical flags
 #
-# Fails closed: if the provider returns empty output or a set without
-# POSTGRES_PASSWORD (required by docker-compose.yml), .env is left untouched.
+# Fails closed: if the provider returns empty output or misses required
+# docker-compose.yml variables, .env is left untouched.
 set -euo pipefail
 
 secrets_env="${GMD_SECRETS_ENV:-$HOME/.config/gmd/secrets.env}"
@@ -56,8 +56,24 @@ esac
 # from running docker as root breaks `docker compose` for unprivileged users).
 sed -i -E '/^DOCKER_CONFIG=/d' "$tmp"
 
-if [ ! -s "$tmp" ] || ! grep -q '^POSTGRES_PASSWORD=' "$tmp"; then
-  echo "render-env.sh: provider returned empty or incomplete secrets; .env left untouched" >&2
+required_vars=(
+  POSTGRES_PASSWORD
+  RUSTFS_ACCESS_KEY
+  RUSTFS_SECRET_KEY
+  APP_DOMAIN
+  DBX_DOMAIN
+  LOGS_DOMAIN
+)
+
+missing=()
+for var in "${required_vars[@]}"; do
+  if ! grep -qE "^${var}=.+" "$tmp"; then
+    missing+=("$var")
+  fi
+done
+
+if [ ! -s "$tmp" ] || [ "${#missing[@]}" -gt 0 ]; then
+  echo "render-env.sh: provider returned empty or incomplete secrets (missing: ${missing[*]:-all}); .env left untouched" >&2
   exit 1
 fi
 

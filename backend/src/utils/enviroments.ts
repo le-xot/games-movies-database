@@ -48,6 +48,10 @@ export const env = cleanEnv(process.env, {
   LLM_BASE_URL: str({ default: undefined }),
   LLM_API_KEY: str({ default: undefined }),
   LLM_MODEL: str({ default: undefined }),
+  LLM_REASONING_EFFORT: str({
+    choices: ['', 'none', 'low', 'medium', 'high', 'max'],
+    default: '',
+  }),
 
   KINOPOISK_API: str({ default: undefined }),
 

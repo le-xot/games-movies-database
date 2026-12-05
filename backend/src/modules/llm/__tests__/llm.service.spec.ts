@@ -37,6 +37,7 @@ describe('LlmService', () => {
       baseUrl: 'https://opencode.ai/zen/go/v1/',
       apiKey: 'sk-test',
       model: 'deepseek-v4.1-flash',
+      reasoningEffort: 'low',
       fetch: fetchMock as unknown as typeof fetch,
     })
 
@@ -51,6 +52,7 @@ describe('LlmService', () => {
     expect(capturedHeaders.Authorization).toBe('Bearer sk-test')
     expect(capturedHeaders['x-opencode-session']).toBe('weather-user-1')
     expect(capturedBody.model).toBe('deepseek-v4.1-flash')
+    expect(capturedBody.reasoning_effort).toBe('low')
     expect(capturedBody.max_tokens).toBe(160)
   })
 

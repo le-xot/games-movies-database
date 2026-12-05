@@ -4,10 +4,13 @@ import { isRecord } from '@backend/utils/type-guards'
 const DEFAULT_TIMEOUT_MS = 25_000
 const DEFAULT_USER_AGENT = 'gmdb-weather-bot/1.0'
 
+export type LlmReasoningEffort = 'none' | 'low' | 'medium' | 'high' | 'max'
+
 export interface LlmConfig {
   baseUrl: string | null
   apiKey: string | null
   model: string | null
+  reasoningEffort?: LlmReasoningEffort | null
   timeoutMs?: number
   userAgent?: string
   fetch?: typeof fetch
@@ -53,6 +56,7 @@ export class LlmService {
   private readonly baseUrl: string | null
   private readonly apiKey: string | null
   private readonly model: string | null
+  private readonly reasoningEffort: LlmReasoningEffort | null
   private readonly timeoutMs: number
   private readonly userAgent: string
   private readonly fetchImpl: typeof fetch
@@ -61,6 +65,7 @@ export class LlmService {
     this.baseUrl = normalizeBaseUrl(config.baseUrl)
     this.apiKey = config.apiKey?.trim() || null
     this.model = config.model?.trim() || null
+    this.reasoningEffort = config.reasoningEffort ?? null
     this.timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS
     this.userAgent = config.userAgent ?? DEFAULT_USER_AGENT
     this.fetchImpl = config.fetch ?? fetch
@@ -68,6 +73,11 @@ export class LlmService {
 
   isConfigured(): boolean {
     return Boolean(this.baseUrl && this.apiKey && this.model)
+  }
+
+  /** `true`, если reasoning явно выключен (`none`) и можно жёстко резать `max_tokens`. */
+  isThinkingDisabled(): boolean {
+    return this.reasoningEffort === 'none'
   }
 
   async complete(messages: LlmMessage[], options: LlmCompleteOptions = {}): Promise<string | null> {
@@ -93,6 +103,7 @@ export class LlmService {
         body: JSON.stringify({
           model: this.model,
           messages,
+          ...(this.reasoningEffort ? { reasoning_effort: this.reasoningEffort } : {}),
           ...(options.maxTokens !== undefined ? { max_tokens: options.maxTokens } : {}),
           ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
         }),

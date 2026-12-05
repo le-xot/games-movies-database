@@ -410,8 +410,11 @@ export class WeatherNotificationService {
     })
 
     const sessionId = `weather-${subscription.userId}`
+    // При включённом thinking (например, deepseek-flash по умолчанию) reasoning_content
+    // расходует общий max_tokens — слишком маленький лимит оставит пустой content.
+    const maxTokens = this.llm.isThinkingDisabled() ? 160 : 2048
     const firstRaw = await this.llm.complete(messages, {
-      maxTokens: 160,
+      maxTokens,
       temperature: 0.9,
       sessionId,
     })
@@ -421,7 +424,7 @@ export class WeatherNotificationService {
     if (first.length <= WEATHER_SOFT_MAX_LENGTH) return { text: first, focus, holidays }
 
     const shortenedRaw = await this.llm.complete(buildShortenMessages(first), {
-      maxTokens: 120,
+      maxTokens: this.llm.isThinkingDisabled() ? 120 : 1024,
       temperature: 0.5,
       sessionId,
     })

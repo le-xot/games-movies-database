@@ -201,6 +201,7 @@ export function createContainer(): Container {
       baseUrl: env.LLM_BASE_URL || null,
       apiKey: env.LLM_API_KEY || null,
       model: env.LLM_MODEL || null,
+      reasoningEffort: env.LLM_REASONING_EFFORT || null,
     }),
   )
   const holidays = lifecycle.add(new HolidaysService(redisClient))

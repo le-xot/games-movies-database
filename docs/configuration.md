@@ -39,6 +39,7 @@
 | `LLM_BASE_URL`                | Базовый URL OpenAI-совместимого `/chat/completions` для погодного бота            | Нет                                                           |
 | `LLM_API_KEY`                 | API-ключ LLM для генерации ежедневных сводок погоды                               | Нет                                                           |
 | `LLM_MODEL`                   | ID модели LLM для погодных сводок                                                 | Нет                                                           |
+| `LLM_REASONING_EFFORT`        | Уровень рассуждений LLM: `none`, `low`, `medium`, `high`, `max`                   | Нет                                                           |
 | `PROXY`                       | URL прокси для внешних API                                                        | Нет                                                           |
 | `TWIR_API`                    | API-ключ для TWIR-вебхуков                                                        | Нет                                                           |
 | `S3_ENDPOINT`                 | Endpoint S3-хранилища (RustFS); для хостового `bun dev` — `http://localhost:9000` | Нет (`http://rustfs:9000`)                                    |

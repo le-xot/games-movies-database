@@ -2,11 +2,13 @@ import { describe, expect, it } from 'bun:test'
 import { analyticsPorts } from '@backend/server/wiring/analytics'
 import type { QueueService } from '@backend/modules/queue/queue.service'
 import type { StatsService } from '@backend/modules/stats/stats.service'
+import type { WeatherNotificationService } from '@backend/modules/weather/weather-notification.service'
 import type { WeatherService } from '@backend/modules/weather/weather.service'
 
 function build(queue: QueueService) {
   return analyticsPorts({
     weather: {} as WeatherService,
+    weatherNotifications: {} as WeatherNotificationService,
     stats: {} as StatsService,
     queue,
   })

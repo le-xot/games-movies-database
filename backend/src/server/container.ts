@@ -11,6 +11,7 @@ import { LikeService } from '@backend/modules/like/like.service'
 import { DrizzleLikeRepository } from '@backend/modules/like/repositories/drizzle-like.repository'
 import { LimitService } from '@backend/modules/limit/limit.service'
 import { DrizzleLimitRepository } from '@backend/modules/limit/repositories/drizzle-limit.repository'
+import { LlmService } from '@backend/modules/llm/llm.service'
 import { QueueService } from '@backend/modules/queue/queue.service'
 import { DrizzleQueueRepository } from '@backend/modules/queue/repositories/drizzle-queue.repository'
 import { RatingService } from '@backend/modules/rating/rating.service'
@@ -25,13 +26,19 @@ import { StatsService } from '@backend/modules/stats/stats.service'
 import { SteamService } from '@backend/modules/steam/steam.service'
 import { DrizzleSuggestionRepository } from '@backend/modules/suggestion/repositories/drizzle-suggestion.repository'
 import { SuggestionService } from '@backend/modules/suggestion/suggestion.service'
+import { DrizzleTelegramChatRepository } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
+import { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
 import { TelegramService } from '@backend/modules/telegram/telegram.service'
 import { TwirService } from '@backend/modules/twir/twir.service'
 import { TwitchService } from '@backend/modules/twitch/twitch.service'
 import { DrizzleCustomizationStatsRepository } from '@backend/modules/user/repositories/drizzle-customization-stats.repository'
 import { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
 import { UserService } from '@backend/modules/user/user.service'
+import { HolidaysService } from '@backend/modules/weather/holidays.service'
+import { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
+import { DrizzleWeatherNotificationRepository } from '@backend/modules/weather/repositories/drizzle-weather-notification.repository'
+import { WeatherNotificationService } from '@backend/modules/weather/weather-notification.service'
 import { WeatherService } from '@backend/modules/weather/weather.service'
 import { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
 import { DrizzleWordleRepository } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
@@ -160,17 +167,46 @@ export function createContainer(): Container {
   void lifecycle.add(
     new WordleMiniAppService(telegramBot, users, wordle, { appPublicUrl: env.APP_PUBLIC_URL }),
   )
+  const telegramLink = lifecycle.add(
+    new TelegramLinkService(
+      telegramBot,
+      new DrizzleTelegramChatRepository(drizzle),
+      users,
+      redisClient,
+      { appPublicUrl: env.APP_PUBLIC_URL },
+    ),
+  )
   const wordleNotifications = lifecycle.add(
     new WordleNotificationService(
       telegramBot,
+      telegramLink,
       new DrizzleWordleNotificationRepository(drizzle),
-      users,
       redisClient,
       {
         appPublicUrl: env.APP_PUBLIC_URL,
         morningRaw: env.WORDLE_NOTIFY_MORNING,
         eveningRaw: env.WORDLE_NOTIFY_EVENING,
       },
+    ),
+  )
+  const llm = lifecycle.add(
+    new LlmService({
+      baseUrl: env.LLM_BASE_URL || null,
+      apiKey: env.LLM_API_KEY || null,
+      model: env.LLM_MODEL || null,
+    }),
+  )
+  const openMeteo = lifecycle.add(new OpenMeteoService())
+  const holidays = lifecycle.add(new HolidaysService(redisClient))
+  const weatherNotifications = lifecycle.add(
+    new WeatherNotificationService(
+      telegramBot,
+      telegramLink,
+      new DrizzleWeatherNotificationRepository(drizzle),
+      openMeteo,
+      holidays,
+      llm,
+      redisClient,
     ),
   )
 
@@ -192,14 +228,21 @@ export function createContainer(): Container {
     })
 
   if (telegramBot.isConfigured()) {
-    scheduler.register({
-      name: 'wordle-notifications',
-      everyMinutes: 1,
-      onStart: (now) => wordleNotifications.runCatchUp(now),
-      run: (now) => wordleNotifications.runTick(now),
-    })
+    scheduler
+      .register({
+        name: 'wordle-notifications',
+        everyMinutes: 1,
+        onStart: (now) => wordleNotifications.runCatchUp(now),
+        run: (now) => wordleNotifications.runTick(now),
+      })
+      .register({
+        name: 'weather-notifications',
+        everyMinutes: 1,
+        onStart: (now) => weatherNotifications.runCatchUp(now),
+        run: (now) => weatherNotifications.runTick(now),
+      })
   } else {
-    new Logger('WordleNotificationService').log(
+    new Logger('TelegramNotifications').log(
       'Telegram-уведомления выключены: не задан полный TELEGRAM_BOT_* конфиг',
     )
   }
@@ -236,7 +279,7 @@ export function createContainer(): Container {
       await lifecycle.init()
     },
     deps: {
-      ...analyticsPorts({ weather, stats, queue }),
+      ...analyticsPorts({ weather, weatherNotifications, stats, queue }),
       ...catalogPorts({ records, ratings, likes, suggestions }),
       ...peoplePorts({ users, auth }),
       ...integrationPorts({
@@ -249,6 +292,7 @@ export function createContainer(): Container {
         auth: authService,
         telegram: telegramService,
         telegramBot,
+        telegramLink,
       }),
       ...wordlePorts({ wordle, wordlePractice, wordleNotifications }),
       ...cocktailPorts({ cocktails }),

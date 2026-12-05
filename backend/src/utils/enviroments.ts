@@ -45,6 +45,10 @@ export const env = cleanEnv(process.env, {
   WEATHER_LAT: str({ default: undefined }),
   WEATHER_LON: str({ default: undefined }),
 
+  LLM_BASE_URL: str({ default: undefined }),
+  LLM_API_KEY: str({ default: undefined }),
+  LLM_MODEL: str({ default: undefined }),
+
   KINOPOISK_API: str({ default: undefined }),
 
   TWIR_API: str({ default: undefined }),

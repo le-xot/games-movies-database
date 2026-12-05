@@ -3,10 +3,12 @@ import type { QueueItem } from '@backend/gateway/queue'
 import type { Queue } from '@backend/modules/queue/queue.entity'
 import type { QueueService } from '@backend/modules/queue/queue.service'
 import type { StatsService } from '@backend/modules/stats/stats.service'
+import type { WeatherNotificationService } from '@backend/modules/weather/weather-notification.service'
 import type { WeatherService } from '@backend/modules/weather/weather.service'
 
 export interface AnalyticsServices {
   weather: WeatherService
+  weatherNotifications: WeatherNotificationService
   stats: StatsService
   queue: QueueService
 }
@@ -28,11 +30,23 @@ function toQueueItem(item: Queue['games'][number]): QueueItem {
 /** Читающие порты: погода и статистика — как есть; очередь форматирует дату для UI. */
 export function analyticsPorts({
   weather,
+  weatherNotifications,
   stats,
   queue,
-}: AnalyticsServices): Pick<GatewayDeps, 'weather' | 'stats' | 'queue'> {
+}: AnalyticsServices): Pick<GatewayDeps, 'weather' | 'weatherNotifications' | 'stats' | 'queue'> {
   return {
     weather,
+    weatherNotifications: {
+      searchCities: (query) => weatherNotifications.searchCities(query),
+      getStatus: (userId) => weatherNotifications.getStatus(userId),
+      updateSettings: (userId, input) =>
+        weatherNotifications.updateSettings(userId, {
+          ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
+          ...(input.cityId !== undefined ? { cityId: input.cityId } : {}),
+          ...(input.sendTime !== undefined ? { sendTime: input.sendTime } : {}),
+        }),
+      sendTestNow: (userId) => weatherNotifications.sendTestNow(userId),
+    },
     stats,
     queue: {
       getQueue: async () => {

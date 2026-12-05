@@ -8,8 +8,6 @@ export const wordleNotificationSubscriptions = pgTable(
   {
     id: serial('id').primaryKey(),
     userId: text('userId').notNull(),
-    chatId: text('chatId').notNull(),
-    telegramUsername: text('telegramUsername'),
     morningEnabled: boolean('morningEnabled').default(true).notNull(),
     eveningEnabled: boolean('eveningEnabled').default(true).notNull(),
     morningTime: text('morningTime'),
@@ -18,7 +16,6 @@ export const wordleNotificationSubscriptions = pgTable(
   },
   (table) => [
     uniqueIndex('wordle_notification_subscriptions_userId_key').on(table.userId),
-    uniqueIndex('wordle_notification_subscriptions_chatId_key').on(table.chatId),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [users.id],

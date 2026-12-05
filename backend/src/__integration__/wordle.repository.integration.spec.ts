@@ -1,5 +1,6 @@
 import { expect, it } from 'bun:test'
 import crypto from 'node:crypto'
+import { DrizzleTelegramChatRepository } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
 import { DrizzleWordleRepository } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
 import { wordleGames } from '@gmd/database/schema'
@@ -11,6 +12,7 @@ const WRONG_GUESSES = ['ййййй', 'ццццц', 'ууууу', 'ккккк', '
 
 setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
   const repository = new DrizzleWordleRepository({ db } as unknown as DrizzleService)
+  const chats = new DrizzleTelegramChatRepository({ db } as unknown as DrizzleService)
   const notifications = new DrizzleWordleNotificationRepository({
     db,
   } as unknown as DrizzleService)
@@ -145,56 +147,56 @@ setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
     expect(inProgress.status).toBe('IN_PROGRESS')
   })
 
-  it('upserts notification subscriptions and drops conflicting chats', async () => {
+  it('upserts telegram chats and drops conflicting chats, joining wordle subscriptions', async () => {
     const first = await seedUser(db, 'first')
     const second = await seedUser(db, 'second')
 
-    const created = await notifications.upsert({
+    const createdChat = await chats.upsert({
       userId: first.id,
       chatId: 'chat-1',
       telegramUsername: 'first_tg',
     })
-    expect(created.chatId).toBe('chat-1')
-    expect(created.morningEnabled).toBe(true)
-    expect(created.eveningEnabled).toBe(true)
+    const createdSub = await notifications.upsert(first.id)
+    expect(createdChat.chatId).toBe('chat-1')
+    expect(createdSub.morningEnabled).toBe(true)
+    expect(createdSub.eveningEnabled).toBe(true)
 
-    const moved = await notifications.upsert({
+    const movedChat = await chats.upsert({
       userId: second.id,
       chatId: 'chat-1',
       telegramUsername: 'second_tg',
     })
-    expect(moved.userId).toBe(second.id)
-    expect(await notifications.findByUserId(first.id)).toBeNull()
-    expect((await notifications.findByChatId('chat-1'))?.userId).toBe(second.id)
-    expect(await notifications.findAll()).toHaveLength(1)
+    await notifications.upsert(second.id)
+    expect(movedChat.userId).toBe(second.id)
+    expect(await chats.findByUserId(first.id)).toBeNull()
+    expect((await chats.findByChatId('chat-1'))?.userId).toBe(second.id)
+    expect(await notifications.findAllWithChats()).toHaveLength(1)
   })
 
-  it('updates settings, returns null for a missing subscription and null lookups', async () => {
+  it('updates settings and creates missing subscription on updateSettings', async () => {
     const user = await seedUser(db, 'player')
-    await notifications.upsert({ userId: user.id, chatId: 'chat-2', telegramUsername: null })
+    await notifications.upsert(user.id)
 
     const updated = await notifications.updateSettings(user.id, {
       morningEnabled: false,
       morningTime: '09:30',
       eveningTime: '21:15',
     })
-    expect(updated?.morningEnabled).toBe(false)
-    expect(updated?.eveningEnabled).toBe(true)
-    expect(updated?.morningTime).toBe('09:30')
-    expect(updated?.eveningTime).toBe('21:15')
+    expect(updated.morningEnabled).toBe(false)
+    expect(updated.eveningEnabled).toBe(true)
+    expect(updated.morningTime).toBe('09:30')
+    expect(updated.eveningTime).toBe('21:15')
 
-    expect(await notifications.updateSettings('missing-user', { morningEnabled: false })).toBeNull()
-    expect(await notifications.updateSettings('missing-user', {})).toBeNull()
     expect(await notifications.findByUserId('missing-user')).toBeNull()
-    expect(await notifications.findByChatId('missing-chat')).toBeNull()
+    expect(await chats.findByChatId('missing-chat')).toBeNull()
     expect(await repository.findByUserAndDate(user.id, '2026-01-01')).toBeNull()
   })
 
-  it('updates an existing subscription when the chat id changes', async () => {
+  it('updates an existing telegram chat when the chat id changes', async () => {
     const user = await seedUser(db, 'player')
-    await notifications.upsert({ userId: user.id, chatId: 'chat-old', telegramUsername: 'a' })
+    await chats.upsert({ userId: user.id, chatId: 'chat-old', telegramUsername: 'a' })
 
-    const updated = await notifications.upsert({
+    const updated = await chats.upsert({
       userId: user.id,
       chatId: 'chat-new',
       telegramUsername: 'b',
@@ -202,8 +204,7 @@ setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
 
     expect(updated.chatId).toBe('chat-new')
     expect(updated.telegramUsername).toBe('b')
-    expect(await notifications.findByChatId('chat-old')).toBeNull()
-    expect(await notifications.findAll()).toHaveLength(1)
+    expect(await chats.findByChatId('chat-old')).toBeNull()
   })
 
   it('deletes subscriptions and reports finished/won user ids', async () => {
@@ -222,7 +223,7 @@ setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
       date: '2026-09-29',
       answer: 'манго',
     })
-    await notifications.upsert({ userId: winner.id, chatId: 'chat-3', telegramUsername: null })
+    await notifications.upsert(winner.id)
 
     expect(await notifications.findUserIdsWonOnDate('2026-09-29')).toEqual([winner.id])
     expect((await notifications.findUserIdsFinishedOnDate('2026-09-29')).sort()).toEqual(
@@ -231,10 +232,6 @@ setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
     expect(await notifications.findFinishedGamesByUserIds([winner.id])).toHaveLength(1)
     expect(await notifications.findFinishedGamesByUserIds([])).toHaveLength(0)
 
-    await notifications.deleteByChatId('chat-3')
-    expect(await notifications.findByUserId(winner.id)).toBeNull()
-
-    await notifications.upsert({ userId: winner.id, chatId: 'chat-4', telegramUsername: null })
     await notifications.deleteByUserId(winner.id)
     expect(await notifications.findByUserId(winner.id)).toBeNull()
     expect(await db.select().from(wordleGames)).toHaveLength(2)

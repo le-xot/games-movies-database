@@ -12,10 +12,6 @@ export interface WordleNotificationStatus {
   eveningTime: string
 }
 
-export interface WordleNotificationLink {
-  url: string
-}
-
 export interface WordleNotificationUpdate {
   morningEnabled?: boolean
   eveningEnabled?: boolean

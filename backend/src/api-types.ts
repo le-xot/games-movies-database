@@ -18,6 +18,7 @@ export type {
   UserAccount as UserAccountEntity,
 } from '@backend/gateway/users'
 export type { SteamGame as SteamGameDto } from '@backend/gateway/steam'
+export type { WeatherCity, WeatherNotificationStatus } from '@backend/gateway/weather'
 export type { FriendMember as FriendsMemberEntity } from '@backend/gateway/ratings'
 export type { RecordUpdateInput as RecordUpdateDTO } from '@backend/gateway/records'
 export type {

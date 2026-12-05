@@ -19,6 +19,8 @@ import { useUser } from '@/stores/use-user'
 /** Первая пауза перед переподключением и её потолок. */
 const RECONNECT_BASE_MS = 1000
 const RECONNECT_MAX_MS = 30_000
+/** После какой паузы в фоне при возврате во вкладку делаем догоняющий resync. */
+const VISIBILITY_RESYNC_AFTER_MS = 10_000
 
 export function useWebSocket() {
   const socket = ref<WebSocket | null>(null)
@@ -29,6 +31,7 @@ export function useWebSocket() {
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
   let reconnectAttempt = 0
   let stopped = false
+  let hiddenAt: number | null = null
 
   const handlers = buildWsHandlers({
     invalidate: (key) => {
@@ -47,6 +50,12 @@ export function useWebSocket() {
     return `${protocol}//${window.location.host}/ws`
   }
 
+  function clearReconnectTimer() {
+    if (!reconnectTimer) return
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+
   function scheduleReconnect() {
     if (stopped || reconnectTimer) return
 
@@ -60,35 +69,87 @@ export function useWebSocket() {
     }, delay + jitter)
   }
 
+  function reconnectNow() {
+    if (stopped) return
+    clearReconnectTimer()
+    reconnectAttempt = 0
+    connect()
+  }
+
   function handleMessage(message: WsMessage) {
     for (const key of invalidationKeysFor(message)) coalescer.enqueue(key)
   }
 
+  function handleOnline() {
+    if (stopped) return
+    const current = socket.value
+    if (!current || current.readyState === WebSocket.CLOSED) {
+      reconnectNow()
+      return
+    }
+    if (current.readyState === WebSocket.OPEN) {
+      enqueueResync(coalescer)
+    }
+  }
+
+  function handleVisibilityChange() {
+    if (stopped) return
+    if (document.visibilityState === 'hidden') {
+      hiddenAt = Date.now()
+      return
+    }
+
+    const hiddenDuration = hiddenAt !== null ? Date.now() - hiddenAt : 0
+    hiddenAt = null
+
+    const current = socket.value
+    if (!current || current.readyState === WebSocket.CLOSED) {
+      reconnectNow()
+      return
+    }
+
+    if (current.readyState === WebSocket.OPEN && hiddenDuration >= VISIBILITY_RESYNC_AFTER_MS) {
+      enqueueResync(coalescer)
+    }
+  }
+
   function connect() {
     if (stopped) return
+
+    const existing = socket.value
+    if (
+      existing &&
+      (existing.readyState === WebSocket.CONNECTING || existing.readyState === WebSocket.OPEN)
+    ) {
+      return
+    }
 
     try {
       const client = new WebSocket(socketUrl())
       socket.value = client
 
       client.onopen = () => {
+        if (socket.value !== client) return
         isConnected.value = true
         reconnectAttempt = 0
         trackConnect()
       }
 
       client.onmessage = (event: MessageEvent) => {
+        if (socket.value !== client) return
         const message = parseWsMessage(event.data)
         if (message) handleMessage(message)
       }
 
       client.onclose = () => {
+        if (socket.value !== client) return
         isConnected.value = false
         socket.value = null
         scheduleReconnect()
       }
 
       client.onerror = () => {
+        if (socket.value !== client) return
         isConnected.value = false
         console.error('WebSocket connection error')
       }
@@ -101,20 +162,23 @@ export function useWebSocket() {
 
   function disconnect() {
     stopped = true
+    hiddenAt = null
     coalescer.cancel()
+    clearReconnectTimer()
 
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer)
-      reconnectTimer = null
-    }
+    window.removeEventListener('online', handleOnline)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
 
-    socket.value?.close()
+    const current = socket.value
     socket.value = null
+    current?.close()
     isConnected.value = false
   }
 
   onMounted(() => {
     stopped = false
+    window.addEventListener('online', handleOnline)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     connect()
   })
   onUnmounted(() => disconnect())

@@ -10,6 +10,7 @@ export type CoalescerKey =
   | 'wordle'
   | 'friends'
   | 'user-ratings'
+  | 'studio-records'
   | RecordsCoalescerKey
 
 export const RECORD_GENRES = Object.values(RecordGenre)
@@ -23,6 +24,7 @@ export const COALESCER_KEYS: CoalescerKey[] = [
   'wordle',
   'friends',
   'user-ratings',
+  'studio-records',
   ...RECORD_GENRES.map((genre) => `records:${genre}` as RecordsCoalescerKey),
 ]
 
@@ -49,8 +51,14 @@ export function invalidationKeysFor(message: WsMessage): CoalescerKey[] {
       const payload = message.payload as { genre?: RecordGenre } | undefined
 
       // «Советы» строятся из тех же записей (все SUGGESTION + WRITTEN со статусами
-      // QUEUE/PROGRESS), «Мои оценки» показывают сами записи — их тоже обновляем.
-      return ['stats', 'suggestions', 'user-ratings', ...recordKeys(payload?.genre)]
+      // QUEUE/PROGRESS), «Мои оценки» и таблица Студии показывают сами записи — их тоже обновляем.
+      return [
+        'stats',
+        'suggestions',
+        'user-ratings',
+        'studio-records',
+        ...recordKeys(payload?.genre),
+      ]
     }
     case WsEvents.UPDATE_LIKES:
     case WsEvents.UPDATE_SUGGESTIONS:

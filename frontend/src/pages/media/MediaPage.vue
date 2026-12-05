@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RotateCcw, X } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import { computed, effectScope, onScopeDispose, shallowRef, watch, type EffectScope } from 'vue'
 import { useRoute } from 'vue-router'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import DataCards from '@/components/media/DataCards.vue'
@@ -29,29 +29,41 @@ interface GenreMedia {
 
 /**
  * Жанровая страница — одна для пяти разделов: метаданные берутся из реестра,
- * сторы — из карты жанров. Сторы создаются в `watch(immediate)`, то есть в setup:
- * colada вешает lifecycle-хуки стора, и вызывать их из `computed` (во время
- * рендера) нельзя — запрос тогда не стартует.
+ * запросы и параметры — из карты жанров. Каждый активный жанр живёт в своём
+ * `effectScope`, чтобы при переключении `/db/games` ↔ `/db/movie` и при уходе
+ * со страницы `defineQuery` корректно снимал/вешал трекинг кэша.
  */
-const media = ref<GenreMedia | null>(null)
+const media = shallowRef<GenreMedia | null>(null)
+let genreScope: EffectScope | null = null
+
+function disposeGenreScope() {
+  genreScope?.stop()
+  genreScope = null
+}
 
 watch(
   () => route.meta.genre,
   (genre) => {
+    disposeGenreScope()
     if (!genre) {
       media.value = null
       return
     }
 
     const stores = GENRE_STORES[genre]
-    media.value = {
-      entry: GENRE_REGISTRY[genre],
-      records: stores.useRecords(),
-      params: stores.useParams(),
-    }
+    const scope = effectScope()
+    genreScope = scope
+    media.value =
+      scope.run(() => ({
+        entry: GENRE_REGISTRY[genre],
+        records: stores.useRecords(),
+        params: stores.useParams(),
+      })) ?? null
   },
   { immediate: true },
 )
+
+onScopeDispose(disposeGenreScope)
 
 const items = computed(() => media.value?.records.items ?? [])
 const totalCount = computed(() => media.value?.records.total ?? 0)

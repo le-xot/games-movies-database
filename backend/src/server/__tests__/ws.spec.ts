@@ -95,6 +95,33 @@ describe('native websocket', () => {
     expect(foreign.status).toBe(403)
   })
 
+  it('removes a socket from wsRegistry when the client disconnects', async () => {
+    const { port, wsRegistry } = await startServer()
+    const socket = new WebSocket(`ws://127.0.0.1:${port}${WS_PATH}`)
+
+    await opened(socket)
+    expect(wsRegistry.size()).toBe(1)
+
+    const closed = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('сокет не закрылся')), 2000)
+      socket.addEventListener(
+        'close',
+        () => {
+          clearTimeout(timer)
+          resolve()
+        },
+        { once: true },
+      )
+    })
+
+    socket.close()
+    await closed
+
+    // Даём серверному close-хуку Elysia один тик на снятие сокета из реестра.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(wsRegistry.size()).toBe(0)
+  })
+
   it('closes active sockets with 1001 and lets graceful app.stop() finish', async () => {
     const { app, port, wsRegistry } = await startServer()
     const socket = new WebSocket(`ws://127.0.0.1:${port}${WS_PATH}`)

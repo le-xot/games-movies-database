@@ -8,6 +8,7 @@ export const LIMITS_QUERY_KEY = 'limits'
 export const WORDLE_LEADERBOARD_KEY = 'wordle/leaderboard'
 export const FRIENDS_QUERY_KEY = 'friends'
 export const USER_RATINGS_QUERY_KEY = 'user-ratings'
+export const STUDIO_RECORDS_QUERY_KEY = 'studio-records'
 export const COCKTAIL_CATALOG_KEY = 'cocktails/catalog'
 export const COCKTAIL_MATCH_KEY = 'cocktails/match'
 /** Отдельный ключ: выдача поиска запрашивается без порога докупки. */

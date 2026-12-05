@@ -2,6 +2,7 @@ import {
   FRIENDS_QUERY_KEY,
   OWNER_QUERY_KEY,
   STATS_QUERY_KEY,
+  STUDIO_RECORDS_QUERY_KEY,
   SUGGESTION_QUERY_KEY,
   USER_RATINGS_QUERY_KEY,
   WORDLE_LEADERBOARD_KEY,
@@ -22,6 +23,7 @@ const STATIC_HANDLERS = {
   wordle: () => WORDLE_LEADERBOARD_KEY,
   friends: () => FRIENDS_QUERY_KEY,
   'user-ratings': () => USER_RATINGS_QUERY_KEY,
+  'studio-records': () => STUDIO_RECORDS_QUERY_KEY,
 } as const
 
 /**

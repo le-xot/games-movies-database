@@ -44,19 +44,20 @@ describe('WEBSOCKET_RESYNC_KEYS', () => {
         'wordle',
         'friends',
         'user-ratings',
+        'studio-records',
       ]),
     )
   })
 })
 
 describe('invalidationKeysFor', () => {
-  it('refreshes suggestions, stats and the changed genre on a record update', () => {
+  it('refreshes suggestions, stats, studio and the changed genre on a record update', () => {
     expect(
       invalidationKeysFor({
         event: WsEvents.UPDATE_RECORDS,
         payload: { id: 7, action: 'updated', genre: RecordGenre.ANIME },
       }),
-    ).toEqual(['stats', 'suggestions', 'user-ratings', 'records:ANIME'])
+    ).toEqual(['stats', 'suggestions', 'user-ratings', 'studio-records', 'records:ANIME'])
   })
 
   it('refreshes every genre when a record update arrives without a genre', () => {

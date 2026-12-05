@@ -2,7 +2,7 @@
 import { AVATAR_FRAME_RULES } from '@gmdb/contract'
 import { ArrowUpRight } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, toRefs, watch } from 'vue'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import { WordleGameStatus, WordleHistoryStatus } from '@/lib/api'
 import WordleDailyLeaderboardRow from '@/pages/wordle/components/WordleDailyLeaderboardRow.vue'
@@ -38,7 +38,7 @@ const emit = defineEmits<{
 }>()
 
 const wordle = useWordle()
-const { isGuest, state, stats, leaderboard } = storeToRefs(wordle)
+const { isGuest, state, stats, leaderboard } = toRefs(wordle)
 const { currentUserId } = storeToRefs(useUser())
 const loginDialog = useLoginDialog()
 const accountDialog = useAccountDialog()

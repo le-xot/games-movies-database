@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, toRefs } from 'vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -29,7 +28,7 @@ const RECORD_FORMS = ['запись', 'записи', 'записей'] as const
 const VOTE_FORMS = ['голос', 'голоса', 'голосов'] as const
 
 const statsStore = useStats()
-const { stats, isLoading, error } = storeToRefs(statsStore)
+const { stats, isLoading, error } = toRefs(statsStore)
 const { statusTags, gradeTags } = useBadgeSelect()
 
 const total = computed(() => stats.value?.total ?? 0)

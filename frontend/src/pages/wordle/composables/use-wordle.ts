@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
-import { acceptHMRUpdate, defineStore, storeToRefs } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { defineQuery, useMutation, useQuery, useQueryCache } from '@pinia/colada'
+import { storeToRefs } from 'pinia'
+import { computed, reactive, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { WORDLE_LEADERBOARD_KEY } from '@/composables/query-keys'
 import { WordleGameStatus, WordleHistoryStatus, unwrap } from '@/lib/api'
@@ -45,7 +45,7 @@ export function isInitialStateLoad(loading: boolean, state: unknown): boolean {
   return loading && state === undefined
 }
 
-export const useWordle = defineStore('wordle/use-wordle', () => {
+export const useWordle = defineQuery(() => {
   const api = useApi()
   const queryCache = useQueryCache()
   const { isLoggedIn } = storeToRefs(useUser())
@@ -363,7 +363,7 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
     await Promise.allSettled([refetchState(), refetchStats(), refetchLeaderboard()])
   }
 
-  return {
+  return reactive({
     isGuest,
     state,
     stats,
@@ -399,9 +399,5 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
     refetchState,
     refetchStats,
     refetchLeaderboard,
-  }
+  })
 })
-
-if (import.meta.hot) {
-  import.meta.hot.accept(acceptHMRUpdate(useWordle, import.meta.hot))
-}

@@ -1,13 +1,12 @@
-import { useQuery } from '@pinia/colada'
-import { acceptHMRUpdate, defineStore } from 'pinia'
-import { ref } from 'vue'
+import { defineQuery, useQuery } from '@pinia/colada'
+import { reactive, ref } from 'vue'
 import { STATS_QUERY_KEY } from '@/composables/query-keys'
 import { unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import { parseApiError } from '@/utils/api-error'
 import type { RecordsStatsDTO } from '@/lib/api'
 
-export const useStats = defineStore('stats/use-stats', () => {
+export const useStats = defineQuery(() => {
   const api = useApi()
   const error = ref<string | null>(null)
 
@@ -29,9 +28,5 @@ export const useStats = defineStore('stats/use-stats', () => {
     },
   })
 
-  return { stats, isLoading, error, refetch }
+  return reactive({ stats, isLoading, error, refetch })
 })
-
-if (import.meta.hot) {
-  import.meta.hot.accept(acceptHMRUpdate(useStats, import.meta.hot))
-}

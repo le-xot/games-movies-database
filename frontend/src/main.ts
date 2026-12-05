@@ -54,7 +54,7 @@ async function bootstrap() {
   // чтобы первый кадр страницы был уже с контентом.
   if (router.currentRoute.value.name === 'suggestion') {
     void import('@/pages/suggestion/composables/use-suggestion').then(({ useSuggestion }) => {
-      useSuggestion(pinia)
+      useSuggestion()
     })
   }
 

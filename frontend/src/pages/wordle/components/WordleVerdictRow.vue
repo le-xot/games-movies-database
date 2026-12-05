@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight, Flag, RotateCcw, Share2 } from '@lucide/vue'
-import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, toRefs, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { WordleGameStatus } from '@/lib/api'
 import { useWordle } from '@/pages/wordle/composables/use-wordle'
@@ -20,7 +19,7 @@ const {
   isStartingPractice,
   isGivingUpPractice,
   feedbackMessage,
-} = storeToRefs(wordle)
+} = toRefs(wordle)
 const { shareResult, isSharing } = useWordleShare()
 
 const pendingAction = ref<'give-up' | 'next' | null>(null)

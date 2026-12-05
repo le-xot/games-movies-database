@@ -9,7 +9,7 @@
 #   bash rollback.sh backend    # откатить только backend
 #   bash rollback.sh frontend   # откатить только frontend
 #
-# `docker.yaml` перед обновлением складывает id текущего образа в
+# `.github/workflows/ci.yaml` перед обновлением складывает id текущего образа в
 # `.rollback-image-<service>`; при провале health-чека шаг деплоя вызывает
 # `bash rollback.sh <service>`.
 #

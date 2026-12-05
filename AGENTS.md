@@ -45,7 +45,7 @@ Full-stack personal media tracker (games, movies, anime, cartoons, series, PC ga
 | DB access            | `backend/src/database/drizzle.service.ts`                       | `DrizzleService` создаётся в `server/container.ts`, сервисы получают его в конструктор                                          |
 | API client           | `frontend/src/lib/api.ts`                                       | Eden Treaty: типы выводятся из `App`, кодогена нет                                                                              |
 | Environment vars     | `backend/.env.example`                                          | Copy to `backend/.env`                                                                                                          |
-| Prod secrets         | Doppler (default) или Infisical (`SECRETS_PROVIDER`)            | `scripts/render-env.sh` рендерит `.env` на сервере; токен в `~/.config/gmd/secrets.env`                                         |
+| Prod secrets         | Doppler (default) или Infisical (`SECRETS_PROVIDER`)            | `scripts/render-env.sh` рендерит `.env` на сервере (креды из `GMD_SECRETS_ENV`)                                                 |
 | Router paths         | `frontend/src/router/router-paths.ts`                           | ROUTER_PATHS constant                                                                                                           |
 | Image proxy          | `frontend/src/utils/image.ts`                                   | Routes through `/api/img`                                                                                                       |
 | Watch links          | `frontend/src/utils/generate-watch-link.ts`                     | Kinobox canonical URLs                                                                                                          |
@@ -196,9 +196,9 @@ docker run -p 3000:3000 --env-file .env games-movies-database
 - Tests: backend has unit tests via `bun test` (see `backend/src/**/__tests__/`). Run from `backend/` — envalid needs `backend/.env` on import.
 - Migrations run as a separate one-shot `migrations` compose service before `application` starts (`depends_on: service_completed_successfully`)
 - Existing Prisma-era DBs must be baselined once (`docker compose run --rm --no-deps migrations bun run baseline`); `_prisma_migrations` is intentionally kept for rollback
-- Rate limiting: `enforceRateLimit` в гейтвее поверх Redis (`Bun.redis`). Fixed window via Lua, пресеты в `backend/src/utils/rate-limits.ts` (public 1000/min, auth 5/min, write 20/min, like 60/min, suggestion 20/min, img 3000/min, twir 120/min, wordlePractice 120/min). Fail-open when Redis is down, но с таймаутом 250 мс — иначе первый запрос после падения Redis висит ~30 с на переподключении. Client tracked by first `X-Forwarded-For` hop. Порядок: лимит → auth → роли. Роут закрывается `rateLimitGuard(rateLimit)`; ключ — `rl:{METHOD} {path}:{ip}` (путь из `ctx.route`)
+- Rate limiting: `enforceRateLimit` в гейтвее поверх Redis (`Bun.redis`). Fixed window via Lua, пресеты в `backend/src/utils/rate-limits.ts` (public 1000/min, auth 5/min, write 20/min, like 60/min, suggestion 20/min, img 3000/min, twir 120/min, wordlePractice 120/min). Fail-open when Redis is down (таймаут 250 мс). Client IP берётся из `X-Real-Ip` или последнего хопа `X-Forwarded-For`. Порядок: лимит → auth → роли. Роут закрывается `rateLimitGuard(rateLimit)`; ключ — `rl:{METHOD} {path}:{ip}` (путь из `ctx.route`)
 - Production `REDIS_URL=redis://redis:6379` is set in docker-compose.yml; dev defaults to `redis://localhost:6379`
-- Auth: JWT stored in httpOnly cookie named `token`. CORS allows localhost:3000, localhost:5173 и https://le-xot.dev
+- Auth: JWT stored in httpOnly cookie named `token`. CORS задаётся через `CORS_ORIGINS`
 - Logging: `Logger` с уровнями, уровень — `LOG_LEVEL` (`debug|info|warn|error`, devDefault `debug`)
   через `configureLogger` в `main.ts`. `console.*` вне логгера/main/скриптов запрещён oxlint'ом;
   `process.env` читается только в `backend/src/utils/enviroments.ts` (проверяет architecture.spec)

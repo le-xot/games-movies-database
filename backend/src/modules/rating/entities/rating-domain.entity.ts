@@ -1,17 +1,16 @@
-import { RecordGrade } from '@backend/enums'
 import type { SelectRow } from '@gmd/database'
+import type { FriendsCounts, RecordGrade } from '@gmdb/contract'
+
+export {
+  FRIENDS_GRADE_ORDER,
+  FRIENDS_GRADE_SCALE,
+  emptyFriendsCounts,
+  friendsTotal,
+  getTopGrade,
+  type FriendsCounts,
+} from '@gmdb/contract'
 
 export type RatingDomain = SelectRow<'recordRatings'>
-
-/** Deterministic display order; ties resolve to the earlier grade. */
-export const FRIENDS_GRADE_ORDER: readonly RecordGrade[] = [
-  RecordGrade.RECOMMEND,
-  RecordGrade.LIKE,
-  RecordGrade.BEER,
-  RecordGrade.DISLIKE,
-]
-
-export type FriendsCounts = Record<RecordGrade, number>
 
 export interface FriendsAggregate {
   counts: FriendsCounts
@@ -25,25 +24,4 @@ export interface RecordFriendsView {
   friendsTotal: number
   friendsTop: RecordGrade | null
   myGrade: RecordGrade | null
-}
-
-export function emptyFriendsCounts(): FriendsCounts {
-  return {
-    [RecordGrade.DISLIKE]: 0,
-    [RecordGrade.BEER]: 0,
-    [RecordGrade.LIKE]: 0,
-    [RecordGrade.RECOMMEND]: 0,
-  }
-}
-
-export function getTopGrade(counts: FriendsCounts): RecordGrade | null {
-  let top: RecordGrade | null = null
-  let topCount = 0
-  for (const grade of FRIENDS_GRADE_ORDER) {
-    if (counts[grade] > topCount) {
-      top = grade
-      topCount = counts[grade]
-    }
-  }
-  return top
 }

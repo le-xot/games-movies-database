@@ -3,8 +3,51 @@ import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import svgLoader from 'vite-svg-loader'
+import type { Plugin } from 'vite'
 
 const backendTarget = process.env.VITE_BACKEND_TARGET ?? 'http://localhost:3000'
+
+function rejectCircularChunks(): Plugin {
+  return {
+    name: 'reject-circular-chunks',
+    generateBundle(_options, bundle) {
+      const graph = new Map<string, string[]>()
+      for (const [fileName, output] of Object.entries(bundle)) {
+        if (output.type === 'chunk') {
+          graph.set(fileName, output.imports)
+        }
+      }
+
+      const visited = new Set<string>()
+      const stack = new Set<string>()
+      const cycles: string[][] = []
+
+      const dfs = (node: string, path: string[]) => {
+        visited.add(node)
+        stack.add(node)
+        for (const dep of graph.get(node) ?? []) {
+          if (stack.has(dep)) {
+            cycles.push([...path.slice(path.indexOf(dep)), dep])
+          } else if (!visited.has(dep) && graph.has(dep)) {
+            dfs(dep, [...path, dep])
+          }
+        }
+        stack.delete(node)
+      }
+
+      for (const node of graph.keys()) {
+        if (!visited.has(node)) {
+          dfs(node, [node])
+        }
+      }
+
+      if (cycles.length > 0) {
+        const formatted = cycles.map((cycle) => cycle.join(' -> ')).join('\n  ')
+        this.error(`Circular chunk dependencies detected:\n  ${formatted}`)
+      }
+    },
+  }
+}
 
 export default defineConfig(() => {
   return {
@@ -13,7 +56,7 @@ export default defineConfig(() => {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
     },
-    plugins: [vue(), svgLoader(), tailwindcss()],
+    plugins: [vue(), svgLoader(), tailwindcss(), rejectCircularChunks()],
     build: {
       reportCompressedSize: false,
       rolldownOptions: {
@@ -29,13 +72,6 @@ export default defineConfig(() => {
               {
                 name: 'vendor-vueuse',
                 test: /node_modules\/@vueuse\//,
-                priority: 25,
-              },
-              {
-                name: 'reka-core',
-                test: /node_modules\/reka-ui\//,
-                minShareCount: 4,
-                maxModuleSize: 6000,
                 priority: 25,
               },
               {
@@ -59,12 +95,6 @@ export default defineConfig(() => {
                 name: 'genre-stores',
                 test: /\/src\/pages\/(?:anime|cartoon|games|movie|series)\/composables\//,
                 priority: 15,
-              },
-              {
-                name: 'app-shared',
-                test: /\/src\/(?:stores\/|router\/router-paths\.ts|lib\/(?:api|genre-keys|storage-keys|record-vocabulary)\.ts|utils\/|components\/dialog\/composables\/|components\/palette\/constants\/)/,
-                minShareCount: 2,
-                priority: 10,
               },
             ],
           },

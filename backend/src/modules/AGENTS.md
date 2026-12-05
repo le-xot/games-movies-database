@@ -68,7 +68,7 @@ Nest здесь больше нет: модуль — это папка с се�
 ## ANTI-PATTERNS
 
 - **Mapping**: форму ответа держит TypeBox-схема; `server/wiring/` — адаптер порта (сигнатуры,
-  presentation-конверсии), а не маппер DTO (ADR-0007). Не размазывайте конверсии по роутам.
+  presentation-конверсии), а не маппер DTO. Не размазывайте конверсии по роутам.
 - **Direct Socket Calls**: сервисы эмитят события через `DomainEvents`, а не трогают WebSocket напрямую.
 - **Guard Sprawl**: не переписывайте проверку доступа; используйте `requireUser` / `requireRole` из `gateway/auth.ts`.
 - **Throttler**: `@nestjs/throttler` удалён — лимиты ставятся `enforceRateLimit` с пресетами `RATE_LIMITS` в роутах гейтвея.

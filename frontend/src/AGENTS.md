@@ -98,7 +98,7 @@ frontend/src/
 
 - **Setup**: Always use `<script setup lang="ts">`.
 - **Naming**: `.vue` files use PascalCase (e.g., `AnimePage.vue`, `DataCards.vue`). `.ts` files use kebab-case (e.g., `use-api.ts`). Exception: `app.vue` (root component).
-- **Import paths**: `@/` alias for all internal paths. Feature directories import by file (`@/components/media/DataCards.vue`); barrels (`index.ts`) exist only where the directory is a public API: `components/ui/*` primitives and `components/{form,account,palette}`. Directories without barrels: `components/{media,layout,dialog}`, `composables/`, `stores/`, `utils/`.
+- **Import paths**: `@/` alias for all internal paths. Feature directories import by file (`@/components/media/DataCards.vue`); barrels (`index.ts`) exist only for `components/ui/*` primitives. Directories without barrels: `components/{account,form,palette,media,layout,dialog}`, `composables/`, `stores/`, `utils/`.
 - **Imports**: `.vue` imports MUST keep extension; `.ts` imports MUST NOT have extension.
 - **UI Primitives**: shadcn-vue + reka-ui. Import via barrel: `import { Button } from '@/components/ui/button'`.
 - **Toasts**: vue-sonner (wrapper in `components/ui/sonner`).

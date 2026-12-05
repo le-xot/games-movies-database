@@ -1,7 +1,0 @@
-export { default as AccountCustomization } from '@/components/account/AccountCustomization.vue'
-export { default as AccountDangerZone } from '@/components/account/AccountDangerZone.vue'
-export { default as AccountDialog } from '@/components/account/AccountDialog.vue'
-export { default as AccountHeader } from '@/components/account/AccountHeader.vue'
-export { default as AccountNickname } from '@/components/account/AccountNickname.vue'
-export { default as AccountNotifications } from '@/components/account/AccountNotifications.vue'
-export { default as ConnectedAccounts } from '@/components/account/ConnectedAccounts.vue'

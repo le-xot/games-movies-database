@@ -13,10 +13,21 @@ set -euo pipefail
 
 IMAGE="ghcr.io/le-xot/games-movies-database:latest"
 STATE=".rollback-image"
-HEALTH_URL="${HEALTH_URL:-https://le-xot.dev/api/health/ready}"
 ATTEMPTS="${ROLLBACK_ATTEMPTS:-30}"
 
 cd "$(dirname "$0")"
+
+if [ -z "${HEALTH_URL:-}" ] && [ -f .env ]; then
+  app_domain="$(sed -nE "s/^APP_DOMAIN=['\"]?([^'\"]+)['\"]?\$/\1/p" .env | head -n 1)"
+  if [ -n "$app_domain" ]; then
+    HEALTH_URL="https://${app_domain}/api/health/ready"
+  fi
+fi
+
+if [ -z "${HEALTH_URL:-}" ]; then
+  echo "rollback.sh: не задан HEALTH_URL и не найден APP_DOMAIN в .env" >&2
+  exit 1
+fi
 
 if [ ! -s "$STATE" ]; then
   echo "rollback.sh: нет сохранённого образа ($STATE) — откатывать некуда" >&2

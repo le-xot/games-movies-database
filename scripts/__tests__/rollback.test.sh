@@ -111,6 +111,29 @@ else
   esac
 fi
 
+# 7. без HEALTH_URL берёт APP_DOMAIN из .env
+write_shim docker 'exit 0'
+write_shim curl 'printf "%s\n" "$*" > "$CURL_LOG"; exit 0'
+export CURL_LOG="$work/curl.log"
+printf 'APP_DOMAIN="app.example"\n' > "$work/.env"
+if output="$(cd "$work" && PATH="$work/bin:$PATH" ROLLBACK_ATTEMPTS=1 bash ./rollback.sh 2>&1)" \
+  && grep -q 'https://app.example/api/health/ready' "$CURL_LOG"; then
+  pass "derives HEALTH_URL from APP_DOMAIN in .env"
+else
+  fail "derives HEALTH_URL from APP_DOMAIN in .env"
+fi
+
+# 8. без HEALTH_URL и без APP_DOMAIN в .env падает с понятной ошибкой
+rm -f "$work/.env"
+if output="$(cd "$work" && PATH="$work/bin:$PATH" ROLLBACK_ATTEMPTS=1 bash ./rollback.sh 2>&1)"; then
+  fail "fails when neither HEALTH_URL nor APP_DOMAIN is set"
+else
+  case "$output" in
+    *"APP_DOMAIN"*) pass "fails when neither HEALTH_URL nor APP_DOMAIN is set" ;;
+    *) fail "fails when neither HEALTH_URL nor APP_DOMAIN is set" ;;
+  esac
+fi
+
 if [ "$failures" -ne 0 ]; then
   echo "$failures failing"
   exit 1

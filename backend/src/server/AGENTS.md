@@ -14,9 +14,8 @@
 server/
 ├── container.ts   # composition root: создать сервисы, повесить хуки, вернуть порты
 ├── wiring/        # порты по доменам: query/body → аргументы сервиса
-├── http.ts        # Elysia: CORS, security-заголовки, /api, JSON-404, статика
-├── static.ts      # SPA-фолбэк + защита от выхода за корень
-└── __tests__/     # container/http/static/ws
+├── http.ts        # Elysia: CORS, security-заголовки, /api, /ws, JSON-404
+└── __tests__/     # container/http/ws/lifecycle/shutdown
 ```
 
 ## ГЛАВНОЕ ПРАВИЛО: ФОРМА ДАННЫХ

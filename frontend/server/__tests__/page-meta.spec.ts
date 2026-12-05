@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import {
-  buildSitemap,
-  injectPageMeta,
-  normalizePath,
-  resolvePageMeta,
-} from '@backend/server/page-meta'
+import { buildSitemap, injectPageMeta, normalizePath, resolvePageMeta } from '../page-meta'
 
 const SITE = 'https://le-xot.dev'
 

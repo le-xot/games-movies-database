@@ -5,7 +5,24 @@ on:
     workflows: ['Checks']
     types: [completed]
     branches: [master]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      deploy_infra:
+        description: 'Обновить инфру (docker-compose.infra.yml)'
+        type: boolean
+        default: false
+      deploy_migrations:
+        description: 'Собрать и прогнать миграции БД'
+        type: boolean
+        default: false
+      deploy_backend:
+        description: 'Собрать и выкатить backend'
+        type: boolean
+        default: true
+      deploy_frontend:
+        description: 'Собрать и выкатить frontend'
+        type: boolean
+        default: true
 
 concurrency:
   group: deploy-production
@@ -13,12 +30,105 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  build:
+  detect:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    outputs:
+      sha: ${{ steps.changes.outputs.sha }}
+      infra: ${{ steps.changes.outputs.infra }}
+      migrations: ${{ steps.changes.outputs.migrations }}
+      backend: ${{ steps.changes.outputs.backend }}
+      frontend: ${{ steps.changes.outputs.frontend }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Detect changed targets
+        id: changes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          INPUT_INFRA: ${{ inputs.deploy_infra }}
+          INPUT_MIGRATIONS: ${{ inputs.deploy_migrations }}
+          INPUT_BACKEND: ${{ inputs.deploy_backend }}
+          INPUT_FRONTEND: ${{ inputs.deploy_frontend }}
+        run: |
+          echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "infra=$INPUT_INFRA" >> "$GITHUB_OUTPUT"
+            echo "migrations=$INPUT_MIGRATIONS" >> "$GITHUB_OUTPUT"
+            echo "backend=$INPUT_BACKEND" >> "$GITHUB_OUTPUT"
+            echo "frontend=$INPUT_FRONTEND" >> "$GITHUB_OUTPUT"
+            echo "Manual dispatch: infra=$INPUT_INFRA migrations=$INPUT_MIGRATIONS backend=$INPUT_BACKEND frontend=$INPUT_FRONTEND"
+            exit 0
+          fi
+
+          prev_sha="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/docker.yaml/runs?branch=master&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""' 2>/dev/null || true)"
+          if [ -z "$prev_sha" ] || ! git cat-file -e "${prev_sha}^{commit}" 2>/dev/null; then
+            echo "No valid previous deploy commit ($prev_sha) — deploying all targets"
+            echo "infra=true" >> "$GITHUB_OUTPUT"
+            echo "migrations=true" >> "$GITHUB_OUTPUT"
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed="$(git diff --name-only "$prev_sha" "$HEAD_SHA")"
+          echo "Changed files since ${prev_sha:0:8}:"
+          printf '%s\n' "$changed"
+
+          infra=false
+          migrations=false
+          backend=false
+          frontend=false
+
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            case "$path" in
+              docker-compose.infra.yml)
+                infra=true
+                ;;
+              docker-compose.yml)
+                backend=true
+                frontend=true
+                ;;
+              database/*)
+                migrations=true
+                backend=true
+                ;;
+              backend/*)
+                backend=true
+                ;;
+              frontend/*)
+                frontend=true
+                ;;
+              contract/* | package.json | bun.lock | bunfig.toml | .dockerignore)
+                migrations=true
+                backend=true
+                frontend=true
+                ;;
+            esac
+          done <<< "$changed"
+
+          echo "Detected targets: infra=$infra migrations=$migrations backend=$backend frontend=$frontend"
+          echo "infra=$infra" >> "$GITHUB_OUTPUT"
+          echo "migrations=$migrations" >> "$GITHUB_OUTPUT"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+
+  build-backend:
+    needs: detect
+    if: needs.detect.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -26,7 +136,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ needs.detect.outputs.sha }}
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
@@ -38,17 +148,77 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push app image
+      - name: Build and push backend image
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ./Dockerfile
+          file: ./backend/Dockerfile
           push: true
           tags: |
-            ghcr.io/le-xot/games-movies-database:latest
-            ghcr.io/le-xot/games-movies-database:sha-${{ github.event.workflow_run.head_sha || github.sha }}
-          cache-from: type=gha,scope=app
-          cache-to: type=gha,mode=max,scope=app
+            ghcr.io/le-xot/games-movies-database-backend:latest
+            ghcr.io/le-xot/games-movies-database-backend:sha-${{ needs.detect.outputs.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+  build-frontend:
+    needs: detect
+    if: needs.detect.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.detect.outputs.sha }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./frontend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/le-xot/games-movies-database-frontend:latest
+            ghcr.io/le-xot/games-movies-database-frontend:sha-${{ needs.detect.outputs.sha }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  build-migrations:
+    needs: detect
+    if: needs.detect.outputs.migrations == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.detect.outputs.sha }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push migrations image
         uses: docker/build-push-action@v6
@@ -58,12 +228,24 @@ jobs:
           push: true
           tags: |
             ghcr.io/le-xot/games-movies-database-migrations:latest
-            ghcr.io/le-xot/games-movies-database-migrations:sha-${{ github.event.workflow_run.head_sha || github.sha }}
+            ghcr.io/le-xot/games-movies-database-migrations:sha-${{ needs.detect.outputs.sha }}
           cache-from: type=gha,scope=migrations
           cache-to: type=gha,mode=max,scope=migrations
 
   deploy:
-    needs: build
+    needs: [detect, build-backend, build-frontend, build-migrations]
+    if: >-
+      always() &&
+      needs.detect.result == 'success' &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.build-backend.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.build-frontend.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.build-migrations.result) &&
+      (
+        needs.detect.outputs.infra == 'true' ||
+        needs.detect.outputs.migrations == 'true' ||
+        needs.detect.outputs.backend == 'true' ||
+        needs.detect.outputs.frontend == 'true'
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -72,6 +254,10 @@ jobs:
       DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
       DOCKER_ROLLOUT_VERSION: v0.14
       DOCKER_ROLLOUT_SHA256: cdeaba6ae9eee3b0b606286e585bbda6787283d801a6ad6d9b9d2bc347fda05b
+      DEPLOY_INFRA: ${{ needs.detect.outputs.infra }}
+      DEPLOY_MIGRATIONS: ${{ needs.detect.outputs.migrations }}
+      DEPLOY_BACKEND: ${{ needs.detect.outputs.backend }}
+      DEPLOY_FRONTEND: ${{ needs.detect.outputs.frontend }}
     steps:
       - name: Validate deploy variables
         run: |
@@ -83,7 +269,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ needs.detect.outputs.sha }}
 
       - name: Configure SSH key
         env:
@@ -93,51 +279,93 @@ jobs:
           printf '%s\n' "$SERVER_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
 
-      - name: Upload compose file and render script
+      - name: Upload compose files and deploy scripts
         run: |
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
-            docker-compose.yml scripts/render-env.sh scripts/rollback.sh \
+            docker-compose.infra.yml docker-compose.yml scripts/render-env.sh scripts/rollback.sh \
             "$SERVER_USER@$SERVER_HOST:$DEPLOY_DIR/"
 
       - name: Deploy
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "$SERVER_USER@$SERVER_HOST" \
-            "DEPLOY_DIR='$DEPLOY_DIR' DOCKER_ROLLOUT_VERSION='$DOCKER_ROLLOUT_VERSION' DOCKER_ROLLOUT_SHA256='$DOCKER_ROLLOUT_SHA256' bash -se" <<'EOF'
+            "DEPLOY_DIR='$DEPLOY_DIR' DOCKER_ROLLOUT_VERSION='$DOCKER_ROLLOUT_VERSION' DOCKER_ROLLOUT_SHA256='$DOCKER_ROLLOUT_SHA256' DEPLOY_INFRA='$DEPLOY_INFRA' DEPLOY_MIGRATIONS='$DEPLOY_MIGRATIONS' DEPLOY_BACKEND='$DEPLOY_BACKEND' DEPLOY_FRONTEND='$DEPLOY_FRONTEND' bash -se" <<'EOF'
           set -euo pipefail
 
           # Ставим/обновляем docker-rollout до закреплённой версии с проверкой sha256.
-          if [ "$(docker rollout --version 2>/dev/null || true)" != "docker-rollout version $DOCKER_ROLLOUT_VERSION" ]; then
-            mkdir -p "$HOME/.docker/cli-plugins"
-            tmp="$(mktemp)"
-            curl -fsSL "https://raw.githubusercontent.com/wowu/docker-rollout/$DOCKER_ROLLOUT_VERSION/docker-rollout" -o "$tmp"
-            echo "$DOCKER_ROLLOUT_SHA256  $tmp" | sha256sum -c -
-            chmod +x "$tmp"
-            mv "$tmp" "$HOME/.docker/cli-plugins/docker-rollout"
+          if [ "$DEPLOY_BACKEND" = "true" ] || [ "$DEPLOY_FRONTEND" = "true" ]; then
+            if [ "$(docker rollout --version 2>/dev/null || true)" != "docker-rollout version $DOCKER_ROLLOUT_VERSION" ]; then
+              mkdir -p "$HOME/.docker/cli-plugins"
+              tmp="$(mktemp)"
+              curl -fsSL "https://raw.githubusercontent.com/wowu/docker-rollout/$DOCKER_ROLLOUT_VERSION/docker-rollout" -o "$tmp"
+              echo "$DOCKER_ROLLOUT_SHA256  $tmp" | sha256sum -c -
+              chmod +x "$tmp"
+              mv "$tmp" "$HOME/.docker/cli-plugins/docker-rollout"
+            fi
           fi
 
           cd "$DEPLOY_DIR"
-          rollback_image="$(docker compose ps -q application | head -n 1 | xargs -r docker inspect --format '{{.Image}}' || true)"
-          if [ -n "$rollback_image" ]; then
-            printf '%s\n' "$rollback_image" > .rollback-image
-            # Тег защищает предыдущий образ от `docker image prune`, даже если
-            # он был собран больше недели назад.
-            docker tag "$rollback_image" ghcr.io/le-xot/games-movies-database:rollback
+          bash render-env.sh
+
+          # Инфру поднимаем, только если она менялась или ещё не создана общая сеть `gmd-internal`.
+          # `--remove-orphans` откладываем на конец шага, чтобы при разовом переезде со старого
+          # монолитного `application` трафик переключился уже после старта `backend` и `frontend`.
+          infra_touched=false
+          if [ "$DEPLOY_INFRA" = "true" ] || ! docker network inspect gmd-internal >/dev/null 2>&1; then
+            docker compose -f docker-compose.infra.yml up -d
+            infra_touched=true
           fi
 
-          bash render-env.sh
-          docker compose pull application migrations
+          if [ "$DEPLOY_MIGRATIONS" = "true" ] || [ "$DEPLOY_BACKEND" = "true" ]; then
+            pg_ready=false
+            for _ in $(seq 1 30); do
+              pg_cid="$(docker compose -f docker-compose.infra.yml ps -q postgres | head -n 1 || true)"
+              pg_health="$(docker inspect --format '{{.State.Health.Status}}' "$pg_cid" 2>/dev/null || true)"
+              if [ "$pg_health" = "healthy" ]; then
+                pg_ready=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "$pg_ready" != "true" ]; then
+              echo "postgres is not healthy" >&2
+              exit 1
+            fi
+          fi
 
-          # Сначала обновляем инфраструктуру, затем прогоняем one-shot миграции,
-          # и только после этого поднимаем новую реплику приложения через docker rollout.
-          docker compose up -d --remove-orphans postgres rustfs redis dbx logs
-          docker compose up --exit-code-from migrations migrations
-          docker rollout -t 60 --wait-after-healthy 5 application
+          if [ "$DEPLOY_MIGRATIONS" = "true" ]; then
+            docker compose pull migrations
+            docker compose up --exit-code-from migrations migrations
+          fi
+
+          if [ "$DEPLOY_BACKEND" = "true" ]; then
+            rollback_backend="$(docker compose ps -q backend | head -n 1 | xargs -r docker inspect --format '{{.Image}}' || true)"
+            if [ -n "$rollback_backend" ]; then
+              printf '%s\n' "$rollback_backend" > .rollback-image-backend
+              docker tag "$rollback_backend" ghcr.io/le-xot/games-movies-database-backend:rollback
+            fi
+            docker compose pull backend
+            docker rollout -t 60 --wait-after-healthy 5 backend
+          fi
+
+          if [ "$DEPLOY_FRONTEND" = "true" ]; then
+            rollback_frontend="$(docker compose ps -q frontend | head -n 1 | xargs -r docker inspect --format '{{.Image}}' || true)"
+            if [ -n "$rollback_frontend" ]; then
+              printf '%s\n' "$rollback_frontend" > .rollback-image-frontend
+              docker tag "$rollback_frontend" ghcr.io/le-xot/games-movies-database-frontend:rollback
+            fi
+            docker compose pull frontend
+            docker rollout -t 60 --wait-after-healthy 5 frontend
+          fi
+
+          if [ "$infra_touched" = "true" ]; then
+            docker compose -f docker-compose.infra.yml up -d --remove-orphans
+          fi
           EOF
 
       - name: Health check
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "$SERVER_USER@$SERVER_HOST" \
-            "DEPLOY_DIR='$DEPLOY_DIR' bash -se" <<'EOF'
+            "DEPLOY_DIR='$DEPLOY_DIR' DEPLOY_BACKEND='$DEPLOY_BACKEND' DEPLOY_FRONTEND='$DEPLOY_FRONTEND' bash -se" <<'EOF'
           set -euo pipefail
           cd "$DEPLOY_DIR"
           app_domain="$(sed -nE "s/^APP_DOMAIN=['\"]?([^'\"]+)['\"]?\$/\1/p" .env | head -n 1)"
@@ -145,16 +373,48 @@ jobs:
             echo 'APP_DOMAIN is missing in .env' >&2
             exit 1
           fi
-          health_url="https://${app_domain}/api/health/ready"
-          for _ in $(seq 1 30); do
-            if curl -fsS --max-time 5 "$health_url" > /dev/null; then
-              docker image prune -f --filter until=168h || true
-              exit 0
+
+          failed=0
+
+          if [ "$DEPLOY_BACKEND" = "true" ]; then
+            backend_url="https://${app_domain}/api/health/ready"
+            backend_ok=false
+            for _ in $(seq 1 30); do
+              if curl -fsS --max-time 5 "$backend_url" > /dev/null; then
+                backend_ok=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "$backend_ok" != "true" ]; then
+              echo "backend health check failed ($backend_url)"
+              docker compose logs --tail 50 backend || true
+              bash rollback.sh backend || echo 'backend rollback failed — нужен ручной разбор'
+              failed=1
             fi
-            sleep 2
-          done
-          echo "health check failed ($health_url)"
-          docker compose logs --tail 50 application || true
-          bash rollback.sh || echo 'rollback failed — нужен ручной разбор'
-          exit 1
+          fi
+
+          if [ "$DEPLOY_FRONTEND" = "true" ]; then
+            frontend_url="https://${app_domain}/healthz"
+            frontend_ok=false
+            for _ in $(seq 1 30); do
+              if curl -fsS --max-time 5 "$frontend_url" | grep -q '"status":"ok"'; then
+                frontend_ok=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "$frontend_ok" != "true" ]; then
+              echo "frontend health check failed ($frontend_url)"
+              docker compose logs --tail 50 frontend || true
+              bash rollback.sh frontend || echo 'frontend rollback failed — нужен ручной разбор'
+              failed=1
+            fi
+          fi
+
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+
+          docker image prune -f --filter until=168h || true
           EOF

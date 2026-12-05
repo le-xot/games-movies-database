@@ -11,13 +11,13 @@ Full-stack personal media tracker (games, movies, anime, cartoons, series, PC ga
 
 ```
 ./
-├── frontend/               # Vue 3 SPA (Vite, Tailwind 4, shadcn-vue)
-├── backend/                # Elysia API (Drizzle, JWT, native WebSocket, Redis rate limit)
+├── frontend/               # Vue 3 SPA (Vite, Tailwind 4, shadcn-vue) + server/ (Bun static/SEO server, own Dockerfile)
+├── backend/                # Elysia API (Drizzle, JWT, native WebSocket, Redis rate limit, own Dockerfile)
 ├── contract/               # @gmdb/contract: enum'ы, WS-события, каталог косметики, разбор кадров
 ├── database/               # Drizzle schema + migrations app (own Dockerfile)
-├── docker-compose.yml      # Production stack (Traefik via traefik-public network)
+├── docker-compose.infra.yml # Production infra stack (postgres, rustfs, redis, dbx, logs; network gmd-internal)
+├── docker-compose.yml      # Production app stack (migrations, backend, frontend; Traefik via traefik-public)
 ├── docker-compose.dev.yml  # Dev: postgres + redis + rustfs + dbx
-├── Dockerfile              # App image: multi-stage bun build (deps → runtime-deps → frontend-builder → runtime)
 ├── .oxlintrc.json          # oxlint configuration (linting rules)
 ├── .oxfmtrc.json           # fmt configuration (bun fmt reads it: formatting + import sorting)
 └── .github/workflows/      # CI: checks → build → GHCR → SSH deploy (server pulls images, no git)
@@ -40,7 +40,7 @@ Full-stack personal media tracker (games, movies, anime, cartoons, series, PC ga
 | Rate limiting        | `backend/src/gateway/rate-limit.ts`                             | Порт и `enforceRateLimit`; Redis-реализация — `utils/rate-limit.ts`, пресеты — `utils/rate-limits.ts`                           |
 | Database schema      | `database/src/schema/`                                          | Drizzle `pgTable`/`pgEnum`; `isoTimestamp` отдаёт ISO-строку вместо `Date`                                                      |
 | Server layer         | `backend/src/server/`                                           | Composition root, порты по доменам (`wiring/`), HTTP и статика; см. `server/AGENTS.md`                                          |
-| Meta / sitemap       | `backend/src/server/page-meta.ts`                               | title, description, canonical, `noindex`, JSON-LD и `sitemap.xml`; новый роут — добавить сюда, иначе canonical будет от главной |
+| Meta / sitemap       | `frontend/server/page-meta.ts`                                  | title, description, canonical, `noindex`, JSON-LD и `sitemap.xml`; новый роут — добавить сюда, иначе canonical будет от главной |
 | Database migrations  | `database/migrations/`                                          | Generated SQL; applied by `migrations` compose service                                                                          |
 | DB access            | `backend/src/database/drizzle.service.ts`                       | `DrizzleService` создаётся в `server/container.ts`, сервисы получают его в конструктор                                          |
 | API client           | `frontend/src/lib/api.ts`                                       | Eden Treaty: типы выводятся из `App`, кодогена нет                                                                              |
@@ -181,20 +181,21 @@ cd frontend && bun run test:e2e               # Playwright E2E (нужны postg
 bun run test:scripts           # render-env.sh + rollback.sh script tests
 
 # Docker
-docker build -t games-movies-database .
-docker run -p 3000:3000 --env-file .env games-movies-database
+docker build -f backend/Dockerfile -t games-movies-database-backend .
+docker build -f frontend/Dockerfile -t games-movies-database-frontend .
+docker build -f database/Dockerfile -t games-movies-database-migrations .
 ```
 
 ## NOTES
 
-- Backend serves built frontend сам (`server/static.ts`, frontend/dist с SPA-фолбэком). В проде один контейнер отдаёт всё
+- В проде фронт и бек живут в отдельных контейнерах: `backend` (API `/api`, WS `/ws`, порт `3000`), `frontend` (лёгкий Bun-сервер `frontend/server/` без `node_modules`: статика `frontend/dist`, SPA-фолбэк, `page-meta.ts`, `/sitemap.xml`, `/healthz`, порт `8080`). Traefik роутит `/api` и `/ws` на `backend`, остальное на `frontend`. Инфра (`postgres`, `rustfs`, `redis`, `dbx`, `logs`) вынесена в отдельный `docker-compose.infra.yml`
 - Frontend dev не требует бэкенда: типы приходят из Eden (`import type { App }`), для запуска dev-сервера достаточно `bun dev:frontend`
 - Vite proxies `/api` and `/ws` to `localhost:3000` in dev
-- CI: push to master → Checks → Deploy (build → GHCR → SSH: scp compose + render-env.sh + rollback.sh, `render-env.sh` generates `.env` from the configured provider, `docker compose pull application migrations logs rustfs`, `docker compose up -d --remove-orphans postgres rustfs redis dbx logs`, `docker compose up --exit-code-from migrations migrations`, `docker rollout -t 60 --wait-after-healthy 5 application`, then `docker image prune -f --filter until=168h`; health-check `/api/health/ready` с авто-откатом через `rollback.sh`). Server has no git checkout and builds nothing. GitHub secrets: `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY`; repo variable `DEPLOY_DIR`.
+- CI: push to master → Checks → Deploy (`detect` по diff от последнего успешного деплоя → параллельные `build-{backend,frontend,migrations}` → GHCR → SSH: scp `docker-compose.infra.yml` + `docker-compose.yml` + `render-env.sh` + `rollback.sh`, `render-env.sh` рендерит `.env`, инфра обновляется только при изменениях `docker-compose.infra.yml`, миграции и rollout `backend`/`frontend` запускаются только для изменившихся целей, health-check `/api/health/ready` и `/healthz` с авто-откатом через `rollback.sh <service>`, затем `docker image prune -f --filter until=168h`). Server has no git checkout and builds nothing. GitHub secrets: `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY`; repo variable `DEPLOY_DIR`.
 - Contract: `contract/` (`@gmdb/contract`) — enum'ы, карта WS-событий, каталог косметики (`customization.ts`: рамки-чекпоинты и пороги условий), `parseWsMessage`. Потребляется как сырой TypeScript и Bun, и Vite, поэтому пакет обязан оставаться без зависимостей
-- Production docker-compose expects external `traefik-public` network (Traefik reverse proxy, swarm overlay, attachable)
+- Production compose stacks expect external `traefik-public` network (Traefik reverse proxy, swarm overlay, attachable) and share internal `gmd-internal` network (created by `docker-compose.infra.yml`)
 - Tests: backend has unit tests via `bun test` (see `backend/src/**/__tests__/`). Run from `backend/` — envalid needs `backend/.env` on import.
-- Migrations run as a separate one-shot `migrations` compose service before `application` starts (`depends_on: service_completed_successfully`)
+- Migrations run as a separate one-shot `migrations` compose service in `docker-compose.yml` before `backend` rolls out
 - Existing Prisma-era DBs must be baselined once (`docker compose run --rm --no-deps migrations bun run baseline`); `_prisma_migrations` is intentionally kept for rollback
 - Rate limiting: `enforceRateLimit` в гейтвее поверх Redis (`Bun.redis`). Fixed window via Lua, пресеты в `backend/src/utils/rate-limits.ts` (public 1000/min, auth 5/min, write 20/min, like 60/min, suggestion 20/min, img 3000/min, twir 120/min, wordlePractice 120/min). Fail-open when Redis is down (таймаут 250 мс). Client IP берётся из `X-Real-Ip` или последнего хопа `X-Forwarded-For`. Порядок: лимит → auth → роли. Роут закрывается `rateLimitGuard(rateLimit)`; ключ — `rl:{METHOD} {path}:{ip}` (путь из `ctx.route`)
 - Production `REDIS_URL=redis://redis:6379` is set in docker-compose.yml; dev defaults to `redis://localhost:6379`

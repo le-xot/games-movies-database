@@ -162,13 +162,16 @@
 
 ## Прод
 
-- Один образ: собранный фронт + бэкенд (`Dockerfile`, стадии `deps → runtime-deps →
-  frontend-builder → runtime`), `CMD bun run --cwd backend start`
-- Compose: `postgres`, `rustfs`, `redis`, `migrations` (one-shot), `dbx`, `logs` (Dozzle),
-  `application`; внешняя сеть `traefik-public`
-- Секреты рендерит `scripts/render-env.sh` из Doppler или Infisical; руками `.env` не правится
-- Деплой: GHCR-образы по SHA, на сервере ничего не собирается; health-check и авто-откат
-  через `scripts/rollback.sh`
+- Три отдельных образа: `backend/Dockerfile` (API + WS, порт `3000`), `frontend/Dockerfile`
+  (собранный SPA + лёгкий Bun-сервер статики и SEO `frontend/server/` без `node_modules`,
+  порт `8080`) и `database/Dockerfile` (one-shot миграции)
+- Два Compose-стека: `docker-compose.infra.yml` (`postgres`, `rustfs`, `redis`, `dbx`, `logs`,
+  сеть `gmd-internal`) и `docker-compose.yml` (`migrations`, `backend`, `frontend`); наружу за
+  Traefik (`traefik-public`): `/api` и `/ws` → `backend`, остальное → `frontend`
+- Секреты рендерит `scripts/render-env.sh` из Doppler или Infisical; руками `.env` не правится;
+  контейнер `frontend` секретов не получает
+- Деплой: GHCR-образы по SHA, сборка и выкатка только изменившихся целей; health-check и
+  авто-откат каждого сервиса через `scripts/rollback.sh`
 
 ## Как добавить домен
 

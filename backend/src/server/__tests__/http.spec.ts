@@ -30,6 +30,23 @@ describe('HTTP layer', () => {
     expect(response.status).toBe(404)
   })
 
+  it('answers an unknown /api route with the JSON error envelope', async () => {
+    const response = await get('/api/nope')
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(await response.json()).toMatchObject({ statusCode: 404, error: 'Not Found' })
+  })
+
+  it('answers a wrong method on an /api route with the JSON error envelope', async () => {
+    const response = await server().handle(
+      new Request('http://localhost/api/records', { method: 'PUT' }),
+    )
+
+    expect(response.status).toBe(404)
+    expect(await response.json()).toMatchObject({ statusCode: 404, error: 'Not Found' })
+  })
+
   it('sets security headers on every response', async () => {
     const response = await get('/api/auth/me')
 
@@ -37,18 +54,9 @@ describe('HTTP layer', () => {
     expect(response.headers.get('x-frame-options')).toBe('DENY')
     expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin')
     expect(response.headers.get('cross-origin-opener-policy')).toBe('same-origin')
-    expect(response.headers.get('content-security-policy')).toContain("default-src 'self'")
-  })
-
-  it('lets Telegram frame the Mini App page only', async () => {
-    const miniApp = await get('/tg/wordle')
-    const site = await get('/wordle')
-
-    expect(miniApp.headers.get('x-frame-options')).toBeNull()
-    expect(miniApp.headers.get('content-security-policy')).toContain('https://web.telegram.org')
-
-    expect(site.headers.get('x-frame-options')).toBe('DENY')
-    expect(site.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
+    expect(response.headers.get('content-security-policy')).toBe(
+      "default-src 'none'; frame-ancestors 'none'",
+    )
   })
 
   it('omits CSP outside production', async () => {

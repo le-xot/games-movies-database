@@ -1,3 +1,8 @@
+# Стек приложения: one-shot миграции, бэкенд (API/WS) и фронтенд (статика/SEO).
+# Инфраструктура (`postgres`, `redis`, `rustfs`, `dbx`, `logs`) поднимается отдельно
+# через `docker-compose.infra.yml` и предоставляет общую сеть `gmd-internal`.
+name: games-movies-database-app
+
 x-logging: &default-logging
   driver: json-file
   options:
@@ -5,133 +10,26 @@ x-logging: &default-logging
     max-file: '3'
 
 services:
-  postgres:
-    image: postgres:17
-    restart: unless-stopped
-    logging: *default-logging
-    mem_limit: 512m
-    cpus: '0.5'
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-le_xot}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      POSTGRES_DB: ${POSTGRES_DB:-lists}
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-le_xot} -d ${POSTGRES_DB:-lists}']
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 5s
-
-  rustfs:
-    image: rustfs/rustfs:latest
-    restart: unless-stopped
-    logging: *default-logging
-    mem_limit: 1g
-    cpus: '0.5'
-    volumes:
-      - rustfs_data:/data
-    environment:
-      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?RUSTFS_ACCESS_KEY is required}
-      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY is required}
-      # Консоль не нужна: бакеты и объекты смотрим через DBX (плагин S3 Browser)
-      RUSTFS_CONSOLE_ENABLE: 'false'
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    logging: *default-logging
-    mem_limit: 256m
-    cpus: '0.25'
-    volumes:
-      - redis_data:/data
-
   migrations:
     image: ghcr.io/le-xot/games-movies-database-migrations:latest
     restart: 'no'
     logging: *default-logging
     mem_limit: 256m
     cpus: '0.25'
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DATASOURCE_URL: postgresql://${POSTGRES_USER:-le_xot}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-lists}
-    networks:
-      - default
-
-  dbx:
-    image: t8y2/dbx:0.6.45
-    restart: unless-stopped
-    logging: *default-logging
-    mem_limit: 512m
-    cpus: '0.5'
-    volumes:
-      - dbx_data:/app/data
-    environment:
-      DBX_PASSWORD: ${DBX_PASSWORD:?DBX_PASSWORD is required}
-    networks:
-      - default
-      - traefik
     labels:
-      - traefik.enable=true
-      - traefik.docker.network=traefik-public
-      - traefik.http.routers.gmd-dbx.rule=Host(`${DBX_DOMAIN:?DBX_DOMAIN is required}`)
-      - traefik.http.routers.gmd-dbx.entrypoints=websecure
-      - traefik.http.routers.gmd-dbx.tls.certresolver=le
-      - traefik.http.routers.gmd-dbx.service=gmd-dbx
-      - traefik.http.services.gmd-dbx.loadbalancer.server.port=4224
-      - traefik.http.middlewares.gmd-dbx-ipallow.ipallowlist.sourcerange=${ADMIN_ALLOWED_IPS:?ADMIN_ALLOWED_IPS is required}
-      - traefik.http.routers.gmd-dbx.middlewares=gmd-dbx-ipallow
-      - traefik.http.routers.gmd-dbx-web.rule=Host(`${DBX_DOMAIN:?DBX_DOMAIN is required}`)
-      - traefik.http.routers.gmd-dbx-web.entrypoints=web
-      - traefik.http.routers.gmd-dbx-web.service=gmd-dbx
-      - traefik.http.routers.gmd-dbx-web.middlewares=gmd-dbx-ipallow,gmd-dbx-redirect
-      - traefik.http.middlewares.gmd-dbx-redirect.redirectscheme.scheme=https
-      - traefik.http.middlewares.gmd-dbx-redirect.redirectscheme.permanent=true
-
-  # Dozzle: веб-просмотр docker logs. Первый вход: открыть https://${LOGS_DOMAIN}
-  # и создать аккаунт через setup wizard (запишется в dozzle_data:/data).
-  logs:
-    image: amir20/dozzle:latest
-    restart: unless-stopped
-    logging: *default-logging
-    mem_limit: 256m
-    cpus: '0.25'
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - dozzle_data:/data
+      - gmd.stack=true
     environment:
-      DOZZLE_HOSTNAME: gmd-prod
-      DOZZLE_FILTER: label=com.docker.compose.project=games-movies-database
+      DATASOURCE_URL: postgresql://${POSTGRES_USER:-le_xot}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-lists}
     networks:
-      - default
-      - traefik
-    labels:
-      - traefik.enable=true
-      - traefik.docker.network=traefik-public
-      - traefik.http.routers.gmd-logs.rule=Host(`${LOGS_DOMAIN:?LOGS_DOMAIN is required}`)
-      - traefik.http.routers.gmd-logs.entrypoints=websecure
-      - traefik.http.routers.gmd-logs.tls.certresolver=le
-      - traefik.http.routers.gmd-logs.service=gmd-logs
-      - traefik.http.services.gmd-logs.loadbalancer.server.port=8080
-      - traefik.http.middlewares.gmd-logs-ipallow.ipallowlist.sourcerange=${ADMIN_ALLOWED_IPS:?ADMIN_ALLOWED_IPS is required}
-      - traefik.http.routers.gmd-logs.middlewares=gmd-logs-ipallow
-      - traefik.http.routers.gmd-logs-web.rule=Host(`${LOGS_DOMAIN:?LOGS_DOMAIN is required}`)
-      - traefik.http.routers.gmd-logs-web.entrypoints=web
-      - traefik.http.routers.gmd-logs-web.service=gmd-logs
-      - traefik.http.routers.gmd-logs-web.middlewares=gmd-logs-ipallow,gmd-logs-redirect
-      - traefik.http.middlewares.gmd-logs-redirect.redirectscheme.scheme=https
-      - traefik.http.middlewares.gmd-logs-redirect.redirectscheme.permanent=true
+      - internal
 
-  application:
-    image: ghcr.io/le-xot/games-movies-database:latest
+  backend:
+    image: ghcr.io/le-xot/games-movies-database-backend:latest
     restart: unless-stopped
     logging: *default-logging
     stop_grace_period: 30s
-    mem_limit: 1g
-    cpus: '1.5'
+    mem_limit: 768m
+    cpus: '1.25'
     healthcheck:
       test:
         [
@@ -148,50 +46,80 @@ services:
       timeout: 3s
       retries: 3
       start_period: 10s
-    depends_on:
-      postgres:
-        condition: service_healthy
-      migrations:
-        condition: service_completed_successfully
-      rustfs:
-        condition: service_started
-      redis:
-        condition: service_started
     env_file: .env
     environment:
-      DATASOURCE_URL: postgresql://${POSTGRES_USER:-le_xot}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-lists}
+      DATASOURCE_URL: postgresql://${POSTGRES_USER:-le_xot}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-lists}
       REDIS_URL: redis://redis:6379
     networks:
-      - default
+      - internal
       - traefik
     labels:
+      - gmd.stack=true
       - traefik.enable=true
       - traefik.docker.network=traefik-public
-      - traefik.http.routers.gmd-app.rule=Host(`${APP_DOMAIN:?APP_DOMAIN is required}`)
-      - traefik.http.routers.gmd-app.entrypoints=websecure
-      - traefik.http.routers.gmd-app.tls.certresolver=le
-      - traefik.http.routers.gmd-app.middlewares=gmd-gzip
-      - traefik.http.routers.gmd-app.service=gmd-app
-      - traefik.http.services.gmd-app.loadbalancer.server.port=3000
-      - traefik.http.services.gmd-app.loadbalancer.healthcheck.path=/api/health/ready
-      - traefik.http.services.gmd-app.loadbalancer.healthcheck.interval=2s
-      - traefik.http.services.gmd-app.loadbalancer.healthcheck.timeout=1s
-      - traefik.http.routers.gmd-app-web.rule=Host(`${APP_DOMAIN:?APP_DOMAIN is required}`)
-      - traefik.http.routers.gmd-app-web.entrypoints=web
-      - traefik.http.routers.gmd-app-web.service=gmd-app
-      - traefik.http.routers.gmd-app-web.middlewares=gmd-app-redirect
-      - traefik.http.middlewares.gmd-app-redirect.redirectscheme.scheme=https
-      - traefik.http.middlewares.gmd-app-redirect.redirectscheme.permanent=true
-      - traefik.http.middlewares.gmd-gzip.compress=true
+      - traefik.http.routers.gmd-backend.rule=Host(`${APP_DOMAIN:?APP_DOMAIN is required}`) && (PathPrefix(`/api`) || PathPrefix(`/ws`))
+      - traefik.http.routers.gmd-backend.priority=200
+      - traefik.http.routers.gmd-backend.entrypoints=websecure
+      - traefik.http.routers.gmd-backend.tls.certresolver=le
+      - traefik.http.routers.gmd-backend.middlewares=gmd-backend-gzip
+      - traefik.http.routers.gmd-backend.service=gmd-backend
+      - traefik.http.services.gmd-backend.loadbalancer.server.port=3000
+      - traefik.http.services.gmd-backend.loadbalancer.healthcheck.path=/api/health/ready
+      - traefik.http.services.gmd-backend.loadbalancer.healthcheck.interval=2s
+      - traefik.http.services.gmd-backend.loadbalancer.healthcheck.timeout=1s
+      - traefik.http.routers.gmd-backend-web.rule=Host(`${APP_DOMAIN:?APP_DOMAIN is required}`) && (PathPrefix(`/api`) || PathPrefix(`/ws`))
+      - traefik.http.routers.gmd-backend-web.priority=200
+      - traefik.http.routers.gmd-backend-web.entrypoints=web
+      - traefik.http.routers.gmd-backend-web.service=gmd-backend
+      - traefik.http.routers.gmd-backend-web.middlewares=gmd-backend-redirect
+      - traefik.http.middlewares.gmd-backend-redirect.redirectscheme.scheme=https
+      - traefik.http.middlewares.gmd-backend-redirect.redirectscheme.permanent=true
+      - traefik.http.middlewares.gmd-backend-gzip.compress=true
 
-volumes:
-  pgdata:
-  rustfs_data:
-  redis_data:
-  dbx_data:
-  dozzle_data:
+  frontend:
+    image: ghcr.io/le-xot/games-movies-database-frontend:latest
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 15s
+    mem_limit: 256m
+    cpus: '0.5'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-T', '2', '-O', '/dev/null', 'http://127.0.0.1:8080/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    environment:
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://${APP_DOMAIN:?APP_DOMAIN is required}}
+    networks:
+      - traefik
+    labels:
+      - gmd.stack=true
+      - traefik.enable=true
+      - traefik.docker.network=traefik-public
+      - traefik.http.routers.gmd-frontend.rule=Host(`${APP_DOMAIN:?APP_DOMAIN is required}`)
+      - traefik.http.routers.gmd-frontend.priority=100
+      - traefik.http.routers.gmd-frontend.entrypoints=websecure
+      - traefik.http.routers.gmd-frontend.tls.certresolver=le
+      - traefik.http.routers.gmd-frontend.middlewares=gmd-frontend-gzip
+      - traefik.http.routers.gmd-frontend.service=gmd-frontend
+      - traefik.http.services.gmd-frontend.loadbalancer.server.port=8080
+      - traefik.http.services.gmd-frontend.loadbalancer.healthcheck.path=/healthz
+      - traefik.http.services.gmd-frontend.loadbalancer.healthcheck.interval=2s
+      - traefik.http.services.gmd-frontend.loadbalancer.healthcheck.timeout=1s
+      - traefik.http.routers.gmd-frontend-web.rule=Host(`${APP_DOMAIN:?APP_DOMAIN is required}`)
+      - traefik.http.routers.gmd-frontend-web.priority=100
+      - traefik.http.routers.gmd-frontend-web.entrypoints=web
+      - traefik.http.routers.gmd-frontend-web.service=gmd-frontend
+      - traefik.http.routers.gmd-frontend-web.middlewares=gmd-frontend-redirect
+      - traefik.http.middlewares.gmd-frontend-redirect.redirectscheme.scheme=https
+      - traefik.http.middlewares.gmd-frontend-redirect.redirectscheme.permanent=true
+      - traefik.http.middlewares.gmd-frontend-gzip.compress=true
 
 networks:
+  internal:
+    external: true
+    name: gmd-internal
   traefik:
     external: true
     name: traefik-public

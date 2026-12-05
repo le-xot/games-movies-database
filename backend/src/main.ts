@@ -1,4 +1,3 @@
-import { resolve } from 'node:path'
 import process from 'node:process'
 import { createGateway } from '@backend/gateway'
 import { bridgeWsEvents, createWsRegistry } from '@backend/gateway/ws'
@@ -10,8 +9,8 @@ import { env } from '@backend/utils/enviroments'
 import { Logger, configureLogger } from '@backend/utils/logger'
 
 /**
- * Продовая точка входа: HTTP-обвязка вокруг Elysia-гейтвея, раздача собранного
- * фронта и мост доменных событий в нативный WebSocket.
+ * Продовая точка входа бэкенда: HTTP-обвязка вокруг Elysia-гейтвея (`/api`) и
+ * мост доменных событий в нативный WebSocket (`/ws`).
  *
  * Запуск: `bun run start` (порт `APP_PORT`).
  */
@@ -28,8 +27,6 @@ const wsRegistry = createWsRegistry()
 const app = createHttpServer(createGateway(container.deps), {
   corsOrigins: parseCorsOrigins(env.CORS_ORIGINS),
   production,
-  staticRoot: resolve(import.meta.dir, '../../frontend/dist'),
-  siteUrl: env.APP_PUBLIC_URL,
   wsRegistry,
 })
 

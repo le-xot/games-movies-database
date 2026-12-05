@@ -1,0 +1,150 @@
+import { normalize, resolve, sep } from 'node:path'
+import { buildSitemap, DEFAULT_SITE_URL, injectPageMeta } from './page-meta'
+import { buildSecurityHeaders } from './security-headers'
+import { setAssetCacheHeaders } from './static-cache-headers'
+
+const HTML_CONTENT_TYPE = 'text/html; charset=utf-8'
+const INDEX_CACHE_CONTROL = 'no-cache'
+const MINI_APP_PATH_PREFIX = '/tg/'
+const HEALTH_PATH = '/healthz'
+const SITEMAP_PATH = '/sitemap.xml'
+
+const CONTENT_TYPES: Record<string, string> = {
+  html: HTML_CONTENT_TYPE,
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  json: 'application/json; charset=utf-8',
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  webp: 'image/webp',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  ico: 'image/x-icon',
+  woff2: 'font/woff2',
+  txt: 'text/plain; charset=utf-8',
+  xml: 'application/xml; charset=utf-8',
+}
+
+export interface FrontendHandlerOptions {
+  /** Каталог собранного фронта (`frontend/dist`). */
+  root: string
+  /** Публичный адрес сайта: из него собираются canonical, og и sitemap. */
+  siteUrl?: string
+  /** Включает CSP-заголовок (в проде — `true`). */
+  production?: boolean
+  /** Переводит `/healthz` в 503 на время graceful drain для Traefik. */
+  isDraining?: () => boolean
+}
+
+function contentTypeFor(path: string): string {
+  const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
+
+  return CONTENT_TYPES[extension] ?? 'application/octet-stream'
+}
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+function applyHeaders(target: Headers, extra: Record<string, string>): void {
+  for (const [name, value] of Object.entries(extra)) {
+    target.set(name, value)
+  }
+}
+
+/**
+ * HTTP-обработчик контейнера фронтенда:
+ * - `/healthz` для healthcheck и graceful drain Traefik;
+ * - `/sitemap.xml` из таблицы публичных страниц;
+ * - статика из `root` с защитой от выхода за пределы каталога и `Cache-Control`;
+ * - SPA-фолбэк на `index.html` с подстановкой `<head>` (`page-meta.ts`) и
+ *   заголовками безопасности (включая исключение фрейма для `/tg/` Mini App).
+ */
+export function createFrontendHandler(options: FrontendHandlerOptions) {
+  const { root, siteUrl = DEFAULT_SITE_URL, production = false, isDraining } = options
+  const resolvedRoot = resolve(root)
+  const rootWithSeparator = resolvedRoot + sep
+  const indexFile = resolve(resolvedRoot, 'index.html')
+  const security = buildSecurityHeaders(production)
+  const miniAppSecurity = buildSecurityHeaders(production, { telegramMiniApp: true })
+  const sitemap = buildSitemap(siteUrl)
+
+  return async function handleFrontend(request: Request): Promise<Response> {
+    const url = new URL(request.url)
+    const pathname = url.pathname
+    const headOnly = request.method === 'HEAD'
+    const baseSecurity = pathname.startsWith(MINI_APP_PATH_PREFIX) ? miniAppSecurity : security
+
+    if (request.method !== 'GET' && !headOnly) {
+      const headers = new Headers({ allow: 'GET, HEAD' })
+      applyHeaders(headers, baseSecurity)
+      return new Response('Method Not Allowed', { status: 405, headers })
+    }
+
+    if (pathname === HEALTH_PATH) {
+      const draining = isDraining?.() === true
+      const headers = new Headers({
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-robots-tag': 'noindex',
+      })
+      applyHeaders(headers, security)
+
+      return new Response(
+        headOnly ? null : JSON.stringify({ status: draining ? 'draining' : 'ok' }),
+        { status: draining ? 503 : 200, headers },
+      )
+    }
+
+    if (pathname === SITEMAP_PATH) {
+      const headers = new Headers({
+        'content-type': 'application/xml; charset=utf-8',
+        'cache-control': 'public, max-age=3600',
+      })
+      applyHeaders(headers, security)
+
+      return new Response(headOnly ? null : sitemap, { status: 200, headers })
+    }
+
+    const requested = safeDecode(pathname)
+    const candidate = resolve(resolvedRoot, `.${normalize(requested)}`)
+    const insideRoot = candidate === resolvedRoot || candidate.startsWith(rootWithSeparator)
+
+    if (insideRoot && candidate !== resolvedRoot && candidate !== indexFile) {
+      const file = Bun.file(candidate)
+      if (await file.exists()) {
+        const headers = new Headers({ 'content-type': contentTypeFor(candidate) })
+        applyHeaders(headers, baseSecurity)
+        setAssetCacheHeaders({ setHeader: (name, value) => headers.set(name, value) }, candidate)
+
+        return new Response(headOnly ? null : file, { status: 200, headers })
+      }
+    }
+
+    const index = Bun.file(indexFile)
+    if (!(await index.exists())) {
+      const headers = new Headers()
+      applyHeaders(headers, baseSecurity)
+      return new Response(headOnly ? null : 'Not Found', { status: 404, headers })
+    }
+
+    const headers = new Headers({
+      'content-type': HTML_CONTENT_TYPE,
+      'cache-control': INDEX_CACHE_CONTROL,
+    })
+    applyHeaders(headers, baseSecurity)
+
+    if (headOnly) {
+      return new Response(null, { status: 200, headers })
+    }
+
+    return new Response(injectPageMeta(await index.text(), requested, siteUrl), {
+      status: 200,
+      headers,
+    })
+  }
+}

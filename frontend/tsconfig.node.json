@@ -9,7 +9,8 @@
     "emitDeclarationOnly": true,
     "skipLibCheck": true,
     "composite": true,
+    "tsBuildInfoFile": "./node_modules/.cache/tsc/tsconfig.node.tsbuildinfo",
     "types": ["bun"]
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "e2e/**/*.ts"]
+  "include": ["vite.config.ts", "playwright.config.ts", "e2e/**/*.ts", "server/**/*.ts"]
 }

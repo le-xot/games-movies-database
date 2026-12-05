@@ -1,36 +1,50 @@
 # Деплой и эксплуатация
 
-## Локальная сборка Docker-образа
+## Локальная сборка Docker-образов
+
+Прод состоит из трёх образов — каждый собирается независимо из корня монорепы:
 
 ```bash
-docker build -t games-movies-database .
-docker run -p 3000:3000 --env-file backend/.env games-movies-database
+# Бэкенд (API + WebSocket, порт 3000)
+docker build -f backend/Dockerfile -t games-movies-database-backend .
+docker run -p 3000:3000 --env-file backend/.env games-movies-database-backend
+
+# Фронтенд (SPA + SEO-инжекция + /sitemap.xml + /healthz, порт 8080, без node_modules)
+docker build -f frontend/Dockerfile -t games-movies-database-frontend .
+docker run -p 8080:8080 -e APP_PUBLIC_URL=https://le-xot.dev games-movies-database-frontend
+
+# Миграции (one-shot Drizzle migrate + seed)
+docker build -f database/Dockerfile -t games-movies-database-migrations .
 ```
 
-Образ многостадийный (`deps → runtime-deps → frontend-builder → runtime`): один контейнер собирает SPA-фронтенд и раздаёт его вместе с API на порту `3000`.
+## Продакшен-стеки (`docker-compose.infra.yml` + `docker-compose.yml`)
 
-## Продакшен-стек (`docker-compose.yml`)
+Инфраструктура и приложение разнесены в два отдельных Compose-проекта, связанных внутренней сетью `gmd-internal` и общей меткой `gmd.stack=true` (по ней Dozzle собирает логи обоих стеков):
 
-В продакшене поднимаются следующие сервисы:
+### 1. Инфраструктура (`docker-compose.infra.yml`, проект `games-movies-database`)
 
-- **postgres** (`postgres:17`) — основная БД с persistent volume
+- **postgres** (`postgres:17`) — основная БД с persistent volume `games-movies-database_pgdata`
 - **redis** (`redis:7-alpine`) — rate limiting (внутренняя сеть, без внешних портов)
 - **rustfs** (`rustfs/rustfs:latest`) — S3-совместимое хранилище изображений и аватаров (веб-консоль выключена)
-- **migrations** — one-shot сервис: запускает `migrate-and-seed` (миграции Drizzle + бутстрап каталога коктейлей на пустой базе) перед выкаткой `application`
-- **application** — приложение за Traefik (`${APP_DOMAIN}`) с healthcheck на `/api/health/ready`
 - **dbx** (`${DBX_DOMAIN}`) — веб-клиент для Postgres, Redis и RustFS (плагин S3 Browser)
-- **logs** (Dozzle, `${LOGS_DOMAIN}`) — просмотр логов контейнеров
+- **logs** (Dozzle, `${LOGS_DOMAIN}`) — просмотр логов всех контейнеров с меткой `gmd.stack=true`
+
+### 2. Приложение (`docker-compose.yml`, проект `games-movies-database-app`)
+
+- **migrations** — one-shot сервис: запускает `migrate-and-seed` (миграции Drizzle + бутстрап каталога коктейлей на пустой базе)
+- **backend** — API (`/api/*`) и WebSocket (`/ws`) за Traefik (`${APP_DOMAIN}`, priority `200`, порт `3000`, healthcheck `/api/health/ready`), подключён к `gmd-internal` и `traefik-public`
+- **frontend** — лёгкий Bun-сервер статики и SEO (`frontend/server/`) за Traefik (`${APP_DOMAIN}`, priority `100`, порт `8080`, healthcheck `/healthz`); подключён **только** к `traefik-public`, не получает `.env`-секретов и не имеет сетевого доступа к БД/Redis/RustFS
 
 Дополнительные требования:
 
 - Внешняя сеть `traefik-public` (attachable overlay) для Traefik.
 - `dbx` и `logs` закрыты Traefik-middleware `ipallowlist` по `ADMIN_ALLOWED_IPS` — без этой переменной роутеры не соберутся.
 - На публичных entrypoint'ах Traefik **не должно быть** `forwardedHeaders.insecure=true`, иначе клиент сможет подделывать `X-Real-Ip` / `X-Forwarded-For` и обходить `ipallowlist` и rate limits.
-- Образы приложения и миграций тянутся из GHCR (`ghcr.io/le-xot/games-movies-database:latest`, `ghcr.io/le-xot/games-movies-database-migrations:latest`) анонимно — на сервере нет git и ничего не собирается. Если сделать пакеты приватными, потребуется `docker login ghcr.io` на сервере.
+- Образы тянутся из GHCR (`ghcr.io/le-xot/games-movies-database-{backend,frontend,migrations}:latest`) — на сервере нет git и ничего не собирается. Если пакеты в GHCR приватные, потребуется `docker login ghcr.io` на сервере (либо перевести пакеты в public в настройках GHCR).
 
-## Прод-переменные (`docker-compose.yml`)
+## Прод-переменные (`docker-compose*.yml`)
 
-Эти переменные читает не приложение, а `docker-compose.yml` и `scripts/render-env.sh` (все обязательны):
+Эти переменные читают compose-файлы и `scripts/render-env.sh` (все обязательны):
 
 | Переменная                                            | Описание                                                                      |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -66,29 +80,31 @@ docker run -p 3000:3000 --env-file backend/.env games-movies-database
 
 Пайплайн состоит из двух workflow (`.github/workflows/checks.yaml` и `.github/workflows/docker.yaml`). При пуше в `master`:
 
-1. **Checks** — линт, форматирование, typecheck, тесты (backend, frontend, integration, scripts), проверка drift миграций, сборка обоих Docker-образов и smoke-тест приложения.
-2. **Deploy / build** — запускается после зелёного `Checks` (`workflow_run`), собирает и пушит образы `application` и `migrations` в GHCR с тегами `latest` и `sha-<commit>` (кэш `type=gha`).
-3. **Deploy / deploy** — копирует на сервер `docker-compose.yml`, `scripts/render-env.sh` и `scripts/rollback.sh`, затем по SSH:
+1. **Checks** — линт, форматирование, typecheck, тесты (backend, frontend + static server, integration, scripts), проверка drift миграций, сборка всех трёх Docker-образов и smoke-тесты `backend` и `frontend`.
+2. **Deploy / detect** — запускается после зелёного `Checks` (`workflow_run`), сравнивает коммит с последним успешным деплоем и определяет, какие цели изменились (`infra`, `migrations`, `backend`, `frontend`). Ручной `workflow_dispatch` позволяет выбрать нужные цели чекбоксами.
+3. **Deploy / build-*** — параллельно собирают и пушат в GHCR только изменившиеся образы (`backend`, `frontend`, `migrations`) с тегами `latest` и `sha-<commit>` (кэш `type=gha`).
+4. **Deploy / deploy** — копирует на сервер `docker-compose.infra.yml`, `docker-compose.yml`, `scripts/render-env.sh` и `scripts/rollback.sh`, затем по SSH:
    - устанавливает/проверяет плагин `docker-rollout` (версия и sha256 закреплены в workflow);
-   - сохраняет id текущего образа `application` в `.rollback-image` и вешает тег `ghcr.io/le-xot/games-movies-database:rollback` (защита от `docker image prune`);
    - рендерит `.env` через `bash render-env.sh`;
-   - пуллит `application` и `migrations`;
-   - обновляет инфраструктуру (`postgres rustfs redis dbx logs`), прогоняет one-shot `migrations`, и выкатывает `application` без даунтайма через `docker rollout -t 60 --wait-after-healthy 5 application`.
-4. **Health check** — проверяет `https://${APP_DOMAIN}/api/health/ready` (до 30 попыток с паузой 2 с). При успехе чистит старые образы (`docker image prune -f --filter until=168h`); при провале печатает логи и автоматически запускает `bash rollback.sh`.
+   - обновляет инфру только при изменении `docker-compose.infra.yml` (или если ещё не создана сеть `gmd-internal`);
+   - прогоняет one-shot `migrations` (если менялись `database/**`, `contract/**` или корневые зависимости);
+   - для изменившихся `backend` и/или `frontend` сохраняет id текущего образа в `.rollback-image-<service>` с тегом `:rollback` (защита от `docker image prune`) и выкатывает без даунтайма через `docker rollout -t 60 --wait-after-healthy 5 <service>`.
+5. **Health check** — проверяет `https://${APP_DOMAIN}/api/health/ready` (если выкатывался `backend`) и `https://${APP_DOMAIN}/healthz` (если выкатывался `frontend`). При успехе чистит старые образы (`docker image prune -f --filter until=168h`); при провале печатает логи и автоматически запускает `bash rollback.sh <service>`.
 
 ## Откат
 
-| Способ            | Как                                                                                                                                            | Время    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| Автоматически     | Провал health-check в `Deploy` сам вызывает `scripts/rollback.sh`                                                                              | ~1 мин   |
-| Руками на сервере | `cd <DEPLOY_DIR> && bash rollback.sh` — вернёт образ из `.rollback-image`                                                                      | секунды  |
-| Через git         | `git revert <merge-commit>` в `master` — CI пересоберёт и выкатит                                                                              | ~5–8 мин |
-| По SHA-тегу       | `docker tag ghcr.io/le-xot/games-movies-database:sha-<commit> ghcr.io/le-xot/games-movies-database:latest && docker rollout -t 60 application` | минуты   |
+| Способ            | Как                                                                                                                                                  | Время    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Автоматически     | Провал health-check в `Deploy` сам вызывает `scripts/rollback.sh backend` / `frontend`                                                               | ~1 мин   |
+| Руками на сервере | `cd <DEPLOY_DIR> && bash rollback.sh [backend\|frontend\|all]` — вернёт образ из `.rollback-image-*`                                                 | секунды  |
+| Через git         | `git revert <merge-commit>` в `master` — CI пересоберёт и выкатит                                                                                    | ~3–6 мин |
+| По SHA-тегу       | `docker tag ghcr.io/le-xot/games-movies-database-<svc>:sha-<commit> ghcr.io/le-xot/games-movies-database-<svc>:latest && docker rollout -t 60 <svc>` | минуты   |
 
 Посмотреть дайджест текущего опубликованного образа:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/le-xot/games-movies-database:latest | head -3
+docker buildx imagetools inspect ghcr.io/le-xot/games-movies-database-backend:latest | head -3
+docker buildx imagetools inspect ghcr.io/le-xot/games-movies-database-frontend:latest | head -3
 ```
 
-**Ограничение:** откатывается только `application`. Образ `migrations` — one-shot, и если схема БД уже уехала вперёд, откат кода её не отменит: сначала нужно откатить миграцию, потом приложение. В этом случае `rollback.sh` честно сообщит, что приложение не поднялось, вместо тихой поломки.
+**Ограничение:** откатываются только `backend` и `frontend`. Образ `migrations` — one-shot, и если схема БД уже уехала вперёд, откат кода её не отменит: сначала нужно откатить миграцию, потом бэкенд. В этом случае `rollback.sh` честно сообщит, что сервис не поднялся, вместо тихой поломки.

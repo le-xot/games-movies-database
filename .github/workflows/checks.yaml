@@ -69,7 +69,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: frontend/node_modules/.cache/tsc
-          key: frontend-tsc-${{ runner.os }}-${{ hashFiles('frontend/tsconfig.json', 'frontend/src/**', 'bun.lock') }}
+          key: frontend-tsc-${{ runner.os }}-${{ hashFiles('frontend/tsconfig.json', 'frontend/tsconfig.node.json', 'frontend/src/**', 'frontend/server/**', 'bun.lock') }}
           restore-keys: |
             frontend-tsc-${{ runner.os }}-
 
@@ -104,16 +104,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Build app image
+      - name: Build backend image
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ./Dockerfile
+          file: ./backend/Dockerfile
           push: false
           load: true
-          tags: gmd-app:ci
-          cache-from: type=gha,scope=app
-          cache-to: type=gha,mode=max,scope=app
+          tags: gmd-backend:ci
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./frontend/Dockerfile
+          push: false
+          load: true
+          tags: gmd-frontend:ci
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
 
       - name: Build migrations image
         uses: docker/build-push-action@v6
@@ -126,15 +137,15 @@ jobs:
           cache-from: type=gha,scope=migrations
           cache-to: type=gha,mode=max,scope=migrations
 
-      - name: Smoke test the app image
+      - name: Smoke test backend image
         run: |
-          docker run -d --name gmd-smoke -p 3000:3000 \
+          docker run -d --name gmd-backend-smoke -p 3000:3000 \
             -e NODE_ENV=production \
             -e DATASOURCE_URL=postgresql://user:password@127.0.0.1:5432/db \
             -e JWT_SECRET=ci-smoke-secret \
             -e TWITCH_CALLBACK_URL=http://localhost:3000/api/auth/twitch/callback \
             -e WORDLE_ANSWERS_SALT=ci-smoke-salt \
-            gmd-app:ci
+            gmd-backend:ci
 
           # --max-time обязателен: пока Redis недоступен, первый запрос ждёт
           # переподключения десятками секунд, и цикл перестаёт быть ограничением.
@@ -144,10 +155,31 @@ jobs:
           done
 
           curl -fsS --max-time 5 http://localhost:3000/api/health | grep -q '"status":"ok"'
-          curl -fsS --max-time 5 http://localhost:3000/db/games | grep -q '<!doctype html'
-          # Проверяем не только код, но и то, что под /api не уехал HTML.
+          # Проверяем, что неизвестный путь под /api отдаёт JSON-конверт ApiErrorDto.
           curl -sS --max-time 5 http://localhost:3000/api/nope | grep -q '"statusCode":404'
+
+      - name: Smoke test frontend image
+        run: |
+          docker run -d --name gmd-frontend-smoke -p 8080:8080 \
+            -e APP_PUBLIC_URL=https://le-xot.dev \
+            gmd-frontend:ci
+
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 2 http://localhost:8080/healthz; then break; fi
+            sleep 1
+          done
+
+          curl -fsS --max-time 5 http://localhost:8080/healthz | grep -q '"status":"ok"'
+          curl -fsS --max-time 5 http://localhost:8080/db/games | grep -q '<!doctype html'
+          curl -fsS --max-time 5 http://localhost:8080/db/games | grep -q 'Игры Лешота'
+          curl -fsS --max-time 5 http://localhost:8080/sitemap.xml | grep -q '<urlset'
+
+          miniapp_headers="$(curl -fsSI --max-time 5 http://localhost:8080/tg/wordle)"
+          printf '%s\n' "$miniapp_headers" | grep -qi 'https://web.telegram.org'
+          ! printf '%s\n' "$miniapp_headers" | grep -qi '^x-frame-options:'
 
       - name: Container logs
         if: failure()
-        run: docker logs gmd-smoke
+        run: |
+          docker logs gmd-backend-smoke || true
+          docker logs gmd-frontend-smoke || true

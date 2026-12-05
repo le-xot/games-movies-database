@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "typecheck": "tsc --runExternalCode",
-    "test": "bun test src",
+    "typecheck": "tsc --runExternalCode && tsc -p tsconfig.node.json --noEmit",
+    "test": "bun test src && bun test --root ./server",
     "test:e2e": "playwright test",
     "build": "bun run --parallel build:types build:ci",
-    "build:types": "tsc --runExternalCode",
+    "build:types": "tsc --runExternalCode && tsc -p tsconfig.node.json --noEmit",
     "build:ci": "bunx --bun vite build",
-    "preview": "bunx --bun vite preview"
+    "preview": "bunx --bun vite preview",
+    "start": "bun run ./server/main.ts"
   },
   "dependencies": {
     "@elysia/eden": "1.4.10",

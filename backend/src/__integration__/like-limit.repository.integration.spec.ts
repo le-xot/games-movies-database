@@ -60,16 +60,20 @@ setupIntegrationSuite('DrizzleLikeRepository / DrizzleLimitRepository (integrati
     expect(await likeRepository.findMany(1, 1)).toHaveLength(1)
   })
 
-  it('updates a limit and returns the updated row', async () => {
+  it('updates an existing limit and lists limits via findAll', async () => {
     await db.insert(limits).values({ name: 'SUGGESTION', quantity: 5 })
 
-    const updated = await limitRepository.update('SUGGESTION', 10)
+    const updated = await limitRepository.upsert('SUGGESTION', 10)
 
     expect(updated.quantity).toBe(10)
+    expect(await limitRepository.findAll()).toEqual([{ name: 'SUGGESTION', quantity: 10 }])
   })
 
-  it('throws when the limit row is missing', async () => {
-    await expect(limitRepository.update('SUGGESTION', 1)).rejects.toThrow('not found')
+  it('inserts a limit row when missing', async () => {
+    const created = await limitRepository.upsert('SUGGESTION', 4)
+
+    expect(created).toEqual({ name: 'SUGGESTION', quantity: 4 })
+    expect(await limitRepository.findAll()).toEqual([{ name: 'SUGGESTION', quantity: 4 }])
   })
 
   it('creates only one like on concurrent duplicates and returns null for the second', async () => {

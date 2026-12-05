@@ -84,6 +84,7 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       remove: async () => {},
     },
     limits: {
+      list: async () => [],
       change: async (input) => input,
     },
     twir: {

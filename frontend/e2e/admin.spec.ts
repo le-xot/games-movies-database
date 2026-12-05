@@ -17,6 +17,14 @@ test('studio workspace splits records, suggestions, users, merge and steam sync'
   await expect(page).toHaveURL(/\/studio\/suggestions$/)
   await expect(page.getByRole('heading', { name: 'Разбор советов' })).toBeVisible()
 
+  const limitInput = page.getByLabel('Лимит предложек')
+  await expect(limitInput).toHaveValue('3')
+  await limitInput.fill('7')
+  await page.getByRole('button', { name: 'Сохранить' }).click()
+  await expect(page.getByRole('button', { name: 'Сохранить' })).toBeDisabled()
+  await page.reload()
+  await expect(page.getByLabel('Лимит предложек')).toHaveValue('7')
+
   await page.getByRole('link', { name: 'Пользователи' }).click()
   await expect(page).toHaveURL(/\/studio\/users$/)
   await expect(page.getByRole('heading', { name: 'Пользователи' })).toBeVisible()

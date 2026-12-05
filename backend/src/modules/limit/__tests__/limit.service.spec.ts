@@ -13,16 +13,29 @@ describe('LimitService', () => {
     service = new LimitService(mockRepo)
   })
 
-  it('changeLimit calls repository.update with correct params', async () => {
-    const mockResult: any = { name: LimitType.SUGGESTION, value: 5 }
-    const update = mock(() =>
+  it('getLimits calls repository.findAll', async () => {
+    const mockResult = [{ name: LimitType.SUGGESTION, quantity: 5 }]
+    const findAll = mock(() =>
       Promise.resolve(mockResult),
-    ) as unknown as DrizzleLimitRepository['update']
-    mockRepo.update = update
+    ) as unknown as DrizzleLimitRepository['findAll']
+    mockRepo.findAll = findAll
+
+    const result = await service.getLimits()
+
+    expect(result).toEqual(mockResult)
+    expect(findAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('changeLimit calls repository.upsert with correct params', async () => {
+    const mockResult = { name: LimitType.SUGGESTION, quantity: 5 }
+    const upsert = mock(() =>
+      Promise.resolve(mockResult),
+    ) as unknown as DrizzleLimitRepository['upsert']
+    mockRepo.upsert = upsert
 
     const result = await service.changeLimit({ name: LimitType.SUGGESTION, quantity: 5 })
 
     expect(result).toEqual(mockResult)
-    expect(update).toHaveBeenCalledWith(LimitType.SUGGESTION, 5)
+    expect(upsert).toHaveBeenCalledWith(LimitType.SUGGESTION, 5)
   })
 })

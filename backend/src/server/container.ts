@@ -105,7 +105,14 @@ export function createContainer(): Container {
   const likes = lifecycle.add(new LikeService(new DrizzleLikeRepository(drizzle), events))
   const stats = lifecycle.add(new StatsService(new DrizzleStatsRepository(drizzle)))
   const queue = lifecycle.add(new QueueService(new DrizzleQueueRepository(drizzle)))
-  const weather = lifecycle.add(new WeatherService())
+  const openMeteo = lifecycle.add(new OpenMeteoService())
+  const weather = lifecycle.add(
+    new WeatherService(openMeteo, {
+      lat: env.WEATHER_LAT,
+      lon: env.WEATHER_LON,
+      city: env.WEATHER_CITY,
+    }),
+  )
 
   const ratingRepository = lifecycle.add(new DrizzleRatingRepository(drizzle))
   const ratings = lifecycle.add(new RatingService(ratingRepository, events))
@@ -196,7 +203,6 @@ export function createContainer(): Container {
       model: env.LLM_MODEL || null,
     }),
   )
-  const openMeteo = lifecycle.add(new OpenMeteoService())
   const holidays = lifecycle.add(new HolidaysService(redisClient))
   const weatherNotifications = lifecycle.add(
     new WeatherNotificationService(

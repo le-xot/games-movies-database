@@ -1,5 +1,9 @@
 import { describe, expect, it, mock } from 'bun:test'
-import { OpenMeteoService, describeWmoCode } from '@backend/modules/weather/open-meteo.service'
+import {
+  OpenMeteoService,
+  describeWmoCode,
+  mapWmoMain,
+} from '@backend/modules/weather/open-meteo.service'
 
 const CITY_JSON = {
   id: 1486209,
@@ -106,5 +110,59 @@ describe('OpenMeteoService', () => {
     expect(describeWmoCode(0)).toBe('ясно')
     expect(describeWmoCode(95)).toBe('гроза')
     expect(describeWmoCode(999)).toBe('переменная погода')
+    expect(mapWmoMain(0)).toBe('Clear')
+    expect(mapWmoMain(2)).toBe('Clouds')
+    expect(mapWmoMain(45)).toBe('Fog')
+    expect(mapWmoMain(53)).toBe('Drizzle')
+    expect(mapWmoMain(63)).toBe('Rain')
+    expect(mapWmoMain(73)).toBe('Snow')
+    expect(mapWmoMain(95)).toBe('Thunderstorm')
+  })
+
+  it('fetches current weather snapshot formatted for home widget', async () => {
+    const fetchMock = mock(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            current: {
+              time: 1_796_490_000,
+              temperature_2m: -11.2,
+              apparent_temperature: -15.6,
+              relative_humidity_2m: 82,
+              surface_pressure: 1023.5,
+              wind_speed_10m: 1.75,
+              cloud_cover: 62,
+              weather_code: 2,
+            },
+            hourly: {
+              time: [1_796_486_400, 1_796_490_000],
+              visibility: [12_000, 18_500],
+            },
+            daily: {
+              sunrise: [1_796_440_000],
+              sunset: [1_796_470_000],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      ),
+    )
+    const service = new OpenMeteoService({ fetch: fetchMock as unknown as typeof fetch })
+
+    const snapshot = await service.getCurrentSnapshot(54.7783, 56.0735, 'Уфа')
+    expect(snapshot).toEqual({
+      main: {
+        temp: -11.2,
+        feels_like: -15.6,
+        humidity: 82,
+        pressure: 1023.5,
+      },
+      weather: [{ main: 'Clouds', description: 'переменная облачность' }],
+      wind: { speed: 1.75 },
+      visibility: 18_500,
+      clouds: { all: 62 },
+      sys: { sunrise: 1_796_440_000, sunset: 1_796_470_000 },
+      name: 'Уфа',
+    })
   })
 })

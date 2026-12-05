@@ -33,9 +33,12 @@
 | `KINOPOISK_API`               | API-ключ Кинопоиска                                                               | Нет                                                           |
 | `STEAM_API_KEY`               | API-ключ Steam                                                                    | Нет                                                           |
 | `STEAM_ID`                    | Steam ID пользователя                                                             | Нет                                                           |
-| `WEATHER_API_KEY`             | OpenWeatherMap API-ключ                                                           | Нет                                                           |
-| `WEATHER_LAT`                 | Широта для виджета погоды                                                         | Нет                                                           |
+| `WEATHER_LAT`                 | Широта для виджета погоды (Open-Meteo, ключ не нужен)                             | Нет                                                           |
 | `WEATHER_LON`                 | Долгота для виджета погоды                                                        | Нет                                                           |
+| `WEATHER_CITY`                | Название города для виджета погоды на главной                                     | Нет (`Уфа`)                                                   |
+| `LLM_BASE_URL`                | Базовый URL OpenAI-совместимого `/chat/completions` для погодного бота            | Нет                                                           |
+| `LLM_API_KEY`                 | API-ключ LLM для генерации ежедневных сводок погоды                               | Нет                                                           |
+| `LLM_MODEL`                   | ID модели LLM для погодных сводок                                                 | Нет                                                           |
 | `PROXY`                       | URL прокси для внешних API                                                        | Нет                                                           |
 | `TWIR_API`                    | API-ключ для TWIR-вебхуков                                                        | Нет                                                           |
 | `S3_ENDPOINT`                 | Endpoint S3-хранилища (RustFS); для хостового `bun dev` — `http://localhost:9000` | Нет (`http://rustfs:9000`)                                    |
@@ -130,17 +133,14 @@ STEAM_API_KEY=your_api_key
 STEAM_ID=your_steam_id
 ```
 
-### OpenWeatherMap
+### Open-Meteo (погода)
 
-Виджет погоды на главной странице:
-
-1. Создайте аккаунт на [OpenWeatherMap](https://openweathermap.org/).
-2. Сгенерируйте ключ в разделе API keys и добавьте в `backend/.env`:
+Виджет погоды на главной странице и ежедневная рассылка прогноза в Telegram работают через [Open-Meteo](https://open-meteo.com/) (API-ключ не требуется). Для виджета на главной задайте координаты и название города в `backend/.env`:
 
 ```env
-WEATHER_API_KEY=your_api_key
 WEATHER_LAT=your_latitude
 WEATHER_LON=your_longitude
+WEATHER_CITY=Уфа
 ```
 
 ### Kinobox

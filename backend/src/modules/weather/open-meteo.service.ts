@@ -9,6 +9,7 @@ import type {
   WeatherDailyForecast,
   WeatherDaypartForecast,
 } from '@backend/modules/weather/entities/weather-notification.entity'
+import type { WeatherSnapshot } from '@backend/modules/weather/entities/weather.entity'
 
 const GEOCODING_BASE_URL = 'https://geocoding-api.open-meteo.com/v1'
 const FORECAST_BASE_URL = 'https://api.open-meteo.com/v1/forecast'
@@ -51,6 +52,93 @@ const WMO_DESCRIPTIONS: Record<number, string> = {
 
 export function describeWmoCode(code: number): string {
   return WMO_DESCRIPTIONS[code] ?? 'переменная погода'
+}
+
+export function mapWmoMain(code: number): string {
+  if (code === 0) return 'Clear'
+  if (code >= 1 && code <= 3) return 'Clouds'
+  if (code === 45 || code === 48) return 'Fog'
+  if (code >= 51 && code <= 57) return 'Drizzle'
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'Rain'
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'Snow'
+  if (code >= 95 && code <= 99) return 'Thunderstorm'
+  return 'Clouds'
+}
+
+function findCurrentVisibility(
+  hourly: Record<string, unknown> | null,
+  currentTime: number,
+): number {
+  if (!hourly || !Array.isArray(hourly.time) || !Array.isArray(hourly.visibility)) {
+    return 10_000
+  }
+
+  let bestIndex = -1
+  let bestDiff = Number.POSITIVE_INFINITY
+  for (let i = 0; i < hourly.time.length; i += 1) {
+    const t = hourly.time[i]
+    if (typeof t !== 'number') continue
+    const diff = Math.abs(t - currentTime)
+    if (diff < bestDiff) {
+      bestDiff = diff
+      bestIndex = i
+    }
+  }
+
+  const value = bestIndex >= 0 ? hourly.visibility[bestIndex] : null
+  return typeof value === 'number' && Number.isFinite(value) ? value : 10_000
+}
+
+function parseCurrentSnapshot(payload: unknown, cityName: string): WeatherSnapshot | null {
+  if (!isRecord(payload) || !isRecord(payload.current) || !isRecord(payload.daily)) return null
+  const current = payload.current
+  const daily = payload.daily
+
+  if (
+    typeof current.temperature_2m !== 'number' ||
+    typeof current.apparent_temperature !== 'number' ||
+    typeof current.relative_humidity_2m !== 'number' ||
+    typeof current.surface_pressure !== 'number' ||
+    typeof current.wind_speed_10m !== 'number' ||
+    typeof current.cloud_cover !== 'number' ||
+    typeof current.weather_code !== 'number' ||
+    typeof current.time !== 'number' ||
+    !Array.isArray(daily.sunrise) ||
+    !Array.isArray(daily.sunset) ||
+    typeof daily.sunrise[0] !== 'number' ||
+    typeof daily.sunset[0] !== 'number'
+  ) {
+    return null
+  }
+
+  const hourly = isRecord(payload.hourly) ? payload.hourly : null
+
+  return {
+    main: {
+      temp: current.temperature_2m,
+      feels_like: current.apparent_temperature,
+      humidity: current.relative_humidity_2m,
+      pressure: current.surface_pressure,
+    },
+    weather: [
+      {
+        main: mapWmoMain(current.weather_code),
+        description: describeWmoCode(current.weather_code),
+      },
+    ],
+    wind: {
+      speed: current.wind_speed_10m,
+    },
+    visibility: findCurrentVisibility(hourly, current.time),
+    clouds: {
+      all: current.cloud_cover,
+    },
+    sys: {
+      sunrise: daily.sunrise[0],
+      sunset: daily.sunset[0],
+    },
+    name: cityName,
+  }
 }
 
 function round1(value: number): number {
@@ -303,5 +391,49 @@ export class OpenMeteoService {
       this.logger.warn(`Open-Meteo forecast error: ${String(error)}`)
       return null
     }
+  }
+
+  async getCurrentSnapshot(
+    latitude: number,
+    longitude: number,
+    cityName: string,
+  ): Promise<WeatherSnapshot | null> {
+    const url = new URL(FORECAST_BASE_URL)
+    url.searchParams.set('latitude', String(latitude))
+    url.searchParams.set('longitude', String(longitude))
+    url.searchParams.set(
+      'current',
+      [
+        'temperature_2m',
+        'apparent_temperature',
+        'relative_humidity_2m',
+        'surface_pressure',
+        'wind_speed_10m',
+        'cloud_cover',
+        'weather_code',
+      ].join(','),
+    )
+    url.searchParams.set('hourly', 'visibility')
+    url.searchParams.set('daily', 'sunrise,sunset')
+    url.searchParams.set('forecast_days', '1')
+    url.searchParams.set('wind_speed_unit', 'ms')
+    url.searchParams.set('timeformat', 'unixtime')
+    url.searchParams.set('timezone', 'auto')
+
+    const response = await this.fetchImpl(url.toString(), {
+      headers: { 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+
+    if (!response.ok) {
+      throw new Error(`Open-Meteo current weather request failed (${response.status})`)
+    }
+
+    const data: unknown = await response.json()
+    const snapshot = parseCurrentSnapshot(data, cityName)
+    if (!snapshot) {
+      throw new Error('Unexpected Open-Meteo current weather response')
+    }
+    return snapshot
   }
 }

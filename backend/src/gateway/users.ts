@@ -25,7 +25,19 @@ const UserAccountEntitySchema = t.Object({
   createdAt: t.String(),
 })
 
+const OwnerProfileEntitySchema = t.Object({
+  login: t.String(),
+  profileImageUrl: t.String(),
+  avatarFrameId: t.Nullable(t.String()),
+})
+
+const OwnerProfileResponseSchema = t.Object({
+  owner: t.Nullable(OwnerProfileEntitySchema),
+})
+
 export const userModels = {
+  OwnerProfileEntity: OwnerProfileEntitySchema,
+  OwnerProfileResponse: OwnerProfileResponseSchema,
   UserAccountEntity: UserAccountEntitySchema,
   MergeUsersDto: t.Object({
     sourceUserId: t.String({ minLength: 1 }),
@@ -68,9 +80,12 @@ export interface MergeInput {
   sourceUserId: string
 }
 
+export type OwnerProfile = typeof OwnerProfileEntitySchema.static
+
 /** Что гейтвею нужно от домена пользователей. */
 export interface UsersService {
   getAll(): Promise<GatewayUser[]>
+  getOwner(): Promise<OwnerProfile | null>
   getById(id: string): Promise<GatewayUser | null>
   getAccounts(id: string): Promise<UserAccount[]>
   remove(id: string): Promise<void>
@@ -105,6 +120,20 @@ export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
       {
         response: {
           200: t.Array(UserEntity),
+          ...standardErrors(),
+        },
+      },
+    )
+    .get(
+      '/users/owner',
+      async (ctx) => {
+        await limit(ctx, RATE_LIMITS.public)
+
+        return { owner: await users.getOwner() }
+      },
+      {
+        response: {
+          200: OwnerProfileResponseSchema,
           ...standardErrors(),
         },
       },

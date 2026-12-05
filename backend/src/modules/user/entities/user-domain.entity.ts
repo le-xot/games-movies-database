@@ -56,3 +56,5 @@ export interface MergeUsersResult {
 }
 
 export type UserDomain = SelectRow<'users'>
+
+export type OwnerProfileDomain = Pick<UserDomain, 'login' | 'profileImageUrl' | 'avatarFrameId'>

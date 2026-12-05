@@ -228,6 +228,44 @@ describe('UserService', () => {
     })
   })
 
+  describe('getOwnerProfile', () => {
+    it('returns public profile fields for the admin user', async () => {
+      const admin: UserDomain = {
+        id: 'admin-1',
+        login: 'Лешот',
+        role: UserRole.ADMIN,
+        profileImageUrl: '/api/avatar/admin-1?t=1',
+        color: '#ff0000',
+        hasCustomAvatar: true,
+        avatarFrameId: 'admin',
+        unlockedAvatarFrameIds: ['admin'],
+        createdAt: '2024-01-01',
+      }
+      const findAdmin = mock(() =>
+        Promise.resolve(admin),
+      ) as unknown as DrizzleUserRepository['findAdmin']
+      mockRepo.findAdmin = findAdmin
+
+      const result = await service.getOwnerProfile()
+
+      expect(result).toEqual({
+        login: 'Лешот',
+        profileImageUrl: '/api/avatar/admin-1?t=1',
+        avatarFrameId: 'admin',
+      })
+      expect(findAdmin).toHaveBeenCalledTimes(1)
+    })
+
+    it('returns null when no admin exists', async () => {
+      const findAdmin = mock(() =>
+        Promise.resolve(null),
+      ) as unknown as DrizzleUserRepository['findAdmin']
+      mockRepo.findAdmin = findAdmin
+
+      expect(await service.getOwnerProfile()).toBeNull()
+    })
+  })
+
   describe('deleteUserById', () => {
     it('deletes a user with cascade and emits an event', async () => {
       const user: UserDomain = {

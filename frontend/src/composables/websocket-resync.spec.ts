@@ -36,7 +36,15 @@ describe('WEBSOCKET_RESYNC_KEYS', () => {
       expect(WEBSOCKET_RESYNC_KEYS).toContain(`records:${genre}`)
     }
     expect(WEBSOCKET_RESYNC_KEYS).toEqual(
-      expect.arrayContaining(['suggestions', 'stats', 'user', 'wordle', 'friends', 'user-ratings']),
+      expect.arrayContaining([
+        'suggestions',
+        'stats',
+        'owner',
+        'user',
+        'wordle',
+        'friends',
+        'user-ratings',
+      ]),
     )
   })
 })
@@ -104,7 +112,7 @@ describe('invalidationKeysFor', () => {
         event: WsEvents.UPDATE_USERS,
         payload: { userId: 'u1', action: 'updated' },
       }),
-    ).toEqual(['user', 'wordle', 'suggestions', 'friends', 'user-ratings'])
+    ).toEqual(['user', 'owner', 'wordle', 'suggestions', 'friends', 'user-ratings'])
   })
 
   it('refreshes the leaderboard on a wordle change', () => {

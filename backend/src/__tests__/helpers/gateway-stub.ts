@@ -62,6 +62,7 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
     },
     users: {
       getAll: async () => [],
+      getOwner: async () => null,
       getById: async () => null,
       getAccounts: async () => [],
       remove: async () => {},

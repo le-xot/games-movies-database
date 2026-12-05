@@ -13,6 +13,12 @@ const USER = {
   createdAt: '2026-01-01T00:00:00Z',
 }
 
+const ADMIN = {
+  ...USER,
+  id: 'admin-1',
+  role: UserRole.ADMIN,
+}
+
 const WEATHER = {
   main: { temp: 12.5, feels_like: 10.1, humidity: 60, pressure: 1012 },
   weather: [{ main: 'Clouds', description: 'облачно' }],
@@ -93,6 +99,9 @@ describe('Weather notification routes', () => {
         getStatus: async () => status,
         updateSettings,
         sendTestNow,
+        preview: async () => {
+          throw new Error('preview не заглушен')
+        },
       },
     })
 
@@ -127,5 +136,68 @@ describe('Weather notification routes', () => {
     expect(testRes.status).toBe(200)
     expect(await testRes.json()).toEqual({ ok: true })
     expect(sendTestNow).toHaveBeenCalledWith(USER.id)
+  })
+
+  it('forbids preview for regular user and returns preview payload for admin', async () => {
+    const previewResult = {
+      city: 'Екатеринбург',
+      date: '2026-12-05',
+      focus: 'holiday' as const,
+      text: 'Екб: −4°, снег. С Днём пряника!',
+      length: 31,
+      llmUsed: true,
+      holidays: ['День пряника'],
+      sent: false,
+    }
+    const preview = mock(async () => previewResult)
+
+    const userApp = createTestGateway({
+      auth: { resolve: async () => USER },
+      weatherNotifications: {
+        searchCities: async () => [],
+        getStatus: async () => {
+          throw new Error('unused')
+        },
+        updateSettings: async () => {
+          throw new Error('unused')
+        },
+        sendTestNow: async () => ({ ok: true }),
+        preview,
+      },
+    })
+    const forbidden = await userApp.handle(
+      new Request('http://localhost/weather/notifications/preview', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: 'token=valid' },
+        body: JSON.stringify({ city: 'Екатеринбург', focus: 'holiday' }),
+      }),
+    )
+    expect(forbidden.status).toBe(403)
+    expect(preview).not.toHaveBeenCalled()
+
+    const adminApp = createTestGateway({
+      auth: { resolve: async () => ADMIN },
+      weatherNotifications: {
+        searchCities: async () => [],
+        getStatus: async () => {
+          throw new Error('unused')
+        },
+        updateSettings: async () => {
+          throw new Error('unused')
+        },
+        sendTestNow: async () => ({ ok: true }),
+        preview,
+      },
+    })
+    const okRes = await adminApp.handle(
+      new Request('http://localhost/weather/notifications/preview', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: 'token=valid' },
+        body: JSON.stringify({ city: 'Екатеринбург', focus: 'holiday' }),
+      }),
+    )
+    expect(okRes.status).toBe(200)
+    expect(await okRes.json()).toEqual(previewResult)
+    expect(preview).toHaveBeenCalledWith(ADMIN.id, { city: 'Екатеринбург', focus: 'holiday' })
   })
 })

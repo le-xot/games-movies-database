@@ -36,6 +36,9 @@ import type {
   WeatherCity,
   WeatherNotificationStatus,
   WeatherNotificationUpdate,
+  WeatherPreviewFocus,
+  WeatherPreviewInput,
+  WeatherPreviewResult,
 } from '@backend/modules/weather/entities/weather-notification.entity'
 import type { RedisClient } from 'bun'
 
@@ -49,6 +52,8 @@ const WEATHER_NOW_RATE_PREFIX = 'weather:now:rl'
 const WEATHER_NOW_RATE_LIMIT = 5
 const WEATHER_NOW_RATE_WINDOW_SECONDS = 60
 const MAX_INLINE_CITY_OPTIONS = 4
+const DEFAULT_PREVIEW_CITY = 'Уфа'
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 function formatCityLabel(cityName: string, region: string | null, utcOffset: string): string {
   return region ? `${cityName} (${region} · ${utcOffset})` : `${cityName} (${utcOffset})`
@@ -172,6 +177,89 @@ export class WeatherNotificationService {
     return { ok }
   }
 
+  /**
+   * Админский превью-прогон генерации: возвращает итоговый текст, длину,
+   * выбранный фокус и спарсенные праздники без обязательной привязки Telegram.
+   */
+  async preview(userId: string, input: WeatherPreviewInput = {}): Promise<WeatherPreviewResult> {
+    if (input.date !== undefined && !ISO_DATE_PATTERN.test(input.date)) {
+      throw new BadRequestError('Некорректный формат даты (YYYY-MM-DD)')
+    }
+
+    const target = await this.resolvePreviewTarget(userId, input)
+    const localDate = input.date ?? getLocalClock(new Date(), target.timezone).date
+    const result = await this.generateWeatherDetailed(target, localDate, input.focus)
+    const text = result.text ?? WEATHER_LLM_UNAVAILABLE_TEXT
+
+    let sent = false
+    if (input.send) {
+      const chat = await this.telegramLink.getChatByUserId(userId)
+      if (!chat) throw new NotFoundError('Telegram не подключён')
+      sent = await this.telegram.sendMessage(chat.chatId, text)
+    }
+
+    return {
+      city: target.cityName,
+      date: localDate,
+      focus: result.focus,
+      text,
+      length: text.length,
+      llmUsed: result.text !== null,
+      holidays: result.holidays,
+      sent,
+    }
+  }
+
+  private async resolvePreviewTarget(
+    userId: string,
+    input: WeatherPreviewInput,
+  ): Promise<
+    Pick<
+      WeatherNotificationSubscriptionRecord,
+      'userId' | 'cityName' | 'latitude' | 'longitude' | 'timezone'
+    >
+  > {
+    if (input.cityId !== undefined) {
+      const city = await this.openMeteo.getCityById(input.cityId)
+      if (!city) throw new BadRequestError('Город не найден')
+      return {
+        userId,
+        cityName: city.name,
+        latitude: city.latitude,
+        longitude: city.longitude,
+        timezone: city.timezone,
+      }
+    }
+
+    if (input.city !== undefined && input.city.trim().length > 0) {
+      const cities = await this.openMeteo.searchCities(input.city)
+      const city = cities[0]
+      if (!city) throw new BadRequestError(`Город «${input.city.trim()}» не найден`)
+      return {
+        userId,
+        cityName: city.name,
+        latitude: city.latitude,
+        longitude: city.longitude,
+        timezone: city.timezone,
+      }
+    }
+
+    const existing = await this.subscriptions.findByUserId(userId)
+    if (existing) return existing
+
+    const fallbackCities = await this.openMeteo.searchCities(DEFAULT_PREVIEW_CITY)
+    const fallback = fallbackCities[0]
+    if (!fallback) throw new BadRequestError('Не удалось определить город по умолчанию')
+
+    return {
+      userId,
+      cityName: fallback.name,
+      latitude: fallback.latitude,
+      longitude: fallback.longitude,
+      timezone: fallback.timezone,
+    }
+  }
+
   /** Ежеминутный тик от общего `Scheduler`: прегенерация (за 3 мин) + отправка. */
   async runTick(now: Date = new Date()): Promise<void> {
     const subs = await this.subscriptions.findAllEnabledWithChats()
@@ -277,11 +365,18 @@ export class WeatherNotificationService {
     >,
     localDate: string,
   ): Promise<string | null> {
-    if (!this.llm.isConfigured()) {
-      this.logger.warn('LLM не настроена — будет отправлена заглушка погоды')
-      return null
-    }
+    const result = await this.generateWeatherDetailed(subscription, localDate)
+    return result.text
+  }
 
+  private async generateWeatherDetailed(
+    subscription: Pick<
+      WeatherNotificationSubscriptionRecord,
+      'userId' | 'cityName' | 'latitude' | 'longitude' | 'timezone'
+    >,
+    localDate: string,
+    forcedFocus?: WeatherPreviewFocus,
+  ): Promise<{ text: string | null; focus: WeatherPreviewFocus; holidays: string[] }> {
     const [forecast, holidays] = await Promise.all([
       this.openMeteo.getDailyForecast(
         subscription.latitude,
@@ -292,12 +387,20 @@ export class WeatherNotificationService {
       this.holidays.getHolidays(localDate),
     ])
 
-    if (!forecast) {
-      this.logger.warn(`Не удалось получить прогноз Open-Meteo для ${subscription.cityName}`)
-      return null
+    const focus: WeatherPreviewFocus =
+      forcedFocus ??
+      (forecast ? pickDailyFocus(forecast, holidays, localDate, subscription.userId) : 'joke')
+
+    if (!this.llm.isConfigured()) {
+      this.logger.warn('LLM не настроена — будет отправлена заглушка погоды')
+      return { text: null, focus, holidays }
     }
 
-    const focus = pickDailyFocus(forecast, holidays, localDate, subscription.userId)
+    if (!forecast) {
+      this.logger.warn(`Не удалось получить прогноз Open-Meteo для ${subscription.cityName}`)
+      return { text: null, focus, holidays }
+    }
+
     const messages = buildWeatherPromptMessages({
       cityName: subscription.cityName,
       localDate,
@@ -312,10 +415,10 @@ export class WeatherNotificationService {
       temperature: 0.9,
       sessionId,
     })
-    if (!firstRaw) return null
+    if (!firstRaw) return { text: null, focus, holidays }
 
     const first = sanitizeLlmWeatherText(firstRaw)
-    if (first.length <= WEATHER_SOFT_MAX_LENGTH) return first
+    if (first.length <= WEATHER_SOFT_MAX_LENGTH) return { text: first, focus, holidays }
 
     const shortenedRaw = await this.llm.complete(buildShortenMessages(first), {
       maxTokens: 120,
@@ -325,11 +428,11 @@ export class WeatherNotificationService {
     if (shortenedRaw) {
       const shortened = sanitizeLlmWeatherText(shortenedRaw)
       if (shortened.length > 0 && shortened.length <= first.length) {
-        return shortened
+        return { text: shortened, focus, holidays }
       }
     }
 
-    return first
+    return { text: first, focus, holidays }
   }
 
   private async handleWeatherCommand(context: TelegramCommandContext): Promise<void> {

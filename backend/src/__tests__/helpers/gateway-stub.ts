@@ -27,6 +27,9 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
         throw new Error('weatherNotifications.updateSettings не заглушен')
       },
       sendTestNow: async () => ({ ok: true }),
+      preview: async () => {
+        throw new Error('weatherNotifications.preview не заглушен')
+      },
     },
     stats: { getRecordsStats: async () => EMPTY_STATS },
     queue: { getQueue: async () => ({ games: [], videos: [] }) },

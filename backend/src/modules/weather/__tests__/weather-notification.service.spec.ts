@@ -341,4 +341,43 @@ describe('WeatherNotificationService', () => {
     expect(subscriptions.setEnabled).toHaveBeenCalledWith('user-1', false)
     expect(sent[1]?.text).toContain('на паузу')
   })
+
+  it('generates admin preview without requiring a telegram chat and optionally sends it', async () => {
+    const { service, telegramLink, sent } = createHarness()
+    telegramLink.getChatByUserId = mock(() => Promise.resolve(null))
+
+    const preview = await service.preview('admin-1', {
+      city: 'Екатеринбург',
+      date: '2026-12-05',
+      focus: 'holiday',
+    })
+
+    expect(preview).toMatchObject({
+      city: 'Екатеринбург',
+      date: '2026-12-05',
+      focus: 'holiday',
+      llmUsed: true,
+      holidays: ['Всемирный день ниндзя', 'День пряника'],
+      sent: false,
+    })
+    expect(preview.length).toBe(preview.text.length)
+    expect(sent).toHaveLength(0)
+
+    telegramLink.getChatByUserId = mock(() =>
+      Promise.resolve({
+        id: 1,
+        userId: 'admin-1',
+        chatId: '99',
+        telegramUsername: 'adm',
+        createdAt: '',
+      }),
+    )
+    const sentPreview = await service.preview('admin-1', {
+      city: 'Екатеринбург',
+      date: '2026-12-05',
+      send: true,
+    })
+    expect(sentPreview.sent).toBe(true)
+    expect(sent[0]?.chatId).toBe('99')
+  })
 })

@@ -8,7 +8,15 @@ import type {
   WeatherCity,
   WeatherNotificationStatus,
   WeatherNotificationUpdate,
+  WeatherPreviewInput,
+  WeatherPreviewResult,
 } from '@backend/modules/weather/entities/weather-notification.entity'
+
+const WEATHER_PREVIEW_FOCUS = {
+  clothing: 'clothing',
+  holiday: 'holiday',
+  joke: 'joke',
+} as const
 
 /**
  * Описание погодного ответа в TypeBox — единственный источник формы на проводе.
@@ -75,6 +83,24 @@ export const weatherModels = {
   WeatherNotificationsTestDTO: t.Object({
     ok: t.Boolean(),
   }),
+  WeatherPreviewFocus: t.Enum(WEATHER_PREVIEW_FOCUS),
+  WeatherPreviewRequestDTO: t.Object({
+    city: t.Optional(t.String()),
+    cityId: t.Optional(t.Number()),
+    date: t.Optional(t.String()),
+    focus: t.Optional(t.Ref('WeatherPreviewFocus')),
+    send: t.Optional(t.Boolean()),
+  }),
+  WeatherPreviewResponseDTO: t.Object({
+    city: t.String(),
+    date: t.String(),
+    focus: t.Ref('WeatherPreviewFocus'),
+    text: t.String(),
+    length: t.Number(),
+    llmUsed: t.Boolean(),
+    holidays: t.Array(t.String()),
+    sent: t.Boolean(),
+  }),
 }
 
 export type {
@@ -106,6 +132,7 @@ export interface WeatherNotificationsPort {
     input: WeatherNotificationUpdate,
   ): Promise<WeatherNotificationStatus>
   sendTestNow(userId: string): Promise<{ ok: boolean }>
+  preview(userId: string, input: WeatherPreviewInput): Promise<WeatherPreviewResult>
 }
 
 export interface WeatherRouteDeps {
@@ -116,6 +143,7 @@ export interface WeatherRouteDeps {
 }
 
 const USER_ROLES = [UserRole.USER, UserRole.ADMIN] as const
+const ADMIN_ROLES = [UserRole.ADMIN] as const
 
 export function weatherRoutes({
   weather,
@@ -126,6 +154,8 @@ export function weatherRoutes({
   const limit = rateLimitGuard(rateLimit)
   const requireUser = async (request: Request) =>
     await requireAuthenticated(auth, request, USER_ROLES)
+  const requireAdmin = async (request: Request) =>
+    await requireAuthenticated(auth, request, ADMIN_ROLES)
 
   return new Elysia({ name: 'weather' })
     .model({ ...apiErrorModels, ...authModels, ...weatherModels })
@@ -209,6 +239,25 @@ export function weatherRoutes({
       {
         response: {
           200: 'WeatherNotificationsTestDTO' as const,
+          ...standardErrors(),
+        },
+      },
+    )
+    .post(
+      '/weather/notifications/preview',
+      async (ctx) => {
+        await limit(ctx, RATE_LIMITS.write)
+        const admin = await requireAdmin(ctx.request)
+
+        return await weatherNotifications.preview(
+          admin.id,
+          (ctx.body as WeatherPreviewInput | undefined) ?? {},
+        )
+      },
+      {
+        body: t.Optional(t.Ref('WeatherPreviewRequestDTO')),
+        response: {
+          200: 'WeatherPreviewResponseDTO' as const,
           ...standardErrors(),
         },
       },

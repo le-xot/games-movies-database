@@ -46,6 +46,14 @@ export function analyticsPorts({
           ...(input.sendTime !== undefined ? { sendTime: input.sendTime } : {}),
         }),
       sendTestNow: (userId) => weatherNotifications.sendTestNow(userId),
+      preview: (userId, input) =>
+        weatherNotifications.preview(userId, {
+          ...(input.city !== undefined ? { city: input.city } : {}),
+          ...(input.cityId !== undefined ? { cityId: input.cityId } : {}),
+          ...(input.date !== undefined ? { date: input.date } : {}),
+          ...(input.focus !== undefined ? { focus: input.focus } : {}),
+          ...(input.send !== undefined ? { send: input.send } : {}),
+        }),
     },
     stats,
     queue: {

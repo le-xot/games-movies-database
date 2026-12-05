@@ -54,3 +54,24 @@ export interface WeatherNotificationUpdate {
   cityId?: number | undefined
   sendTime?: string | undefined
 }
+
+export type WeatherPreviewFocus = 'clothing' | 'holiday' | 'joke'
+
+export interface WeatherPreviewInput {
+  city?: string | undefined
+  cityId?: number | undefined
+  date?: string | undefined
+  focus?: WeatherPreviewFocus | undefined
+  send?: boolean | undefined
+}
+
+export interface WeatherPreviewResult {
+  city: string
+  date: string
+  focus: WeatherPreviewFocus
+  text: string
+  length: number
+  llmUsed: boolean
+  holidays: string[]
+  sent: boolean
+}

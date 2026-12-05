@@ -172,14 +172,15 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 
 ## Telegram и уведомления о погоде
 
-| Метод    | Путь                           | Доступ | Лимит       | Описание                                                       |
-| -------- | ------------------------------ | ------ | ----------- | -------------------------------------------------------------- |
-| `POST`   | `/telegram/notifications/link` | user   | write       | единый deep-link для привязки Telegram-чата к аккаунту         |
-| `DELETE` | `/telegram/notifications`      | user   | public      | отвязать Telegram-чат от уведомлений аккаунта                  |
-| `GET`    | `/weather/cities?q=...`        | user   | public      | поиск города (Open-Meteo Geocoding, язык `ru`)                 |
-| `GET`    | `/weather/notifications`       | user   | public      | статус и настройки ежедневной рассылки погоды                  |
-| `PATCH`  | `/weather/notifications`       | user   | write       | обновить `enabled`, `cityId` (проверка на сервере), `sendTime` |
-| `POST`   | `/weather/notifications/test`  | user   | weatherTest | отправить сегодняшнюю сводку погоды в Telegram сейчас          |
+| Метод    | Путь                             | Доступ | Лимит       | Описание                                                                  |
+| -------- | -------------------------------- | ------ | ----------- | ------------------------------------------------------------------------- |
+| `POST`   | `/telegram/notifications/link`   | user   | write       | единый deep-link для привязки Telegram-чата к аккаунту                    |
+| `DELETE` | `/telegram/notifications`        | user   | public      | отвязать Telegram-чат от уведомлений аккаунта                             |
+| `GET`    | `/weather/cities?q=...`          | user   | public      | поиск города (Open-Meteo Geocoding, язык `ru`)                            |
+| `GET`    | `/weather/notifications`         | user   | public      | статус и настройки ежедневной рассылки погоды                             |
+| `PATCH`  | `/weather/notifications`         | user   | write       | обновить `enabled`, `cityId` (проверка на сервере), `sendTime`            |
+| `POST`   | `/weather/notifications/test`    | user   | weatherTest | отправить сегодняшнюю сводку погоды в Telegram сейчас                     |
+| `POST`   | `/weather/notifications/preview` | admin  | write       | тест генерации сводки (`city`/`cityId`, `date`, `focus`, `send`) в ответе |
 
 ### Telegram Mini App
 

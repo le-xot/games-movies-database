@@ -1,5 +1,6 @@
 import {
   FRIENDS_QUERY_KEY,
+  OWNER_QUERY_KEY,
   STATS_QUERY_KEY,
   SUGGESTION_QUERY_KEY,
   USER_RATINGS_QUERY_KEY,
@@ -17,6 +18,7 @@ export interface WsHandlerDeps {
 const STATIC_HANDLERS = {
   suggestions: () => SUGGESTION_QUERY_KEY,
   stats: () => STATS_QUERY_KEY,
+  owner: () => OWNER_QUERY_KEY,
   wordle: () => WORDLE_LEADERBOARD_KEY,
   friends: () => FRIENDS_QUERY_KEY,
   'user-ratings': () => USER_RATINGS_QUERY_KEY,

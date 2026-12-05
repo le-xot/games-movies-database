@@ -5,6 +5,7 @@ export type RecordsCoalescerKey = `records:${RecordGenre}`
 export type CoalescerKey =
   | 'suggestions'
   | 'stats'
+  | 'owner'
   | 'user'
   | 'wordle'
   | 'friends'
@@ -17,6 +18,7 @@ export const RECORD_GENRES = Object.values(RecordGenre)
 export const COALESCER_KEYS: CoalescerKey[] = [
   'suggestions',
   'stats',
+  'owner',
   'user',
   'wordle',
   'friends',
@@ -59,8 +61,8 @@ export function invalidationKeysFor(message: WsMessage): CoalescerKey[] {
     case WsEvents.UPDATE_QUEUE:
       return ['suggestions', 'stats']
     case WsEvents.UPDATE_USERS:
-      // Имя и аватар пользователя есть в «Советах», «Друзьях» и «Моих оценках».
-      return ['user', 'wordle', 'suggestions', 'friends', 'user-ratings']
+      // Имя и аватар пользователя есть в шапке, карточках (автор), «Советах», «Друзьях» и «Моих оценках».
+      return ['user', 'owner', 'wordle', 'suggestions', 'friends', 'user-ratings']
     case WsEvents.UPDATE_WORDLE:
       return ['wordle']
     default:

@@ -67,6 +67,43 @@ describe('health', () => {
 })
 
 describe('users', () => {
+  it('returns the public owner profile without auth', async () => {
+    const gateway = build(null, {
+      users: {
+        getAll: async () => [],
+        getOwner: async () => ({
+          login: 'Лешот',
+          profileImageUrl: '/api/avatar/admin-1?t=1',
+          avatarFrameId: 'admin',
+        }),
+        getById: async () => null,
+        getAccounts: async () => [],
+        remove: async () => {},
+        merge: async () => {
+          throw new Error('not used')
+        },
+      },
+    })
+
+    const response = await gateway.handle(request('/users/owner', {}, false))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      owner: {
+        login: 'Лешот',
+        profileImageUrl: '/api/avatar/admin-1?t=1',
+        avatarFrameId: 'admin',
+      },
+    })
+  })
+
+  it('returns null owner when no admin exists', async () => {
+    const response = await build(null).handle(request('/users/owner', {}, false))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ owner: null })
+  })
+
   it('returns 404 for an unknown user', async () => {
     const response = await build(ADMIN).handle(request('/users/missing'))
 
@@ -102,6 +139,7 @@ describe('users', () => {
       auth: { resolve: async () => ADMIN },
       users: {
         getAll: async () => [],
+        getOwner: async () => null,
         getById: async () => null,
         getAccounts: async () => [],
         remove: async () => {},

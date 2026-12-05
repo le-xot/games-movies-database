@@ -7,8 +7,10 @@ import MediaPoster from '@/components/media/MediaPoster.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import UserAvatar from '@/components/user/UserAvatar.vue'
 import { RecordStatus } from '@/lib/api'
 import { STATUS_VOCABULARY } from '@/lib/record-vocabulary'
+import { useOwner } from '@/stores/use-owner'
 import { useRecordEditor } from '@/stores/use-record-editor'
 import { useUser } from '@/stores/use-user'
 import { generateWatchLink } from '@/utils/generate-watch-link'
@@ -24,7 +26,12 @@ const props = withDefaults(
 )
 
 const user = useUser()
+const ownerStore = useOwner()
 const recordEditor = useRecordEditor()
+
+const authorLogin = computed(() => ownerStore.owner?.login ?? 'Лешот')
+const authorProfileImageUrl = computed(() => ownerStore.owner?.profileImageUrl ?? '')
+const authorAvatarFrameId = computed(() => ownerStore.owner?.avatarFrameId ?? null)
 
 const spanTwoStatuses: RecordStatus[] = [
   RecordStatus.NOTINTERESTED,
@@ -171,15 +178,16 @@ function getInitials(title: string): string {
 
         <div class="mt-auto flex flex-col gap-2 border-t border-white/[0.07] pt-2.5">
           <div class="flex min-h-6 items-center justify-between gap-1.5">
-            <span class="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-              <img
-                src="/images/lexot.webp"
-                alt=""
-                width="16"
-                height="16"
-                class="size-4 rounded-full object-cover ring-1 ring-white/20"
+            <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <UserAvatar
+                :profile-image-url="authorProfileImageUrl"
+                :login="authorLogin"
+                :frame-id="authorAvatarFrameId"
+                size="size-5"
+                fallback-class="text-[10px]"
+                :class="authorAvatarFrameId ? undefined : 'ring-1 ring-white/20'"
               />
-              <span>Лешот</span>
+              <span class="truncate">{{ authorLogin }}</span>
             </span>
 
             <MediaGradePill v-if="authorGrade" :grade="authorGrade" />

@@ -15,6 +15,7 @@ export function peoplePorts({
   return {
     users: {
       getAll: () => users.getAllUsers(),
+      getOwner: () => users.getOwnerProfile(),
       getById: (id) => users.getUserById(id),
       getAccounts: (id) => users.getLinkedAccounts(id),
       remove: (id) => users.deleteUserById(id),

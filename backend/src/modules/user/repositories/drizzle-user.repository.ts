@@ -17,7 +17,7 @@ import {
   users,
   wordleGames,
 } from '@gmd/database/schema'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 
 export class DrizzleUserRepository {
   constructor(private readonly drizzle: DrizzleService) {}
@@ -95,6 +95,15 @@ export class DrizzleUserRepository {
 
   async findAll(): Promise<UserDomain[]> {
     return await this.drizzle.db.select().from(users)
+  }
+
+  async findAdmin(): Promise<UserDomain | null> {
+    return (
+      (await this.drizzle.db.query.users.findFirst({
+        where: eq(users.role, UserRole.ADMIN),
+        orderBy: [asc(users.createdAt)],
+      })) ?? null
+    )
   }
 
   async deleteWithCascade(userId: string): Promise<void> {

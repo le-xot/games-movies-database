@@ -7,6 +7,7 @@ import {
 import {
   LinkPlatformData,
   MergeUsersResult,
+  OwnerProfileDomain,
   UpdateCustomizationData,
   UserCustomization,
   UserDomain,
@@ -124,6 +125,17 @@ export class UserService {
 
   getAllUsers(): Promise<UserDomain[]> {
     return this.userRepository.findAll()
+  }
+
+  async getOwnerProfile(): Promise<OwnerProfileDomain | null> {
+    const admin = await this.userRepository.findAdmin()
+    if (!admin) return null
+
+    return {
+      login: admin.login,
+      profileImageUrl: admin.profileImageUrl,
+      avatarFrameId: admin.avatarFrameId,
+    }
   }
 
   async deleteUserById(id: string): Promise<void> {

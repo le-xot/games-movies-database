@@ -134,6 +134,7 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 | Метод    | Путь                  | Доступ | Лимит  | Описание                       |
 | -------- | --------------------- | ------ | ------ | ------------------------------ |
 | `GET`    | `/users/users`        | public | public | публичный список пользователей |
+| `GET`    | `/users/owner`        | public | public | профиль админа (владельца)     |
 | `GET`    | `/users/:id`          | admin  | public | карточка пользователя          |
 | `GET`    | `/users/:id/accounts` | admin  | public | привязки пользователя          |
 | `DELETE` | `/users/:id`          | admin  | write  | удалить пользователя           |

@@ -13,6 +13,7 @@ export type { GatewayRecord as RecordEntity } from '@backend/gateway/records'
 export type { GenreCountDTO, StatusCountDTO } from '@backend/gateway/stats'
 export type {
   MergeResult as MergeUsersResultEntity,
+  OwnerProfile,
   UserAccount as UserAccountEntity,
 } from '@backend/gateway/users'
 export type { SteamGame as SteamGameDto } from '@backend/gateway/steam'

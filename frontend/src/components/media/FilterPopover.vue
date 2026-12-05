@@ -46,24 +46,34 @@ const selectedCount = computed(() => props.value?.length ?? 0)
 <template>
   <Popover>
     <PopoverTrigger as-child>
-      <Button variant="outline" size="sm" class="h-9 gap-1.5 text-xs relative">
+      <Button
+        variant="outline"
+        size="sm"
+        class="relative h-9 gap-1.5 text-xs transition-colors"
+        :class="
+          selectedCount > 0
+            ? 'border-white/25 bg-white/[0.08] text-foreground hover:bg-white/[0.12]'
+            : 'border-white/[0.1] bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08] hover:text-foreground'
+        "
+      >
         <component :is="props.icon ?? ListFilter" class="size-3.5" />
         <span v-if="props.label" class="hidden md:inline">{{ props.label }}</span>
         <span
           v-if="selectedCount > 0"
-          class="ml-0.5 h-4 min-w-4 px-1 flex items-center justify-center text-[10px] font-bold rounded-full bg-primary text-primary-foreground"
+          class="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold tabular-nums text-primary-foreground"
         >
           {{ selectedCount }}
         </span>
       </Button>
     </PopoverTrigger>
 
-    <PopoverContent align="end" :side-offset="4" class="w-auto p-3">
-      <div class="grid grid-cols-1 gap-2">
+    <PopoverContent align="end" :side-offset="6" class="w-56 p-2">
+      <div class="grid grid-cols-1 gap-1.5">
         <button
           v-for="option in options"
           :key="option.value"
-          class="relative h-11 px-4 flex items-center justify-center text-xs font-semibold text-white/80! rounded-md border hover:opacity-80 transition-opacity cursor-pointer whitespace-nowrap"
+          type="button"
+          class="relative flex h-9 cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-medium text-white/95! transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring whitespace-nowrap"
           :class="[
             option.class,
             isSelected(option.value) && 'ring-2 ring-white ring-offset-1 ring-offset-background',
@@ -77,16 +87,17 @@ const selectedCount = computed(() => props.value?.length ?? 0)
           <span v-else>{{ option.name }}</span>
           <Check
             v-if="isSelected(option.value)"
-            class="absolute top-0.5 right-0.5 size-3.5 text-white drop-shadow"
+            class="absolute right-2 size-3.5 text-white drop-shadow"
           />
         </button>
       </div>
-      <div v-if="selectedCount > 0" class="mt-3 flex justify-center">
+      <div v-if="selectedCount > 0" class="mt-2 border-t border-border pt-2">
         <button
-          class="flex items-center gap-1 h-11 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer justify-center w-full"
+          type="button"
+          class="flex h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-md text-xs text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
           @click="resetFilter"
         >
-          <X class="size-3" />
+          <X class="size-3.5" />
           Сбросить фильтр
         </button>
       </div>

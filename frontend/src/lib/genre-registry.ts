@@ -126,6 +126,7 @@ export const GENRES_BY_PATH: ReadonlyMap<string, GenreEntry> = new Map(
 /** Контракт жанрового стора: имя ключа в сторе зависит от жанра, остальное общее. */
 export interface GenreRecordsStore {
   items: RecordEntity[]
+  total: number
   isLoading: boolean
   error: string | null
   hasNextPage: boolean

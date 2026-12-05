@@ -53,6 +53,7 @@ export function createRecordsStore(config: RecordsStoreConfig) {
 
     return {
       items: list.items,
+      total: list.total,
       isLoading: list.isLoading,
       error: list.error,
       hasNextPage: list.hasNextPage,

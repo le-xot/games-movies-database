@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Smoke-тест собранного Docker-образа backend или frontend до публикации в GHCR.
+# Использование: bash scripts/smoke-test.sh <backend|frontend> <image>
+set -euo pipefail
+
+target="${1:-}"
+image="${2:-}"
+
+if [ -z "$target" ] || [ -z "$image" ]; then
+  echo "Использование: $0 <backend|frontend> <image>" >&2
+  exit 1
+fi
+
+container="gmd-${target}-smoke-$$"
+cleanup() {
+  local rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "Smoke-тест $target провалился, логи контейнера:" >&2
+    docker logs "$container" >&2 || true
+  fi
+  docker rm -f "$container" >/dev/null 2>&1 || true
+  exit "$rc"
+}
+trap cleanup EXIT
+
+case "$target" in
+  backend)
+    docker run -d --name "$container" -p 3000:3000 \
+      -e NODE_ENV=production \
+      -e DATASOURCE_URL=postgresql://user:password@127.0.0.1:5432/db \
+      -e JWT_SECRET=ci-smoke-secret \
+      -e TWITCH_CALLBACK_URL=http://localhost:3000/api/auth/twitch/callback \
+      -e WORDLE_ANSWERS_SALT=ci-smoke-salt \
+      "$image" >/dev/null
+
+    # --max-time обязателен: пока Redis недоступен, первый запрос ждёт
+    # переподключения десятками секунд, и цикл перестаёт быть ограничением.
+    for _ in $(seq 1 30); do
+      if curl -fsS --max-time 2 http://localhost:3000/api/health >/dev/null; then break; fi
+      sleep 1
+    done
+
+    curl -fsS --max-time 5 http://localhost:3000/api/health | grep -q '"status":"ok"'
+    # Проверяем, что неизвестный путь под /api отдаёт JSON-конверт ApiErrorDto.
+    curl -sS --max-time 5 http://localhost:3000/api/nope | grep -q '"statusCode":404'
+    ;;
+
+  frontend)
+    docker run -d --name "$container" -p 8080:8080 \
+      -e APP_PUBLIC_URL=https://le-xot.dev \
+      "$image" >/dev/null
+
+    for _ in $(seq 1 30); do
+      if curl -fsS --max-time 2 http://localhost:8080/healthz >/dev/null; then break; fi
+      sleep 1
+    done
+
+    curl -fsS --max-time 5 http://localhost:8080/healthz | grep -q '"status":"ok"'
+    curl -fsS --max-time 5 http://localhost:8080/db/games | grep -q '<!doctype html'
+    curl -fsS --max-time 5 http://localhost:8080/db/games | grep -q 'Игры Лешота'
+    curl -fsS --max-time 5 http://localhost:8080/sitemap.xml | grep -q '<urlset'
+
+    miniapp_headers="$(curl -fsSI --max-time 5 http://localhost:8080/tg/wordle)"
+    printf '%s\n' "$miniapp_headers" | grep -qi 'https://web.telegram.org'
+    ! printf '%s\n' "$miniapp_headers" | grep -qi '^x-frame-options:'
+    ;;
+
+  *)
+    echo "Неизвестная цель smoke-теста: $target (ожидается backend или frontend)" >&2
+    exit 1
+    ;;
+esac

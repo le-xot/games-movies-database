@@ -1,10 +1,10 @@
-name: Deploy to server
+name: CI & Deploy
 
 on:
-  workflow_run:
-    workflows: ['Checks']
-    types: [completed]
-    branches: [master]
+  push:
+    branches:
+      - master
+  pull_request: {}
   workflow_dispatch:
     inputs:
       deploy_infra:
@@ -23,30 +23,40 @@ on:
         description: 'Собрать и выкатить frontend'
         type: boolean
         default: true
+      run_tests:
+        description: 'Прогнать тесты перед сборкой и деплоем'
+        type: boolean
+        default: false
 
 concurrency:
-  group: deploy-production
-  cancel-in-progress: false
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || 'master' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   detect:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       sha: ${{ steps.changes.outputs.sha }}
+      run_tests: ${{ steps.changes.outputs.run_tests }}
       infra: ${{ steps.changes.outputs.infra }}
       migrations: ${{ steps.changes.outputs.migrations }}
       backend: ${{ steps.changes.outputs.backend }}
       frontend: ${{ steps.changes.outputs.frontend }}
+      scripts: ${{ steps.changes.outputs.scripts }}
+      typecheck_frontend: ${{ steps.changes.outputs.typecheck_frontend }}
+      deploy_migrations: ${{ steps.changes.outputs.deploy_migrations }}
+      deploy_backend: ${{ steps.changes.outputs.deploy_backend }}
+      deploy_frontend: ${{ steps.changes.outputs.deploy_frontend }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
 
       - name: Detect changed targets
@@ -54,166 +64,303 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           INPUT_INFRA: ${{ inputs.deploy_infra }}
           INPUT_MIGRATIONS: ${{ inputs.deploy_migrations }}
           INPUT_BACKEND: ${{ inputs.deploy_backend }}
           INPUT_FRONTEND: ${{ inputs.deploy_frontend }}
+          INPUT_RUN_TESTS: ${{ inputs.run_tests }}
         run: |
           echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            echo "infra=$INPUT_INFRA" >> "$GITHUB_OUTPUT"
-            echo "migrations=$INPUT_MIGRATIONS" >> "$GITHUB_OUTPUT"
-            echo "backend=$INPUT_BACKEND" >> "$GITHUB_OUTPUT"
-            echo "frontend=$INPUT_FRONTEND" >> "$GITHUB_OUTPUT"
-            echo "Manual dispatch: infra=$INPUT_INFRA migrations=$INPUT_MIGRATIONS backend=$INPUT_BACKEND frontend=$INPUT_FRONTEND"
+            typecheck_frontend=false
+            if [ "$INPUT_FRONTEND" = "true" ] || [ "$INPUT_BACKEND" = "true" ] || [ "$INPUT_MIGRATIONS" = "true" ]; then
+              typecheck_frontend=true
+            fi
+            {
+              echo "run_tests=$INPUT_RUN_TESTS"
+              echo "infra=$INPUT_INFRA"
+              echo "migrations=$INPUT_MIGRATIONS"
+              echo "backend=$INPUT_BACKEND"
+              echo "frontend=$INPUT_FRONTEND"
+              echo "scripts=false"
+              echo "typecheck_frontend=$typecheck_frontend"
+              echo "deploy_migrations=$INPUT_MIGRATIONS"
+              echo "deploy_backend=$INPUT_BACKEND"
+              echo "deploy_frontend=$INPUT_FRONTEND"
+            } | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          prev_sha="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/docker.yaml/runs?branch=master&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""' 2>/dev/null || true)"
-          if [ -z "$prev_sha" ] || ! git cat-file -e "${prev_sha}^{commit}" 2>/dev/null; then
-            echo "No valid previous deploy commit ($prev_sha) — deploying all targets"
-            echo "infra=true" >> "$GITHUB_OUTPUT"
-            echo "migrations=true" >> "$GITHUB_OUTPUT"
-            echo "backend=true" >> "$GITHUB_OUTPUT"
-            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          echo "run_tests=true" >> "$GITHUB_OUTPUT"
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base_sha="$PR_BASE_SHA"
+          else
+            base_sha="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yaml/runs?branch=master&event=push&status=success&per_page=5" \
+              --jq "[.workflow_runs[] | select(.head_sha != \"$HEAD_SHA\")][0].head_sha // \"\"" 2>/dev/null || true)"
+          fi
+
+          if [ -z "$base_sha" ] || ! git cat-file -e "${base_sha}^{commit}" 2>/dev/null; then
+            echo "No valid base commit ($base_sha) — enabling all targets"
+            bash scripts/detect-changes.sh --all | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          changed="$(git diff --name-only "$prev_sha" "$HEAD_SHA")"
-          echo "Changed files since ${prev_sha:0:8}:"
+          changed="$(git diff --name-only "$base_sha" HEAD)"
+          echo "Changed files since ${base_sha:0:8}:"
           printf '%s\n' "$changed"
+          echo "Detected targets:"
+          printf '%s\n' "$changed" | bash scripts/detect-changes.sh | tee -a "$GITHUB_OUTPUT"
 
-          infra=false
-          migrations=false
-          backend=false
-          frontend=false
+  lint-format:
+    needs: detect
+    if: needs.detect.outputs.run_tests == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
 
-          while IFS= read -r path; do
-            [ -z "$path" ] && continue
-            case "$path" in
-              docker-compose.infra.yml)
-                infra=true
-                ;;
-              docker-compose.yml)
-                backend=true
-                frontend=true
-                ;;
-              database/*)
-                migrations=true
-                backend=true
-                ;;
-              backend/*)
-                backend=true
-                ;;
-              frontend/*)
-                frontend=true
-                ;;
-              contract/* | package.json | bun.lock | bunfig.toml | .dockerignore)
-                migrations=true
-                backend=true
-                frontend=true
-                ;;
-            esac
-          done <<< "$changed"
+      - name: Setup Bun and dependencies
+        uses: ./.github/actions/setup-bun-deps
 
-          echo "Detected targets: infra=$infra migrations=$migrations backend=$backend frontend=$frontend"
-          echo "infra=$infra" >> "$GITHUB_OUTPUT"
-          echo "migrations=$migrations" >> "$GITHUB_OUTPUT"
-          echo "backend=$backend" >> "$GITHUB_OUTPUT"
-          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+      - name: Lint
+        run: bun lint
+
+      - name: Format check
+        run: bun format:check
+
+      - name: Script tests
+        if: needs.detect.outputs.scripts == 'true'
+        run: bun run test:scripts
+
+      - name: Check migrations are up to date
+        if: needs.detect.outputs.migrations == 'true'
+        env:
+          DATASOURCE_URL: postgresql://user:password@localhost:5432/db
+        run: |
+          cd database
+          bunx drizzle-kit generate --name ci-drift-check
+          cd ..
+          git diff --exit-code -- database/migrations
+
+  test-backend:
+    needs: detect
+    if: needs.detect.outputs.run_tests == 'true' && (needs.detect.outputs.backend == 'true' || needs.detect.outputs.migrations == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun and dependencies
+        uses: ./.github/actions/setup-bun-deps
+
+      - name: Typecheck contract, database, backend
+        run: bun run --filter='./contract' --filter='./database' --filter='./backend' --parallel --elide-lines=0 typecheck
+
+      - name: Prepare test env
+        run: cp backend/.env.example backend/.env
+
+      - name: Test backend
+        env:
+          NODE_ENV: development
+        run: cd backend && bun test
+
+  test-frontend:
+    needs: detect
+    if: needs.detect.outputs.run_tests == 'true' && (needs.detect.outputs.frontend == 'true' || needs.detect.outputs.typecheck_frontend == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun and dependencies
+        uses: ./.github/actions/setup-bun-deps
+
+      - name: Cache frontend tsc incremental state
+        uses: actions/cache@v6
+        with:
+          path: frontend/node_modules/.cache/tsc
+          key: frontend-tsc-${{ runner.os }}-${{ hashFiles('frontend/tsconfig.json', 'frontend/tsconfig.node.json', 'frontend/src/**', 'frontend/server/**', 'backend/src/**', 'contract/src/**', 'bun.lock') }}
+          restore-keys: |
+            frontend-tsc-${{ runner.os }}-
+
+      - name: Typecheck frontend
+        run: bun --filter=./frontend run typecheck
+
+      - name: Test frontend
+        if: needs.detect.outputs.frontend == 'true'
+        run: cd frontend && bun run test
+
+  test-integration:
+    needs: detect
+    if: needs.detect.outputs.run_tests == 'true' && (needs.detect.outputs.backend == 'true' || needs.detect.outputs.migrations == 'true')
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: le_xot
+          POSTGRES_PASSWORD: abc
+          POSTGRES_DB: lists_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U le_xot"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun and dependencies
+        uses: ./.github/actions/setup-bun-deps
+
+      - name: Prepare test env
+        run: cp backend/.env.example backend/.env
+
+      - name: Integration tests
+        env:
+          RUN_DB_TESTS: '1'
+          TEST_DATASOURCE_URL: postgresql://le_xot:abc@127.0.0.1:5432/lists_test
+        run: bun --filter=./backend run test:integration
 
   build-backend:
-    needs: detect
-    if: needs.detect.outputs.backend == 'true'
+    needs: [detect, lint-format, test-backend, test-frontend, test-integration]
+    if: >-
+      always() &&
+      !cancelled() &&
+      needs.detect.result == 'success' &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.lint-format.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-backend.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-frontend.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-integration.result) &&
+      needs.detect.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.detect.outputs.sha }}
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push backend image
+      - name: Build backend image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./backend/Dockerfile
-          push: true
+          push: false
+          load: true
+          provenance: false
           tags: |
             ghcr.io/le-xot/games-movies-database-backend:latest
             ghcr.io/le-xot/games-movies-database-backend:sha-${{ needs.detect.outputs.sha }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
-  build-frontend:
-    needs: detect
-    if: needs.detect.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.detect.outputs.sha }}
-
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Smoke test backend image
+        run: bash scripts/smoke-test.sh backend "ghcr.io/le-xot/games-movies-database-backend:sha-${{ needs.detect.outputs.sha }}"
 
       - name: Log in to GHCR
+        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_backend == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push frontend image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./frontend/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/le-xot/games-movies-database-frontend:latest
-            ghcr.io/le-xot/games-movies-database-frontend:sha-${{ needs.detect.outputs.sha }}
-          cache-from: type=gha,scope=frontend
-          cache-to: type=gha,mode=max,scope=frontend
+      - name: Push backend image
+        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_backend == 'true'
+        run: |
+          docker push "ghcr.io/le-xot/games-movies-database-backend:sha-${{ needs.detect.outputs.sha }}"
+          docker push "ghcr.io/le-xot/games-movies-database-backend:latest"
 
-  build-migrations:
-    needs: detect
-    if: needs.detect.outputs.migrations == 'true'
+  build-frontend:
+    needs: [detect, lint-format, test-backend, test-frontend, test-integration]
+    if: >-
+      always() &&
+      !cancelled() &&
+      needs.detect.result == 'success' &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.lint-format.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-backend.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-frontend.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-integration.result) &&
+      needs.detect.outputs.frontend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
         with:
-          ref: ${{ needs.detect.outputs.sha }}
+          context: .
+          file: ./frontend/Dockerfile
+          push: false
+          load: true
+          provenance: false
+          tags: |
+            ghcr.io/le-xot/games-movies-database-frontend:latest
+            ghcr.io/le-xot/games-movies-database-frontend:sha-${{ needs.detect.outputs.sha }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+      - name: Smoke test frontend image
+        run: bash scripts/smoke-test.sh frontend "ghcr.io/le-xot/games-movies-database-frontend:sha-${{ needs.detect.outputs.sha }}"
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_frontend == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push frontend image
+        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_frontend == 'true'
+        run: |
+          docker push "ghcr.io/le-xot/games-movies-database-frontend:sha-${{ needs.detect.outputs.sha }}"
+          docker push "ghcr.io/le-xot/games-movies-database-frontend:latest"
+
+  build-migrations:
+    needs: [detect, lint-format, test-backend, test-frontend, test-integration]
+    if: >-
+      always() &&
+      !cancelled() &&
+      needs.detect.result == 'success' &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.lint-format.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-backend.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-frontend.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-integration.result) &&
+      needs.detect.outputs.migrations == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR
+        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_migrations == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -225,7 +372,7 @@ jobs:
         with:
           context: .
           file: ./database/Dockerfile
-          push: true
+          push: ${{ github.event_name != 'pull_request' && needs.detect.outputs.deploy_migrations == 'true' }}
           tags: |
             ghcr.io/le-xot/games-movies-database-migrations:latest
             ghcr.io/le-xot/games-movies-database-migrations:sha-${{ needs.detect.outputs.sha }}
@@ -233,18 +380,32 @@ jobs:
           cache-to: type=gha,mode=max,scope=migrations
 
   deploy:
-    needs: [detect, build-backend, build-frontend, build-migrations]
+    needs:
+      - detect
+      - lint-format
+      - test-backend
+      - test-frontend
+      - test-integration
+      - build-backend
+      - build-frontend
+      - build-migrations
     if: >-
       always() &&
+      !cancelled() &&
+      github.event_name != 'pull_request' &&
       needs.detect.result == 'success' &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.lint-format.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-backend.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-frontend.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.test-integration.result) &&
       !contains(fromJSON('["failure","cancelled"]'), needs.build-backend.result) &&
       !contains(fromJSON('["failure","cancelled"]'), needs.build-frontend.result) &&
       !contains(fromJSON('["failure","cancelled"]'), needs.build-migrations.result) &&
       (
         needs.detect.outputs.infra == 'true' ||
-        needs.detect.outputs.migrations == 'true' ||
-        needs.detect.outputs.backend == 'true' ||
-        needs.detect.outputs.frontend == 'true'
+        needs.detect.outputs.deploy_migrations == 'true' ||
+        needs.detect.outputs.deploy_backend == 'true' ||
+        needs.detect.outputs.deploy_frontend == 'true'
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -255,9 +416,9 @@ jobs:
       DOCKER_ROLLOUT_VERSION: v0.14
       DOCKER_ROLLOUT_SHA256: cdeaba6ae9eee3b0b606286e585bbda6787283d801a6ad6d9b9d2bc347fda05b
       DEPLOY_INFRA: ${{ needs.detect.outputs.infra }}
-      DEPLOY_MIGRATIONS: ${{ needs.detect.outputs.migrations }}
-      DEPLOY_BACKEND: ${{ needs.detect.outputs.backend }}
-      DEPLOY_FRONTEND: ${{ needs.detect.outputs.frontend }}
+      DEPLOY_MIGRATIONS: ${{ needs.detect.outputs.deploy_migrations }}
+      DEPLOY_BACKEND: ${{ needs.detect.outputs.deploy_backend }}
+      DEPLOY_FRONTEND: ${{ needs.detect.outputs.deploy_frontend }}
     steps:
       - name: Validate deploy variables
         run: |
@@ -268,8 +429,6 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.detect.outputs.sha }}
 
       - name: Configure SSH key
         env:

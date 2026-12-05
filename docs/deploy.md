@@ -78,12 +78,18 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 
 ## CI/CD (GitHub Actions)
 
-Пайплайн состоит из двух workflow (`.github/workflows/checks.yaml` и `.github/workflows/docker.yaml`). При пуше в `master`:
+Пайплайн описан в одном workflow (`.github/workflows/ci.yaml`, `CI & Deploy`) и запускается на `pull_request`, на `push` в `master` и вручную через `workflow_dispatch`:
 
-1. **Checks** — линт, форматирование, typecheck, тесты (backend, frontend + static server, integration, scripts), проверка drift миграций, сборка всех трёх Docker-образов и smoke-тесты `backend` и `frontend`.
-2. **Deploy / detect** — запускается после зелёного `Checks` (`workflow_run`), сравнивает коммит с последним успешным деплоем и определяет, какие цели изменились (`infra`, `migrations`, `backend`, `frontend`). Ручной `workflow_dispatch` позволяет выбрать нужные цели чекбоксами.
-3. **Deploy / build-*** — параллельно собирают и пушат в GHCR только изменившиеся образы (`backend`, `frontend`, `migrations`) с тегами `latest` и `sha-<commit>` (кэш `type=gha`).
-4. **Deploy / deploy** — копирует на сервер `docker-compose.infra.yml`, `docker-compose.yml`, `scripts/render-env.sh` и `scripts/rollback.sh`, затем по SSH:
+1. **detect** — вычисляет diff (в PR — от `base.sha`, на `master` — от последнего успешного `push`-прогона) и через `scripts/detect-changes.sh` определяет, какие цели затронуты (`infra`, `migrations`, `backend`, `frontend`, `scripts`, `typecheck_frontend`, `deploy_*`). Документация и `AGENTS.md` сборки и тесты не триггерят. Ручной `workflow_dispatch` позволяет выбрать цели чекбоксами.
+2. **Тесты и проверки (параллельно, только для затронутых частей):**
+   - `lint-format` — `bun lint`, `bun format:check`, а также `bun run test:scripts` (если менялись `scripts/**` или `package.json`) и проверка drift миграций (если менялись `database/**`, `contract/**` или корневые зависимости);
+   - `test-backend` — typecheck (`contract`, `database`, `backend`) и юнит-тесты бэкенда (пропускается, если `backend`/`database`/`contract` не тронуты);
+   - `test-frontend` — typecheck фронтенда (запускается и при правках бэкенда из-за Eden-типов) и юнит-тесты фронтенда + статик-сервера (только если тронут фронтенд/контракт);
+   - `test-integration` — поднимает `postgres:17` и гоняет интеграционные тесты бэкенда (полностью пропускается на frontend-only и docs-only правках).
+3. **Сборка, smoke-тесты и публикация (`build-backend`, `build-frontend`, `build-migrations`, параллельно после зелёных тестов, только для изменившихся образов):**
+   - каждый образ собирается один раз (кэш `type=gha`), `backend` и `frontend` проходят smoke-тест через `scripts/smoke-test.sh`;
+   - на `pull_request` образы не пушатся; на `master` и `workflow_dispatch` проверенный образ пушится в GHCR с тегами `latest` и `sha-<commit>`.
+4. **deploy** (только на `master` и `workflow_dispatch`, если затронута хотя бы одна деплой-цель) — копирует на сервер `docker-compose.infra.yml`, `docker-compose.yml`, `scripts/render-env.sh` и `scripts/rollback.sh`, затем по SSH:
    - устанавливает/проверяет плагин `docker-rollout` (версия и sha256 закреплены в workflow);
    - рендерит `.env` через `bash render-env.sh`;
    - обновляет инфру только при изменении `docker-compose.infra.yml` (или если ещё не создана сеть `gmd-internal`);

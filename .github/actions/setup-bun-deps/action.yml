@@ -1,0 +1,22 @@
+name: Setup Bun and install dependencies
+description: Ставит Bun, восстанавливает кэш пакетов и выполняет bun install --frozen-lockfile
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.4.5
+
+    - name: Cache bun packages
+      uses: actions/cache@v6
+      with:
+        path: ~/.bun/install/cache
+        key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        restore-keys: |
+          bun-${{ runner.os }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: bun install --frozen-lockfile

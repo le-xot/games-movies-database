@@ -107,15 +107,15 @@ Full-stack personal media tracker (games, movies, anime, cartoons, series, PC ga
 
 ## ЛОВУШКИ (ENFORCEMENT)
 
-| Инвариант                                                                                                                         | Чем держится                                                       |
-| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| нет `.ts` без импортёров; `process.env` только в env; гейтвей без сервисов; сервисы без БД; нет class-DTO и `modules/**/*.dto.ts` | `backend/src/__tests__/architecture.spec.ts`                       |
-| contract ↔ TypeBox ↔ `pgEnum`                                                                                                     | `backend/src/gateway/__tests__/enum-sources.spec.ts`               |
-| конверт ошибок и коды                                                                                                             | `backend/src/gateway/__tests__/on-error.spec.ts`                   |
-| ключ и порядок rate-limit                                                                                                         | `backend/src/gateway/__tests__/rate-limit-guard.spec.ts`           |
-| порядок и сбои lifecycle                                                                                                          | `backend/src/server/__tests__/lifecycle.spec.ts`                   |
-| имена, пути и заголовки маршрутов                                                                                                 | `frontend/src/router/router.spec.ts`, `router/title-rules.spec.ts` |
-| полнота словарей, ключи хранилища, WS-хендлеры                                                                                    | `frontend/src/lib/*.spec.ts`, `composables/ws-handlers.spec.ts`    |
+| Инвариант                                                                                                                         | Чем держится                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| нет `.ts` без импортёров; `process.env` только в env; гейтвей без сервисов; сервисы без БД; нет class-DTO и `modules/**/*.dto.ts` | `backend/src/__tests__/architecture.spec.ts`                                      |
+| contract ↔ TypeBox ↔ `pgEnum`                                                                                                     | `backend/src/gateway/__tests__/enum-sources.spec.ts`                              |
+| конверт ошибок и коды                                                                                                             | `backend/src/gateway/__tests__/on-error.spec.ts`                                  |
+| ключ и порядок rate-limit                                                                                                         | `backend/src/gateway/__tests__/rate-limit-guard.spec.ts`                          |
+| порядок и сбои lifecycle                                                                                                          | `backend/src/server/__tests__/lifecycle.spec.ts`                                  |
+| имена, пути и заголовки маршрутов                                                                                                 | `frontend/src/router/router.spec.ts`, `router/title-rules.spec.ts`                |
+| полнота словарей, ключи хранилища, граница `@backend/*`, WS-хендлеры                                                              | `frontend/src/lib/*.spec.ts`, `composables/ws-handlers.spec.ts`, `.oxlintrc.json` |
 
 Перед PR: `bun lint && bun typecheck`, `cd backend && bun test`, `cd frontend && bun test src`.
 Менял поведение — прогони e2e после `bun infra:start` (postgres + redis обязательны).

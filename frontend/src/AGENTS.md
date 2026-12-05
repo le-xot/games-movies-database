@@ -113,7 +113,7 @@ frontend/src/
 - **Don't** писать в `document.title` напрямую — только через `useTitle`; по умолчанию
   заголовок ставит роутер из `meta.title`
 - **Don't** дублировать пагинацию/список записей мимо `composables/factories/`
-- **NEVER** заводить кодоген контракта: типы идут из Eden (`App`) и `@backend/api-types` (статические `export type` из `gateway/*`); файлов `openapi.json` и `src/lib/api-types.ts` в проекте нет.
+- **NEVER** заводить кодоген контракта: типы идут из Eden (`App`) и `@backend/api-types` (статические `export type` из `gateway/*`); файлов `openapi.json` и `src/lib/api-types.ts` в проекте нет. Импортировать `@backend/*` разрешено **только** в `src/lib/api.ts` (и только type-only `@backend/gateway` и `@backend/api-types`); нарушение ловят `.oxlintrc.json` и `src/lib/api.spec.ts`.
 - **Don't** remove the autofill hack in `index.css` (9999s transition delay).
 - **Don't** use icon libraries other than @lucide/vue or vue3-simple-icons.
 - **Don't** bypass `useUser` guards for auth-protected routes.

@@ -3,7 +3,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { assertTestDatabase } from '@backend/utils/assert-test-database'
-import { records, users, wordleGames } from '@gmd/database/schema'
+import { limits, records, users, wordleGames } from '@gmd/database/schema'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { SignJWT } from 'jose'
@@ -78,6 +78,11 @@ try {
     grade: 'RECOMMEND',
     type: 'WRITTEN',
   })
+
+  await db
+    .insert(limits)
+    .values({ name: 'SUGGESTION', quantity: 3 })
+    .onConflictDoUpdate({ target: limits.name, set: { quantity: 3 } })
 
   const token = await new SignJWT({ id: ADMIN_ID })
     .setProtectedHeader({ alg: 'HS256' })

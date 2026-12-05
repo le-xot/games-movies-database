@@ -161,6 +161,26 @@ describe('users', () => {
 })
 
 describe('limits', () => {
+  it('forbids listing limits for a non-admin', async () => {
+    const response = await build(USER).handle(request('/limits'))
+
+    expect(response.status).toBe(403)
+  })
+
+  it('lists limits for an admin', async () => {
+    const list = mock(async () => [{ name: 'SUGGESTION' as const, quantity: 7 }])
+    const gateway = createTestGateway({
+      auth: { resolve: async () => ADMIN },
+      limits: { list, change: async (input) => input },
+    })
+
+    const response = await gateway.handle(request('/limits'))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual([{ name: 'SUGGESTION', quantity: 7 }])
+    expect(list).toHaveBeenCalledTimes(1)
+  })
+
   it('forbids a non-admin', async () => {
     const response = await build(USER).handle(
       request('/limits', {
@@ -177,7 +197,7 @@ describe('limits', () => {
     const change = mock(async (input: { name: string; quantity: number }) => input)
     const gateway = createTestGateway({
       auth: { resolve: async () => ADMIN },
-      limits: { change: change as never },
+      limits: { list: async () => [], change: change as never },
     })
 
     const response = await gateway.handle(

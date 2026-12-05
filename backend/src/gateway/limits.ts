@@ -23,6 +23,7 @@ export type ChangeLimitInput = typeof limitModels.ChangeLimitDTO.static
 export type Limit = typeof limitModels.LimitEntity.static
 
 export interface LimitsService {
+  list(): Promise<Limit[]>
   change(input: ChangeLimitInput): Promise<Limit>
 }
 
@@ -39,6 +40,22 @@ export function limitRoutes({ limits, auth, rateLimit }: LimitRouteDeps) {
 
   return new Elysia({ name: 'limits' })
     .model({ ...apiErrorModels, ...authModels, ...accountEnumModels, ...limitModels })
+    .get(
+      '/limits',
+      async (ctx) => {
+        await limit(ctx, RATE_LIMITS.public)
+
+        await requireAuthenticated(auth, ctx.request, ADMIN)
+
+        return await limits.list()
+      },
+      {
+        response: {
+          200: t.Array(limitModels.LimitEntity),
+          ...standardErrors(),
+        },
+      },
+    )
     .post(
       '/limits',
       async (ctx) => {

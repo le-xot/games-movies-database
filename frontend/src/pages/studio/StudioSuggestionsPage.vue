@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { ArrowUpDown, Loader2 } from '@lucide/vue'
+import { useQuery, useQueryCache } from '@pinia/colada'
 import { useLocalStorage } from '@vueuse/core'
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { LimitType, unwrap } from '@/lib/api'
+import { LIMITS_QUERY_KEY } from '@/composables/query-keys'
+import { LimitType, unwrap, type LimitEntity } from '@/lib/api'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
 import SuggestionCard from '@/pages/suggestion/components/SuggestionCard.vue'
 import { useSuggestion } from '@/pages/suggestion/composables/use-suggestion'
@@ -18,10 +20,41 @@ import type { SuggestionSortBy } from '@/pages/suggestion/composables/suggestion
 
 const suggestion = useSuggestion()
 const api = useApi()
+const queryCache = useQueryCache()
 
 const sortBy = useLocalStorage<SuggestionSortBy>(STORAGE_KEYS.suggestionSortBy, 'date')
-const limitQuantity = ref('3')
+const limitQuantity = ref('')
 const isSavingLimit = ref(false)
+
+const {
+  data: limitsData,
+  isLoading: isLoadingLimit,
+  error: limitError,
+  refetch: refetchLimits,
+} = useQuery<LimitEntity[]>({
+  key: [LIMITS_QUERY_KEY],
+  placeholderData: (previous) => previous,
+  query: () => unwrap(api.limits.get()),
+})
+
+const savedLimit = computed(
+  () => limitsData.value?.find((item) => item.name === LimitType.SUGGESTION)?.quantity ?? null,
+)
+
+const isLimitUnchanged = computed(
+  () =>
+    savedLimit.value !== null && String(limitQuantity.value).trim() === String(savedLimit.value),
+)
+
+watch(
+  savedLimit,
+  (quantity) => {
+    if (quantity !== null) {
+      limitQuantity.value = String(quantity)
+    }
+  },
+  { immediate: true },
+)
 
 function toggleSort() {
   sortBy.value = sortBy.value === 'date' ? 'likes' : 'date'
@@ -42,6 +75,14 @@ async function saveSuggestionLimit() {
         quantity,
       }),
     )
+    limitQuantity.value = String(result.quantity)
+    queryCache.setQueryData<LimitEntity[]>([LIMITS_QUERY_KEY], (previous) => {
+      if (!previous) return [result]
+      const exists = previous.some((item) => item.name === result.name)
+      return exists
+        ? previous.map((item) => (item.name === result.name ? result : item))
+        : [...previous, result]
+    })
     toast('Лимит обновлён', {
       description: `Новый лимит предложек: ${result.quantity}`,
     })
@@ -91,20 +132,37 @@ async function saveSuggestionLimit() {
             Сколько активных советов доступно зрителям
           </span>
         </div>
-        <div class="flex items-center gap-2">
+        <div v-if="isLoadingLimit && savedLimit === null" class="flex items-center gap-2">
+          <Skeleton class="h-9 w-24" aria-hidden="true" />
+          <Skeleton class="h-9 w-24" aria-hidden="true" />
+        </div>
+        <ErrorRetry
+          v-else-if="limitError && savedLimit === null"
+          variant="bar"
+          message="Не удалось загрузить лимит"
+          @retry="refetchLimits()"
+        />
+        <form
+          v-else
+          class="flex items-center gap-2"
+          novalidate
+          @submit.prevent="saveSuggestionLimit"
+        >
           <Input
             v-model="limitQuantity"
             type="number"
             min="1"
-            max="50"
+            step="1"
+            placeholder="5"
             aria-label="Лимит предложек"
             class="w-24"
+            :disabled="isSavingLimit"
           />
-          <Button variant="outline" :disabled="isSavingLimit" @click="saveSuggestionLimit">
+          <Button type="submit" variant="outline" :disabled="isSavingLimit || isLimitUnchanged">
             <Loader2 v-if="isSavingLimit" class="mr-2 size-4 animate-spin" />
             <span>Сохранить</span>
           </Button>
-        </div>
+        </form>
       </CardContent>
     </Card>
 

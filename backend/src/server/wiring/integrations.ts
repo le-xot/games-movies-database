@@ -52,6 +52,7 @@ export function integrationPorts({
 > {
   return {
     limits: {
+      list: () => limits.getLimits(),
       change: (input) => limits.changeLimit(input),
     },
     twir: {

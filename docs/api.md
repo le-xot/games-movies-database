@@ -146,6 +146,7 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 | ------ | ---------------- | ------ | ------ | ---------------------------- |
 | `GET`  | `/stats/records` | public | public | агрегаты кладовки            |
 | `GET`  | `/queue`         | public | public | очередь: `{ games, videos }` |
+| `GET`  | `/limits`        | admin  | public | текущие лимиты               |
 | `POST` | `/limits`        | admin  | write  | изменить лимит предложек     |
 
 ## Steam (админ)

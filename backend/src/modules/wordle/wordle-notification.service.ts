@@ -1,10 +1,10 @@
-import { randomBytes } from 'node:crypto'
-import { AccountPlatform, WordleGameStatus } from '@backend/enums'
+import { WordleGameStatus } from '@backend/enums'
 import { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
-import { UserService } from '@backend/modules/user/user.service'
+import { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
 import {
   DrizzleWordleNotificationRepository,
   type WordleNotificationSubscriptionRecord,
+  type WordleNotificationSubscriptionWithChat,
 } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
 import {
   OPEN_SITE_BUTTON_TEXT,
@@ -28,11 +28,11 @@ import {
 } from '@backend/modules/wordle/wordle-notification.schedule'
 import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { computeWordleStats } from '@backend/modules/wordle/wordle.stats'
-import { BadRequestError, NotFoundError, ServiceUnavailableError } from '@backend/utils/errors'
+import { BadRequestError, NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
+import type { TelegramNotificationChatRecord } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import type { TelegramCommandContext } from '@backend/modules/telegram/telegram-bot.types'
 import type {
-  WordleNotificationLink,
   WordleNotificationStatus,
   WordleNotificationUpdate,
 } from '@backend/modules/wordle/entities/wordle-notification.entity'
@@ -41,15 +41,6 @@ import type { RedisClient } from 'bun'
 const DAY_MS = 24 * 60 * 60 * 1000
 export const DEDUP_TTL_SECONDS = 259_200
 export const DEDUP_KEY_PREFIX = 'wordle:notify'
-export const LINK_KEY_PREFIX = 'wordle:notify:link'
-export const LINK_TTL_SECONDS = 600
-/**
- * Префикс deep-link payload: `/start wordle_<token>`.
- *
- * Payload из `t.me/<bot>?start=...` непрозрачен, поэтому каждая фича метит
- * свои ссылки — иначе два обработчика `/start` будут драться за один payload.
- */
-export const START_PAYLOAD_PREFIX = 'wordle_'
 
 export interface WordleNotificationConfig {
   appPublicUrl: string
@@ -65,7 +56,7 @@ export interface WordleNotificationRecipient {
 }
 
 interface ScheduledTarget {
-  subscription: WordleNotificationSubscriptionRecord
+  subscription: WordleNotificationSubscriptionWithChat
   slot: SlotName
 }
 
@@ -76,8 +67,8 @@ export class WordleNotificationService {
 
   constructor(
     private readonly telegram: TelegramBotService,
+    private readonly telegramLink: TelegramLinkService,
     private readonly notifications: DrizzleWordleNotificationRepository,
-    private readonly users: UserService,
     private readonly redis: RedisClient,
     config: WordleNotificationConfig,
   ) {
@@ -93,7 +84,9 @@ export class WordleNotificationService {
       'Выключить напоминания про Вордли',
       (context) => this.handleUnsubscribe(context.chatId),
     )
-    telegram.registerStartHandler((context) => this.handleStartToken(context))
+    telegramLink.onConnected(async (userId) => {
+      await this.notifications.upsert(userId)
+    })
   }
 
   /** Ежеминутный тик от общего `Scheduler`. */
@@ -102,7 +95,7 @@ export class WordleNotificationService {
   }
 
   async runAtMinute(targetMinutes: number, now: Date = new Date()): Promise<void> {
-    const subscriptions = await this.notifications.findAll()
+    const subscriptions = await this.notifications.findAllWithChats()
     const targets: ScheduledTarget[] = []
 
     for (const subscription of subscriptions) {
@@ -124,7 +117,7 @@ export class WordleNotificationService {
   }
 
   async runCatchUp(now: Date = new Date()): Promise<void> {
-    const subscriptions = await this.notifications.findAll()
+    const subscriptions = await this.notifications.findAllWithChats()
     const targets: ScheduledTarget[] = []
 
     for (const subscription of subscriptions) {
@@ -244,11 +237,6 @@ export class WordleNotificationService {
     return `${DEDUP_KEY_PREFIX}:${slot}:${date}:${userId}`
   }
 
-  /**
-   * Атомарный захват слота через `SET ... NX`: при двух репликах на время
-   * zero-downtime деплоя только одна получит `'OK'` и отправит сообщение.
-   * При недоступном Redis — fail-open, чтобы напоминания не пропадали.
-   */
   private async claimSend(key: string): Promise<boolean> {
     try {
       const result = await this.redis.send('SET', [key, '1', 'EX', String(DEDUP_TTL_SECONDS), 'NX'])
@@ -267,40 +255,22 @@ export class WordleNotificationService {
     }
   }
 
-  async createLink(userId: string): Promise<WordleNotificationLink> {
-    if (!this.telegram.isConfigured()) {
-      throw new ServiceUnavailableError('Уведомления недоступны')
-    }
-    const username = await this.telegram.getBotUsername()
-    if (!username) {
-      throw new ServiceUnavailableError('Не удалось получить имя бота')
-    }
-    const token = randomBytes(32).toString('base64url')
-    try {
-      await this.redis.send('SET', [
-        `${LINK_KEY_PREFIX}:${token}`,
-        userId,
-        'EX',
-        String(LINK_TTL_SECONDS),
-      ])
-    } catch (error) {
-      this.logger.warn(`Redis недоступен при создании ссылки: ${String(error)}`)
-      throw new ServiceUnavailableError('Не удалось создать ссылку, попробуйте позже')
-    }
-    return { url: `https://t.me/${username}?start=${START_PAYLOAD_PREFIX}${token}` }
-  }
-
   async getStatus(userId: string): Promise<WordleNotificationStatus> {
-    const subscription = await this.notifications.findByUserId(userId)
-    return this.toStatus(subscription)
+    const [chat, subscription] = await Promise.all([
+      this.telegramLink.getChatByUserId(userId),
+      this.notifications.findByUserId(userId),
+    ])
+    return this.toStatus(chat, subscription)
   }
 
   async updateSettings(
     userId: string,
     input: WordleNotificationUpdate,
   ): Promise<WordleNotificationStatus> {
+    const chat = await this.telegramLink.getChatByUserId(userId)
+    if (!chat) throw new NotFoundError('Telegram не подключён')
+
     const existing = await this.notifications.findByUserId(userId)
-    if (!existing) throw new NotFoundError('Подписка не найдена')
 
     const parsedMorning =
       input.morningTime !== undefined ? parseSlotTime(input.morningTime) : undefined
@@ -316,8 +286,8 @@ export class WordleNotificationService {
 
     if (parsedMorning || parsedEvening) {
       const currentSlots = resolveUserSlots(
-        existing.morningTime,
-        existing.eveningTime,
+        existing?.morningTime ?? null,
+        existing?.eveningTime ?? null,
         this.defaultSlots,
       )
       const nextMorning = parsedMorning ?? currentSlots.morning
@@ -333,73 +303,45 @@ export class WordleNotificationService {
       morningTime: parsedMorning ? formatSlotTime(parsedMorning) : undefined,
       eveningTime: parsedEvening ? formatSlotTime(parsedEvening) : undefined,
     })
-    if (!updated) throw new NotFoundError('Подписка не найдена')
 
-    return this.toStatus(updated)
-  }
-
-  async disconnect(userId: string): Promise<void> {
-    await this.notifications.deleteByUserId(userId)
+    return this.toStatus(chat, updated)
   }
 
   private toStatus(
+    chat: TelegramNotificationChatRecord | null,
     subscription: WordleNotificationSubscriptionRecord | null,
   ): WordleNotificationStatus {
     const slots = subscription
       ? resolveUserSlots(subscription.morningTime, subscription.eveningTime, this.defaultSlots)
       : this.defaultSlots
     return {
-      available: this.telegram.isConfigured(),
-      connected: Boolean(subscription),
-      telegramUsername: subscription?.telegramUsername ?? null,
-      morningEnabled: subscription?.morningEnabled ?? true,
-      eveningEnabled: subscription?.eveningEnabled ?? true,
+      available: this.telegramLink.isAvailable(),
+      connected: Boolean(chat),
+      telegramUsername: chat?.telegramUsername ?? null,
+      morningEnabled: subscription?.morningEnabled ?? false,
+      eveningEnabled: subscription?.eveningEnabled ?? false,
       morningTime: formatSlotTime(slots.morning),
       eveningTime: formatSlotTime(slots.evening),
     }
   }
 
   private async handleSubscribe(context: TelegramCommandContext): Promise<void> {
-    const user = context.fromId
-      ? await this.users.getUserByPlatformId(AccountPlatform.TELEGRAM, context.fromId)
-      : null
-    if (!user) {
+    const chat = await this.telegramLink.resolveOrBindUser(context)
+    if (!chat) {
       await this.telegram.sendMessage(context.chatId, buildConnectRequiredText(), {
         text: OPEN_SITE_BUTTON_TEXT,
         url: this.appPublicUrl,
       })
       return
     }
-    await this.bind(context, user.id)
-  }
 
-  private async handleStartToken(context: TelegramCommandContext): Promise<boolean> {
-    const payload = context.payload
-    if (!payload?.startsWith(START_PAYLOAD_PREFIX)) return false
-
-    const userId = await this.consumeLinkToken(payload.slice(START_PAYLOAD_PREFIX.length))
-    const user = userId ? await this.users.getUserById(userId) : null
-    if (!user) {
-      await this.telegram.sendMessage(
-        context.chatId,
-        'Ссылка устарела — сгенерируй новую в настройках аккаунта.',
-      )
-      return true
-    }
-
-    await this.bind(context, user.id)
-    return true
-  }
-
-  private async bind(context: TelegramCommandContext, userId: string): Promise<void> {
-    const subscription = await this.notifications.upsert({
-      userId,
-      chatId: context.chatId,
-      telegramUsername: context.username,
+    const subscription = await this.notifications.updateSettings(chat.userId, {
+      morningEnabled: true,
+      eveningEnabled: true,
     })
     const slots = resolveUserSlots(
-      subscription?.morningTime ?? null,
-      subscription?.eveningTime ?? null,
+      subscription.morningTime,
+      subscription.eveningTime,
       this.defaultSlots,
     )
     await this.telegram.sendMessage(
@@ -409,25 +351,19 @@ export class WordleNotificationService {
   }
 
   private async handleUnsubscribe(chatId: string): Promise<void> {
-    const existing = await this.notifications.findByChatId(chatId)
-    if (!existing) {
-      await this.telegram.sendMessage(chatId, 'Уведомления и так выключены.')
+    const chat = await this.telegramLink.getChatByChatId(chatId)
+    const existing = chat ? await this.notifications.findByUserId(chat.userId) : null
+    if (!chat || !existing || (!existing.morningEnabled && !existing.eveningEnabled)) {
+      await this.telegram.sendMessage(chatId, 'Напоминания про Вордли и так выключены.')
       return
     }
-    await this.notifications.deleteByChatId(chatId)
+    await this.notifications.updateSettings(chat.userId, {
+      morningEnabled: false,
+      eveningEnabled: false,
+    })
     await this.telegram.sendMessage(
       chatId,
-      'Уведомления отключены. Включить снова — в настройках аккаунта.',
+      'Напоминания про Вордли отключены. Включить снова — командой /wordle_notification или в настройках аккаунта.',
     )
-  }
-
-  private async consumeLinkToken(token: string): Promise<string | null> {
-    try {
-      const value = await this.redis.send('GETDEL', [`${LINK_KEY_PREFIX}:${token}`])
-      return typeof value === 'string' && value.length > 0 ? value : null
-    } catch (error) {
-      this.logger.warn(`Redis недоступен при проверке токена: ${String(error)}`)
-      return null
-    }
   }
 }

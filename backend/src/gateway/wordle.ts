@@ -15,7 +15,6 @@ import { RATE_LIMITS } from '@backend/utils/rate-limits'
 import { UserRole, WordleGameStatus, WordleHistoryStatus, WordleLetterState } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
 import type {
-  WordleNotificationLink,
   WordleNotificationStatus,
   WordleNotificationUpdate,
 } from '@backend/modules/wordle/entities/wordle-notification.entity'
@@ -130,12 +129,6 @@ export const wordleNotificationModels = {
     morningTime: t.Optional(t.String()),
     eveningTime: t.Optional(t.String()),
   }),
-  WordleNotificationsLinkDTO: t.Object({
-    url: t.String(),
-  }),
-  WordleNotificationsDeleteDTO: t.Object({
-    ok: t.Boolean(),
-  }),
 }
 
 // Порт и типы фронта: доменные формы Wordle (проводную форму держат модели выше).
@@ -162,8 +155,6 @@ export interface WordleServicePort {
 export interface WordleNotificationsPort {
   getStatus(userId: string): Promise<WordleNotificationStatus>
   updateSettings(userId: string, input: WordleNotificationUpdate): Promise<WordleNotificationStatus>
-  createLink(userId: string): Promise<WordleNotificationLink>
-  disconnect(userId: string): Promise<void>
 }
 
 export interface WordleRouteDeps {
@@ -365,32 +356,6 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
       {
         body: 'WordleNotificationsUpdateDTO' as const,
         response: { 200: 'WordleNotificationsStatusDTO' as const, ...standardErrors() },
-      },
-    )
-    .post(
-      '/wordle/notifications/link',
-      async (ctx) => {
-        await limit(ctx, RATE_LIMITS.write)
-        ctx.set.status = 201
-
-        return await wordleNotifications.createLink((await requirePlayer(ctx.request)).id)
-      },
-      {
-        response: { 201: 'WordleNotificationsLinkDTO' as const, ...standardErrors() },
-      },
-    )
-    .delete(
-      '/wordle/notifications',
-      async (ctx) => {
-        await limit(ctx, RATE_LIMITS.public)
-        const user = await requirePlayer(ctx.request)
-
-        await wordleNotifications.disconnect(user.id)
-
-        return { ok: true }
-      },
-      {
-        response: { 200: 'WordleNotificationsDeleteDTO' as const, ...standardErrors() },
       },
     )
 }

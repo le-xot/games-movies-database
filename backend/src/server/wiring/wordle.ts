@@ -35,8 +35,6 @@ export function wordlePorts({
           ...(input.morningTime !== undefined ? { morningTime: input.morningTime } : {}),
           ...(input.eveningTime !== undefined ? { eveningTime: input.eveningTime } : {}),
         }),
-      createLink: (userId) => wordleNotifications.createLink(userId),
-      disconnect: (userId) => wordleNotifications.disconnect(userId),
     },
   }
 }

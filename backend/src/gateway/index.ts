@@ -13,10 +13,18 @@ import { recordRoutes, type RecordsService } from '@backend/gateway/records'
 import { statsRoutes, type StatsReader } from '@backend/gateway/stats'
 import { steamRoutes, type SteamPort } from '@backend/gateway/steam'
 import { suggestionRoutes, type SuggestionsService } from '@backend/gateway/suggestions'
-import { telegramWebhookRoutes, type TelegramWebhookPort } from '@backend/gateway/telegram'
+import {
+  telegramWebhookRoutes,
+  type TelegramNotificationsPort,
+  type TelegramWebhookPort,
+} from '@backend/gateway/telegram'
 import { twirRoutes, type TwirService } from '@backend/gateway/twir'
 import { userRoutes, type UsersService } from '@backend/gateway/users'
-import { weatherRoutes, type WeatherReader } from '@backend/gateway/weather'
+import {
+  weatherRoutes,
+  type WeatherNotificationsPort,
+  type WeatherReader,
+} from '@backend/gateway/weather'
 import {
   wordleRoutes,
   type WordleNotificationsPort,
@@ -35,6 +43,7 @@ import type { RateLimiter } from '@backend/gateway/rate-limit'
  */
 export interface GatewayDeps {
   weather: WeatherReader
+  weatherNotifications: WeatherNotificationsPort
   stats: StatsReader
   queue: QueueReader
   likes: LikesService
@@ -55,6 +64,7 @@ export interface GatewayDeps {
   wordleNotifications: WordleNotificationsPort
   cocktails: CocktailsPort
   telegramWebhook: TelegramWebhookPort
+  telegramNotifications: TelegramNotificationsPort
   health: HealthPort
   auth: Authenticator
   rateLimit: RateLimiter
@@ -147,7 +157,12 @@ export function createGateway(deps: GatewayDeps) {
     .use(limitRoutes(deps))
     .use(twirRoutes({ twir: deps.twir, rateLimit: deps.rateLimit, apiKey: deps.twirApiKey }))
     .use(
-      telegramWebhookRoutes({ telegramWebhook: deps.telegramWebhook, rateLimit: deps.rateLimit }),
+      telegramWebhookRoutes({
+        telegramWebhook: deps.telegramWebhook,
+        telegramNotifications: deps.telegramNotifications,
+        auth: deps.auth,
+        rateLimit: deps.rateLimit,
+      }),
     )
     .use(healthRoutes(deps))
     .use(wordleRoutes(deps))

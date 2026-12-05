@@ -136,7 +136,7 @@ async function connectTelegram() {
   isNotifConnecting.value = true
   const tab = window.open('about:blank', '_blank')
   try {
-    const { url } = await unwrap(api.wordle.notifications.link.post())
+    const { url } = await unwrap(api.telegram.notifications.link.post())
     if (tab) tab.location.href = url
     else window.open(url, '_blank')
     stopPolling()
@@ -184,7 +184,7 @@ async function disconnectTelegram() {
   if (isNotifDisconnecting.value) return
   isNotifDisconnecting.value = true
   try {
-    await assertOk(api.wordle.notifications.delete())
+    await assertOk(api.telegram.notifications.delete())
     if (notifStatus.value) {
       notifStatus.value = { ...notifStatus.value, connected: false, telegramUsername: null }
     }

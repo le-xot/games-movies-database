@@ -1,59 +1,48 @@
-import { env } from '@backend/utils/enviroments'
+import { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
 import { Logger } from '@backend/utils/logger'
-import { isRecord } from '@backend/utils/type-guards'
 import type { WeatherSnapshot } from '@backend/modules/weather/entities/weather.entity'
 
-function isWeatherData(value: unknown): value is WeatherSnapshot {
-  if (!isRecord(value)) return false
-  const main = value.main
-  const wind = value.wind
-  const clouds = value.clouds
-  const sys = value.sys
-  const weather = value.weather
-  const condition = Array.isArray(weather) && isRecord(weather[0]) ? weather[0] : null
+export interface WeatherWidgetConfig {
+  lat: string | undefined
+  lon: string | undefined
+  city: string
+}
 
-  return (
-    typeof value.name === 'string' &&
-    typeof value.visibility === 'number' &&
-    isRecord(main) &&
-    typeof main.temp === 'number' &&
-    typeof main.feels_like === 'number' &&
-    typeof main.humidity === 'number' &&
-    typeof main.pressure === 'number' &&
-    condition !== null &&
-    typeof condition.main === 'string' &&
-    typeof condition.description === 'string' &&
-    isRecord(wind) &&
-    typeof wind.speed === 'number' &&
-    isRecord(clouds) &&
-    typeof clouds.all === 'number' &&
-    isRecord(sys) &&
-    typeof sys.sunrise === 'number' &&
-    typeof sys.sunset === 'number'
-  )
+function parseCoordinate(raw: string | undefined): number | null {
+  if (!raw) return null
+  const value = Number(raw.trim())
+  return Number.isFinite(value) ? value : null
 }
 
 export class WeatherService {
   private readonly logger = new Logger(WeatherService.name)
   private cachedData: WeatherSnapshot | null = null
-  private lastFetch: number = 0
+  private lastFetch = 0
   private readonly CACHE_DURATION = 5 * 60 * 1000
+  private readonly latitude: number | null
+  private readonly longitude: number | null
+  private readonly city: string
+
+  constructor(
+    private readonly openMeteo: OpenMeteoService,
+    config: WeatherWidgetConfig,
+  ) {
+    this.latitude = parseCoordinate(config.lat)
+    this.longitude = parseCoordinate(config.lon)
+    this.city = config.city.trim() || 'Уфа'
+  }
 
   async refresh(): Promise<void> {
+    if (this.latitude === null || this.longitude === null) return
+
     try {
-      const response = await fetch(
-        `https://api.openweathermap.org/data/2.5/weather?lat=${env.WEATHER_LAT}&lon=${env.WEATHER_LON}&appid=${env.WEATHER_API_KEY}&units=metric&lang=ru`,
+      const snapshot = await this.openMeteo.getCurrentSnapshot(
+        this.latitude,
+        this.longitude,
+        this.city,
       )
-
-      if (!response.ok) {
-        throw new Error(`Weather API request failed (${response.status})`)
-      }
-
-      const data: unknown = await response.json()
-      if (!isWeatherData(data)) {
-        throw new Error('Unexpected weather API response')
-      }
-      this.cachedData = data
+      if (!snapshot) return
+      this.cachedData = snapshot
       this.lastFetch = Date.now()
     } catch (error) {
       this.logger.error('Failed to fetch weather data:', error)

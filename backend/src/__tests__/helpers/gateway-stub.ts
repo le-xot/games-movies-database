@@ -18,6 +18,19 @@ const EMPTY_STATS = {
 export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
   return createGateway({
     weather: { getWeatherData: async () => null },
+    weatherNotifications: {
+      searchCities: async () => [],
+      getStatus: async () => {
+        throw new Error('weatherNotifications.getStatus не заглушен')
+      },
+      updateSettings: async () => {
+        throw new Error('weatherNotifications.updateSettings не заглушен')
+      },
+      sendTestNow: async () => ({ ok: true }),
+      preview: async () => {
+        throw new Error('weatherNotifications.preview не заглушен')
+      },
+    },
     stats: { getRecordsStats: async () => EMPTY_STATS },
     queue: { getQueue: async () => ({ games: [], videos: [] }) },
     likes: {
@@ -183,8 +196,6 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       updateSettings: async () => {
         throw new Error('updateSettings не заглушен')
       },
-      createLink: async () => ({ url: '' }),
-      disconnect: async () => {},
     },
     cocktails: {
       getCatalog: async () => ({ shelves: [] }),
@@ -195,6 +206,10 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
     telegramWebhook: {
       getWebhookSecret: () => null,
       handleUpdate: async () => {},
+    },
+    telegramNotifications: {
+      createLink: async () => ({ url: '' }),
+      disconnect: async () => {},
     },
     health: { isReady: async () => true },
     auth: { resolve: async () => null },

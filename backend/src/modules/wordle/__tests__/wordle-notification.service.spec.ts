@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from 'bun:test'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { WordleGameStatus } from '@backend/enums'
 import { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
-import { UserService } from '@backend/modules/user/user.service'
+import { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
 import { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
 import {
   WordleNotificationService,
@@ -53,22 +53,38 @@ function makeGame(overrides: Partial<Record<string, unknown>> = {}) {
   }
 }
 
+function makeChat(overrides: Partial<Record<string, unknown>> = {}) {
+  return {
+    id: 1,
+    userId: 'user-1',
+    chatId: '42',
+    telegramUsername: 'ivan',
+    createdAt: '2026-09-01T00:00:00Z',
+    ...overrides,
+  }
+}
+
 function createService() {
   const telegram = createMock(TelegramBotService)
+  const telegramLink = createMock(TelegramLinkService)
+  telegramLink.isAvailable = mock(() => true)
+  telegramLink.getChatByUserId = mock(() => Promise.resolve(makeChat() as never))
+  telegramLink.getChatByChatId = mock(() => Promise.resolve(makeChat() as never))
+  telegramLink.resolveOrBindUser = mock(() => Promise.resolve(makeChat() as never))
   const notifications = createMock(DrizzleWordleNotificationRepository)
-  notifications.findAll = mock(() => Promise.resolve([]))
-  const users = createMock(UserService)
+  notifications.findAllWithChats = mock(() => Promise.resolve([]))
+  notifications.updateSettings = mock(() => Promise.resolve(makeSubscription() as never))
   const redis: { send: (command: string, args: string[]) => Promise<unknown> } = {
     send: () => Promise.resolve('OK'),
   }
   const service = new WordleNotificationService(
     telegram,
+    telegramLink,
     notifications,
-    users,
     redis as unknown as RedisClient,
     CONFIG,
   )
-  return { service, telegram, notifications, users, redis }
+  return { service, telegram, telegramLink, notifications, redis }
 }
 
 function stubAudience(
@@ -82,7 +98,7 @@ function stubAudience(
     send?: (chatId: string, text: string) => Promise<boolean>
   } = {},
 ) {
-  notifications.findAll = mock(() =>
+  notifications.findAllWithChats = mock(() =>
     Promise.resolve((options.subscriptions ?? [makeSubscription()]) as never),
   )
   notifications.findUserIdsWonOnDate = mock(() => Promise.resolve(options.winners ?? ['user-1']))
@@ -130,57 +146,48 @@ function createRoutedService() {
   ) as unknown as TelegramBotService['sendMessage']
 
   const notifications = createMock(DrizzleWordleNotificationRepository)
-  notifications.findAll = mock(() => Promise.resolve([]))
-  const users = createMock(UserService)
+  notifications.findAllWithChats = mock(() => Promise.resolve([]))
+  notifications.updateSettings = mock(() => Promise.resolve(makeSubscription() as never))
+  const telegramLink = createMock(TelegramLinkService)
+  telegramLink.isAvailable = mock(() => true)
   const redis = { send: mock(() => Promise.resolve('OK')) }
   const service = new WordleNotificationService(
     telegram,
+    telegramLink,
     notifications,
-    users,
     redis as unknown as RedisClient,
     CONFIG,
   )
 
-  return { service, telegram, notifications, users, redis, sent }
+  return { service, telegram, telegramLink, notifications, redis, sent }
 }
 
 describe('WordleNotificationService через настоящий роутинг бота', () => {
-  it('обрабатывает /wordle_notification и привязывает чат по telegram id', async () => {
-    const { telegram, notifications, users } = createRoutedService()
-    users.getUserByPlatformId = mock(() => Promise.resolve({ id: 'user-9' } as never))
+  it('обрабатывает /wordle_notification и включает напоминания для привязанного чата', async () => {
+    const { telegram, telegramLink, notifications } = createRoutedService()
+    telegramLink.resolveOrBindUser = mock(() =>
+      Promise.resolve(makeChat({ userId: 'user-9' }) as never),
+    )
 
     await telegram.handleUpdate(textUpdate('/wordle_notification'))
 
-    expect(users.getUserByPlatformId).toHaveBeenCalledWith('TELEGRAM', '7')
-    expect(notifications.upsert).toHaveBeenCalledWith({
-      userId: 'user-9',
-      chatId: '42',
-      telegramUsername: null,
+    expect(telegramLink.resolveOrBindUser).toHaveBeenCalledTimes(1)
+    expect(notifications.updateSettings).toHaveBeenCalledWith('user-9', {
+      morningEnabled: true,
+      eveningEnabled: true,
     })
   })
 
-  it('отписывает чат по /wordle_notification_off', async () => {
-    const { telegram, notifications } = createRoutedService()
-    notifications.findByChatId = mock(() =>
-      Promise.resolve({ userId: 'user-1', chatId: '42' } as never),
-    )
+  it('выключает напоминания по /wordle_notification_off, не отвязывая общий чат', async () => {
+    const { telegram, telegramLink, notifications } = createRoutedService()
+    telegramLink.getChatByChatId = mock(() => Promise.resolve(makeChat() as never))
+    notifications.findByUserId = mock(() => Promise.resolve(makeSubscription() as never))
 
     await telegram.handleUpdate(textUpdate('/wordle_notification_off'))
 
-    expect(notifications.deleteByChatId).toHaveBeenCalledWith('42')
-  })
-
-  it('проводит /start wordle_<token> до привязки', async () => {
-    const { telegram, notifications, users, redis } = createRoutedService()
-    redis.send = mock(() => Promise.resolve('user-1'))
-    users.getUserById = mock(() => Promise.resolve({ id: 'user-1' } as never))
-
-    await telegram.handleUpdate(textUpdate('/start wordle_token-1'))
-
-    expect(notifications.upsert).toHaveBeenCalledWith({
-      userId: 'user-1',
-      chatId: '42',
-      telegramUsername: null,
+    expect(notifications.updateSettings).toHaveBeenCalledWith('user-1', {
+      morningEnabled: false,
+      eveningEnabled: false,
     })
   })
 })
@@ -442,7 +449,7 @@ describe('WordleNotificationService.runTick', () => {
 
 describe('WordleNotificationService commands & settings', () => {
   it('registers the wordle commands in the bot', () => {
-    const { telegram } = createService()
+    const { telegram, telegramLink } = createService()
 
     expect(telegram.registerCommand).toHaveBeenCalledTimes(2)
     expect(telegram.registerCommand).toHaveBeenNthCalledWith(
@@ -457,77 +464,19 @@ describe('WordleNotificationService commands & settings', () => {
       'Выключить напоминания про Вордли',
       expect.any(Function),
     )
-    expect(telegram.registerStartHandler).toHaveBeenCalledTimes(1)
+    expect(telegramLink.onConnected).toHaveBeenCalledTimes(1)
   })
 
-  it('binds a chat with a valid start token and reports custom times if kept', async () => {
-    const { service, telegram, notifications, users, redis } = createService()
-    redis.send = mock(() => Promise.resolve('user-1'))
-    users.getUserById = mock(() => Promise.resolve({ id: 'user-1' } as never))
-    notifications.upsert = mock(() =>
-      Promise.resolve(makeSubscription({ morningTime: '09:30', eveningTime: '21:45' }) as never),
+  it('auto-matches a telegram user via TelegramLinkService and enables slots', async () => {
+    const { service, telegram, telegramLink, notifications } = createService()
+    telegramLink.resolveOrBindUser = mock(() =>
+      Promise.resolve(makeChat({ userId: 'user-9' }) as never),
     )
-    telegram.sendMessage = mock(() => Promise.resolve(true))
-
-    await expect(
-      service['handleStartToken']({
-        command: 'start',
-        payload: 'wordle_token-1',
-        chatId: '42',
-        fromId: '7',
-        username: 'ivan',
-      }),
-    ).resolves.toBe(true)
-
-    expect(notifications.upsert).toHaveBeenCalledWith({
-      userId: 'user-1',
-      chatId: '42',
-      telegramUsername: 'ivan',
-    })
-    const text = sentCalls(telegram)[0]?.[1]
-    expect(text).toContain('09:30 и 21:45')
-  })
-
-  it('ignores a start payload that belongs to another feature', async () => {
-    const { service, redis, users } = createService()
-    redis.send = mock(() => Promise.resolve('user-1'))
-
-    await expect(
-      service['handleStartToken']({
-        command: 'start',
-        payload: 'something-else',
-        chatId: '42',
-        fromId: '7',
-        username: null,
-      }),
-    ).resolves.toBe(false)
-
-    expect(redis.send).not.toHaveBeenCalled()
-    expect(users.getUserById).not.toHaveBeenCalled()
-  })
-
-  it('reports an expired link token', async () => {
-    const { service, telegram, notifications, redis } = createService()
-    redis.send = mock(() => Promise.resolve(null))
-
-    await expect(
-      service['handleStartToken']({
-        command: 'start',
-        payload: 'wordle_stale',
-        chatId: '42',
-        fromId: '7',
-        username: null,
-      }),
-    ).resolves.toBe(true)
-
-    expect(notifications.upsert).not.toHaveBeenCalled()
-    const text = sentCalls(telegram)[0]?.[1]
-    expect(text).toContain('устарела')
-  })
-
-  it('auto-matches a telegram login by platform id', async () => {
-    const { service, telegram, notifications, users } = createService()
-    users.getUserByPlatformId = mock(() => Promise.resolve({ id: 'user-9' } as never))
+    notifications.updateSettings = mock(() =>
+      Promise.resolve(
+        makeSubscription({ userId: 'user-9', morningTime: '09:30', eveningTime: '21:45' }) as never,
+      ),
+    )
     telegram.sendMessage = mock(() => Promise.resolve(true))
 
     await service['handleSubscribe']({
@@ -538,17 +487,17 @@ describe('WordleNotificationService commands & settings', () => {
       username: null,
     })
 
-    expect(users.getUserByPlatformId).toHaveBeenCalledWith('TELEGRAM', '7')
-    expect(notifications.upsert).toHaveBeenCalledWith({
-      userId: 'user-9',
-      chatId: '42',
-      telegramUsername: null,
+    expect(notifications.updateSettings).toHaveBeenCalledWith('user-9', {
+      morningEnabled: true,
+      eveningEnabled: true,
     })
+    const text = sentCalls(telegram)[0]?.[1]
+    expect(text).toContain('09:30 и 21:45')
   })
 
   it('explains how to connect when there is no account match', async () => {
-    const { service, telegram, users } = createService()
-    users.getUserByPlatformId = mock(() => Promise.resolve(null))
+    const { service, telegram, telegramLink } = createService()
+    telegramLink.resolveOrBindUser = mock(() => Promise.resolve(null))
 
     await service['handleSubscribe']({
       command: 'wordle_notification',
@@ -564,51 +513,30 @@ describe('WordleNotificationService commands & settings', () => {
     expect(button).toEqual({ text: 'Открыть сайт', url: 'https://example.test' })
   })
 
-  it('unbinds on wordle_notification_off and reports when there was nothing to unbind', async () => {
-    const { service, telegram, notifications } = createService()
-    notifications.findByChatId = mock(() =>
-      Promise.resolve({ userId: 'user-1', chatId: '42' } as never),
-    )
+  it('disables slots on wordle_notification_off and reports when already disabled', async () => {
+    const { service, telegram, telegramLink, notifications } = createService()
+    telegramLink.getChatByChatId = mock(() => Promise.resolve(makeChat() as never))
+    notifications.findByUserId = mock(() => Promise.resolve(makeSubscription() as never))
 
     await service['handleUnsubscribe']('42')
 
-    expect(notifications.deleteByChatId).toHaveBeenCalledWith('42')
+    expect(notifications.updateSettings).toHaveBeenCalledWith('user-1', {
+      morningEnabled: false,
+      eveningEnabled: false,
+    })
 
-    notifications.findByChatId = mock(() => Promise.resolve(null))
+    notifications.findByUserId = mock(() =>
+      Promise.resolve(makeSubscription({ morningEnabled: false, eveningEnabled: false }) as never),
+    )
     await service['handleUnsubscribe']('42')
     const texts = sentCalls(telegram).map((call) => call[1])
     expect(texts.some((text) => text.includes('и так выключены'))).toBe(true)
   })
 
-  it('creates a one-time deep link', async () => {
-    const { service, telegram, redis } = createService()
-    telegram.isConfigured = mock(() => true)
-    telegram.getBotUsername = mock(() => Promise.resolve('wordle_bot'))
-    const sets: string[][] = []
-    redis.send = mock((command: string, args: string[]) => {
-      if (command === 'SET') sets.push(args)
-      return Promise.resolve('OK')
-    })
-
-    const result = await service.createLink('user-1')
-
-    expect(result.url).toMatch(/^https:\/\/t\.me\/wordle_bot\?start=wordle_/)
-    expect(sets[0]?.[0]).toMatch(/^wordle:notify:link:/)
-    expect(sets[0]?.[1]).toBe('user-1')
-    expect(sets[0]?.[2]).toBe('EX')
-    expect(sets[0]?.[3]).toBe('600')
-  })
-
-  it('rejects link creation when the bot is not configured', async () => {
-    const { service, telegram } = createService()
-    telegram.isConfigured = mock(() => false)
-
-    await expect(service.createLink('user-1')).rejects.toThrow('Уведомления недоступны')
-  })
-
   it('returns status defaults and stored custom times', async () => {
-    const { service, notifications, telegram } = createService()
-    telegram.isConfigured = mock(() => true)
+    const { service, notifications, telegramLink } = createService()
+    telegramLink.isAvailable = mock(() => true)
+    telegramLink.getChatByUserId = mock(() => Promise.resolve(null))
     notifications.findByUserId = mock(() => Promise.resolve(null))
 
     const empty = await service.getStatus('user-1')
@@ -616,12 +544,13 @@ describe('WordleNotificationService commands & settings', () => {
       available: true,
       connected: false,
       telegramUsername: null,
-      morningEnabled: true,
-      eveningEnabled: true,
+      morningEnabled: false,
+      eveningEnabled: false,
       morningTime: '12:00',
       eveningTime: '20:00',
     })
 
+    telegramLink.getChatByUserId = mock(() => Promise.resolve(makeChat() as never))
     notifications.findByUserId = mock(() =>
       Promise.resolve(
         makeSubscription({
@@ -640,8 +569,7 @@ describe('WordleNotificationService commands & settings', () => {
   })
 
   it('updates custom notification times and returns the new status', async () => {
-    const { service, notifications, telegram } = createService()
-    telegram.isConfigured = mock(() => true)
+    const { service, notifications } = createService()
     notifications.findByUserId = mock(() => Promise.resolve(makeSubscription() as never))
     notifications.updateSettings = mock(() =>
       Promise.resolve(makeSubscription({ morningTime: '09:30', eveningTime: '21:15' }) as never),
@@ -680,18 +608,12 @@ describe('WordleNotificationService commands & settings', () => {
     ).rejects.toThrow('Утреннее напоминание должно быть раньше вечернего')
   })
 
-  it('throws when updating settings without a subscription', async () => {
-    const { service, notifications } = createService()
-    notifications.findByUserId = mock(() => Promise.resolve(null))
+  it('throws when updating settings without a connected telegram chat', async () => {
+    const { service, telegramLink } = createService()
+    telegramLink.getChatByUserId = mock(() => Promise.resolve(null))
 
     await expect(service.updateSettings('user-1', { morningEnabled: false })).rejects.toThrow(
-      'Подписка не найдена',
+      'Telegram не подключён',
     )
-  })
-
-  it('deletes the subscription on disconnect', async () => {
-    const { service, notifications } = createService()
-    await service.disconnect('user-1')
-    expect(notifications.deleteByUserId).toHaveBeenCalledWith('user-1')
   })
 })

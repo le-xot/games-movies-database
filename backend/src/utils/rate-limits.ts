@@ -15,6 +15,8 @@ export const RATE_LIMITS = {
   // Вход из Mini App: Telegram открывает окно заново при каждом заходе, и пара
   // ретраев на плохой сети не должна упираться в общий лимит логина 5/мин.
   telegramWebApp: { ttl: RATE_LIMIT_TTL, limit: 20 },
+  // Тестовая отправка погодной сводки дёргает LLM, поэтому ограничиваем строже write.
+  weatherTest: { ttl: RATE_LIMIT_TTL, limit: 5 },
 } as const
 
 export type RateLimitConfig = { ttl: number; limit: number }

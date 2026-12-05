@@ -1,4 +1,5 @@
-import { defineStore } from 'pinia'
+import { defineQuery } from '@pinia/colada'
+import { reactive } from 'vue'
 import { useRecordMutations } from '@/composables/factories/record-mutations'
 import { RECORDS_PAGE_SIZE, useRecordsList } from '@/composables/factories/records-list'
 import { unwrap } from '@/lib/api'
@@ -10,19 +11,22 @@ export interface ParamsStoreReturn {
 }
 
 export interface RecordsStoreConfig {
-  storeId: string
   queryKey: string
   paramsStore: () => ParamsStoreReturn
   pageSize?: number
 }
 
 /**
- * Стор жанрового списка: тонкая надстройка над `useRecordsList` (пагинация и
- * ошибки) и `useRecordMutations` (правка/постер/удаление). Собственной
- * механики списка здесь больше нет.
+ * Разделяемый запрос жанрового списка: тонкая надстройка над `useRecordsList`
+ * (пагинация и ошибки) и `useRecordMutations` (правка/постер/удаление).
+ *
+ * Использует `defineQuery` вместо Pinia `defineStore`: `useInfiniteQuery` внутри
+ * `defineStore` привязывает `onMounted`/`onUnmounted` к первому смонтированному
+ * компоненту, после его размонтирования `entry.active` навсегда становится `false`,
+ * и `invalidateQueries` от WS/мутаций перестаёт рефетчить список.
  */
 export function createRecordsStore(config: RecordsStoreConfig) {
-  return defineStore(config.storeId, () => {
+  return defineQuery(() => {
     const api = useApi()
     const paramsStoreInstance = config.paramsStore()
     const pageSize = config.pageSize ?? RECORDS_PAGE_SIZE
@@ -51,7 +55,7 @@ export function createRecordsStore(config: RecordsStoreConfig) {
       onChanged: () => list.retry(),
     })
 
-    return {
+    return reactive({
       items: list.items,
       total: list.total,
       isLoading: list.isLoading,
@@ -61,6 +65,6 @@ export function createRecordsStore(config: RecordsStoreConfig) {
       loadNextPage: list.loadNextPage,
       retry: () => list.retry(),
       ...mutations,
-    }
+    })
   })
 }

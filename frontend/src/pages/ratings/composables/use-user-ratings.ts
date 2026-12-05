@@ -1,4 +1,3 @@
-import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useRecordMutations } from '@/composables/factories/record-mutations'
@@ -10,7 +9,7 @@ import { useTitle } from '@/stores/use-title'
 import { useUser } from '@/stores/use-user'
 import type { RecordGrade } from '@/lib/api'
 
-export const useUserRatings = defineStore('ratings/use-user-ratings', () => {
+export function useUserRatings() {
   const api = useApi()
   const route = useRoute()
   const userStore = useUser()
@@ -92,8 +91,4 @@ export const useUserRatings = defineStore('ratings/use-user-ratings', () => {
     ...mutations,
     refetch: () => list.retry(),
   }
-})
-
-if (import.meta.hot) {
-  import.meta.hot.accept(acceptHMRUpdate(useUserRatings, import.meta.hot))
 }

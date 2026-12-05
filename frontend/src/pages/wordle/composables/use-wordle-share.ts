@@ -1,5 +1,4 @@
-import { storeToRefs } from 'pinia'
-import { ref } from 'vue'
+import { ref, toRefs } from 'vue'
 import { toast } from 'vue-sonner'
 import { WordleGameStatus, WordleLetterState } from '@/lib/api'
 import { useWordle } from '@/pages/wordle/composables/use-wordle'
@@ -33,7 +32,7 @@ function isAbortError(error: unknown): boolean {
 
 export function useWordleShare() {
   const wordle = useWordle()
-  const { state, stats } = storeToRefs(wordle)
+  const { state, stats } = toRefs(wordle)
   const isSharing = ref(false)
 
   async function shareResult() {

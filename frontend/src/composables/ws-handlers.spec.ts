@@ -34,10 +34,12 @@ describe('buildWsHandlers', () => {
 
     handlers.suggestions?.()
     handlers.stats?.()
+    handlers['studio-records']?.()
     handlers.user?.()
 
     expect(invalidate).toHaveBeenCalledWith(['suggestion'])
     expect(invalidate).toHaveBeenCalledWith(['stats'])
+    expect(invalidate).toHaveBeenCalledWith(['studio-records'])
     expect(refetchUser).toHaveBeenCalledTimes(1)
   })
 })

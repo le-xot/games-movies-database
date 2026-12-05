@@ -1,6 +1,5 @@
-import { useMutation, useQuery } from '@pinia/colada'
-import { acceptHMRUpdate, defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { defineQuery, useMutation, useQuery } from '@pinia/colada'
+import { reactive, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { SUGGESTION_QUERY_KEY } from '@/composables/query-keys'
 import { RecordEntity, RecordStatus, RecordType, unwrap } from '@/lib/api'
@@ -9,7 +8,7 @@ import { useApi } from '@/stores/use-api'
 import { useNewRecords } from '@/stores/use-new-records'
 import { parseApiError } from '@/utils/api-error'
 
-export const useSuggestion = defineStore('queue/use-suggestion', () => {
+export const useSuggestion = defineQuery(() => {
   const api = useApi()
   const error = ref<string | null>(null)
   const newRecords = useNewRecords()
@@ -151,7 +150,7 @@ export const useSuggestion = defineStore('queue/use-suggestion', () => {
     }
   }
 
-  return {
+  return reactive({
     error,
     suggestions,
     isLoading,
@@ -161,9 +160,5 @@ export const useSuggestion = defineStore('queue/use-suggestion', () => {
     handleDeleteSuggestion,
     handleDeleteOwnSuggestion,
     handleApproveSuggestion,
-  }
+  })
 })
-
-if (import.meta.hot) {
-  import.meta.hot.accept(acceptHMRUpdate(useSuggestion, import.meta.hot))
-}

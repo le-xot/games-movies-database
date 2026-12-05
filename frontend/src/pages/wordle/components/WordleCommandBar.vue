@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Bell, Flag, Flame, HelpCircle, Lock, RotateCcw } from '@lucide/vue'
-import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -30,7 +29,7 @@ const {
   isPracticeLoading,
   isStartingPractice,
   isGivingUpPractice,
-} = storeToRefs(wordle)
+} = toRefs(wordle)
 
 const isNotifOpen = ref(false)
 const isRulesOpen = ref(false)

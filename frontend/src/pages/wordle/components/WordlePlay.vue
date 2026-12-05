@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight, ChevronUp, LogIn } from '@lucide/vue'
-import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -45,7 +44,7 @@ const {
   isInputLocked,
   isFinished,
   isStateLoading,
-} = storeToRefs(wordle)
+} = toRefs(wordle)
 
 const loginDialog = useLoginDialog()
 

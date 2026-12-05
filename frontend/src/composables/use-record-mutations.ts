@@ -1,6 +1,12 @@
 import { useQueryCache } from '@pinia/colada'
 import { toast } from 'vue-sonner'
-import { RECORDS_QUERY_KEYS, STATS_QUERY_KEY } from '@/composables/query-keys'
+import {
+  RECORDS_QUERY_KEYS,
+  STATS_QUERY_KEY,
+  STUDIO_RECORDS_QUERY_KEY,
+  SUGGESTION_QUERY_KEY,
+  USER_RATINGS_QUERY_KEY,
+} from '@/composables/query-keys'
 import {
   assertOk,
   RecordType,
@@ -23,6 +29,9 @@ export function useRecordMutations() {
       void queryCache.invalidateQueries({ key: [key] })
     }
     void queryCache.invalidateQueries({ key: [STATS_QUERY_KEY] })
+    void queryCache.invalidateQueries({ key: [SUGGESTION_QUERY_KEY] })
+    void queryCache.invalidateQueries({ key: [USER_RATINGS_QUERY_KEY] })
+    void queryCache.invalidateQueries({ key: [STUDIO_RECORDS_QUERY_KEY] })
   }
 
   async function createFromLink(link: string, status?: RecordStatus): Promise<RecordEntity | null> {

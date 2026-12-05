@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Search } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, toRefs } from 'vue'
 import { RouterLink } from 'vue-router'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
@@ -28,7 +28,7 @@ const PARTICIPANT_FORMS = ['участник', 'участника', 'участ
 const RATING_FORMS = ['оценка', 'оценки', 'оценок'] as const
 
 const friends = useFriends()
-const { items, isLoading, error } = storeToRefs(friends)
+const { items, isLoading, error } = toRefs(friends)
 const { currentUserId } = storeToRefs(useUser())
 const { gradeTags } = useBadgeSelect()
 

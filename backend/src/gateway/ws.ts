@@ -82,14 +82,16 @@ export function wsRoutes({ corsOrigins, registry }: WsOptions) {
       return undefined
     },
     open(ws) {
-      registry?.add(ws)
+      // Elysia создаёт новую обёртку `ElysiaWS` на каждый колбэк (`open` и `close`),
+      // поэтому в реестре храним `ws.raw` — стабильную ссылку на Bun `ServerWebSocket`.
+      registry?.add(ws.raw)
       ws.subscribe(WS_TOPIC)
     },
     message() {
       // Клиент ничего не отправляет: события идут только от сервера.
     },
     close(ws) {
-      registry?.delete(ws)
+      registry?.delete(ws.raw)
       ws.unsubscribe(WS_TOPIC)
     },
   })

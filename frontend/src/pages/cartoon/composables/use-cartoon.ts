@@ -4,7 +4,6 @@ import { GENRE_QUERY_KEYS } from '@/lib/genre-keys'
 import { useCartoonParams } from '@/pages/cartoon/composables/use-cartoon-params'
 
 export const useCartoon = createRecordsStore({
-  storeId: 'cartoon/use-cartoon',
   queryKey: GENRE_QUERY_KEYS[RecordGenre.CARTOON],
   paramsStore: useCartoonParams,
 })

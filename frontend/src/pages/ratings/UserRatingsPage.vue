@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import DataCards from '@/components/media/DataCards.vue'
 import FilterGrade from '@/components/media/FilterGrade.vue'
 import { useUserRatings } from '@/pages/ratings/composables/use-user-ratings'
 
-const ratings = useUserRatings()
 const {
   isMine,
   items,
@@ -16,7 +14,10 @@ const {
   hasNextPage,
   error,
   profileLogin,
-} = storeToRefs(ratings)
+  setGradeFilter,
+  loadNextPage,
+  refetch,
+} = useUserRatings()
 </script>
 
 <template>
@@ -28,10 +29,10 @@ const {
         }}
         <span class="text-muted-foreground">· {{ total }}</span>
       </h1>
-      <FilterGrade :value="gradeFilter" @update="ratings.setGradeFilter" />
+      <FilterGrade :value="gradeFilter" @update="setGradeFilter" />
     </div>
 
-    <ErrorRetry v-if="error" variant="block" :message="error" @retry="ratings.refetch()" />
+    <ErrorRetry v-if="error" variant="block" :message="error" @retry="refetch()" />
 
     <div v-else-if="!isLoading && total === 0" class="py-16 text-center text-muted-foreground">
       {{ isMine ? 'Ты пока ничего не оценил' : 'У пользователя пока нет оценок' }}
@@ -45,7 +46,7 @@ const {
         :has-next-page="hasNextPage"
         :has-episode-column="true"
         :suppress-empty-state="!!error"
-        @load-more="ratings.loadNextPage"
+        @load-more="loadNextPage"
       />
     </template>
   </div>

@@ -15,7 +15,7 @@ frontend/src/
 ├── main.ts        # createApp + pinia + router
 ├── assets/        # Global styles, OKLCH colors, dark mode, autofill hacks
 ├── components/    # Shared components (PascalCase .vue) + ui/ (shadcn-vue, DO NOT EDIT)
-│   ├── account/   # AccountDialog, AccountHeader, AccountNickname, ConnectedAccounts, AccountDangerZone, AccountAvatarRow, AccountNotifications
+│   ├── account/   # AccountDialog, AccountHeader, AccountNickname, AccountCustomization, ConnectedAccounts, AccountDangerZone, AccountNotifications, AccountWeatherNotification
 │   ├── dialog/    # Dialog
 │   ├── form/      # LoginForm, LoginDialog
 │   ├── layout/    # app/ (AppLayout, AppTopBar, AppSidebar, AppBody, AppNavItem, use-app-navigation) + home/ (LayoutHome)

@@ -1,4 +1,4 @@
-export { default as AccountAvatarRow } from '@/components/account/AccountAvatarRow.vue'
+export { default as AccountCustomization } from '@/components/account/AccountCustomization.vue'
 export { default as AccountDangerZone } from '@/components/account/AccountDangerZone.vue'
 export { default as AccountDialog } from '@/components/account/AccountDialog.vue'
 export { default as AccountHeader } from '@/components/account/AccountHeader.vue'

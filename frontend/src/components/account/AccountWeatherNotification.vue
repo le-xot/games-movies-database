@@ -2,11 +2,11 @@
 import { Loader2, MapPin, Send } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
+import TimeInput24 from '@/components/account/TimeInput24.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { unwrap } from '@/lib/api'
-import { cn } from '@/lib/utils'
 import { useApi } from '@/stores/use-api'
 import { parseApiError } from '@/utils/api-error'
 import { parseClockTime } from '@/utils/time'
@@ -52,13 +52,6 @@ watch(
 onBeforeUnmount(() => {
   if (searchTimer) clearTimeout(searchTimer)
 })
-
-function timeInputClass(enabled: boolean) {
-  return cn(
-    'h-8 w-[6.25rem] rounded-md border border-input bg-transparent px-2 text-sm tabular-nums shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:[color-scheme:dark]',
-    !enabled && 'opacity-55',
-  )
-}
 
 function onCityInput(value: string | number) {
   const next = String(value)
@@ -142,16 +135,6 @@ async function toggleEnabled(value: boolean) {
   }
 }
 
-function onTimeInput(event: Event) {
-  timeDraft.value = (event.target as HTMLInputElement).value
-}
-
-function onTimeBlur() {
-  if (parseClockTime(timeDraft.value) === null) {
-    timeDraft.value = status.value.sendTime
-  }
-}
-
 async function commitTime() {
   if (!hasCity.value || isSaving.value) return
   if (parseClockTime(timeDraft.value) === null) {
@@ -193,10 +176,10 @@ async function sendTest() {
 </script>
 
 <template>
-  <div>
-    <div class="flex items-center justify-between gap-3 px-4 py-3">
+  <section class="flex flex-col gap-4">
+    <div class="flex items-center justify-between gap-3">
       <div class="min-w-0">
-        <div class="text-sm font-medium">Ежедневная погода</div>
+        <h3 class="text-sm font-medium text-foreground">Ежедневная погода</h3>
         <div class="text-xs text-muted-foreground">Короткая сводка раз в день</div>
       </div>
       <Switch
@@ -207,12 +190,10 @@ async function sendTest() {
       />
     </div>
 
-    <div class="h-px bg-border" />
-
-    <div class="flex flex-col gap-2 px-4 py-3">
-      <div class="flex items-center justify-between gap-2">
-        <label :for="CITY_INPUT_ID" class="text-sm">Город</label>
-        <span v-if="status.utcOffset" class="text-xs text-muted-foreground">
+    <div class="flex flex-col gap-1.5">
+      <div class="flex items-baseline justify-between gap-2">
+        <label :for="CITY_INPUT_ID" class="text-xs font-medium text-muted-foreground">Город</label>
+        <span v-if="status.utcOffset" class="font-mono text-xs tabular-nums text-muted-foreground">
           {{ status.utcOffset }}
         </span>
       </div>
@@ -224,19 +205,19 @@ async function sendTest() {
           placeholder="Начни вводить название города…"
           autocomplete="off"
           :disabled="isSaving"
-          class="h-8 text-sm"
+          class="h-9 border-white/[0.12] bg-white/[0.03] text-sm"
           @update:model-value="onCityInput"
           @blur="onCityBlur"
         />
         <Loader2
           v-if="isSearching"
-          class="pointer-events-none absolute right-2.5 top-2 size-4 animate-spin text-muted-foreground"
+          class="pointer-events-none absolute right-2.5 top-2.5 size-4 animate-spin text-muted-foreground"
         />
       </div>
 
       <div
         v-if="showResults && (searchResults.length > 0 || (hasSearched && !isSearching))"
-        class="overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-sm"
+        class="divide-y divide-white/[0.06] overflow-hidden rounded-lg border border-white/[0.12] bg-black shadow-lg"
       >
         <div v-if="searchResults.length === 0" class="px-3 py-2 text-xs text-muted-foreground">
           Город не найден
@@ -245,10 +226,10 @@ async function sendTest() {
           v-for="city in searchResults"
           :key="city.id"
           type="button"
-          class="flex w-full items-start gap-2 border-b px-3 py-2 text-left text-xs transition-colors last:border-b-0 hover:bg-accent"
+          class="flex w-full cursor-pointer items-start gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-white/[0.07]"
           @mousedown.prevent="selectCity(city)"
         >
-          <MapPin class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+          <MapPin class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span class="min-w-0 flex-1">
             <span class="block truncate font-medium text-foreground">{{ city.name }}</span>
             <span class="block truncate text-muted-foreground">
@@ -261,39 +242,36 @@ async function sendTest() {
       <p class="text-xs text-muted-foreground">{{ citySubtitle }}</p>
     </div>
 
-    <div class="h-px bg-border" />
-
-    <div class="flex items-center justify-between gap-3 px-4 py-3">
+    <div
+      class="flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between"
+    >
       <div class="min-w-0">
-        <label :for="TIME_INPUT_ID" class="block text-sm">Время</label>
+        <label :for="TIME_INPUT_ID" class="block text-sm text-foreground">Время отправки</label>
         <div class="text-xs text-muted-foreground">
           {{ status.utcOffset ? `По времени города (${status.utcOffset})` : 'По времени города' }}
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-2">
-        <input
+        <TimeInput24
           :id="TIME_INPUT_ID"
-          :value="timeDraft"
-          type="time"
-          aria-label="Время рассылки погоды"
+          v-model="timeDraft"
+          label="Время рассылки погоды"
           :disabled="!hasCity || isSaving"
-          :class="timeInputClass(hasCity && status.enabled)"
-          @input="onTimeInput"
-          @blur="onTimeBlur"
-          @change="commitTime"
+          :dimmed="!hasCity || !status.enabled"
+          @commit="commitTime"
         />
         <Button
           variant="outline"
           size="sm"
-          class="h-8 gap-1.5 px-2.5 text-xs"
+          class="h-8 gap-1.5 border-white/[0.12] bg-white/[0.03] px-2.5 text-xs hover:bg-white/[0.08]"
           :disabled="!hasCity || isSendingTest"
           @click="sendTest"
         >
-          <Loader2 v-if="isSendingTest" class="size-3.5 animate-spin" />
-          <Send v-else class="size-3.5" />
+          <Loader2 v-if="isSendingTest" class="size-3.5 animate-spin" aria-hidden="true" />
+          <Send v-else class="size-3.5" aria-hidden="true" />
           Тест
         </Button>
       </div>
     </div>
-  </div>
+  </section>
 </template>

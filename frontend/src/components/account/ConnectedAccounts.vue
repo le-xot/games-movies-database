@@ -12,6 +12,12 @@ import { useApi } from '@/stores/use-api'
 import { getImageUrl } from '@/utils/image'
 import type { UserAccountEntity } from '@/lib/api'
 
+const PLATFORM_LABELS: Record<AccountPlatform, string> = {
+  [AccountPlatform.KICK]: 'Kick',
+  [AccountPlatform.TWITCH]: 'Twitch',
+  [AccountPlatform.TELEGRAM]: 'Telegram',
+}
+
 const api = useApi()
 const accounts = ref<UserAccountEntity[]>([])
 const isLoading = ref(true)
@@ -23,6 +29,7 @@ const hasTwitch = computed(() => accounts.value.some((a) => a.platform === Accou
 const hasTelegram = computed(() =>
   accounts.value.some((a) => a.platform === AccountPlatform.TELEGRAM),
 )
+const hasUnconnected = computed(() => !hasKick.value || !hasTwitch.value || !hasTelegram.value)
 const canUnlink = computed(() => accounts.value.length > 1)
 
 onMounted(loadAccounts)
@@ -50,7 +57,7 @@ async function unlinkAccount(platform: AccountPlatform) {
     await assertOk(api.auth.accounts({ platform }).delete())
     accounts.value = accounts.value.filter((a) => a.platform !== platform)
     toast.success('Аккаунт отвязан', {
-      description: `${platform} отвязан от профиля`,
+      description: `${PLATFORM_LABELS[platform]} отвязан от профиля`,
     })
   } catch (error) {
     console.error('Failed to unlink account:', error)
@@ -63,92 +70,121 @@ async function unlinkAccount(platform: AccountPlatform) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
-    <span class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-      Подключённые аккаунты
-    </span>
-
-    <div class="overflow-hidden rounded-lg border">
-      <div v-if="isLoading" class="flex items-center gap-3 px-4 py-3">
-        <Skeleton class="size-8 shrink-0 rounded-full" />
-        <div class="flex flex-col gap-1.5">
-          <Skeleton class="h-3.5 w-32" />
-          <Skeleton class="h-3 w-20" />
-        </div>
-      </div>
-      <div v-else-if="!accounts.length" class="px-4 py-3 text-sm text-muted-foreground">
-        Нет привязанных аккаунтов
-      </div>
-      <template v-else>
-        <template v-for="(account, i) in accounts" :key="account.platform">
-          <div class="flex items-center gap-3 px-4 py-3">
-            <img
-              v-if="account.platformAvatar"
-              :src="getImageUrl(account.platformAvatar, 'avatar')"
-              class="size-8 rounded-full object-cover"
-            />
-            <div v-else class="flex size-8 items-center justify-center rounded-full bg-muted">
-              <TwitchIcon v-if="account.platform === AccountPlatform.TWITCH" class="size-4" />
-              <TelegramIcon
-                v-else-if="account.platform === AccountPlatform.TELEGRAM"
-                class="size-4"
-              />
-              <Tv v-else class="size-4 text-muted-foreground" />
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="truncate text-sm font-medium">{{ account.platformLogin }}</div>
-              <div class="text-xs text-muted-foreground">{{ account.platform }}</div>
-            </div>
-
-            <div v-if="canUnlink" class="flex items-center gap-1">
-              <template v-if="confirmingUnlink === account.platform">
-                <span class="text-xs text-muted-foreground">Отвязать?</span>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  :disabled="isUnlinking"
-                  @click="unlinkAccount(account.platform)"
-                >
-                  Да
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  :disabled="isUnlinking"
-                  @click="confirmingUnlink = null"
-                >
-                  Отмена
-                </Button>
-              </template>
-              <Button
-                v-else
-                variant="ghost"
-                size="icon"
-                class="size-7 text-muted-foreground hover:text-destructive"
-                @click="confirmingUnlink = account.platform"
-              >
-                <Unlink class="size-3.5" />
-              </Button>
-            </div>
-          </div>
-          <div v-if="i < accounts.length - 1" class="h-px bg-border" />
-        </template>
-      </template>
+  <section class="flex flex-col gap-3">
+    <div>
+      <h3 class="text-sm font-medium text-foreground">Сервисы входа</h3>
+      <p class="text-xs text-muted-foreground">Привяжи несколько, чтобы заходить с любого</p>
     </div>
 
-    <div class="flex flex-wrap gap-2">
-      <Button v-if="!hasKick" variant="outline" size="sm" @click="connectAccount('kick')">
-        <Plus class="size-3.5 mr-1" />
+    <div v-if="isLoading" class="flex items-center gap-3 py-2">
+      <Skeleton class="size-8 shrink-0 rounded-full" />
+      <div class="flex flex-col gap-1.5">
+        <Skeleton class="h-3.5 w-32" />
+        <Skeleton class="h-3 w-20" />
+      </div>
+    </div>
+
+    <p v-else-if="!accounts.length" class="py-1 text-sm text-muted-foreground">
+      Нет привязанных аккаунтов
+    </p>
+
+    <div v-else class="divide-y divide-white/[0.06]">
+      <div
+        v-for="account in accounts"
+        :key="account.platform"
+        class="flex flex-wrap items-center gap-3 py-2.5 first:pt-1"
+      >
+        <img
+          v-if="account.platformAvatar"
+          :src="getImageUrl(account.platformAvatar, 'avatar')"
+          :alt="account.platformLogin"
+          class="size-8 shrink-0 rounded-full object-cover"
+        />
+        <div
+          v-else
+          class="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07]"
+        >
+          <TwitchIcon v-if="account.platform === AccountPlatform.TWITCH" class="size-4" />
+          <TelegramIcon v-else-if="account.platform === AccountPlatform.TELEGRAM" class="size-4" />
+          <Tv v-else class="size-4 text-muted-foreground" />
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <div class="truncate text-sm font-medium text-foreground">
+            {{ account.platformLogin }}
+          </div>
+          <div class="text-xs text-muted-foreground">
+            {{ PLATFORM_LABELS[account.platform] }}
+          </div>
+        </div>
+
+        <div v-if="canUnlink" class="ml-auto flex shrink-0 items-center gap-1.5">
+          <template v-if="confirmingUnlink === account.platform">
+            <span class="text-xs text-muted-foreground">Отвязать?</span>
+            <Button
+              variant="destructive"
+              size="sm"
+              class="h-7 px-2.5 text-xs"
+              :disabled="isUnlinking"
+              @click="unlinkAccount(account.platform)"
+            >
+              Да
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              class="h-7 px-2 text-xs text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+              :disabled="isUnlinking"
+              @click="confirmingUnlink = null"
+            >
+              Отмена
+            </Button>
+          </template>
+          <Button
+            v-else
+            variant="ghost"
+            size="icon"
+            :aria-label="`Отвязать ${PLATFORM_LABELS[account.platform]}`"
+            class="size-8 text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
+            @click="confirmingUnlink = account.platform"
+          >
+            <Unlink class="size-3.5" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="!isLoading && hasUnconnected" class="flex flex-wrap gap-2 pt-1">
+      <Button
+        v-if="!hasKick"
+        variant="outline"
+        size="sm"
+        class="h-8 gap-1.5 border-white/[0.12] bg-white/[0.03] text-xs hover:bg-white/[0.08]"
+        @click="connectAccount('kick')"
+      >
+        <Plus class="size-3.5" aria-hidden="true" />
         Kick
       </Button>
-      <Button v-if="!hasTwitch" variant="outline" size="sm" @click="connectAccount('twitch')">
-        <Plus class="size-3.5 mr-1" />
+      <Button
+        v-if="!hasTwitch"
+        variant="outline"
+        size="sm"
+        class="h-8 gap-1.5 border-white/[0.12] bg-white/[0.03] text-xs hover:bg-white/[0.08]"
+        @click="connectAccount('twitch')"
+      >
+        <Plus class="size-3.5" aria-hidden="true" />
         Twitch
       </Button>
-      <Button v-if="!hasTelegram" variant="outline" size="sm" @click="connectAccount('telegram')">
-        <Plus class="size-3.5 mr-1" />
+      <Button
+        v-if="!hasTelegram"
+        variant="outline"
+        size="sm"
+        class="h-8 gap-1.5 border-white/[0.12] bg-white/[0.03] text-xs hover:bg-white/[0.08]"
+        @click="connectAccount('telegram')"
+      >
+        <Plus class="size-3.5" aria-hidden="true" />
         Telegram
       </Button>
     </div>
-  </div>
+  </section>
 </template>

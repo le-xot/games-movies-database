@@ -2,11 +2,11 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import AccountWeatherNotification from '@/components/account/AccountWeatherNotification.vue'
+import TimeInput24 from '@/components/account/TimeInput24.vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { assertOk, unwrap } from '@/lib/api'
-import { cn } from '@/lib/utils'
 import { useApi } from '@/stores/use-api'
 import { parseApiError } from '@/utils/api-error'
 import { formatMskAsLocalHint, parseClockTime } from '@/utils/time'
@@ -64,13 +64,6 @@ function validateDraftTimes(): string {
     return 'Утреннее напоминание должно быть раньше вечернего'
   }
   return ''
-}
-
-function timeInputClass(enabled: boolean) {
-  return cn(
-    'h-8 w-[6.25rem] rounded-md border border-input bg-transparent px-2 text-sm tabular-nums shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:[color-scheme:dark]',
-    !enabled && 'opacity-55',
-  )
 }
 
 async function loadStatus() {
@@ -153,24 +146,17 @@ async function toggleSlot(key: 'morningEnabled' | 'eveningEnabled', value: boole
   }
 }
 
-function onTimeInput(slot: 'morningTime' | 'eveningTime', event: Event) {
-  const value = (event.target as HTMLInputElement).value
+function onTimeInput(slot: 'morningTime' | 'eveningTime', value: string) {
   if (slot === 'morningTime') morningTimeDraft.value = value
   else eveningTimeDraft.value = value
 
-  if (morningTimeDraft.value && eveningTimeDraft.value) {
+  if (
+    parseClockTime(morningTimeDraft.value) !== null &&
+    parseClockTime(eveningTimeDraft.value) !== null
+  ) {
     timeError.value = validateDraftTimes()
-  }
-}
-
-function onTimeBlur(slot: 'morningTime' | 'eveningTime') {
-  if (!wordleStatus.value) return
-  if (slot === 'morningTime' && parseClockTime(morningTimeDraft.value) === null) {
-    morningTimeDraft.value = wordleStatus.value.morningTime
-    timeError.value = validateDraftTimes()
-  } else if (slot === 'eveningTime' && parseClockTime(eveningTimeDraft.value) === null) {
-    eveningTimeDraft.value = wordleStatus.value.eveningTime
-    timeError.value = validateDraftTimes()
+  } else {
+    timeError.value = ''
   }
 }
 
@@ -226,134 +212,139 @@ async function disconnect() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
-    <span class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-      Уведомления
-    </span>
-
-    <div v-if="isLoading" class="overflow-hidden rounded-lg border">
-      <div class="flex items-center justify-between gap-3 px-4 py-3">
+  <div class="flex flex-col gap-5">
+    <div v-if="isLoading" class="flex flex-col gap-4">
+      <div class="flex items-center justify-between gap-3">
         <div class="flex flex-col gap-1.5">
-          <Skeleton class="h-3.5 w-36" />
+          <Skeleton class="h-4 w-32" />
           <Skeleton class="h-3 w-48" />
         </div>
-        <Skeleton class="h-6 w-10 rounded-full" />
+        <Skeleton class="h-8 w-24 rounded-md" />
+      </div>
+      <div class="h-px bg-white/[0.08]" />
+      <div class="flex items-center justify-between gap-3">
+        <Skeleton class="h-4 w-24" />
+        <Skeleton class="h-8 w-36 rounded-md" />
       </div>
     </div>
 
-    <div v-else class="overflow-hidden rounded-lg border">
-      <div v-if="!available" class="px-4 py-3 text-sm text-muted-foreground">
-        Уведомления в Telegram недоступны
-      </div>
+    <p v-else-if="!available" class="text-sm text-muted-foreground">
+      Уведомления в Telegram сейчас недоступны.
+    </p>
 
-      <template v-else-if="!connected">
-        <div class="flex items-center justify-between gap-3 px-4 py-3">
-          <div class="min-w-0">
-            <div class="text-sm">Telegram-бот</div>
-            <div class="text-xs text-muted-foreground">
-              Напоминания про Вордли и ежедневный прогноз погоды
-            </div>
+    <div v-else-if="!connected" class="flex flex-col gap-3">
+      <div
+        class="flex flex-col gap-3 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between"
+      >
+        <div class="min-w-0">
+          <div class="text-sm font-medium text-foreground">Telegram-бот</div>
+          <div class="text-xs text-muted-foreground">
+            Напоминания про Вордли и ежедневный прогноз погоды в личку
           </div>
-          <Button size="sm" :disabled="isConnecting" @click="connect">Подключить</Button>
         </div>
-        <template v-if="pollHint">
-          <div class="h-px bg-border" />
-          <div class="px-4 py-2 text-xs text-muted-foreground">
-            Нажми Start в открывшемся чате с ботом
-          </div>
-        </template>
-      </template>
+        <Button size="sm" class="w-fit shrink-0" :disabled="isConnecting" @click="connect">
+          Подключить
+        </Button>
+      </div>
+      <p
+        v-if="pollHint"
+        class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs text-muted-foreground"
+      >
+        Нажми Start в открывшемся чате с ботом — статус обновится сам.
+      </p>
+    </div>
 
-      <template v-else>
-        <div class="flex items-center gap-3 px-4 py-3">
-          <div class="min-w-0 flex-1">
-            <div class="truncate text-sm font-medium">
+    <template v-else>
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="size-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+          <div class="min-w-0">
+            <div class="truncate text-sm font-medium text-foreground">
               {{ telegramUsername ? `@${telegramUsername}` : 'Telegram подключён' }}
             </div>
-            <div class="text-xs text-muted-foreground">Уведомления в личные сообщения</div>
+            <div class="text-xs text-muted-foreground">Личные сообщения от бота</div>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            class="text-muted-foreground hover:text-destructive"
-            :disabled="isDisconnecting"
-            @click="disconnect"
-          >
-            Отключить
-          </Button>
         </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="h-8 shrink-0 px-2.5 text-xs text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
+          :disabled="isDisconnecting"
+          @click="disconnect"
+        >
+          Отключить
+        </Button>
+      </div>
 
-        <template v-if="wordleStatus">
-          <div class="h-px bg-border" />
-          <div class="flex items-baseline justify-between gap-2 bg-muted/30 px-4 py-2">
-            <span class="text-xs font-medium text-muted-foreground">Напоминания про Вордли</span>
+      <template v-if="wordleStatus">
+        <div class="h-px bg-white/[0.08]" />
+
+        <section class="flex flex-col gap-2">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3 class="text-sm font-medium text-foreground">Напоминания про Вордли</h3>
             <span class="text-xs text-muted-foreground">Время по МСК</span>
           </div>
-          <div class="h-px bg-border" />
-          <div class="flex items-center justify-between gap-3 px-4 py-3">
-            <div class="min-w-0">
-              <label :for="MORNING_INPUT_ID" class="block text-sm">Утром</label>
-              <div v-if="morningLocalHint" class="text-xs text-muted-foreground">
-                {{ morningLocalHint }}
-              </div>
-            </div>
-            <div class="flex shrink-0 items-center gap-3">
-              <input
-                :id="MORNING_INPUT_ID"
-                :value="morningTimeDraft"
-                type="time"
-                aria-label="Время утреннего напоминания по МСК"
-                :disabled="isSaving"
-                :class="timeInputClass(wordleStatus.morningEnabled)"
-                @input="onTimeInput('morningTime', $event)"
-                @blur="onTimeBlur('morningTime')"
-                @change="commitTimes"
-              />
-              <Switch
-                :model-value="wordleStatus.morningEnabled"
-                :disabled="isSaving"
-                @update:model-value="toggleSlot('morningEnabled', $event)"
-              />
-            </div>
-          </div>
-          <div class="h-px bg-border" />
-          <div class="flex items-center justify-between gap-3 px-4 py-3">
-            <div class="min-w-0">
-              <label :for="EVENING_INPUT_ID" class="block text-sm">Вечером</label>
-              <div v-if="eveningLocalHint" class="text-xs text-muted-foreground">
-                {{ eveningLocalHint }}
-              </div>
-            </div>
-            <div class="flex shrink-0 items-center gap-3">
-              <input
-                :id="EVENING_INPUT_ID"
-                :value="eveningTimeDraft"
-                type="time"
-                aria-label="Время вечернего напоминания по МСК"
-                :disabled="isSaving"
-                :class="timeInputClass(wordleStatus.eveningEnabled)"
-                @input="onTimeInput('eveningTime', $event)"
-                @blur="onTimeBlur('eveningTime')"
-                @change="commitTimes"
-              />
-              <Switch
-                :model-value="wordleStatus.eveningEnabled"
-                :disabled="isSaving"
-                @update:model-value="toggleSlot('eveningEnabled', $event)"
-              />
-            </div>
-          </div>
-          <template v-if="timeError">
-            <div class="h-px bg-border" />
-            <p class="px-4 py-2 text-xs text-red-500" role="alert">{{ timeError }}</p>
-          </template>
-        </template>
 
-        <template v-if="weatherStatus">
-          <div class="h-px bg-border" />
-          <AccountWeatherNotification v-model:status="weatherStatus" />
-        </template>
+          <div class="divide-y divide-white/[0.06]">
+            <div class="flex items-center justify-between gap-3 py-2.5">
+              <div class="min-w-0">
+                <label :for="MORNING_INPUT_ID" class="block text-sm text-foreground">Утром</label>
+                <div v-if="morningLocalHint" class="text-xs tabular-nums text-muted-foreground">
+                  {{ morningLocalHint }}
+                </div>
+              </div>
+              <div class="flex shrink-0 items-center gap-3">
+                <TimeInput24
+                  :id="MORNING_INPUT_ID"
+                  :model-value="morningTimeDraft"
+                  label="Время утреннего напоминания по МСК"
+                  :disabled="isSaving"
+                  :dimmed="!wordleStatus.morningEnabled"
+                  @update:model-value="onTimeInput('morningTime', $event)"
+                  @commit="commitTimes"
+                />
+                <Switch
+                  :model-value="wordleStatus.morningEnabled"
+                  :disabled="isSaving"
+                  @update:model-value="toggleSlot('morningEnabled', $event)"
+                />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 py-2.5">
+              <div class="min-w-0">
+                <label :for="EVENING_INPUT_ID" class="block text-sm text-foreground">Вечером</label>
+                <div v-if="eveningLocalHint" class="text-xs tabular-nums text-muted-foreground">
+                  {{ eveningLocalHint }}
+                </div>
+              </div>
+              <div class="flex shrink-0 items-center gap-3">
+                <TimeInput24
+                  :id="EVENING_INPUT_ID"
+                  :model-value="eveningTimeDraft"
+                  label="Время вечернего напоминания по МСК"
+                  :disabled="isSaving"
+                  :dimmed="!wordleStatus.eveningEnabled"
+                  @update:model-value="onTimeInput('eveningTime', $event)"
+                  @commit="commitTimes"
+                />
+                <Switch
+                  :model-value="wordleStatus.eveningEnabled"
+                  :disabled="isSaving"
+                  @update:model-value="toggleSlot('eveningEnabled', $event)"
+                />
+              </div>
+            </div>
+          </div>
+
+          <p v-if="timeError" class="text-xs text-red-400" role="alert">{{ timeError }}</p>
+        </section>
       </template>
-    </div>
+
+      <template v-if="weatherStatus">
+        <div class="h-px bg-white/[0.08]" />
+        <AccountWeatherNotification v-model:status="weatherStatus" />
+      </template>
+    </template>
   </div>
 </template>

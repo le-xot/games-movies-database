@@ -89,13 +89,14 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 3. **Сборка, smoke-тесты и публикация (`build-backend`, `build-frontend`, `build-migrations`, параллельно после зелёных тестов, только для изменившихся образов):**
    - каждый образ собирается один раз (кэш `type=gha`), `backend` и `frontend` проходят smoke-тест через `scripts/smoke-test.sh`;
    - на `pull_request` образы не пушатся; на `master` и `workflow_dispatch` проверенный образ пушится в GHCR с тегами `latest` и `sha-<commit>`.
-4. **deploy** (только на `master` и `workflow_dispatch`, если затронута хотя бы одна деплой-цель) — копирует на сервер `docker-compose.infra.yml`, `docker-compose.yml`, `scripts/render-env.sh` и `scripts/rollback.sh`, затем по SSH:
+4. **deploy** (только на `master` и `workflow_dispatch`, если затронута хотя бы одна деплой-цель) — копирует на сервер `docker-compose.infra.yml`, `docker-compose.yml`, `scripts/render-env.sh`, `scripts/rollback.sh` и `scripts/cleanup-server.sh`, затем по SSH:
    - устанавливает/проверяет плагин `docker-rollout` (версия и sha256 закреплены в workflow);
    - рендерит `.env` через `bash render-env.sh`;
    - обновляет инфру только при изменении `docker-compose.infra.yml` (или если ещё не создана сеть `gmd-internal`);
-   - прогоняет one-shot `migrations` (если менялись `database/**`, `contract/**` или корневые зависимости);
-   - для изменившихся `backend` и/или `frontend` сохраняет id текущего образа в `.rollback-image-<service>` с тегом `:rollback` (защита от `docker image prune`) и выкатывает без даунтайма через `docker rollout -t 60 --wait-after-healthy 5 <service>`.
-5. **Health check** — проверяет `https://${APP_DOMAIN}/api/health/ready` (если выкатывался `backend`) и `https://${APP_DOMAIN}/healthz` (если выкатывался `frontend`). При успехе чистит старые образы (`docker image prune -f --filter until=168h`); при провале печатает логи и автоматически запускает `bash rollback.sh <service>`.
+   - прогоняет one-shot `migrations` (если менялись `database/**`, `contract/**` или корневые зависимости) и сразу удаляет отработавший контейнер `migrations`;
+   - для изменившихся `backend` и/или `frontend` сохраняет id текущего образа в `.rollback-image-<service>` с тегом `:rollback` (защита от очистки) и выкатывает без даунтайма через `docker rollout -t 60 --wait-after-healthy 5 <service>`.
+5. **Health check и очистка** — проверяет `https://${APP_DOMAIN}/api/health/ready` (если выкатывался `backend`) и `https://${APP_DOMAIN}/healthz` (если выкатывался `frontend`). При успехе запускает `bash cleanup-server.sh` (удаляет остановленные контейнеры стека `gmd.stack=true`, устаревшие теги `games-movies-database*`, все dangling-образы и build-кэш старше 24 ч, не трогая тома, чужие образы и `:rollback`); при провале печатает логи и автоматически запускает `bash rollback.sh <service>`.
+6. **Очистка GHCR (`.github/workflows/cleanup-ghcr.yaml`)** — раз в неделю (и по `workflow_dispatch`, с поддержкой `dry_run`) запускает `scripts/cleanup-ghcr.sh`: удаляет untagged-манифесты и старые тегированные версии `backend`/`frontend`/`migrations` в GHCR, сохраняя `latest` и последние 10 тегированных версий. Для личных аккаунтов GitHub может потребовать либо роль `Admin` для репозитория в _Package settings → Manage Actions access_, либо опциональный секрет `GHCR_CLEANUP_TOKEN` (PAT с `read:packages` + `delete:packages`).
 
 ## Откат
 

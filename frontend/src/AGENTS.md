@@ -101,7 +101,6 @@ frontend/src/
 - **Import paths**: `@/` alias for all internal paths. Feature directories import by file (`@/components/media/DataCards.vue`); barrels (`index.ts`) exist only where the directory is a public API: `components/ui/*` primitives and `components/{form,account,palette}`. Directories without barrels: `components/{media,layout,dialog}`, `composables/`, `stores/`, `utils/`.
 - **Imports**: `.vue` imports MUST keep extension; `.ts` imports MUST NOT have extension.
 - **UI Primitives**: shadcn-vue + reka-ui. Import via barrel: `import { Button } from '@/components/ui/button'`.
-- **Validation**: vee-validate 5.
 - **Toasts**: vue-sonner (wrapper in `components/ui/sonner`).
 - **Events**: custom events are kebab-case (соглашение, правилом линтера не проверяется).
 - **Loading states**: don't render empty states while `isLoading`; keep previous data with colada `placeholderData`; skeletons come from `@/components/ui/skeleton` and render immediately.

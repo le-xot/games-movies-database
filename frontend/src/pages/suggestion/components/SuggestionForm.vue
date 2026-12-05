@@ -1,35 +1,25 @@
 <script setup lang="ts">
 import { AlertCircle } from '@lucide/vue'
-import { useForm } from 'vee-validate'
 import { onMounted, ref, watch } from 'vue'
 import { useDialog } from '@/components/dialog/composables/use-dialog'
 import { Button } from '@/components/ui/button'
-import { Form, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { useSuggestion } from '@/pages/suggestion/composables/use-suggestion'
 import { parseApiError } from '@/utils/api-error'
 
 const dialog = useDialog()
 const suggestion = useSuggestion()
+const link = ref('')
 const isSubmitting = ref(false)
 const errorMessage = ref('')
-
-interface FormValues {
-  link: string
-}
-
-const form = useForm<FormValues>({
-  initialValues: {
-    link: '',
-  },
-})
 
 onMounted(() => {
   resetFormData()
 })
 
 function resetFormData() {
-  form.resetForm()
+  link.value = ''
   errorMessage.value = ''
 }
 
@@ -47,16 +37,16 @@ function handleCancel() {
   dialog.closeDialog()
 }
 
-async function submitSuggestion(values: unknown) {
-  const { link } = (values ?? {}) as Partial<FormValues>
-  if (typeof link !== 'string' || !link) return
+async function submitSuggestion() {
+  const value = link.value.trim()
+  if (!value) return
 
   isSubmitting.value = true
   errorMessage.value = ''
 
   try {
-    await suggestion.submitSuggestion(link)
-    form.resetForm()
+    await suggestion.submitSuggestion(value)
+    link.value = ''
     dialog.closeDialog()
   } catch (err) {
     errorMessage.value = await parseApiError(err, 'Ошибка при отправке совета')
@@ -67,19 +57,21 @@ async function submitSuggestion(values: unknown) {
 </script>
 
 <template>
-  <Form @submit="submitSuggestion">
+  <form @submit.prevent="submitSuggestion">
     <div class="space-y-4">
-      <FormField v-slot="{ componentField }" name="link">
-        <FormItem>
-          <FormLabel>Ссылка</FormLabel>
-          <Input v-bind="componentField" placeholder="https://www.imdb.com/title/tt0111161" />
-          <FormMessage />
-        </FormItem>
-      </FormField>
+      <div class="grid gap-2">
+        <Label for="suggestion-link">Ссылка</Label>
+        <Input
+          id="suggestion-link"
+          v-model="link"
+          name="link"
+          placeholder="https://www.imdb.com/title/tt0111161"
+        />
+      </div>
 
       <div
         v-if="errorMessage"
-        class="flex items-center gap-2 text-red-500 text-sm p-2 bg-red-50 rounded-md"
+        class="flex items-center gap-2 rounded-md bg-red-50 p-2 text-sm text-red-500"
       >
         <AlertCircle class="h-4 w-4" />
         <span>{{ errorMessage }}</span>
@@ -92,5 +84,5 @@ async function submitSuggestion(values: unknown) {
         </Button>
       </div>
     </div>
-  </Form>
+  </form>
 </template>

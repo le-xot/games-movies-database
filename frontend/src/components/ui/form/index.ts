@@ -1,7 +1,0 @@
-export { default as FormControl } from '@/components/ui/form/FormControl.vue'
-export { default as FormDescription } from '@/components/ui/form/FormDescription.vue'
-export { default as FormItem } from '@/components/ui/form/FormItem.vue'
-export { default as FormLabel } from '@/components/ui/form/FormLabel.vue'
-export { default as FormMessage } from '@/components/ui/form/FormMessage.vue'
-export { FORM_ITEM_INJECTION_KEY } from '@/components/ui/form/injectionKeys'
-export { Field as FormField, FieldArray as FormFieldArray, Form } from 'vee-validate'

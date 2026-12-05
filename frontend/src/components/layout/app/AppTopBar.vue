@@ -2,7 +2,7 @@
 import { ArrowLeft, Check, ChevronsUpDown, Menu, Search } from '@lucide/vue'
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { LoginForm } from '@/components/form'
+import LoginForm from '@/components/form/LoginForm.vue'
 import AppNavItem from '@/components/layout/app/AppNavItem.vue'
 import { useAppNavigation } from '@/components/layout/app/use-app-navigation'
 import { PALETTE_SHORTCUT_HINT } from '@/components/palette/constants/palette-constants'

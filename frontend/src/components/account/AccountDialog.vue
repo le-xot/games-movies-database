@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ChevronRight, LogOutIcon } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
-import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import AccountAvatarRow from '@/components/account/AccountAvatarRow.vue'
 import AccountCustomization from '@/components/account/AccountCustomization.vue'
@@ -13,20 +12,13 @@ import ConnectedAccounts from '@/components/account/ConnectedAccounts.vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogHeader, DialogScrollContent, DialogTitle } from '@/components/ui/dialog'
 import { ROUTER_PATHS } from '@/router/router-paths'
-import { ACCOUNT_DIALOG_ON_LOAD_KEY, useAccountDialog } from '@/stores/use-account-dialog'
+import { useAccountDialog } from '@/stores/use-account-dialog'
 import { useUser } from '@/stores/use-user'
 
 const accountDialog = useAccountDialog()
 const userStore = useUser()
 const { user, isRealAdmin } = storeToRefs(userStore)
 const router = useRouter()
-
-onMounted(() => {
-  if (sessionStorage.getItem(ACCOUNT_DIALOG_ON_LOAD_KEY) === '1') {
-    sessionStorage.removeItem(ACCOUNT_DIALOG_ON_LOAD_KEY)
-    accountDialog.open()
-  }
-})
 
 function goToStudio() {
   accountDialog.close()

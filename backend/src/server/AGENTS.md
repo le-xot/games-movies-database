@@ -4,8 +4,9 @@
 
 Базовые инварианты — в корневом `AGENTS.md` (архитектурный контракт и ловушки).
 
-Обвязка вокруг Elysia-гейтвея: сборка зависимостей, HTTP-конвейер, статика и
-порты домена. Домен (`modules/`) про этот слой не знает; базовое направление
+Обвязка вокруг Elysia-гейтвея: сборка зависимостей, HTTP-конвейер, lifecycle и
+порты домена. Статика фронта и SEO живут в отдельном контейнере (`frontend/server/`).
+Домен (`modules/`) про этот слой не знает; базовое направление
 зависимостей — `server → gateway → modules`. Исключение: гейтвей может брать из
 `modules/` чистые функции и константы (`assertOAuthState`, `TELEGRAM_OIDC_*`),
 но не сервисы.
@@ -13,9 +14,11 @@
 ```
 server/
 ├── container.ts   # composition root: создать сервисы, повесить хуки, вернуть порты
+├── lifecycle.ts   # реестр хуков onModuleInit / onApplicationBootstrap / onModuleDestroy
+├── shutdown.ts    # graceful shutdown: markDraining → app.stop → ws drain → container.close
 ├── wiring/        # порты по доменам: query/body → аргументы сервиса
 ├── http.ts        # Elysia: CORS, security-заголовки, /api, /ws, JSON-404
-└── __tests__/     # container/http/ws/lifecycle/shutdown
+└── __tests__/     # container/http/ws/lifecycle/shutdown/wiring-analytics
 ```
 
 ## ГЛАВНОЕ ПРАВИЛО: ФОРМА ДАННЫХ
@@ -39,7 +42,7 @@ server/
 | Новый доменный сервис  | Создать в `container.ts` через `lifecycle.add(new X(...))` (зависимости в конструктор); хуки подхватятся сами |
 | Новый порт для гейтвея | Добавить метод в интерфейс порта (`gateway/<домен>.ts`) и реализовать в `wiring/<группа>.ts`                  |
 | Новая группа портов    | Завести `wiring/<группа>.ts` и развернуть его в `deps` через `...xxxPorts({...})`                             |
-| Роут                   | Только в `gateway/<домен>.ts`; в `http.ts` живут только инфраструктурные (`OPTIONS *`, SPA-фолбэк)            |
+| Роут                   | Только в `gateway/<домен>.ts`; в `http.ts` живут только инфраструктурные (`OPTIONS *`, JSON-404, `/ws`)       |
 
 ## ХУКИ ЖИЗНЕННОГО ЦИКЛА
 

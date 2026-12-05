@@ -24,7 +24,7 @@
 | `TELEGRAM_CLIENT_SECRET`      | Telegram Login Client Secret                                                      | Нет                                                           |
 | `TELEGRAM_OIDC_REDIRECT_URI`  | Backend callback для Telegram OIDC                                                | Нет (`http://localhost:3000/api/auth/telegram/oidc/callback`) |
 | `TELEGRAM_CALLBACK_URL`       | Frontend-страница после Telegram OIDC                                             | Нет (`http://localhost:5173/auth/callback/telegram`)          |
-| `TELEGRAM_BOT_TOKEN`          | Bot API token бота для уведомлений Wordle                                         | Нет                                                           |
+| `TELEGRAM_BOT_TOKEN`          | Bot API token Telegram-бота (Wordle, бар, уведомления о погоде)                   | Нет                                                           |
 | `TELEGRAM_BOT_WEBHOOK_URL`    | Публичный URL вебхука бота                                                        | Нет                                                           |
 | `TELEGRAM_BOT_WEBHOOK_SECRET` | Секрет вебхука (`[A-Za-z0-9_-]{1,256}`)                                           | Нет                                                           |
 | `APP_PUBLIC_URL`              | Публичный URL фронтенда для ссылок в боте и Mini App                              | Нет (prod — домен сайта, dev — `http://localhost:5173`)       |
@@ -105,9 +105,9 @@ TELEGRAM_CALLBACK_URL=http://localhost:5173/auth/callback/telegram
 
 > Telegram требует HTTPS для redirect URI, поэтому локально вход работает только через HTTPS-туннель (ngrok, Cloudflare Tunnel или домен с сертификатом). В продакшене используйте `https://<домен>/api/auth/telegram/oidc/callback` и `https://<домен>/auth/callback/telegram`.
 
-### Бот Wordle (и Mini App)
+### Telegram-бот (Wordle, бар, погода и Mini App)
 
-Уведомления и привязка чата идут через отдельного бота (`TELEGRAM_BOT_TOKEN`). При старте сервис сам регистрирует вебхук на `TELEGRAM_BOT_WEBHOOK_URL` — этот URL обязан указывать на `https://<домен>/api/telegram/webhook`. Секрет `TELEGRAM_BOT_WEBHOOK_SECRET` (`[A-Za-z0-9_-]{1,256}`) сверяется по заголовку `x-telegram-bot-api-secret-token`; без него вебхук отвечает `401`.
+Уведомления (Wordle и ежедневный прогноз погоды), команда `/bar` и привязка чата идут через одного бота (`TELEGRAM_BOT_TOKEN`). При старте сервис сам регистрирует вебхук на `TELEGRAM_BOT_WEBHOOK_URL` — этот URL обязан указывать на `https://<домен>/api/telegram/webhook`. Секрет `TELEGRAM_BOT_WEBHOOK_SECRET` (`[A-Za-z0-9_-]{1,256}`) сверяется по заголовку `x-telegram-bot-api-secret-token`; без него вебхук отвечает `401`.
 
 Mini App (`/tg/wordle`) открывается кнопкой `web_app`, для которой Bot API требует HTTPS в `APP_PUBLIC_URL`; при HTTP кнопка ведёт на обычный сайт.
 

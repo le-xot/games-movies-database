@@ -1,6 +1,6 @@
 # PROJECT KNOWLEDGE BASE
 
-**Updated:** 2026-11-28
+**Updated:** 2026-12-06
 **Stack:** Bun + Elysia + Vue 3 (Nest, Socket.IO, Swagger и кодоген контракта выпилены)
 
 ## OVERVIEW
@@ -13,7 +13,7 @@ Full-stack personal media tracker (games, movies, anime, cartoons, series, PC ga
 ./
 ├── frontend/               # Vue 3 SPA (Vite, Tailwind 4, shadcn-vue) + server/ (Bun static/SEO server, own Dockerfile)
 ├── backend/                # Elysia API (Drizzle, JWT, native WebSocket, Redis rate limit, own Dockerfile)
-├── contract/               # @gmdb/contract: enum'ы, WS-события, каталог косметики, разбор кадров
+├── contract/               # @gmdb/contract: enum'ы, WS-события, каталог косметики, расчёт оценок, разбор кадров
 ├── database/               # Drizzle schema + migrations app (own Dockerfile)
 ├── docker-compose.infra.yml # Production infra stack (postgres, rustfs, redis, dbx, logs; network gmd-internal)
 ├── docker-compose.yml      # Production app stack (migrations, backend, frontend; Traefik via traefik-public)
@@ -29,7 +29,7 @@ Full-stack personal media tracker (games, movies, anime, cartoons, series, PC ga
 | -------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Add backend feature  | `backend/src/gateway/{name}.ts` + `backend/src/modules/{name}/` | Роут и схемы — в гейтвее, домен — в modules                                                                                     |
 | Add frontend page    | `frontend/src/pages/{feature}/`                                 | Страница `{Name}Page.vue` + `composables/`; жанровые разделы — только `composables/`, рендер общий `pages/media/MediaPage.vue`  |
-| App shell / nav      | `frontend/src/components/layout/app/` + `lib/workspaces.ts`     | `AppLayout.vue`, `AppTopBar.vue`, `AppSidebar.vue`, `use-app-navigation.ts`; пространства: Кладовка, Бар, Вордли, Админка       |
+| App shell / nav      | `frontend/src/components/layout/app/` + `lib/workspaces.ts`     | `AppLayout.vue`, `AppTopBar.vue`, `AppSidebar.vue`, `use-app-navigation.ts`; пространства: Кладовка, Бар, Вордли, Студия        |
 | Account modal        | `frontend/src/components/account/`                              | Открывается через `use-account-dialog`                                                                                          |
 | Login modal          | `frontend/src/components/form/`                                 | `LoginDialog.vue`, открывается через `use-login-dialog`                                                                         |
 | Command palette      | `frontend/src/components/palette/`                              | `CommandPalette.vue` + `stores/use-command-palette.ts`                                                                          |
@@ -39,7 +39,7 @@ Full-stack personal media tracker (games, movies, anime, cartoons, series, PC ga
 | Telegram login       | `backend/src/modules/telegram/`                                 | OIDC (PKCE, JWKS) + бот и рассылки; cookies `tg_oidc_*`, env `TELEGRAM_*`                                                       |
 | Rate limiting        | `backend/src/gateway/rate-limit.ts`                             | Порт и `enforceRateLimit`; Redis-реализация — `utils/rate-limit.ts`, пресеты — `utils/rate-limits.ts`                           |
 | Database schema      | `database/src/schema/`                                          | Drizzle `pgTable`/`pgEnum`; `isoTimestamp` отдаёт ISO-строку вместо `Date`                                                      |
-| Server layer         | `backend/src/server/`                                           | Composition root, порты по доменам (`wiring/`), HTTP и статика; см. `server/AGENTS.md`                                          |
+| Server layer         | `backend/src/server/`                                           | Composition root, порты по доменам (`wiring/`) и HTTP; см. `server/AGENTS.md`                                                   |
 | Meta / sitemap       | `frontend/server/page-meta.ts`                                  | title, description, canonical, `noindex`, JSON-LD и `sitemap.xml`; новый роут — добавить сюда, иначе canonical будет от главной |
 | Database migrations  | `database/migrations/`                                          | Generated SQL; applied by `migrations` compose service                                                                          |
 | DB access            | `backend/src/database/drizzle.service.ts`                       | `DrizzleService` создаётся в `server/container.ts`, сервисы получают его в конструктор                                          |
@@ -197,7 +197,7 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 - Tests: backend has unit tests via `bun test` (see `backend/src/**/__tests__/`). Run from `backend/` — envalid needs `backend/.env` on import.
 - Migrations run as a separate one-shot `migrations` compose service in `docker-compose.yml` before `backend` rolls out
 - Existing Prisma-era DBs must be baselined once (`docker compose run --rm --no-deps migrations bun run baseline`); `_prisma_migrations` is intentionally kept for rollback
-- Rate limiting: `enforceRateLimit` в гейтвее поверх Redis (`Bun.redis`). Fixed window via Lua, пресеты в `backend/src/utils/rate-limits.ts` (public 1000/min, auth 5/min, write 20/min, like 60/min, suggestion 20/min, img 3000/min, twir 120/min, wordlePractice 120/min). Fail-open when Redis is down (таймаут 250 мс). Client IP берётся из `X-Real-Ip` или последнего хопа `X-Forwarded-For`. Порядок: лимит → auth → роли. Роут закрывается `rateLimitGuard(rateLimit)`; ключ — `rl:{METHOD} {path}:{ip}` (путь из `ctx.route`)
+- Rate limiting: `enforceRateLimit` в гейтвее поверх Redis (`Bun.redis`). Fixed window via Lua, пресеты в `backend/src/utils/rate-limits.ts` (public 1000/min, auth 5/min, write 20/min, like 60/min, cocktailBar 120/min, suggestion 20/min, img 3000/min, twir 120/min, wordlePractice 120/min, telegramWebApp 20/min, weatherTest 5/min). Fail-open when Redis is down (таймаут 250 мс). Client IP берётся из `X-Real-Ip` или последнего хопа `X-Forwarded-For`. Порядок: лимит → auth → роли. Роут закрывается `rateLimitGuard(rateLimit)`; ключ — `rl:{METHOD} {path}:{ip}` (путь из `ctx.route`)
 - Production `REDIS_URL=redis://redis:6379` is set in docker-compose.yml; dev defaults to `redis://localhost:6379`
 - Auth: JWT stored in httpOnly cookie named `token`. CORS задаётся через `CORS_ORIGINS`
 - Logging: `Logger` с уровнями, уровень — `LOG_LEVEL` (`debug|info|warn|error`, devDefault `debug`)

@@ -21,48 +21,54 @@ Nest здесь больше нет: модуль — это папка с се�
 
 Счётчик — не-тестовые `.ts` файлы модуля.
 
-| Module                | Files | Purpose                                                             |
-| :-------------------- | :---- | :------------------------------------------------------------------ |
-| **auth**              | 5     | Выпуск JWT, OAuth-state/PKCE (роуты OAuth — в гейтвее)              |
-| **user**              | 6     | User CRUD, profile management, account merging, update-users events |
-| **record**            | 5     | Media entries (games/movies), provider integration                  |
-| **rating**            | 5     | Оценки записей, средние и топ по пользователям                      |
-| **stats**             | 3     | Public records stats (genre/status/grade breakdowns)                |
-| **like**              | 5     | Лайки советов, каскадное удаление по пользователю                   |
-| **suggestion**        | 4     | User-submitted content                                              |
-| **avatar**            | 1     | Avatar upload/delete via S3, Sharp image processing                 |
-| **s3**                | 1     | S3/RustFS storage abstraction (upload, delete, exists)              |
-| **kick**              | 1     | Kick API client for user metadata                                   |
-| **twir**              | 2     | External bot webhooks: payload → `UserService`/`SuggestionService`  |
-| **websocket**         | 1     | Типы WS-событий (транспорт — `gateway/ws.ts`)                       |
-| **records-providers** | 2     | External metadata fetchers (Kinopoisk, Shikimori, IGDB, Steam)      |
-| **img**               | 3     | Image proxy and resizing via Sharp                                  |
-| **limit**             | 4     | Suggestion quantity constraints                                     |
-| **queue**             | 3     | Read-only выдача очереди (`GET /api/queue`)                         |
-| **twitch**            | 1     | Twitch API client for metadata and validation                       |
-| **telegram**          | 7     | Telegram Login (OIDC, PKCE, JWKS) + бот, команды, рассылки          |
-| **weather**           | 2     | Weather data fetcher (OpenWeatherMap)                               |
-| **steam**             | 2     | Steam library sync and IGDB import (admin)                          |
-| **wordle**            | 15    | Слово дня, тренировка, лидерборды, статистика, уведомления          |
+| Module                | Files | Purpose                                                                 |
+| :-------------------- | :---- | :---------------------------------------------------------------------- |
+| **auth**              | 2     | Выпуск JWT, OAuth-state/PKCE (роуты OAuth — в гейтвее)                  |
+| **avatar**            | 1     | Avatar upload/delete via S3, Sharp image processing                     |
+| **cocktail**          | 7     | Каталог ингредиентов, подбор коктейлей, бар пользователя, бот `/bar`    |
+| **img**               | 3     | Image proxy and resizing via Sharp                                      |
+| **kick**              | 1     | Kick API client for user metadata                                       |
+| **like**              | 4     | Лайки советов, каскадное удаление по пользователю                       |
+| **limit**             | 4     | Suggestion quantity constraints                                         |
+| **llm**               | 1     | OpenAI-совместимый клиент для генерации погодных сводок                 |
+| **queue**             | 3     | Read-only выдача очереди (`GET /api/queue`)                             |
+| **rating**            | 3     | Оценки записей, средние и топ по пользователям                          |
+| **record**            | 4     | Media entries (games/movies), provider integration                      |
+| **records-providers** | 2     | External metadata fetchers (Kinopoisk, Shikimori, IGDB, Steam)          |
+| **s3**                | 1     | S3/RustFS storage abstraction (upload, delete, exists)                  |
+| **stats**             | 3     | Public records stats (genre/status/grade breakdowns)                    |
+| **steam**             | 2     | Steam library sync and IGDB import (admin)                              |
+| **suggestion**        | 3     | User-submitted content                                                  |
+| **telegram**          | 9     | Telegram Login (OIDC, PKCE, JWKS), WebApp initData, бот и привязка чата |
+| **twir**              | 1     | External bot webhooks: payload → `UserService`/`SuggestionService`      |
+| **twitch**            | 1     | Twitch API client for metadata and validation                           |
+| **user**              | 6     | User CRUD, profile management, косметика, склейка, update-users events  |
+| **weather**           | 9     | Open-Meteo (виджет + геокодинг), праздники и ежедневные Telegram-сводки |
+| **websocket**         | 1     | Типы WS-событий (транспорт — `gateway/ws.ts`)                           |
+| **wordle**            | 16    | Слово дня, тренировка, лидерборды, статистика, Mini App и уведомления   |
 
 ## MODULE INTERACTIONS
 
-- **Database**: `DrizzleService` создаётся один раз в `server/container.ts` и передаётся сервисам в конструктор; `DrizzleModule` больше нет.
+- **Database**: `DrizzleService` создаётся один раз в `server/container.ts` и передаётся репозиториям в конструктор (сервисы в БД напрямую не ходят — проверяется `architecture.spec.ts`).
 - **Identity**: `resolveUser` достаёт пользователя из cookie `token`, `requireUser` / `requireRole` из `gateway/auth.ts` вызываются прямо в роутах — глобального `AuthGuard` нет.
 - **Events**: `DomainEvents` (`backend/src/utils/domain-events.ts`) вместо `EventEmitter2`; сервисы эмитят `update-*`, подписки собирает composition root.
 - **Broadcasting**: транспорт — `gateway/ws.ts` (нативный WebSocket на `/ws`); `bridgeWsEvents` подписывает эмиттер на `WsEvents` и пушит кадры клиентам.
 - **Rate Limiting**: `enforceRateLimit` + пресеты `RATE_LIMITS` из `utils/rate-limits.ts`, вызов внутри роута; порядок — лимит → auth → роли.
+- **Scheduling**: общий `Scheduler` (`backend/src/utils/scheduler.ts`) в `container.ts` запускает обновление погоды (5 мин), очистку stale-игр Wordle (60 мин) и тики уведомлений Wordle/погоды (1 мин).
 - **Wiring**: граф зависимостей собирается руками в `createContainer()`:
   - `AuthService` -> `UserService`, `TwitchService`, `KickService`
-  - `RecordService` -> `RecordsProviders`, `ImgService`, `DrizzleRatingRepository`, events
-  - `RatingService` -> `DrizzleRatingRepository`, `DrizzleService`, events
+  - `RecordService` -> `RecordsProviders`, `ImgService`, `DrizzleRecordRepository`, `DrizzleRatingRepository`, events
+  - `RatingService` -> `DrizzleRatingRepository`, events
   - `LikeService` -> `DrizzleLikeRepository`, events
-  - `SuggestionService` -> `RecordsProviders`, events
+  - `SuggestionService` -> `RecordsProviders`, `DrizzleSuggestionRepository`, `DrizzleRecordRepository`, events
   - `SteamService` -> `RecordsProviders`, `DrizzleRecordRepository`, events
   - `TwirService` -> `UserService`, `SuggestionService`
   - `AvatarService` -> `S3Service`; `UserService` -> `AvatarService`
   - `ImgService` -> `S3Service`
-  - `WordleNotificationService` -> `TelegramBotService`, репозитории, `UserService`, Redis; команды и deep-link регистрирует через бот
+  - `CocktailBotService` -> `TelegramBotService`, `CocktailService`, `UserService`
+  - `TelegramLinkService` -> `TelegramBotService`, `DrizzleTelegramChatRepository`, `UserService`, Redis
+  - `WordleNotificationService` -> `TelegramBotService`, `TelegramLinkService`, репозиторий, Redis
+  - `WeatherNotificationService` -> `TelegramBotService`, `TelegramLinkService`, репозиторий, `OpenMeteoService`, `HolidaysService`, `LlmService`, Redis
   - `TelegramService` -> `oauth.telegram.org` (OpenID Connect, outbound)
 
 ## ANTI-PATTERNS

@@ -58,7 +58,7 @@ cd backend && bun test                      # unit backend (БД не нужна
 bun --filter=./frontend run test            # unit frontend
 bun infra:start && bun run test:integration # интеграционные, Postgres + lists_test
 bun run test:e2e                            # Playwright, поднимает свой стенд
-bun run test:scripts                        # тесты render-env.sh и rollback.sh
+bun run test:scripts                        # тесты скриптов деплоя и CI (scripts/__tests__/)
 ```
 
 Интеграционные тесты по умолчанию скипаются (нужен `RUN_DB_TESTS=1`) и работают только с БД, имя которой оканчивается на `_test` — продовые данные они не тронут.

@@ -46,33 +46,62 @@ async function deleteAccount() {
 </script>
 
 <template>
-  <div class="space-y-3 rounded-lg border border-destructive/30 p-4">
-    <div class="text-sm font-semibold text-destructive">Опасная зона</div>
-
-    <template v-if="!isConfirming">
-      <p class="text-sm text-muted-foreground">
-        Удаление аккаунта необратимо.<br />
-        Все ваши данные будут удалены.
-      </p>
-      <Button variant="destructive" @click="startConfirm">
-        <Trash2 class="size-4 mr-2" />
+  <section class="flex flex-col gap-3">
+    <div
+      v-if="!isConfirming"
+      class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div class="min-w-0">
+        <h3 class="text-sm font-medium text-foreground">Удаление аккаунта</h3>
+        <p class="text-xs text-muted-foreground">
+          Необратимо — удалятся профиль, оценки и настройки.
+        </p>
+      </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        class="h-8 w-fit shrink-0 gap-1.5 border border-red-500/25 bg-red-500/[0.07] px-3 text-xs text-red-400 hover:bg-red-500/15 hover:text-red-300"
+        @click="startConfirm"
+      >
+        <Trash2 class="size-3.5" aria-hidden="true" />
         Удалить аккаунт
       </Button>
-    </template>
+    </div>
 
-    <template v-else>
-      <p class="text-sm text-muted-foreground">
+    <div
+      v-else
+      class="flex flex-col gap-3 rounded-lg border border-red-500/25 bg-red-500/[0.05] p-3.5"
+    >
+      <p class="text-xs leading-relaxed text-muted-foreground">
         Напиши
         <span class="font-medium text-foreground">{{ DELETE_PHRASE }}</span>
         , чтобы подтвердить удаление.
       </p>
-      <Input v-model="confirmText" :placeholder="DELETE_PHRASE" autocomplete="off" />
-      <div class="flex gap-2">
-        <Button variant="destructive" :disabled="!canDelete || isDeleting" @click="deleteAccount">
+      <Input
+        v-model="confirmText"
+        :placeholder="DELETE_PHRASE"
+        autocomplete="off"
+        class="h-9 border-white/[0.12] bg-black/50 text-sm"
+      />
+      <div class="flex flex-wrap items-center gap-2">
+        <Button
+          variant="destructive"
+          size="sm"
+          :disabled="!canDelete || isDeleting"
+          @click="deleteAccount"
+        >
           Удалить навсегда
         </Button>
-        <Button variant="ghost" :disabled="isDeleting" @click="cancelConfirm">Отмена</Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+          :disabled="isDeleting"
+          @click="cancelConfirm"
+        >
+          Отмена
+        </Button>
       </div>
-    </template>
-  </div>
+    </div>
+  </section>
 </template>

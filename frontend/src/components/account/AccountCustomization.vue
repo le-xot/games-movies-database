@@ -74,15 +74,15 @@ onMounted(loadCustomization)
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 px-4 py-3">
+  <div class="flex flex-col gap-3">
     <div class="flex items-baseline justify-between gap-2">
-      <span class="text-sm">Рамка аватара</span>
+      <span class="text-sm font-medium text-foreground">Рамка аватара</span>
       <span class="text-xs text-muted-foreground">
         {{ AVATAR_FRAMES.find((frame) => frame.id === frameId)?.title ?? 'Без рамки' }}
       </span>
     </div>
 
-    <div class="grid grid-cols-2 gap-2">
+    <div class="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
       <button
         type="button"
         data-testid="frame-none"
@@ -90,17 +90,24 @@ onMounted(loadCustomization)
         :disabled="isSaving || isLoading"
         :class="
           cn(
-            'flex cursor-pointer items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors hover:bg-accent/40 disabled:cursor-default disabled:opacity-60',
-            frameId === null && 'border-foreground/40 bg-accent/30',
+            'flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60',
+            frameId === null
+              ? 'border-white/30 bg-white/[0.09]'
+              : 'border-white/[0.08] bg-white/[0.02] hover:border-white/[0.16] hover:bg-white/[0.05]',
           )
         "
         @click="selectFrame(null)"
       >
         <UserAvatar :profile-image-url="user.profileImageUrl" :login="user.login" size="size-8" />
-        <span class="flex min-w-0 flex-col">
-          <span class="text-xs leading-tight">Без рамки</span>
-          <span class="text-[10px] leading-tight text-muted-foreground">Аватар как есть</span>
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span class="text-xs font-medium leading-tight text-foreground">Без рамки</span>
+          <span class="text-[11px] leading-tight text-muted-foreground">Аватар как есть</span>
         </span>
+        <Check
+          v-if="frameId === null"
+          class="size-3.5 shrink-0 text-foreground"
+          aria-hidden="true"
+        />
       </button>
 
       <button
@@ -114,11 +121,12 @@ onMounted(loadCustomization)
         :title="unlockedFrames.has(frame.id) ? frame.description : frame.requirement"
         :class="
           cn(
-            'flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors',
+            'flex items-center gap-2 rounded-lg border px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             unlockedFrames.has(frame.id)
-              ? 'cursor-pointer hover:bg-accent/40 disabled:opacity-60'
-              : 'cursor-default opacity-45',
-            frameId === frame.id && 'border-foreground/40 bg-accent/30',
+              ? frameId === frame.id
+                ? 'cursor-pointer border-white/30 bg-white/[0.09] disabled:opacity-60'
+                : 'cursor-pointer border-white/[0.08] bg-white/[0.02] hover:border-white/[0.16] hover:bg-white/[0.05] disabled:opacity-60'
+              : 'cursor-default border-white/[0.05] bg-transparent opacity-45',
           )
         "
         @click="selectFrame(frame.id)"
@@ -136,15 +144,15 @@ onMounted(loadCustomization)
             aria-hidden="true"
           />
         </span>
-        <span class="flex min-w-0 flex-1 flex-col">
-          <span class="text-xs leading-tight">{{ frame.title }}</span>
-          <span class="line-clamp-2 text-[10px] leading-tight text-muted-foreground">
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span class="text-xs font-medium leading-tight text-foreground">{{ frame.title }}</span>
+          <span class="line-clamp-2 text-[11px] leading-tight text-muted-foreground">
             {{ unlockedFrames.has(frame.id) ? frame.description : frame.requirement }}
           </span>
         </span>
         <Check
           v-if="frameId === frame.id"
-          class="size-3.5 shrink-0 text-muted-foreground"
+          class="size-3.5 shrink-0 text-foreground"
           aria-hidden="true"
         />
       </button>

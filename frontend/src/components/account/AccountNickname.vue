@@ -50,20 +50,39 @@ async function saveNickname() {
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <div class="flex items-center justify-between gap-3 px-4 py-3">
-      <span class="text-sm">Никнейм</span>
+  <div class="flex flex-col gap-1.5">
+    <div
+      :class="
+        isEditing
+          ? 'flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between'
+          : 'flex items-center justify-between gap-3'
+      "
+    >
+      <div class="min-w-0">
+        <div class="text-sm font-medium text-foreground">Никнейм</div>
+        <div class="text-xs text-muted-foreground">В советах, оценках и Вордли</div>
+      </div>
 
-      <span v-if="!isEditing" class="flex min-w-0 items-center gap-1">
-        <span class="truncate text-sm text-muted-foreground">{{ userStore.user?.login }}</span>
-        <Button variant="ghost" size="icon" class="size-7" @click="startEdit">
-          <Pencil class="size-3.5" />
+      <div v-if="!isEditing" class="flex min-w-0 shrink-0 items-center gap-1">
+        <span class="max-w-36 truncate text-sm text-muted-foreground sm:max-w-44">
+          {{ userStore.user?.login }}
+        </span>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Изменить никнейм"
+          class="size-8 shrink-0 text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+          @click="startEdit"
+        >
+          <Pencil class="size-3.5" aria-hidden="true" />
         </Button>
-      </span>
-      <span v-else class="flex items-center gap-1">
+      </div>
+
+      <div v-else class="flex items-center gap-1.5">
         <Input
           v-model="nicknameInput"
-          class="h-7 w-36 text-sm"
+          aria-label="Новый никнейм"
+          class="h-8 flex-1 border-white/[0.12] bg-white/[0.03] text-sm min-[420px]:w-44"
           maxlength="32"
           @keydown.enter="saveNickname"
           @keydown.escape="cancelEdit"
@@ -71,18 +90,26 @@ async function saveNickname() {
         <Button
           variant="ghost"
           size="icon"
-          class="size-7"
+          aria-label="Сохранить никнейм"
+          class="size-8 shrink-0 hover:bg-white/[0.08]"
           :disabled="isSaving"
           @click="saveNickname"
         >
-          <Check class="size-3.5" />
+          <Check class="size-3.5" aria-hidden="true" />
         </Button>
-        <Button variant="ghost" size="icon" class="size-7" :disabled="isSaving" @click="cancelEdit">
-          <X class="size-3.5" />
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Отменить"
+          class="size-8 shrink-0 text-muted-foreground hover:bg-white/[0.08] hover:text-foreground"
+          :disabled="isSaving"
+          @click="cancelEdit"
+        >
+          <X class="size-3.5" aria-hidden="true" />
         </Button>
-      </span>
+      </div>
     </div>
 
-    <p v-if="nicknameError" class="px-4 pb-2 text-xs text-red-500">{{ nicknameError }}</p>
+    <p v-if="nicknameError" class="text-xs text-red-400" role="alert">{{ nicknameError }}</p>
   </div>
 </template>

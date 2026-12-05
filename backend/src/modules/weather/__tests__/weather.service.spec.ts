@@ -31,7 +31,6 @@ describe('WeatherService', () => {
   })
 
   afterEach(() => {
-    service.onModuleDestroy()
     globalThis.fetch = originalFetch
     logSpy.mockRestore()
     errorSpy.mockRestore()
@@ -47,7 +46,7 @@ describe('WeatherService', () => {
       ),
     ) as unknown as typeof fetch
 
-    await service.onModuleInit()
+    await service.refresh()
 
     expect(await service.getWeatherData()).toEqual(validWeather)
     expect(logSpy).not.toHaveBeenCalled()
@@ -59,7 +58,7 @@ describe('WeatherService', () => {
       Promise.resolve(new Response('upstream error', { status: 503 })),
     ) as unknown as typeof fetch
 
-    await service.onModuleInit()
+    await service.refresh()
 
     expect(await service.getWeatherData()).toBeNull()
     expect(logSpy).not.toHaveBeenCalled()
@@ -78,7 +77,7 @@ describe('WeatherService', () => {
       ),
     ) as unknown as typeof fetch
 
-    await service.onModuleInit()
+    await service.refresh()
 
     expect(logSpy).not.toHaveBeenCalled()
     expect(errorSpy).toHaveBeenCalledTimes(1)

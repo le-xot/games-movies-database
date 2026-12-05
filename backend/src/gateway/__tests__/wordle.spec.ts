@@ -155,6 +155,53 @@ describe('wordle', () => {
     expect(giveUpPractice).toHaveBeenCalledWith(USER.id)
   })
 
+  it('updates notification times and flags via PATCH', async () => {
+    const updateSettings = mock(async () => ({
+      available: true,
+      connected: true,
+      telegramUsername: 'ivan',
+      morningEnabled: true,
+      eveningEnabled: false,
+      morningTime: '09:30',
+      eveningTime: '21:45',
+    }))
+    const gateway = createTestGateway({
+      auth: { resolve: async () => USER },
+      wordleNotifications: {
+        getStatus: async () => {
+          throw new Error('getStatus не заглушен')
+        },
+        updateSettings,
+        createLink: async () => ({ url: '' }),
+        disconnect: async () => {},
+      },
+    })
+
+    const response = await gateway.handle(
+      request('/wordle/notifications', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          eveningEnabled: false,
+          morningTime: '09:30',
+          eveningTime: '21:45',
+        }),
+      }),
+    )
+
+    expect(response.status).toBe(200)
+    expect(updateSettings).toHaveBeenCalledWith(USER.id, {
+      eveningEnabled: false,
+      morningTime: '09:30',
+      eveningTime: '21:45',
+    })
+    expect(await response.json()).toMatchObject({
+      morningTime: '09:30',
+      eveningTime: '21:45',
+      eveningEnabled: false,
+    })
+  })
+
   it('disconnects notifications and answers ok', async () => {
     const response = await build({ user: USER }).gateway.handle(
       request('/wordle/notifications', { method: 'DELETE' }),

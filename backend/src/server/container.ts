@@ -52,6 +52,7 @@ import { DomainEvents } from '@backend/utils/domain-events'
 import { env } from '@backend/utils/enviroments'
 import { Logger } from '@backend/utils/logger'
 import { hitRateLimit } from '@backend/utils/rate-limit'
+import { Scheduler } from '@backend/utils/scheduler'
 import { RedisClient } from 'bun'
 import type { GatewayDeps } from '@backend/gateway'
 import type { RateLimiter } from '@backend/gateway/rate-limit'
@@ -172,6 +173,36 @@ export function createContainer(): Container {
       },
     ),
   )
+
+  const scheduler = lifecycle
+    .add(new Scheduler())
+    .register({
+      name: 'weather',
+      everyMinutes: 5,
+      onStart: true,
+      run: () => weather.refresh(),
+    })
+    .register({
+      name: 'wordle-stale-cleanup',
+      everyMinutes: 60,
+      onStart: true,
+      run: async (now) => {
+        await wordle.runStaleCleanup(now)
+      },
+    })
+
+  if (telegramBot.isConfigured()) {
+    scheduler.register({
+      name: 'wordle-notifications',
+      everyMinutes: 1,
+      onStart: (now) => wordleNotifications.runCatchUp(now),
+      run: (now) => wordleNotifications.runTick(now),
+    })
+  } else {
+    new Logger('WordleNotificationService').log(
+      'Telegram-уведомления выключены: не задан полный TELEGRAM_BOT_* конфиг',
+    )
+  }
 
   // При падении Redis срабатывает каждый запрос: без троттлинга это тысячи
   // одинаковых строк в минуту.

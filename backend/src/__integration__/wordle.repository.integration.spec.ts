@@ -169,16 +169,22 @@ setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
     expect(await notifications.findAll()).toHaveLength(1)
   })
 
-  it('updates flags, returns null for a missing subscription and null lookups', async () => {
+  it('updates settings, returns null for a missing subscription and null lookups', async () => {
     const user = await seedUser(db, 'player')
     await notifications.upsert({ userId: user.id, chatId: 'chat-2', telegramUsername: null })
 
-    const updated = await notifications.updateFlags(user.id, { morningEnabled: false })
+    const updated = await notifications.updateSettings(user.id, {
+      morningEnabled: false,
+      morningTime: '09:30',
+      eveningTime: '21:15',
+    })
     expect(updated?.morningEnabled).toBe(false)
     expect(updated?.eveningEnabled).toBe(true)
+    expect(updated?.morningTime).toBe('09:30')
+    expect(updated?.eveningTime).toBe('21:15')
 
-    expect(await notifications.updateFlags('missing-user', { morningEnabled: false })).toBeNull()
-    expect(await notifications.updateFlags('missing-user', {})).toBeNull()
+    expect(await notifications.updateSettings('missing-user', { morningEnabled: false })).toBeNull()
+    expect(await notifications.updateSettings('missing-user', {})).toBeNull()
     expect(await notifications.findByUserId('missing-user')).toBeNull()
     expect(await notifications.findByChatId('missing-chat')).toBeNull()
     expect(await repository.findByUserAndDate(user.id, '2026-01-01')).toBeNull()

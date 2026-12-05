@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test'
+import { beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { WordleGameStatus } from '@backend/enums'
 import { WsEvents } from '@backend/modules/websocket/websocket.events'
@@ -481,27 +481,6 @@ describe('WordleService', () => {
       service.handleUserUpdated()
 
       expect(invalidate).toHaveBeenCalledTimes(1)
-    })
-  })
-
-  describe('scheduler lifecycle', () => {
-    it('runs cleanup on init and hourly, and stops after destroy', () => {
-      jest.useFakeTimers()
-      try {
-        mockRepo.closeStaleGames = mock(() => Promise.resolve(0))
-
-        service.onModuleInit()
-        expect(mockRepo.closeStaleGames).toHaveBeenCalledTimes(1)
-
-        jest.advanceTimersByTime(3_600_000)
-        expect(mockRepo.closeStaleGames).toHaveBeenCalledTimes(2)
-
-        service.onModuleDestroy()
-        jest.advanceTimersByTime(3_600_000)
-        expect(mockRepo.closeStaleGames).toHaveBeenCalledTimes(2)
-      } finally {
-        jest.useRealTimers()
-      }
     })
   })
 })

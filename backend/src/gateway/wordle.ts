@@ -127,6 +127,8 @@ export const wordleNotificationModels = {
   WordleNotificationsUpdateDTO: t.Object({
     morningEnabled: t.Optional(t.Boolean()),
     eveningEnabled: t.Optional(t.Boolean()),
+    morningTime: t.Optional(t.String()),
+    eveningTime: t.Optional(t.String()),
   }),
   WordleNotificationsLinkDTO: t.Object({
     url: t.String(),
@@ -159,7 +161,7 @@ export interface WordleServicePort {
 
 export interface WordleNotificationsPort {
   getStatus(userId: string): Promise<WordleNotificationStatus>
-  updateFlags(userId: string, input: WordleNotificationUpdate): Promise<WordleNotificationStatus>
+  updateSettings(userId: string, input: WordleNotificationUpdate): Promise<WordleNotificationStatus>
   createLink(userId: string): Promise<WordleNotificationLink>
   disconnect(userId: string): Promise<void>
 }
@@ -355,7 +357,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.public)
 
-        return await wordleNotifications.updateFlags(
+        return await wordleNotifications.updateSettings(
           (await requirePlayer(ctx.request)).id,
           ctx.body as WordleNotificationUpdate,
         )

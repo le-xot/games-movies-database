@@ -31,7 +31,6 @@ import {
 } from '@backend/modules/wordle/wordle.stats'
 import { DomainEvents } from '@backend/utils/domain-events'
 import { BadRequestError } from '@backend/utils/errors'
-import { Logger } from '@backend/utils/logger'
 import type {
   WordleLeaderboard,
   WordleState,
@@ -39,35 +38,13 @@ import type {
 } from '@backend/modules/wordle/entities/wordle.entity'
 import type { WordleLeaderboardResult } from '@backend/modules/wordle/wordle.stats'
 
-const STALE_CLEANUP_INTERVAL_MS = 60 * 60 * 1000
-
 export class WordleService {
-  private readonly logger = new Logger(WordleService.name)
-  private staleCleanupTimer: ReturnType<typeof setInterval> | null = null
-
   constructor(
     private readonly repository: DrizzleWordleRepository,
     private readonly dictionary: WordleDictionary,
     private readonly leaderboardCache: WordleLeaderboardCache,
     private readonly eventEmitter: DomainEvents,
   ) {}
-
-  onModuleInit(): void {
-    this.runStaleCleanupSilently()
-    this.staleCleanupTimer = setInterval(() => {
-      this.runStaleCleanupSilently()
-    }, STALE_CLEANUP_INTERVAL_MS)
-  }
-
-  onModuleDestroy(): void {
-    if (this.staleCleanupTimer) clearInterval(this.staleCleanupTimer)
-  }
-
-  private runStaleCleanupSilently(): void {
-    void this.runStaleCleanup().catch((error) => {
-      this.logger.error('Не удалось закрыть устаревшие партии Wordle', error)
-    })
-  }
 
   handleUserUpdated(): void {
     this.leaderboardCache.invalidate()

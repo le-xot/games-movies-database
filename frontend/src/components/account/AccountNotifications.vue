@@ -1,19 +1,27 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { assertOk, unwrap } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { useApi } from '@/stores/use-api'
+import { parseApiError } from '@/utils/api-error'
+import { formatMskAsLocalHint, parseClockTime } from '@/utils/time'
 import type { WordleNotificationStatus } from '@/lib/api'
 
 const POLL_INTERVAL_MS = 3000
 const POLL_TIMEOUT_MS = 120_000
+const MORNING_INPUT_ID = 'wordle-notify-morning-time'
+const EVENING_INPUT_ID = 'wordle-notify-evening-time'
 
 const api = useApi()
 
 const status = ref<WordleNotificationStatus | null>(null)
+const morningTimeDraft = ref('')
+const eveningTimeDraft = ref('')
+const timeError = ref('')
 const isLoading = ref(true)
 const isConnecting = ref(false)
 const isSaving = ref(false)
@@ -23,12 +31,42 @@ const pollHint = ref(false)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let pollDeadline = 0
 
+const morningLocalHint = computed(() => formatMskAsLocalHint(morningTimeDraft.value))
+const eveningLocalHint = computed(() => formatMskAsLocalHint(eveningTimeDraft.value))
+
 onMounted(loadStatus)
 onBeforeUnmount(stopPolling)
 
+function syncDrafts(next: WordleNotificationStatus) {
+  morningTimeDraft.value = next.morningTime
+  eveningTimeDraft.value = next.eveningTime
+  timeError.value = ''
+}
+
+function validateDraftTimes(): string {
+  const morning = parseClockTime(morningTimeDraft.value)
+  const evening = parseClockTime(eveningTimeDraft.value)
+  if (morning === null || evening === null) {
+    return 'Укажи время в формате ЧЧ:ММ'
+  }
+  if (morning >= evening) {
+    return 'Утреннее напоминание должно быть раньше вечернего'
+  }
+  return ''
+}
+
+function timeInputClass(enabled: boolean) {
+  return cn(
+    'h-8 w-[6.25rem] rounded-md border border-input bg-transparent px-2 text-sm tabular-nums shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:[color-scheme:dark]',
+    !enabled && 'opacity-55',
+  )
+}
+
 async function loadStatus() {
   try {
-    status.value = await unwrap(api.wordle.notifications.get())
+    const next = await unwrap(api.wordle.notifications.get())
+    status.value = next
+    syncDrafts(next)
   } catch {
     toast.error('Не удалось загрузить настройки уведомлений')
   } finally {
@@ -85,14 +123,67 @@ async function toggleSlot(key: 'morningEnabled' | 'eveningEnabled', value: boole
   isSaving.value = true
   status.value = { ...status.value, [key]: value } as WordleNotificationStatus
   try {
-    status.value = await unwrap(
+    const next = await unwrap(
       api.wordle.notifications.patch(
         key === 'morningEnabled' ? { morningEnabled: value } : { eveningEnabled: value },
       ),
     )
+    status.value = next
+    if (!timeError.value) syncDrafts(next)
   } catch {
     status.value = { ...status.value, [key]: previous } as WordleNotificationStatus
     toast.error('Не удалось сохранить настройку')
+  } finally {
+    isSaving.value = false
+  }
+}
+
+function onTimeInput(slot: 'morningTime' | 'eveningTime', event: Event) {
+  const value = (event.target as HTMLInputElement).value
+  if (slot === 'morningTime') morningTimeDraft.value = value
+  else eveningTimeDraft.value = value
+
+  if (morningTimeDraft.value && eveningTimeDraft.value) {
+    timeError.value = validateDraftTimes()
+  }
+}
+
+function onTimeBlur(slot: 'morningTime' | 'eveningTime') {
+  if (!status.value) return
+  if (slot === 'morningTime' && parseClockTime(morningTimeDraft.value) === null) {
+    morningTimeDraft.value = status.value.morningTime
+    timeError.value = validateDraftTimes()
+  } else if (slot === 'eveningTime' && parseClockTime(eveningTimeDraft.value) === null) {
+    eveningTimeDraft.value = status.value.eveningTime
+    timeError.value = validateDraftTimes()
+  }
+}
+
+async function commitTimes() {
+  if (!status.value || isSaving.value) return
+
+  const error = validateDraftTimes()
+  timeError.value = error
+  if (error) return
+
+  const payload: { morningTime?: string; eveningTime?: string } = {}
+  if (morningTimeDraft.value !== status.value.morningTime) {
+    payload.morningTime = morningTimeDraft.value
+  }
+  if (eveningTimeDraft.value !== status.value.eveningTime) {
+    payload.eveningTime = eveningTimeDraft.value
+  }
+  if (Object.keys(payload).length === 0) return
+
+  isSaving.value = true
+  try {
+    const next = await unwrap(api.wordle.notifications.patch(payload))
+    status.value = next
+    syncDrafts(next)
+    toast.success('Время напоминаний сохранено')
+  } catch (err) {
+    syncDrafts(status.value)
+    toast.error(await parseApiError(err, 'Не удалось сохранить время'))
   } finally {
     isSaving.value = false
   }
@@ -106,6 +197,7 @@ async function disconnect() {
     if (status.value) {
       status.value = { ...status.value, connected: false, telegramUsername: null }
     }
+    timeError.value = ''
     toast.success('Уведомления отключены')
   } catch {
     toast.error('Не удалось отключить уведомления')
@@ -117,9 +209,12 @@ async function disconnect() {
 
 <template>
   <div class="flex flex-col gap-2">
-    <span class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-      Уведомления
-    </span>
+    <div class="flex items-baseline justify-between gap-2">
+      <span class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        Уведомления
+      </span>
+      <span v-if="status?.connected" class="text-xs text-muted-foreground">Время по МСК</span>
+    </div>
 
     <div v-if="isLoading" class="overflow-hidden rounded-lg border">
       <div class="flex items-center justify-between gap-3 px-4 py-3">
@@ -174,22 +269,62 @@ async function disconnect() {
         </div>
         <div class="h-px bg-border" />
         <div class="flex items-center justify-between gap-3 px-4 py-3">
-          <span class="text-sm">Утром ({{ status.morningTime }})</span>
-          <Switch
-            :model-value="status.morningEnabled"
-            :disabled="isSaving"
-            @update:model-value="toggleSlot('morningEnabled', $event)"
-          />
+          <div class="min-w-0">
+            <label :for="MORNING_INPUT_ID" class="block text-sm">Утром</label>
+            <div v-if="morningLocalHint" class="text-xs text-muted-foreground">
+              {{ morningLocalHint }}
+            </div>
+          </div>
+          <div class="flex shrink-0 items-center gap-3">
+            <input
+              :id="MORNING_INPUT_ID"
+              :value="morningTimeDraft"
+              type="time"
+              aria-label="Время утреннего напоминания по МСК"
+              :disabled="isSaving"
+              :class="timeInputClass(status.morningEnabled)"
+              @input="onTimeInput('morningTime', $event)"
+              @blur="onTimeBlur('morningTime')"
+              @change="commitTimes"
+            />
+            <Switch
+              :model-value="status.morningEnabled"
+              :disabled="isSaving"
+              @update:model-value="toggleSlot('morningEnabled', $event)"
+            />
+          </div>
         </div>
         <div class="h-px bg-border" />
         <div class="flex items-center justify-between gap-3 px-4 py-3">
-          <span class="text-sm">Вечером ({{ status.eveningTime }})</span>
-          <Switch
-            :model-value="status.eveningEnabled"
-            :disabled="isSaving"
-            @update:model-value="toggleSlot('eveningEnabled', $event)"
-          />
+          <div class="min-w-0">
+            <label :for="EVENING_INPUT_ID" class="block text-sm">Вечером</label>
+            <div v-if="eveningLocalHint" class="text-xs text-muted-foreground">
+              {{ eveningLocalHint }}
+            </div>
+          </div>
+          <div class="flex shrink-0 items-center gap-3">
+            <input
+              :id="EVENING_INPUT_ID"
+              :value="eveningTimeDraft"
+              type="time"
+              aria-label="Время вечернего напоминания по МСК"
+              :disabled="isSaving"
+              :class="timeInputClass(status.eveningEnabled)"
+              @input="onTimeInput('eveningTime', $event)"
+              @blur="onTimeBlur('eveningTime')"
+              @change="commitTimes"
+            />
+            <Switch
+              :model-value="status.eveningEnabled"
+              :disabled="isSaving"
+              @update:model-value="toggleSlot('eveningEnabled', $event)"
+            />
+          </div>
         </div>
+        <template v-if="timeError">
+          <div class="h-px bg-border" />
+          <p class="px-4 py-2 text-xs text-red-500" role="alert">{{ timeError }}</p>
+        </template>
       </template>
     </div>
   </div>

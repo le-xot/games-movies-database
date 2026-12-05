@@ -37,24 +37,9 @@ export class WeatherService {
   private readonly logger = new Logger(WeatherService.name)
   private cachedData: WeatherSnapshot | null = null
   private lastFetch: number = 0
-  private timer: ReturnType<typeof setInterval> | null = null
   private readonly CACHE_DURATION = 5 * 60 * 1000
 
-  async onModuleInit() {
-    await this.fetchWeatherData()
-    this.timer = setInterval(() => {
-      void this.fetchWeatherData()
-    }, this.CACHE_DURATION)
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) {
-      clearInterval(this.timer)
-      this.timer = null
-    }
-  }
-
-  private async fetchWeatherData(): Promise<void> {
+  async refresh(): Promise<void> {
     try {
       const response = await fetch(
         `https://api.openweathermap.org/data/2.5/weather?lat=${env.WEATHER_LAT}&lon=${env.WEATHER_LON}&appid=${env.WEATHER_API_KEY}&units=metric&lang=ru`,
@@ -77,7 +62,7 @@ export class WeatherService {
 
   async getWeatherData(): Promise<WeatherSnapshot | null> {
     if (Date.now() - this.lastFetch >= this.CACHE_DURATION) {
-      await this.fetchWeatherData()
+      await this.refresh()
     }
     return this.cachedData
   }

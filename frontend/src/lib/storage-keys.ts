@@ -10,7 +10,6 @@ export const STORAGE_KEYS = {
   steamHidden: 'steam-hidden',
   viewedSuggestions: 'viewed-suggestions',
   suggestionSortBy: 'suggestion-sort-by',
-  wordleColorblind: 'wordle:colorblind',
   cocktailBar: 'cocktails:guest-bar',
 } as const
 

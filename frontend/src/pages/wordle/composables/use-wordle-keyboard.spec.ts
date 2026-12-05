@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test'
-import { isEditableTarget, resolveWordleLetter } from './use-wordle-keyboard'
+import {
+  isEditableTarget,
+  isNonKeyboardInteractiveTarget,
+  resolveWordleLetter,
+} from './use-wordle-keyboard'
 
 describe('isEditableTarget', () => {
   it('treats inputs as editable', () => {
@@ -45,5 +49,30 @@ describe('resolveWordleLetter', () => {
   it('returns null for non-letter keys', () => {
     expect(resolveWordleLetter({ key: ' ', code: 'Space' })).toBeNull()
     expect(resolveWordleLetter({ key: 'Escape', code: 'Escape' })).toBeNull()
+  })
+})
+
+describe('isNonKeyboardInteractiveTarget', () => {
+  it('returns true for buttons and tabs outside the virtual keyboard', () => {
+    const uiTab = {
+      closest: (selector: string) => (selector.includes('[role="tab"]') ? ({} as Element) : null),
+    }
+    expect(isNonKeyboardInteractiveTarget(uiTab)).toBe(true)
+  })
+
+  it('returns false for keys inside the virtual keyboard', () => {
+    const keyboardKey = {
+      closest: (selector: string) =>
+        selector.includes('[aria-label="Клавиатура"]') || selector.includes('button')
+          ? ({} as Element)
+          : null,
+    }
+    expect(isNonKeyboardInteractiveTarget(keyboardKey)).toBe(false)
+  })
+
+  it('returns false for body or non-interactive targets', () => {
+    const body = { closest: () => null }
+    expect(isNonKeyboardInteractiveTarget(body)).toBe(false)
+    expect(isNonKeyboardInteractiveTarget(null)).toBe(false)
   })
 })

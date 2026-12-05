@@ -13,7 +13,7 @@ provideScrollContainer(bodyRef)
 
 const contentWidthClass = computed(() => {
   if (activeWorkspace.value.contentWidth === 'game') {
-    return 'max-w-6xl px-4 py-3 sm:px-6 sm:py-4'
+    return 'max-w-none p-0 !gap-0'
   }
   if (activeWorkspace.value.contentWidth === 'focused') {
     return 'max-w-6xl p-4 sm:p-6'

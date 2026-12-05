@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { WordleGameStatus, WordleLetterState } from '@/lib/api'
 import { useWordle } from '@/pages/wordle/composables/use-wordle'
+import { toWordleDateKey } from '@/pages/wordle/constants/wordle-constants'
 import type { WordleStateDTO } from '@/lib/api'
 
 const LETTER_EMOJI: Record<WordleLetterState, string> = {
@@ -12,7 +13,7 @@ const LETTER_EMOJI: Record<WordleLetterState, string> = {
 }
 
 export function buildWordleShareText(state: WordleStateDTO, currentStreak: number): string {
-  const [year, month, day] = state.date.split('-')
+  const [year, month, day] = toWordleDateKey(state.date).split('-')
   const score =
     state.status === WordleGameStatus.WON
       ? `${state.attempts}/${state.maxAttempts}`

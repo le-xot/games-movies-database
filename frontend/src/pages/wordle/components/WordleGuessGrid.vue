@@ -1,21 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useWordleSettings } from '@/pages/wordle/composables/use-wordle-settings'
-import {
-  COLORBLIND_LETTER_STATE_CLASS,
-  LETTER_STATE_CLASS,
-} from '@/pages/wordle/constants/wordle-constants'
+import { LETTER_STATE_CLASS } from '@/pages/wordle/constants/wordle-constants'
 import type { WordleLetterState } from '@/lib/api'
 
 const props = defineProps<{
   guesses: { states: WordleLetterState[] }[]
 }>()
-
-const { isColorblind } = useWordleSettings()
-
-const letterStateClass = computed(() =>
-  isColorblind.value ? COLORBLIND_LETTER_STATE_CLASS : LETTER_STATE_CLASS,
-)
 </script>
 
 <template>
@@ -25,7 +14,7 @@ const letterStateClass = computed(() =>
         v-for="(state, cellIndex) in guess.states"
         :key="cellIndex"
         class="size-3 rounded-[2px]"
-        :class="letterStateClass[state]"
+        :class="LETTER_STATE_CLASS[state]"
       />
     </div>
   </div>

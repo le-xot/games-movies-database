@@ -33,7 +33,13 @@ function createRedisMock() {
   return { store, send }
 }
 
-function makeService(session?: { answer: string; guesses: string[] }) {
+function makeService(session?: {
+  answer: string
+  guesses: string[]
+  givenUp?: boolean
+  sessionStreak?: number
+  sessionSolved?: number
+}) {
   const redis = createRedisMock()
   if (session) redis.store.set(KEY, JSON.stringify(session))
 
@@ -95,7 +101,13 @@ describe('WordlePracticeService', () => {
     const lastCall = redis.send.mock.calls.at(-1) as [string, string[]]
     expect(lastCall[1]).toEqual([
       KEY,
-      JSON.stringify({ answer: ANSWER, guesses: [] }),
+      JSON.stringify({
+        answer: ANSWER,
+        guesses: [],
+        givenUp: false,
+        sessionStreak: 0,
+        sessionSolved: 0,
+      }),
       'EX',
       String(PRACTICE_TTL_SECONDS),
     ])
@@ -135,13 +147,34 @@ describe('WordlePracticeService', () => {
 
     expect(state.status).toBe(WordleGameStatus.WON)
     expect(state.answer).toBe(ANSWER)
+    expect(state.sessionStreak).toBe(1)
+    expect(state.sessionSolved).toBe(1)
     expect(state.guesses).toEqual([
       { word: ANSWER, states: new Array(5).fill(WordleLetterState.CORRECT) },
     ])
     expect(JSON.parse(redis.store.get(KEY) ?? '{}')).toEqual({
       answer: ANSWER,
       guesses: [ANSWER],
+      givenUp: false,
+      sessionStreak: 1,
+      sessionSolved: 1,
     })
+  })
+
+  it('reveals the answer and resets session streak on giveUp', async () => {
+    const { service } = makeService({
+      answer: ANSWER,
+      guesses: ['кокос'],
+      sessionStreak: 3,
+      sessionSolved: 5,
+    })
+
+    const state = await service.giveUp('user-1')
+
+    expect(state.status).toBe(WordleGameStatus.LOST)
+    expect(state.answer).toBe(ANSWER)
+    expect(state.sessionStreak).toBe(0)
+    expect(state.sessionSolved).toBe(5)
   })
 
   it('loses on the sixth wrong attempt and hides the answer before that', async () => {

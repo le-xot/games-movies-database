@@ -170,6 +170,9 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       makePracticeGuess: async () => {
         throw new Error('makePracticeGuess не заглушен')
       },
+      giveUpPractice: async () => {
+        throw new Error('giveUpPractice не заглушен')
+      },
     },
     wordleNotifications: {
       getStatus: async () => {

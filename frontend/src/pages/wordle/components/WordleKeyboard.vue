@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { CornerDownLeft, Delete } from '@lucide/vue'
 import { useWordleDrag } from '@/pages/wordle/composables/use-wordle-drag'
-import { useWordleSettings } from '@/pages/wordle/composables/use-wordle-settings'
-import {
-  COLORBLIND_KEY_STATE_CLASS,
-  KEY_STATE_CLASS,
-  WORDLE_KEYBOARD_ROWS,
-} from '@/pages/wordle/constants/wordle-constants'
+import { KEY_STATE_CLASS, WORDLE_KEYBOARD_ROWS } from '@/pages/wordle/constants/wordle-constants'
 import type { WordleLetterState } from '@/lib/api'
 
 const props = defineProps<{
@@ -20,14 +15,12 @@ const emit = defineEmits<{
   backspace: []
 }>()
 
-const { isColorblind } = useWordleSettings()
 const { startDrag } = useWordleDrag()
 
 function keyClass(key: string) {
   const state = props.letterStates[key]
   if (!state) return 'bg-zinc-500 text-white'
-  const classes = isColorblind.value ? COLORBLIND_KEY_STATE_CLASS : KEY_STATE_CLASS
-  return classes[state]
+  return KEY_STATE_CLASS[state]
 }
 
 function onKeyPointerDown(event: PointerEvent, key: string) {

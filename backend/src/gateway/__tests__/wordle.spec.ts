@@ -27,11 +27,29 @@ const STATE = {
     },
   ],
   answer: null,
+  yesterdayAnswer: 'ковер',
   msUntilNextWord: 1000,
+}
+
+const PRACTICE = {
+  status: 'IN_PROGRESS' as const,
+  attempts: 0,
+  maxAttempts: 6,
+  wordLength: 5,
+  guesses: [],
+  answer: null,
+  sessionStreak: 0,
+  sessionSolved: 0,
 }
 
 function build(options: { user?: GatewayUser | null; practice?: unknown } = {}) {
   const makeGuess = mock(async () => STATE)
+  const startPractice = mock(async () => PRACTICE)
+  const giveUpPractice = mock(async () => ({
+    ...PRACTICE,
+    status: 'LOST' as const,
+    answer: 'слово',
+  }))
   const gateway = createTestGateway({
     auth: { resolve: async () => options.user ?? null },
     wordle: {
@@ -44,16 +62,13 @@ function build(options: { user?: GatewayUser | null; practice?: unknown } = {}) 
         throw new Error('getLeaderboard не заглушен')
       },
       getPracticeState: async () => (options.practice ?? null) as never,
-      startPractice: async () => {
-        throw new Error('startPractice не заглушен')
-      },
-      makePracticeGuess: async () => {
-        throw new Error('makePracticeGuess не заглушен')
-      },
+      startPractice: startPractice as WordleServicePort['startPractice'],
+      makePracticeGuess: async () => PRACTICE,
+      giveUpPractice: giveUpPractice as WordleServicePort['giveUpPractice'],
     },
   })
 
-  return { gateway, makeGuess }
+  return { gateway, makeGuess, startPractice, giveUpPractice }
 }
 
 function request(path: string, init: RequestInit = {}, cookie = true) {
@@ -112,20 +127,32 @@ describe('wordle', () => {
   })
 
   it('serves an existing practice session', async () => {
-    const practice = {
-      status: 'IN_PROGRESS' as const,
-      attempts: 0,
-      maxAttempts: 6,
-      wordLength: 5,
-      guesses: [],
-      answer: null,
-    }
-
-    const response = await build({ user: USER, practice }).gateway.handle(
+    const response = await build({ user: USER, practice: PRACTICE }).gateway.handle(
       request('/wordle/practice'),
     )
 
-    expect(await response.json()).toEqual(practice)
+    expect(await response.json()).toEqual(PRACTICE)
+  })
+
+  it('starts a guest practice session and issues a session cookie', async () => {
+    const { gateway, startPractice } = build()
+
+    const response = await gateway.handle(request('/wordle/practice', { method: 'POST' }, false))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual(PRACTICE)
+    expect(response.headers.get('set-cookie')).toContain('wordle_practice_sid=')
+    expect(startPractice).toHaveBeenCalledWith(expect.stringMatching(/^guest:[0-9a-f-]+$/i))
+  })
+
+  it('reveals the practice answer on give-up', async () => {
+    const { gateway, giveUpPractice } = build({ user: USER })
+
+    const response = await gateway.handle(request('/wordle/practice/give-up', { method: 'POST' }))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ status: 'LOST', answer: 'слово' })
+    expect(giveUpPractice).toHaveBeenCalledWith(USER.id)
   })
 
   it('disconnects notifications and answers ok', async () => {

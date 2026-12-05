@@ -21,9 +21,10 @@ export function wordlePorts({
       makeGuess: (userId, word) => wordle.makeGuess(userId, word),
       getStats: (userId) => wordle.getStats(userId),
       getLeaderboard: () => wordle.getLeaderboard(),
-      getPracticeState: (userId) => wordlePractice.getState(userId),
-      startPractice: (userId) => wordlePractice.start(userId),
-      makePracticeGuess: (userId, word) => wordlePractice.makeGuess(userId, word),
+      getPracticeState: (sessionId) => wordlePractice.getState(sessionId),
+      startPractice: (sessionId) => wordlePractice.start(sessionId),
+      makePracticeGuess: (sessionId, word) => wordlePractice.makeGuess(sessionId, word),
+      giveUpPractice: (sessionId) => wordlePractice.giveUp(sessionId),
     },
     wordleNotifications: {
       getStatus: (userId) => wordleNotifications.getStatus(userId),

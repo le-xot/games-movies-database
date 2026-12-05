@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { XIcon } from '@lucide/vue'
-import { computed } from 'vue'
+import { Search, X } from '@lucide/vue'
 import FilterGrade from '@/components/media/FilterGrade.vue'
 import FilterStatus from '@/components/media/FilterStatus.vue'
 import { Input } from '@/components/ui/input'
@@ -18,8 +17,6 @@ const emit = defineEmits<{
   'update:gradeFilter': [value: RecordGrade[] | null]
 }>()
 
-const placeholder = computed(() => 'Искать по названию')
-
 function clearSearch() {
   searchValue.value = ''
 }
@@ -28,13 +25,25 @@ function clearSearch() {
 <template>
   <div class="flex items-center gap-2">
     <div class="relative min-w-0 flex-1">
-      <Input v-model:model-value="searchValue" class="pr-10" :placeholder="placeholder" />
-      <span
-        class="absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center px-2"
+      <Search
+        aria-hidden="true"
+        class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+      <Input
+        v-model:model-value="searchValue"
+        class="h-9 bg-white/[0.03] pl-9 pr-9 border-white/[0.1] placeholder:text-muted-foreground/80 focus-visible:border-white/25"
+        placeholder="Искать по названию"
+        aria-label="Искать по названию"
+      />
+      <button
+        v-if="searchValue.length > 0"
+        type="button"
+        aria-label="Очистить поиск"
+        class="absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center px-2.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:text-foreground"
         @click="clearSearch"
       >
-        <XIcon class="size-4 text-muted-foreground" />
-      </span>
+        <X class="size-4" />
+      </button>
     </div>
 
     <div v-if="props.statusesFilter !== undefined" class="flex shrink-0 items-center gap-2">

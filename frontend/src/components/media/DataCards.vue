@@ -1,34 +1,42 @@
 <script setup lang="ts">
+import { RotateCcw, SearchX } from '@lucide/vue'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { computed, nextTick, onMounted, ref, watch, type ComponentPublicInstance } from 'vue'
 import MediaCard from '@/components/media/MediaCard.vue'
 import RecordCardSkeleton from '@/components/media/RecordCardSkeleton.vue'
+import { Button } from '@/components/ui/button'
 import { useScrollContainer } from '@/composables/use-scroll-container'
-import { RecordEntity } from '@/lib/api'
+import type { MediaCardItem } from '@/components/media/media-card.types'
 
 const props = defineProps<{
-  items: RecordEntity[]
+  items: MediaCardItem[]
   isLoading: boolean
   isLoadingNext: boolean
   hasNextPage: boolean
   hasEpisodeColumn: boolean
   /** Скрыть «пусто», когда ошибку показывает страница. */
   suppressEmptyState?: boolean
+  /** Показывать кнопку сброса в пустом состоянии. */
+  hasActiveFilters?: boolean
 }>()
 
 const emit = defineEmits<{
   loadMore: []
+  resetFilters: []
 }>()
 
-const gridClass =
-  'w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4'
+const GRID_COLUMN_CLASSES: Record<number, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+  5: 'grid-cols-5',
+}
 
-/** Сколько карточек-скелетонов показываем до первого ответа. */
-const INITIAL_SKELETON_COUNT = 5
-/** Оценка высоты строки для виртуализатора: на мобилке карточка горизонтальная (~180px). */
-const singleColumnRowHeight = 180
-const multiColumnRowHeight = 520
+/** Оценка высоты строки для виртуализатора (с учётом вертикального отступа pb-5). */
+const SINGLE_COLUMN_ROW_HEIGHT = 204
+const MULTI_COLUMN_ROW_HEIGHT = 532
 /** Порог «долистал почти до конца» для автоподгрузки, px. */
 const LOAD_MORE_THRESHOLD_PX = 600
 
@@ -40,7 +48,23 @@ const isMd = useMediaQuery('(min-width: 768px)')
 const isLg = useMediaQuery('(min-width: 1024px)')
 const isXl = useMediaQuery('(min-width: 1280px)')
 
+const containerRef = ref<HTMLElement | null>(null)
+const containerWidth = ref(0)
+
+function updateContainerWidth() {
+  if (!containerRef.value) return
+  containerWidth.value = containerRef.value.getBoundingClientRect().width
+}
+
 const columns = computed(() => {
+  const width = containerWidth.value
+  if (width > 0) {
+    if (width >= 1240) return 5
+    if (width >= 960) return 4
+    if (width >= 700) return 3
+    if (width >= 480) return 2
+    return 1
+  }
   if (isXl.value) return 5
   if (isLg.value) return 4
   if (isMd.value) return 3
@@ -48,8 +72,13 @@ const columns = computed(() => {
   return 1
 })
 
+const cardLayout = computed(() => (columns.value === 1 ? 'horizontal' : 'vertical'))
+const rowGridClass = computed(() => `w-full grid ${GRID_COLUMN_CLASSES[columns.value]} gap-x-5`)
+const skeletonGridClass = computed(() => `w-full grid ${GRID_COLUMN_CLASSES[columns.value]} gap-5`)
+const initialSkeletonCount = computed(() => columns.value * 2)
+
 const rows = computed(() => {
-  const result: RecordEntity[][] = []
+  const result: MediaCardItem[][] = []
   for (let index = 0; index < props.items.length; index += columns.value) {
     result.push(props.items.slice(index, index + columns.value))
   }
@@ -74,7 +103,7 @@ const virtualizer = useVirtualizer(
   computed(() => ({
     count: rowCount.value,
     getScrollElement: () => scrollContainer.value,
-    estimateSize: () => (columns.value === 1 ? singleColumnRowHeight : multiColumnRowHeight),
+    estimateSize: () => (columns.value === 1 ? SINGLE_COLUMN_ROW_HEIGHT : MULTI_COLUMN_ROW_HEIGHT),
     overscan: 4,
     scrollMargin: scrollMargin.value,
   })),
@@ -87,8 +116,21 @@ function measureRow(element: Element | ComponentPublicInstance | null) {
   virtualizer.value.measureElement(element as HTMLElement | null)
 }
 
-onMounted(updateScrollMargin)
+onMounted(() => {
+  updateContainerWidth()
+  updateScrollMargin()
+})
 watch(listRef, updateScrollMargin, { flush: 'post' })
+watch(columns, () => {
+  void nextTick(() => {
+    updateScrollMargin()
+    virtualizer.value.measure()
+  })
+})
+useResizeObserver(containerRef, () => {
+  updateContainerWidth()
+  updateScrollMargin()
+})
 useResizeObserver(scrollContainer, updateScrollMargin)
 useResizeObserver(() => listRef.value?.parentElement, updateScrollMargin)
 
@@ -108,41 +150,74 @@ watch([() => props.items.length, () => props.hasNextPage, () => props.isLoadingN
 </script>
 
 <template>
-  <div v-if="!items.length && showSkeleton" :class="gridClass" class="data-fade-in">
-    <RecordCardSkeleton v-for="n in INITIAL_SKELETON_COUNT" :key="n" with-badges />
-  </div>
+  <div ref="containerRef" class="w-full">
+    <div v-if="!items.length && showSkeleton" :class="skeletonGridClass" class="data-fade-in">
+      <RecordCardSkeleton
+        v-for="n in initialSkeletonCount"
+        :key="n"
+        :layout="cardLayout"
+        with-badges
+      />
+    </div>
 
-  <div v-else-if="items.length" ref="listRef" class="w-full data-fade-in">
-    <div :style="{ height: `${totalSize}px`, position: 'relative', width: '100%' }">
-      <div
-        v-for="virtualRow in virtualRows"
-        :key="String(virtualRow.key)"
-        :data-index="virtualRow.index"
-        :ref="measureRow"
-        class="absolute top-0 left-0 w-full"
-        :style="{ transform: `translateY(${virtualRow.start - scrollMargin}px)` }"
-      >
-        <div v-if="virtualRow.index < rows.length" :class="gridClass">
-          <MediaCard
-            v-for="item in rows[virtualRow.index]"
-            :key="item.id"
-            :item="item"
-            :has-episode-column="hasEpisodeColumn"
-          />
-        </div>
+    <div v-else-if="items.length" ref="listRef" class="w-full data-fade-in">
+      <div :style="{ height: `${totalSize}px`, position: 'relative', width: '100%' }">
+        <div
+          v-for="virtualRow in virtualRows"
+          :key="String(virtualRow.key)"
+          :data-index="virtualRow.index"
+          :ref="measureRow"
+          class="absolute left-0 top-0 w-full pb-5"
+          :style="{ transform: `translateY(${virtualRow.start - scrollMargin}px)` }"
+        >
+          <div v-if="virtualRow.index < rows.length" :class="rowGridClass">
+            <MediaCard
+              v-for="item in rows[virtualRow.index]"
+              :key="item.id"
+              :item="item"
+              :has-episode-column="hasEpisodeColumn"
+              :layout="cardLayout"
+            />
+          </div>
 
-        <div v-else :class="gridClass">
-          <RecordCardSkeleton v-for="n in columns" :key="n" />
+          <div v-else :class="rowGridClass">
+            <RecordCardSkeleton v-for="n in columns" :key="n" :layout="cardLayout" with-badges />
+          </div>
         </div>
       </div>
     </div>
-  </div>
 
-  <div
-    v-else-if="!suppressEmptyState && !isLoading"
-    class="h-24 flex items-center justify-center text-muted-foreground"
-  >
-    No results.
+    <div
+      v-else-if="!suppressEmptyState && !isLoading"
+      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
+    >
+      <div
+        class="flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-muted-foreground"
+      >
+        <SearchX class="size-5" aria-hidden="true" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <p class="text-sm font-medium text-foreground">Ничего не нашлось</p>
+        <p class="text-xs text-muted-foreground">
+          {{
+            hasActiveFilters
+              ? 'Попробуй изменить запрос или сбросить активные фильтры'
+              : 'В этом разделе пока нет записей'
+          }}
+        </p>
+      </div>
+      <Button
+        v-if="hasActiveFilters"
+        type="button"
+        variant="outline"
+        size="sm"
+        class="mt-1 h-8 gap-1.5 text-xs"
+        @click="emit('resetFilters')"
+      >
+        <RotateCcw class="size-3.5" />
+        <span>Сбросить фильтры</span>
+      </Button>
+    </div>
   </div>
 </template>
 

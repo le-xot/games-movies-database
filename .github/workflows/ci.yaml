@@ -441,7 +441,7 @@ jobs:
       - name: Upload compose files and deploy scripts
         run: |
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
-            docker-compose.infra.yml docker-compose.yml scripts/render-env.sh scripts/rollback.sh \
+            docker-compose.infra.yml docker-compose.yml scripts/render-env.sh scripts/rollback.sh scripts/cleanup-server.sh \
             "$SERVER_USER@$SERVER_HOST:$DEPLOY_DIR/"
 
       - name: Deploy
@@ -494,6 +494,7 @@ jobs:
           if [ "$DEPLOY_MIGRATIONS" = "true" ]; then
             docker compose pull migrations
             docker compose up --exit-code-from migrations migrations
+            docker compose rm -f migrations || true
           fi
 
           if [ "$DEPLOY_BACKEND" = "true" ]; then
@@ -575,5 +576,5 @@ jobs:
             exit 1
           fi
 
-          docker image prune -f --filter until=168h || true
+          bash cleanup-server.sh || true
           EOF

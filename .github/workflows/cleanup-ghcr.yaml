@@ -1,0 +1,44 @@
+name: Cleanup GHCR
+
+on:
+  schedule:
+    # Каждое воскресенье в 04:00 UTC
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+    inputs:
+      keep_versions:
+        description: 'Сколько последних тегированных версий оставить на пакет'
+        type: string
+        default: '10'
+      dry_run:
+        description: 'Пробный запуск без удаления'
+        type: boolean
+        default: false
+
+concurrency:
+  group: cleanup-ghcr
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Prune old GHCR image versions
+        env:
+          GH_TOKEN: ${{ secrets.GHCR_CLEANUP_TOKEN || secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          KEEP_VERSIONS: ${{ inputs.keep_versions || '10' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          bash scripts/cleanup-ghcr.sh \
+            games-movies-database-backend \
+            games-movies-database-frontend \
+            games-movies-database-migrations

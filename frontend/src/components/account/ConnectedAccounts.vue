@@ -1,22 +1,15 @@
 <script setup lang="ts">
-import { Plus, Tv, Unlink } from '@lucide/vue'
+import { Plus, Unlink } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
-import { TelegramIcon, TwitchIcon } from 'vue3-simple-icons'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AccountPlatform, assertOk, unwrap } from '@/lib/api'
+import { LOGIN_PLATFORMS, PLATFORM_REGISTRY, type PlatformSlug } from '@/lib/platform-registry'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
 import { ACCOUNT_DIALOG_ON_LOAD_KEY } from '@/stores/use-account-dialog'
 import { useApi } from '@/stores/use-api'
-import { getImageUrl } from '@/utils/image'
 import type { UserAccountEntity } from '@/lib/api'
-
-const PLATFORM_LABELS: Record<AccountPlatform, string> = {
-  [AccountPlatform.KICK]: 'Kick',
-  [AccountPlatform.TWITCH]: 'Twitch',
-  [AccountPlatform.TELEGRAM]: 'Telegram',
-}
 
 const api = useApi()
 const accounts = ref<UserAccountEntity[]>([])
@@ -24,12 +17,10 @@ const isLoading = ref(true)
 const confirmingUnlink = ref<AccountPlatform | null>(null)
 const isUnlinking = ref(false)
 
-const hasKick = computed(() => accounts.value.some((a) => a.platform === AccountPlatform.KICK))
-const hasTwitch = computed(() => accounts.value.some((a) => a.platform === AccountPlatform.TWITCH))
-const hasTelegram = computed(() =>
-  accounts.value.some((a) => a.platform === AccountPlatform.TELEGRAM),
+const linkedPlatforms = computed(() => new Set(accounts.value.map((a) => a.platform)))
+const unconnectedPlatforms = computed(() =>
+  LOGIN_PLATFORMS.filter((item) => !linkedPlatforms.value.has(item.platform)),
 )
-const hasUnconnected = computed(() => !hasKick.value || !hasTwitch.value || !hasTelegram.value)
 const canUnlink = computed(() => accounts.value.length > 1)
 
 onMounted(loadAccounts)
@@ -45,7 +36,7 @@ async function loadAccounts() {
   }
 }
 
-function connectAccount(platform: 'kick' | 'twitch' | 'telegram') {
+function connectAccount(platform: PlatformSlug) {
   localStorage.setItem(STORAGE_KEYS.loginReturnUrl, window.location.pathname)
   sessionStorage.setItem(ACCOUNT_DIALOG_ON_LOAD_KEY, '1')
   window.location.href = `${window.location.origin}/api/auth/${platform}/link`
@@ -57,7 +48,7 @@ async function unlinkAccount(platform: AccountPlatform) {
     await assertOk(api.auth.accounts({ platform }).delete())
     accounts.value = accounts.value.filter((a) => a.platform !== platform)
     toast.success('Аккаунт отвязан', {
-      description: `${PLATFORM_LABELS[platform]} отвязан от профиля`,
+      description: `${PLATFORM_REGISTRY[platform].label} отвязан от профиля`,
     })
   } catch (error) {
     console.error('Failed to unlink account:', error)
@@ -77,7 +68,7 @@ async function unlinkAccount(platform: AccountPlatform) {
     </div>
 
     <div v-if="isLoading" class="flex items-center gap-3 py-2">
-      <Skeleton class="size-8 shrink-0 rounded-full" />
+      <Skeleton class="size-8 shrink-0 rounded-lg" />
       <div class="flex flex-col gap-1.5">
         <Skeleton class="h-3.5 w-32" />
         <Skeleton class="h-3 w-20" />
@@ -94,19 +85,15 @@ async function unlinkAccount(platform: AccountPlatform) {
         :key="account.platform"
         class="flex flex-wrap items-center gap-3 py-2.5 first:pt-1"
       >
-        <img
-          v-if="account.platformAvatar"
-          :src="getImageUrl(account.platformAvatar, 'avatar')"
-          :alt="account.platformLogin"
-          class="size-8 shrink-0 rounded-full object-cover"
-        />
         <div
-          v-else
-          class="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07]"
+          class="flex size-8 shrink-0 items-center justify-center rounded-lg"
+          :class="PLATFORM_REGISTRY[account.platform].badgeClass"
+          aria-hidden="true"
         >
-          <TwitchIcon v-if="account.platform === AccountPlatform.TWITCH" class="size-4" />
-          <TelegramIcon v-else-if="account.platform === AccountPlatform.TELEGRAM" class="size-4" />
-          <Tv v-else class="size-4 text-muted-foreground" />
+          <component
+            :is="PLATFORM_REGISTRY[account.platform].icon"
+            :class="PLATFORM_REGISTRY[account.platform].iconClass"
+          />
         </div>
 
         <div class="min-w-0 flex-1">
@@ -114,7 +101,7 @@ async function unlinkAccount(platform: AccountPlatform) {
             {{ account.platformLogin }}
           </div>
           <div class="text-xs text-muted-foreground">
-            {{ PLATFORM_LABELS[account.platform] }}
+            {{ PLATFORM_REGISTRY[account.platform].label }}
           </div>
         </div>
 
@@ -144,7 +131,7 @@ async function unlinkAccount(platform: AccountPlatform) {
             v-else
             variant="ghost"
             size="icon"
-            :aria-label="`Отвязать ${PLATFORM_LABELS[account.platform]}`"
+            :aria-label="`Отвязать ${PLATFORM_REGISTRY[account.platform].label}`"
             class="size-8 text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
             @click="confirmingUnlink = account.platform"
           >
@@ -154,36 +141,17 @@ async function unlinkAccount(platform: AccountPlatform) {
       </div>
     </div>
 
-    <div v-if="!isLoading && hasUnconnected" class="flex flex-wrap gap-2 pt-1">
+    <div v-if="!isLoading && unconnectedPlatforms.length" class="flex flex-wrap gap-2 pt-1">
       <Button
-        v-if="!hasKick"
+        v-for="item in unconnectedPlatforms"
+        :key="item.slug"
         variant="outline"
         size="sm"
         class="h-8 gap-1.5 border-white/[0.12] bg-white/[0.03] text-xs hover:bg-white/[0.08]"
-        @click="connectAccount('kick')"
+        @click="connectAccount(item.slug)"
       >
         <Plus class="size-3.5" aria-hidden="true" />
-        Kick
-      </Button>
-      <Button
-        v-if="!hasTwitch"
-        variant="outline"
-        size="sm"
-        class="h-8 gap-1.5 border-white/[0.12] bg-white/[0.03] text-xs hover:bg-white/[0.08]"
-        @click="connectAccount('twitch')"
-      >
-        <Plus class="size-3.5" aria-hidden="true" />
-        Twitch
-      </Button>
-      <Button
-        v-if="!hasTelegram"
-        variant="outline"
-        size="sm"
-        class="h-8 gap-1.5 border-white/[0.12] bg-white/[0.03] text-xs hover:bg-white/[0.08]"
-        @click="connectAccount('telegram')"
-      >
-        <Plus class="size-3.5" aria-hidden="true" />
-        Telegram
+        {{ item.label }}
       </Button>
     </div>
   </section>

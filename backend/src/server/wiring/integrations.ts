@@ -11,6 +11,7 @@ import type { ImgService } from '@backend/modules/img/img.service'
 import type { LimitService } from '@backend/modules/limit/limit.service'
 import type { SteamService } from '@backend/modules/steam/steam.service'
 import type { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
+import type { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
 import type { TelegramService } from '@backend/modules/telegram/telegram.service'
 import type { TwirService } from '@backend/modules/twir/twir.service'
 
@@ -25,6 +26,7 @@ export interface IntegrationServices {
   auth: AuthService
   telegram: TelegramService
   telegramBot: TelegramBotService
+  telegramLink: TelegramLinkService
 }
 
 /** Внешние интеграции: OAuth, Steam, картинки, лимиты, TWIR. */
@@ -38,6 +40,7 @@ export function integrationPorts({
   auth,
   telegram,
   telegramBot,
+  telegramLink,
 }: IntegrationServices): Pick<
   GatewayDeps,
   | 'limits'
@@ -49,6 +52,7 @@ export function integrationPorts({
   | 'oauth'
   | 'oauthConfig'
   | 'telegramWebhook'
+  | 'telegramNotifications'
 > {
   return {
     limits: {
@@ -128,6 +132,10 @@ export function integrationPorts({
     telegramWebhook: {
       getWebhookSecret: () => telegramBot.getWebhookSecret(),
       handleUpdate: (update) => telegramBot.handleUpdate(update),
+    },
+    telegramNotifications: {
+      createLink: (userId) => telegramLink.createLink(userId),
+      disconnect: (userId) => telegramLink.disconnect(userId),
     },
   }
 }

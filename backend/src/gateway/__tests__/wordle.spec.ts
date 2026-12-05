@@ -172,8 +172,6 @@ describe('wordle', () => {
           throw new Error('getStatus не заглушен')
         },
         updateSettings,
-        createLink: async () => ({ url: '' }),
-        disconnect: async () => {},
       },
     })
 
@@ -200,14 +198,5 @@ describe('wordle', () => {
       eveningTime: '21:45',
       eveningEnabled: false,
     })
-  })
-
-  it('disconnects notifications and answers ok', async () => {
-    const response = await build({ user: USER }).gateway.handle(
-      request('/wordle/notifications', { method: 'DELETE' }),
-    )
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ ok: true })
   })
 })

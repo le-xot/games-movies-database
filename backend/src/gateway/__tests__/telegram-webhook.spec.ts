@@ -1,7 +1,18 @@
 import { describe, expect, it, mock } from 'bun:test'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
+import { UserRole } from '@gmdb/contract'
 
 const SECRET = 'secret_123'
+const USER = {
+  id: 'user-1',
+  login: 'ivan',
+  role: UserRole.USER,
+  profileImageUrl: '',
+  color: '#000',
+  hasCustomAvatar: false,
+  avatarFrameId: null,
+  createdAt: '2026-01-01T00:00:00Z',
+}
 
 function request(body: unknown, secret?: string) {
   return new Request('http://localhost/telegram/webhook', {
@@ -65,5 +76,36 @@ describe('POST /telegram/webhook', () => {
     expect(handleUpdate.mock.calls[0]?.[0]).toMatchObject({
       message: { text: '/start token-1' },
     })
+  })
+})
+
+describe('Telegram notification link routes', () => {
+  it('creates link and disconnects for authenticated user', async () => {
+    const createLink = mock(async () => ({ url: 'https://t.me/gmdb_bot?start=notify_abc' }))
+    const disconnect = mock(async () => {})
+    const gateway = createTestGateway({
+      auth: { resolve: async () => USER },
+      telegramNotifications: { createLink, disconnect },
+    })
+
+    const linkRes = await gateway.handle(
+      new Request('http://localhost/telegram/notifications/link', {
+        method: 'POST',
+        headers: { cookie: 'token=valid' },
+      }),
+    )
+    expect(linkRes.status).toBe(201)
+    expect(await linkRes.json()).toEqual({ url: 'https://t.me/gmdb_bot?start=notify_abc' })
+    expect(createLink).toHaveBeenCalledWith(USER.id)
+
+    const delRes = await gateway.handle(
+      new Request('http://localhost/telegram/notifications', {
+        method: 'DELETE',
+        headers: { cookie: 'token=valid' },
+      }),
+    )
+    expect(delRes.status).toBe(200)
+    expect(await delRes.json()).toEqual({ ok: true })
+    expect(disconnect).toHaveBeenCalledWith(USER.id)
   })
 })

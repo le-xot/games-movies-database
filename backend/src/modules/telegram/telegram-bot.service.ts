@@ -2,6 +2,8 @@ import { Logger } from '@backend/utils/logger'
 import { CommandGroup } from '@grammyjs/commands'
 import { Bot, BotError, type CommandContext, type Context } from 'grammy'
 import type {
+  TelegramCallbackContext,
+  TelegramCallbackHandler,
   TelegramCommandContext,
   TelegramCommandHandler,
   TelegramMenuItem,
@@ -58,15 +60,26 @@ export interface TelegramBotConfig {
  * Кнопка под сообщением.
  *
  * `webApp` открывает Telegram Mini App — Bot API принимает только https и
- * только в личных чатах. `url` — обычная внешняя ссылка.
+ * только в личных чатах. `url` — обычная внешняя ссылка. `callbackData` —
+ * нажатие вернётся в зарегистрированные callback-хендлеры.
  */
-export type TelegramButton = { text: string; url: string } | { text: string; webApp: string }
+export type TelegramButton =
+  | { text: string; url: string }
+  | { text: string; webApp: string }
+  | { text: string; callbackData: string }
 
-/** Инлайн-кнопка в терминах Bot API: web_app в приоритете над обычной ссылкой. */
+/** Инлайн-кнопка в терминах Bot API. */
 function toInlineButton(button: TelegramButton) {
-  return 'webApp' in button
-    ? { text: button.text, web_app: { url: button.webApp } }
-    : { text: button.text, url: button.url }
+  if ('webApp' in button) return { text: button.text, web_app: { url: button.webApp } }
+  if ('callbackData' in button) {
+    return { text: button.text, callback_data: button.callbackData }
+  }
+  return { text: button.text, url: button.url }
+}
+
+function toInlineKeyboard(buttons: TelegramButton | TelegramButton[][]) {
+  const rows = Array.isArray(buttons) ? buttons : [[buttons]]
+  return rows.map((row) => row.map(toInlineButton))
 }
 
 export function isValidWebhookSecret(secret: string | null | undefined): secret is string {
@@ -85,6 +98,7 @@ export class TelegramBotService {
   private readonly bot: Bot
   private readonly commands = new CommandGroup({ ignoreCase: true })
   private readonly startHandlers: TelegramStartHandler[] = []
+  private readonly callbackHandlers: TelegramCallbackHandler[] = []
   private readonly registeredCommands = new Set<string>()
   private initPromise: Promise<boolean> | null = null
   private botUsername: string | null = null
@@ -102,6 +116,24 @@ export class TelegramBotService {
     privateChats.on('message:text', async (ctx) => {
       if (!ctx.message.text.startsWith('/')) return
       await this.sendHelp(String(ctx.chat.id))
+    })
+    privateChats.on('callback_query:data', async (ctx) => {
+      const callbackContext: TelegramCallbackContext = {
+        data: ctx.callbackQuery.data,
+        chatId: String(ctx.chat?.id ?? ctx.callbackQuery.message?.chat.id ?? ''),
+        fromId: ctx.from ? String(ctx.from.id) : '',
+        username: ctx.from?.username ?? null,
+        messageId: ctx.callbackQuery.message?.message_id ?? null,
+      }
+      try {
+        await this.runCallbackHandlers(callbackContext)
+      } finally {
+        try {
+          await ctx.answerCallbackQuery()
+        } catch (error) {
+          this.logger.warn(`Telegram answerCallbackQuery failed: ${this.describeError(error)}`)
+        }
+      }
     })
 
     this.registerCommand('start', 'Показать приветствие и список команд', async (context) => {
@@ -163,6 +195,11 @@ export class TelegramBotService {
     this.startHandlers.push(handler)
   }
 
+  /** Обработчик inline-кнопок с `callback_data`. */
+  registerCallbackHandler(handler: TelegramCallbackHandler): void {
+    this.callbackHandlers.push(handler)
+  }
+
   helpText(): string {
     const lines = this.commands
       .toElementals('default')
@@ -209,7 +246,11 @@ export class TelegramBotService {
    * Отправка сообщения. Токен — единственное, что нужно для исходящих:
    * рассылка живёт отдельно от вебхука, поэтому `isConfigured()` здесь ни при чём.
    */
-  async sendMessage(chatId: string, text: string, button?: TelegramButton): Promise<boolean> {
+  async sendMessage(
+    chatId: string,
+    text: string,
+    buttons?: TelegramButton | TelegramButton[][],
+  ): Promise<boolean> {
     if (!this.config.token) return false
 
     for (let attempt = 1; attempt <= SEND_ATTEMPTS; attempt += 1) {
@@ -219,7 +260,7 @@ export class TelegramBotService {
           text,
           {
             link_preview_options: { is_disabled: true },
-            ...(button ? { reply_markup: { inline_keyboard: [[toInlineButton(button)]] } } : {}),
+            ...(buttons ? { reply_markup: { inline_keyboard: toInlineKeyboard(buttons) } } : {}),
           },
           apiSignal(this.config.apiTimeoutMs ?? API_TIMEOUT_MS),
         )
@@ -237,6 +278,24 @@ export class TelegramBotService {
     }
 
     return false
+  }
+
+  async editMessageText(chatId: string, messageId: number, text: string): Promise<boolean> {
+    if (!this.config.token) return false
+
+    try {
+      await this.bot.api.editMessageText(
+        chatId,
+        messageId,
+        text,
+        { link_preview_options: { is_disabled: true } },
+        apiSignal(this.config.apiTimeoutMs ?? API_TIMEOUT_MS),
+      )
+      return true
+    } catch (error) {
+      this.logger.warn(`Telegram editMessageText failed: ${this.describeError(error)}`)
+      return false
+    }
   }
 
   /**
@@ -363,6 +422,14 @@ export class TelegramBotService {
 
   private async runStartPayload(context: TelegramCommandContext): Promise<boolean> {
     for (const handler of this.startHandlers) {
+      if (await handler(context)) return true
+    }
+
+    return false
+  }
+
+  private async runCallbackHandlers(context: TelegramCallbackContext): Promise<boolean> {
+    for (const handler of this.callbackHandlers) {
       if (await handler(context)) return true
     }
 

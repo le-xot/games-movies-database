@@ -13,6 +13,14 @@ export interface TelegramCommandContext {
   username: string | null
 }
 
+export interface TelegramCallbackContext {
+  data: string
+  chatId: string
+  fromId: string
+  username: string | null
+  messageId: number | null
+}
+
 export type TelegramCommandHandler = (context: TelegramCommandContext) => void | Promise<void>
 
 /**
@@ -22,6 +30,15 @@ export type TelegramCommandHandler = (context: TelegramCommandContext) => void |
  * ссылка: `true` — обработала, `false` — пусть попробует следующая.
  */
 export type TelegramStartHandler = (context: TelegramCommandContext) => boolean | Promise<boolean>
+
+/**
+ * Обработчик нажатия на inline-кнопку с `callback_data`.
+ *
+ * `true` — обработчик забрал событие, `false` — передать следующему.
+ */
+export type TelegramCallbackHandler = (
+  context: TelegramCallbackContext,
+) => boolean | Promise<boolean>
 
 export interface TelegramMenuItem {
   command: string

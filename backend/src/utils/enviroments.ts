@@ -41,9 +41,17 @@ export const env = cleanEnv(process.env, {
   WORDLE_NOTIFY_MORNING: str({ default: '12:00' }),
   WORDLE_NOTIFY_EVENING: str({ default: '20:00' }),
 
-  WEATHER_API_KEY: str({ default: undefined }),
   WEATHER_LAT: str({ default: undefined }),
   WEATHER_LON: str({ default: undefined }),
+  WEATHER_CITY: str({ default: 'Уфа' }),
+
+  LLM_BASE_URL: str({ default: undefined }),
+  LLM_API_KEY: str({ default: undefined }),
+  LLM_MODEL: str({ default: undefined }),
+  LLM_REASONING_EFFORT: str({
+    choices: ['', 'none', 'low', 'medium', 'high', 'max'],
+    default: '',
+  }),
 
   KINOPOISK_API: str({ default: undefined }),
 

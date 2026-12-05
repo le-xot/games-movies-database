@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
+import { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
 import { Logger } from '@backend/utils/logger'
 import { WeatherService } from '../weather.service'
 import type { WeatherSnapshot } from '../entities/weather.entity'
@@ -12,51 +13,71 @@ const validWeather: WeatherSnapshot = {
   },
   weather: [{ main: 'Clear', description: 'ясно' }],
   wind: { speed: 3.5 },
-  visibility: 10000,
+  visibility: 10_000,
   clouds: { all: 0 },
-  sys: { sunrise: 1700000000, sunset: 1700040000 },
-  name: 'Москва',
+  sys: { sunrise: 1_700_000_000, sunset: 1_700_040_000 },
+  name: 'Уфа',
 }
 
 describe('WeatherService', () => {
-  let service: WeatherService
   let logSpy: ReturnType<typeof spyOn>
   let errorSpy: ReturnType<typeof spyOn>
-  const originalFetch = globalThis.fetch
 
   beforeEach(() => {
-    service = new WeatherService()
     logSpy = spyOn(Logger.prototype, 'log').mockImplementation(() => {})
     errorSpy = spyOn(Logger.prototype, 'error').mockImplementation(() => {})
   })
 
   afterEach(() => {
-    globalThis.fetch = originalFetch
     logSpy.mockRestore()
     errorSpy.mockRestore()
   })
 
-  it('does not log on successful initial and cached fetch', async () => {
-    globalThis.fetch = mock(() =>
-      Promise.resolve(
-        new Response(JSON.stringify(validWeather), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
-      ),
-    ) as unknown as typeof fetch
+  it('caches Open-Meteo current snapshot without logging on success', async () => {
+    const getCurrentSnapshot = mock(async () => validWeather)
+    const openMeteo = { getCurrentSnapshot } as unknown as OpenMeteoService
+    const service = new WeatherService(openMeteo, {
+      lat: '54.7783',
+      lon: '56.0735',
+      city: 'Уфа',
+    })
 
     await service.refresh()
 
     expect(await service.getWeatherData()).toEqual(validWeather)
+    expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
+    expect(getCurrentSnapshot).toHaveBeenCalledWith(54.7783, 56.0735, 'Уфа')
     expect(logSpy).not.toHaveBeenCalled()
     expect(errorSpy).not.toHaveBeenCalled()
   })
 
-  it('logs an error when OpenWeatherMap responds with non-2xx', async () => {
-    globalThis.fetch = mock(() =>
-      Promise.resolve(new Response('upstream error', { status: 503 })),
-    ) as unknown as typeof fetch
+  it('skips fetching when coordinates are not configured', async () => {
+    const getCurrentSnapshot = mock(async () => validWeather)
+    const openMeteo = { getCurrentSnapshot } as unknown as OpenMeteoService
+    const service = new WeatherService(openMeteo, {
+      lat: undefined,
+      lon: undefined,
+      city: 'Уфа',
+    })
+
+    await service.refresh()
+
+    expect(await service.getWeatherData()).toBeNull()
+    expect(getCurrentSnapshot).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('logs an error when Open-Meteo fails', async () => {
+    const openMeteo = {
+      getCurrentSnapshot: mock(async () => {
+        throw new Error('Open-Meteo current weather request failed (503)')
+      }),
+    } as unknown as OpenMeteoService
+    const service = new WeatherService(openMeteo, {
+      lat: '54.7783',
+      lon: '56.0735',
+      city: 'Уфа',
+    })
 
     await service.refresh()
 
@@ -65,22 +86,5 @@ describe('WeatherService', () => {
     expect(errorSpy).toHaveBeenCalledTimes(2)
     expect(errorSpy.mock.calls[0]?.[0]).toBe('Failed to fetch weather data:')
     expect(String(errorSpy.mock.calls[0]?.[1])).toContain('503')
-  })
-
-  it('logs an error when response payload does not match WeatherSnapshot', async () => {
-    globalThis.fetch = mock(() =>
-      Promise.resolve(
-        new Response(JSON.stringify({ unexpected: true }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
-      ),
-    ) as unknown as typeof fetch
-
-    await service.refresh()
-
-    expect(logSpy).not.toHaveBeenCalled()
-    expect(errorSpy).toHaveBeenCalledTimes(1)
-    expect(String(errorSpy.mock.calls[0]?.[1])).toContain('Unexpected weather API response')
   })
 })

@@ -78,6 +78,27 @@
       "when": 1796487041685,
       "tag": "0010_sudden_titania",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796489407440,
+      "tag": "0011_add_telegram_chats_and_weather_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796489407790,
+      "tag": "0012_backfill_telegram_notification_chats",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796489425791,
+      "tag": "0013_drop_wordle_notification_chat_columns",
+      "breakpoints": true
     }
   ]
 }

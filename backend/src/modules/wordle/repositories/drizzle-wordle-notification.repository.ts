@@ -1,11 +1,20 @@
 import { DrizzleService } from '@backend/database/drizzle.service'
 import { WordleGameStatus } from '@backend/enums'
-import { wordleGames, wordleNotificationSubscriptions } from '@gmd/database/schema'
+import {
+  telegramNotificationChats,
+  wordleGames,
+  wordleNotificationSubscriptions,
+} from '@gmd/database/schema'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import type { WordleGameRecord } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
 import type { SelectRow } from '@gmd/database'
 
 export type WordleNotificationSubscriptionRecord = SelectRow<'wordleNotificationSubscriptions'>
+
+export interface WordleNotificationSubscriptionWithChat extends WordleNotificationSubscriptionRecord {
+  chatId: string
+  telegramUsername: string | null
+}
 
 export interface WordleNotificationSettingsPatch {
   morningEnabled?: boolean | undefined
@@ -25,73 +34,80 @@ export class DrizzleWordleNotificationRepository {
     )
   }
 
-  async findByChatId(chatId: string): Promise<WordleNotificationSubscriptionRecord | null> {
-    return (
-      (await this.drizzle.db.query.wordleNotificationSubscriptions.findFirst({
-        where: eq(wordleNotificationSubscriptions.chatId, chatId),
-      })) ?? null
-    )
+  async findAllWithChats(): Promise<WordleNotificationSubscriptionWithChat[]> {
+    const rows = await this.drizzle.db
+      .select({
+        subscription: wordleNotificationSubscriptions,
+        chatId: telegramNotificationChats.chatId,
+        telegramUsername: telegramNotificationChats.telegramUsername,
+      })
+      .from(wordleNotificationSubscriptions)
+      .innerJoin(
+        telegramNotificationChats,
+        eq(wordleNotificationSubscriptions.userId, telegramNotificationChats.userId),
+      )
+
+    return rows.map((row) => ({
+      ...row.subscription,
+      chatId: row.chatId,
+      telegramUsername: row.telegramUsername,
+    }))
   }
 
-  async findAll(): Promise<WordleNotificationSubscriptionRecord[]> {
-    return await this.drizzle.db.select().from(wordleNotificationSubscriptions)
-  }
+  async upsert(userId: string): Promise<WordleNotificationSubscriptionRecord> {
+    const existing = await this.findByUserId(userId)
+    if (existing) return existing
 
-  async upsert(data: {
-    userId: string
-    chatId: string
-    telegramUsername: string | null
-  }): Promise<WordleNotificationSubscriptionRecord> {
-    return await this.drizzle.db.transaction(async (tx) => {
-      await tx
-        .delete(wordleNotificationSubscriptions)
-        .where(
-          and(
-            eq(wordleNotificationSubscriptions.chatId, data.chatId),
-            ne(wordleNotificationSubscriptions.userId, data.userId),
-          ),
-        )
+    const [created] = await this.drizzle.db
+      .insert(wordleNotificationSubscriptions)
+      .values({ userId })
+      .onConflictDoNothing({ target: wordleNotificationSubscriptions.userId })
+      .returning()
+    if (created) return created
 
-      const [updated] = await tx
-        .update(wordleNotificationSubscriptions)
-        .set({ chatId: data.chatId, telegramUsername: data.telegramUsername })
-        .where(eq(wordleNotificationSubscriptions.userId, data.userId))
-        .returning()
-      if (updated) return updated
-
-      const [created] = await tx.insert(wordleNotificationSubscriptions).values(data).returning()
-      if (!created) throw new Error('Failed to create subscription')
-      return created
-    })
+    const afterConflict = await this.findByUserId(userId)
+    if (!afterConflict) throw new Error('Failed to create wordle subscription')
+    return afterConflict
   }
 
   async updateSettings(
     userId: string,
     patch: WordleNotificationSettingsPatch,
-  ): Promise<WordleNotificationSubscriptionRecord | null> {
+  ): Promise<WordleNotificationSubscriptionRecord> {
     const values = Object.fromEntries(
       Object.entries(patch).filter(([, value]) => value !== undefined),
     )
-    if (Object.keys(values).length === 0) return this.findByUserId(userId)
+
+    const existing = await this.findByUserId(userId)
+    if (!existing) {
+      const [created] = await this.drizzle.db
+        .insert(wordleNotificationSubscriptions)
+        .values({
+          userId,
+          morningEnabled: patch.morningEnabled ?? false,
+          eveningEnabled: patch.eveningEnabled ?? false,
+          morningTime: patch.morningTime ?? null,
+          eveningTime: patch.eveningTime ?? null,
+        })
+        .returning()
+      if (!created) throw new Error('Failed to create wordle subscription')
+      return created
+    }
+
+    if (Object.keys(values).length === 0) return existing
 
     const [updated] = await this.drizzle.db
       .update(wordleNotificationSubscriptions)
       .set(values)
       .where(eq(wordleNotificationSubscriptions.userId, userId))
       .returning()
-    return updated ?? null
+    return updated ?? existing
   }
 
   async deleteByUserId(userId: string): Promise<void> {
     await this.drizzle.db
       .delete(wordleNotificationSubscriptions)
       .where(eq(wordleNotificationSubscriptions.userId, userId))
-  }
-
-  async deleteByChatId(chatId: string): Promise<void> {
-    await this.drizzle.db
-      .delete(wordleNotificationSubscriptions)
-      .where(eq(wordleNotificationSubscriptions.chatId, chatId))
   }
 
   async findUserIdsWonOnDate(date: string): Promise<string[]> {

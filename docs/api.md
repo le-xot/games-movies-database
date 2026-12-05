@@ -158,19 +158,29 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 
 ## Wordle
 
-| Метод    | Путь                         | Доступ | Лимит          | Описание                      |
-| -------- | ---------------------------- | ------ | -------------- | ----------------------------- |
-| `GET`    | `/wordle/state`              | user   | public         | состояние дня                 |
-| `POST`   | `/wordle/guess`              | user   | write          | попытка                       |
-| `GET`    | `/wordle/stats`              | user   | public         | личная статистика             |
-| `GET`    | `/wordle/leaderboard`        | public | public         | лидерборд дня                 |
-| `GET`    | `/wordle/practice`           | user   | public         | состояние тренировки          |
-| `POST`   | `/wordle/practice`           | user   | wordlePractice | начать тренировку             |
-| `POST`   | `/wordle/practice/guess`     | user   | wordlePractice | попытка в тренировке          |
-| `GET`    | `/wordle/notifications`      | user   | public         | статус подписки               |
-| `PATCH`  | `/wordle/notifications`      | user   | public         | вкл/выкл и время слотов (МСК) |
-| `POST`   | `/wordle/notifications/link` | user   | write          | deep-link для привязки чата   |
-| `DELETE` | `/wordle/notifications`      | user   | public         | отписка                       |
+| Метод   | Путь                     | Доступ | Лимит          | Описание                      |
+| ------- | ------------------------ | ------ | -------------- | ----------------------------- |
+| `GET`   | `/wordle/state`          | user   | public         | состояние дня                 |
+| `POST`  | `/wordle/guess`          | user   | write          | попытка                       |
+| `GET`   | `/wordle/stats`          | user   | public         | личная статистика             |
+| `GET`   | `/wordle/leaderboard`    | public | public         | лидерборд дня                 |
+| `GET`   | `/wordle/practice`       | user   | public         | состояние тренировки          |
+| `POST`  | `/wordle/practice`       | user   | wordlePractice | начать тренировку             |
+| `POST`  | `/wordle/practice/guess` | user   | wordlePractice | попытка в тренировке          |
+| `GET`   | `/wordle/notifications`  | user   | public         | статус подписки               |
+| `PATCH` | `/wordle/notifications`  | user   | public         | вкл/выкл и время слотов (МСК) |
+
+## Telegram и уведомления о погоде
+
+| Метод    | Путь                             | Доступ | Лимит       | Описание                                                                  |
+| -------- | -------------------------------- | ------ | ----------- | ------------------------------------------------------------------------- |
+| `POST`   | `/telegram/notifications/link`   | user   | write       | единый deep-link для привязки Telegram-чата к аккаунту                    |
+| `DELETE` | `/telegram/notifications`        | user   | public      | отвязать Telegram-чат от уведомлений аккаунта                             |
+| `GET`    | `/weather/cities?q=...`          | user   | public      | поиск города (Open-Meteo Geocoding, язык `ru`)                            |
+| `GET`    | `/weather/notifications`         | user   | public      | статус и настройки ежедневной рассылки погоды                             |
+| `PATCH`  | `/weather/notifications`         | user   | write       | обновить `enabled`, `cityId` (проверка на сервере), `sendTime`            |
+| `POST`   | `/weather/notifications/test`    | user   | weatherTest | отправить сегодняшнюю сводку погоды в Telegram сейчас                     |
+| `POST`   | `/weather/notifications/preview` | admin  | write       | тест генерации сводки (`city`/`cityId`, `date`, `focus`, `send`) в ответе |
 
 ### Telegram Mini App
 

@@ -1,6 +1,16 @@
-import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
+import crypto from 'node:crypto'
+import {
+  authModels,
+  type Authenticator,
+  readCookie,
+  requireAuthenticated,
+  requireRole,
+  resolveUser,
+} from '@backend/gateway/auth'
+import { serializeCookie } from '@backend/gateway/cookies'
 import { standardErrors, apiErrorModels, publicErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
+import { BadRequestError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 import { UserRole, WordleGameStatus, WordleHistoryStatus, WordleLetterState } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
@@ -38,16 +48,19 @@ export const wordleModels = {
     wordLength: t.Number(),
     guesses: t.Array(t.Ref('WordleGuessStateDTO')),
     answer: t.Nullable(t.String()),
+    yesterdayAnswer: t.String(),
     msUntilNextWord: t.Number(),
   }),
   WordleHistoryDayDTO: t.Object({
     date: t.String(),
     status: t.Ref('WordleHistoryStatus'),
+    attempts: t.Nullable(t.Number()),
   }),
   WordleStatsDTO: t.Object({
     played: t.Number(),
     wins: t.Number(),
     winRate: t.Number(),
+    avgAttempts: t.Number(),
     currentStreak: t.Number(),
     maxStreak: t.Number(),
     distribution: t.Array(t.Number()),
@@ -61,7 +74,9 @@ export const wordleModels = {
     profileImageUrl: t.String(),
     color: t.String(),
     avatarFrameId: t.Nullable(t.String()),
+    played: t.Number(),
     wins: t.Number(),
+    winRate: t.Number(),
     avgAttempts: t.Number(),
     currentStreak: t.Number(),
     maxStreak: t.Number(),
@@ -94,6 +109,8 @@ export const wordleModels = {
     wordLength: t.Number(),
     guesses: t.Array(t.Ref('WordleGuessStateDTO')),
     answer: t.Nullable(t.String()),
+    sessionStreak: t.Number(),
+    sessionSolved: t.Number(),
   }),
 }
 
@@ -134,9 +151,10 @@ export interface WordleServicePort {
   makeGuess(userId: string, word: string): Promise<WordleState>
   getStats(userId: string): Promise<WordleStats>
   getLeaderboard(): Promise<WordleLeaderboard>
-  getPracticeState(userId: string): Promise<WordlePracticeState | null>
-  startPractice(userId: string): Promise<WordlePracticeState>
-  makePracticeGuess(userId: string, word: string): Promise<WordlePracticeState>
+  getPracticeState(sessionId: string): Promise<WordlePracticeState | null>
+  startPractice(sessionId: string): Promise<WordlePracticeState>
+  makePracticeGuess(sessionId: string, word: string): Promise<WordlePracticeState>
+  giveUpPractice(sessionId: string): Promise<WordlePracticeState>
 }
 
 export interface WordleNotificationsPort {
@@ -154,12 +172,48 @@ export interface WordleRouteDeps {
 }
 
 const USER_ROLES = [UserRole.USER, UserRole.ADMIN] as const
+const PRACTICE_GUEST_COOKIE = 'wordle_practice_sid'
+const PRACTICE_GUEST_TTL_SECONDS = 86_400
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isSecureRequest(request: Request): boolean {
+  return request.url.startsWith('https://') || request.headers.get('x-forwarded-proto') === 'https'
+}
 
 export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: WordleRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
 
   const requirePlayer = async (request: Request) =>
     await requireAuthenticated(auth, request, USER_ROLES)
+
+  const resolvePracticeSession = async (
+    request: Request,
+    createIfMissing: boolean,
+  ): Promise<{ sessionId: string; setCookie: string | null } | null> => {
+    const user = await resolveUser(auth, request)
+    if (user) {
+      requireRole(user, USER_ROLES)
+      return { sessionId: user.id, setCookie: null }
+    }
+
+    const existing = readCookie(request.headers.get('cookie'), PRACTICE_GUEST_COOKIE)
+    if (existing && UUID_PATTERN.test(existing)) {
+      return { sessionId: `guest:${existing}`, setCookie: null }
+    }
+
+    if (!createIfMissing) return null
+
+    const sid = crypto.randomUUID()
+    const setCookie = serializeCookie(PRACTICE_GUEST_COOKIE, sid, {
+      path: '/',
+      maxAge: PRACTICE_GUEST_TTL_SECONDS,
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isSecureRequest(request),
+    })
+
+    return { sessionId: `guest:${sid}`, setCookie }
+  }
 
   const wordleRouteModels = { ...apiErrorModels, ...authModels, ...wordleModels }
 
@@ -218,7 +272,8 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.public)
 
-        const state = await wordle.getPracticeState((await requirePlayer(ctx.request)).id)
+        const session = await resolvePracticeSession(ctx.request, false)
+        const state = session ? await wordle.getPracticeState(session.sessionId) : null
 
         // Elysia отдаёт `null` пустым телом, а Nest — телом `null`. Фронт
         // читает ответ как JSON, поэтому пустое тело — сломанный контракт.
@@ -242,7 +297,11 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.wordlePractice)
 
-        return await wordle.startPractice((await requirePlayer(ctx.request)).id)
+        const session = await resolvePracticeSession(ctx.request, true)
+        if (!session) throw new BadRequestError('Не удалось создать тренировочную сессию')
+        if (session.setCookie) ctx.set.headers['set-cookie'] = session.setCookie
+
+        return await wordle.startPractice(session.sessionId)
       },
       {
         response: { 200: 'WordlePracticeStateDTO' as const, ...standardErrors() },
@@ -253,13 +312,30 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.wordlePractice)
 
+        const session = await resolvePracticeSession(ctx.request, false)
+        if (!session) throw new BadRequestError('Тренировочная партия не начата')
+
         return await wordle.makePracticeGuess(
-          (await requirePlayer(ctx.request)).id,
+          session.sessionId,
           (ctx.body as { word: string }).word,
         )
       },
       {
         body: 'WordleGuessDTO' as const,
+        response: { 200: 'WordlePracticeStateDTO' as const, ...standardErrors() },
+      },
+    )
+    .post(
+      '/wordle/practice/give-up',
+      async (ctx) => {
+        await limit(ctx, RATE_LIMITS.wordlePractice)
+
+        const session = await resolvePracticeSession(ctx.request, false)
+        if (!session) throw new BadRequestError('Тренировочная партия не начата')
+
+        return await wordle.giveUpPractice(session.sessionId)
+      },
+      {
         response: { 200: 'WordlePracticeStateDTO' as const, ...standardErrors() },
       },
     )

@@ -36,7 +36,7 @@ async function retry() {
 
 <template>
   <div class="wordle-miniapp">
-    <WordlePlay v-if="isLoggedIn" />
+    <WordlePlay v-if="isLoggedIn" mini-app />
 
     <div v-else-if="!isPending" class="wordle-fallback">
       <p class="text-base font-medium">Не удалось подтвердить вход через Telegram</p>

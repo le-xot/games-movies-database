@@ -10,6 +10,7 @@ export interface WordleKeyboardHandlers {
 interface EditableTargetLike {
   tagName?: string
   isContentEditable?: boolean
+  closest?: (selector: string) => Element | null
 }
 
 /** Глобальные клавиши вордли не должны перехватываться, пока пользователь печатает в поле ввода. */
@@ -21,6 +22,21 @@ export function isEditableTarget(target: unknown): boolean {
     element.tagName === 'INPUT' ||
     element.tagName === 'TEXTAREA' ||
     element.isContentEditable === true
+  )
+}
+
+/**
+ * Не перехватываем `Enter`, когда фокус на обычной кнопке/вкладке/ссылке UI
+ * (кроме клавиш самой экранной клавиатуры — после клика мышкой по букве
+ * физический Enter всё равно должен отправлять слово).
+ */
+export function isNonKeyboardInteractiveTarget(target: unknown): boolean {
+  if (typeof target !== 'object' || target === null) return false
+  const element = target as EditableTargetLike
+  if (typeof element.closest !== 'function') return false
+  if (element.closest('[aria-label="Клавиатура"]')) return false
+  return Boolean(
+    element.closest('button, a, [role="tab"], [role="button"], [role="switch"], [role="menuitem"]'),
   )
 }
 
@@ -37,6 +53,7 @@ export function useWordleKeyboard(handlers: WordleKeyboardHandlers) {
     if (event.ctrlKey || event.metaKey || event.altKey) return
 
     if (event.key === 'Enter') {
+      if (isNonKeyboardInteractiveTarget(event.target)) return
       event.preventDefault()
       handlers.onEnter()
       return

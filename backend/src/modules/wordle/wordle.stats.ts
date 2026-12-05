@@ -5,13 +5,14 @@ import type { WordleLetterState } from '@backend/modules/wordle/wordle.scoring'
 
 export const MAX_ATTEMPTS = 6
 export const WORD_LENGTH = 5
-export const WORDLE_HISTORY_DAYS = 7
+export const WORDLE_HISTORY_DAYS = 14
 
 export { WordleHistoryStatus }
 
 export interface WordleHistoryDay {
   date: string
   status: WordleHistoryStatus
+  attempts: number | null
 }
 
 export interface WordleFinishedGame {
@@ -24,6 +25,7 @@ export interface WordleStats {
   played: number
   wins: number
   winRate: number
+  avgAttempts: number
   currentStreak: number
   maxStreak: number
   distribution: number[]
@@ -46,7 +48,9 @@ export interface WordleLeaderboardEntry {
   profileImageUrl: string
   color: string
   avatarFrameId: string | null
+  played: number
   wins: number
+  winRate: number
   currentStreak: number
   maxStreak: number
   avgAttempts: number
@@ -124,10 +128,12 @@ export function computeWordleStats(games: WordleFinishedGame[], today: string): 
   const sorted = [...games].sort((a, b) => a.date.localeCompare(b.date))
   const distribution = new Array<number>(MAX_ATTEMPTS).fill(0)
   let wins = 0
+  let totalWinAttempts = 0
 
   for (const game of sorted) {
     if (game.status !== WordleGameStatus.WON) continue
     wins += 1
+    totalWinAttempts += game.attempts
     const index = game.attempts - 1
     if (index >= 0 && index < MAX_ATTEMPTS) distribution[index] = (distribution[index] ?? 0) + 1
   }
@@ -136,6 +142,7 @@ export function computeWordleStats(games: WordleFinishedGame[], today: string): 
     played: sorted.length,
     wins,
     winRate: sorted.length === 0 ? 0 : Math.round((wins / sorted.length) * 100),
+    avgAttempts: wins === 0 ? 0 : Math.round((totalWinAttempts / wins) * 10) / 10,
     currentStreak: computeCurrentStreak(sorted, today),
     maxStreak: computeMaxStreak(sorted),
     distribution,
@@ -163,10 +170,6 @@ export function buildLeaderboard(
 
   for (const [userId, { profile, games }] of byUser) {
     const stats = computeWordleStats(games, today)
-    const wonGames = games.filter((game) => game.status === WordleGameStatus.WON)
-    const totalAttempts = wonGames.reduce((sum, game) => sum + game.attempts, 0)
-    const avgAttempts =
-      wonGames.length === 0 ? 0 : Math.round((totalAttempts / wonGames.length) * 10) / 10
 
     entries.push({
       userId,
@@ -174,10 +177,12 @@ export function buildLeaderboard(
       profileImageUrl: profile.profileImageUrl,
       color: profile.color,
       avatarFrameId: profile.avatarFrameId,
+      played: stats.played,
       wins: stats.wins,
+      winRate: stats.winRate,
       currentStreak: stats.currentStreak,
       maxStreak: stats.maxStreak,
-      avgAttempts,
+      avgAttempts: stats.avgAttempts,
     })
   }
 
@@ -202,27 +207,28 @@ export function buildLeaderboard(
   }
 }
 
-/** Последние `days` календарных дней (включая сегодня) со статусом партии или NONE. */
+/** Последние `days` календарных дней (включая сегодня) со статусом партии и числом попыток. */
 export function buildHistory(
   games: WordleFinishedGame[],
   today: string,
   days: number = WORDLE_HISTORY_DAYS,
 ): WordleHistoryDay[] {
-  const byDate = new Map(games.map((game) => [game.date, game.status]))
+  const byDate = new Map(games.map((game) => [game.date, game]))
   const history: WordleHistoryDay[] = []
 
   for (let offset = days - 1; offset >= 0; offset--) {
     const date = shiftDateKey(today, -offset)
-    const status = byDate.get(date)
+    const game = byDate.get(date)
 
     history.push({
       date,
       status:
-        status === WordleGameStatus.WON
+        game?.status === WordleGameStatus.WON
           ? WordleHistoryStatus.WON
-          : status === WordleGameStatus.LOST
+          : game?.status === WordleGameStatus.LOST
             ? WordleHistoryStatus.LOST
             : WordleHistoryStatus.NONE,
+      attempts: game ? game.attempts : null,
     })
   }
 

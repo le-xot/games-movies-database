@@ -27,13 +27,14 @@ describe('computeWordleStats', () => {
       played: 0,
       wins: 0,
       winRate: 0,
+      avgAttempts: 0,
       currentStreak: 0,
       maxStreak: 0,
       distribution: [0, 0, 0, 0, 0, 0],
     })
   })
 
-  it('counts played games, wins and win rate', () => {
+  it('counts played games, wins, win rate and avg attempts', () => {
     const stats = computeWordleStats(
       [game('2026-09-18', WON, 3), game('2026-09-19', LOST, 6), game('2026-09-20', WON, 4)],
       TODAY,
@@ -42,6 +43,7 @@ describe('computeWordleStats', () => {
     expect(stats.played).toBe(3)
     expect(stats.wins).toBe(2)
     expect(stats.winRate).toBe(67)
+    expect(stats.avgAttempts).toBe(3.5)
   })
 
   it('builds the distribution by attempts of won games only', () => {
@@ -207,20 +209,20 @@ describe('buildLeaderboard', () => {
 })
 
 describe('buildHistory', () => {
-  it('returns seven days ending today, NONE for missing days', () => {
+  it('returns fourteen days ending today, NONE for missing days', () => {
     const history = buildHistory([game('2026-09-20', WON, 3)], TODAY)
 
-    expect(history).toHaveLength(7)
-    expect(history[0]).toEqual({ date: '2026-09-14', status: 'NONE' })
-    expect(history[6]).toEqual({ date: '2026-09-20', status: 'WON' })
+    expect(history).toHaveLength(14)
+    expect(history[0]).toEqual({ date: '2026-09-07', status: 'NONE', attempts: null })
+    expect(history[13]).toEqual({ date: '2026-09-20', status: 'WON', attempts: 3 })
   })
 
-  it('marks wins and losses, filling gaps with NONE', () => {
+  it('marks wins and losses with attempts, filling gaps with NONE', () => {
     const history = buildHistory([game('2026-09-18', LOST, 6), game('2026-09-20', WON, 3)], TODAY)
 
-    expect(history[4]).toEqual({ date: '2026-09-18', status: 'LOST' })
-    expect(history[6]).toEqual({ date: '2026-09-20', status: 'WON' })
-    expect(history.filter((day) => day.status === 'NONE')).toHaveLength(5)
+    expect(history[11]).toEqual({ date: '2026-09-18', status: 'LOST', attempts: 6 })
+    expect(history[13]).toEqual({ date: '2026-09-20', status: 'WON', attempts: 3 })
+    expect(history.filter((day) => day.status === 'NONE')).toHaveLength(12)
   })
 })
 

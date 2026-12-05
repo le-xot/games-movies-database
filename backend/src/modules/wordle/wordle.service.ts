@@ -10,7 +10,11 @@ import {
   type WordleGameRecord,
 } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
 import { WordleLeaderboardCache } from '@backend/modules/wordle/wordle-leaderboard.cache'
-import { getMoscowDateKey, msUntilNextMoscowMidnight } from '@backend/modules/wordle/wordle.date'
+import {
+  getMoscowDateKey,
+  msUntilNextMoscowMidnight,
+  shiftDateKey,
+} from '@backend/modules/wordle/wordle.date'
 import {
   WordleDictionary,
   WORD_PATTERN,
@@ -166,11 +170,12 @@ export class WordleService {
   async getLeaderboard(now: Date = new Date()): Promise<WordleLeaderboard> {
     const today = getMoscowDateKey(now)
 
-    const [cached, winsToday, dailyRows] = await Promise.all([
+    const [cached, dailyRows] = await Promise.all([
       this.loadLeaderboard(now),
-      this.repository.countWinsByDate(today),
       this.repository.findFinishedWithUsersByDate(today),
     ])
+
+    const winsToday = dailyRows.filter(({ game }) => game.status === WordleGameStatus.WON).length
 
     return {
       entries: cached.entries,
@@ -205,6 +210,7 @@ export class WordleService {
       wordLength: WORD_LENGTH,
       guesses: guesses.map((word) => ({ word, states: scoreGuess(answer ?? '', word) })),
       answer: status === WordleGameStatus.IN_PROGRESS ? null : answer,
+      yesterdayAnswer: this.dictionary.getAnswerForDate(shiftDateKey(date, -1)),
       msUntilNextWord: msUntilNextMoscowMidnight(now),
     }
   }

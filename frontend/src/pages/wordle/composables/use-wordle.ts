@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
-import { acceptHMRUpdate, defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { acceptHMRUpdate, defineStore, storeToRefs } from 'pinia'
+import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { WORDLE_LEADERBOARD_KEY } from '@/composables/query-keys'
 import { WordleGameStatus, WordleHistoryStatus, unwrap } from '@/lib/api'
@@ -9,12 +9,15 @@ import {
   WORDLE_WORD_LENGTH,
   emptyGuessCells,
   firstEmptyIndex,
+  hintLetters,
   lastFilledIndex,
   moveLetterInCells,
   normalizeWordleWord,
   placeLetterInCells,
+  toWordleDateKey,
 } from '@/pages/wordle/constants/wordle-constants'
 import { useApi } from '@/stores/use-api'
+import { useUser } from '@/stores/use-user'
 import { parseApiError } from '@/utils/api-error'
 import type {
   WordleGameStatus as WordleGameStatusValue,
@@ -45,10 +48,35 @@ export function isInitialStateLoad(loading: boolean, state: unknown): boolean {
 export const useWordle = defineStore('wordle/use-wordle', () => {
   const api = useApi()
   const queryCache = useQueryCache()
+  const { isLoggedIn } = storeToRefs(useUser())
 
-  const mode = ref<WordleMode>('daily')
+  const isGuest = computed(() => !isLoggedIn.value)
+  const mode = ref<WordleMode>(isLoggedIn.value ? 'daily' : 'practice')
   const guessCells = ref(emptyGuessCells(WORDLE_WORD_LENGTH))
   const isShaking = ref(false)
+  const feedbackMessage = ref<string | null>(null)
+  let feedbackTimer: ReturnType<typeof setTimeout> | undefined
+
+  function clearFeedback() {
+    if (feedbackTimer) {
+      clearTimeout(feedbackTimer)
+      feedbackTimer = undefined
+    }
+    feedbackMessage.value = null
+  }
+
+  function showFeedback(message: string) {
+    if (feedbackTimer) clearTimeout(feedbackTimer)
+    feedbackMessage.value = message
+    feedbackTimer = setTimeout(() => {
+      feedbackMessage.value = null
+    }, 2800)
+  }
+
+  watch(isLoggedIn, (loggedIn) => {
+    mode.value = loggedIn ? 'daily' : 'practice'
+    resetGuessCells()
+  })
 
   const {
     data: state,
@@ -57,12 +85,14 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
   } = useQuery<WordleStateDTO>({
     key: [WORDLE_STATE_KEY],
     query: () => unwrap(api.wordle.state.get()),
+    enabled: () => isLoggedIn.value,
     gcTime: false,
   })
 
   const { data: stats, refetch: refetchStats } = useQuery<WordleStatsDTO>({
     key: [WORDLE_STATS_KEY],
     query: () => unwrap(api.wordle.stats.get()),
+    enabled: () => isLoggedIn.value,
     gcTime: false,
   })
 
@@ -74,9 +104,7 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
 
   const { mutateAsync: submitDailyGuess, isLoading: isSubmittingDaily } = useMutation({
     key: [WORDLE_STATE_KEY, 'guess'],
-    mutation: (word: string) => {
-      return unwrap(api.wordle.guess.post({ word }))
-    },
+    mutation: (word: string) => unwrap(api.wordle.guess.post({ word })),
     onSuccess: (data) => {
       queryCache.setQueryData([WORDLE_STATE_KEY], data)
       void queryCache.invalidateQueries({ key: [WORDLE_STATS_KEY] }).catch(() => {})
@@ -92,6 +120,7 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
   } = useQuery<WordlePracticeStateDTO | null>({
     key: [WORDLE_PRACTICE_KEY],
     query: () => unwrap(api.wordle.practice.get()),
+    enabled: () => mode.value === 'practice',
     gcTime: false,
   })
 
@@ -111,6 +140,14 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
     },
   })
 
+  const { mutateAsync: submitPracticeGiveUp, isLoading: isGivingUpPractice } = useMutation({
+    key: [WORDLE_PRACTICE_KEY, 'give-up'],
+    mutation: () => unwrap(api.wordle.practice['give-up'].post()),
+    onSuccess: (data) => {
+      queryCache.setQueryData([WORDLE_PRACTICE_KEY], data)
+    },
+  })
+
   const isPractice = computed(() => mode.value === 'practice')
   const activeState = computed(() => (isPractice.value ? practiceState.value : state.value))
 
@@ -119,7 +156,9 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
   )
   const isFinished = computed(() => status.value !== WordleGameStatus.IN_PROGRESS)
   const isSubmitting = computed(() =>
-    isPractice.value ? isSubmittingPractice.value : isSubmittingDaily.value,
+    isPractice.value
+      ? isSubmittingPractice.value || isGivingUpPractice.value
+      : isSubmittingDaily.value,
   )
   const isStateLoading = computed(() =>
     isInitialStateLoad(
@@ -128,7 +167,11 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
     ),
   )
   const isInputLocked = computed(
-    () => isSubmitting.value || isFinished.value || isStateLoading.value,
+    () =>
+      isSubmitting.value ||
+      isFinished.value ||
+      isStateLoading.value ||
+      (!isPractice.value && isGuest.value),
   )
 
   const letterStates = computed<Partial<Record<string, WordleLetterState>>>(() => {
@@ -166,6 +209,7 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
     if (isInputLocked.value) return
     const normalized = normalizeLetter(letter)
     if (!normalized) return
+    clearFeedback()
     guessCells.value = placeLetterInCells(guessCells.value, index, normalized)
   }
 
@@ -178,6 +222,7 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
 
   function moveLetter(from: number, to: number) {
     if (isInputLocked.value) return
+    clearFeedback()
     guessCells.value = moveLetterInCells(guessCells.value, from, to)
   }
 
@@ -186,24 +231,30 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
     if (isInputLocked.value) return
     const index = lastFilledIndex(guessCells.value)
     if (index === -1) return
+    clearFeedback()
     guessCells.value = placeLetterInCells(guessCells.value, index, null)
   }
 
   /** Удаляет букву из конкретной клетки — бросок за пределы доски. */
   function removeLetterAt(index: number) {
     if (isInputLocked.value) return
+    clearFeedback()
     guessCells.value = placeLetterInCells(guessCells.value, index, null)
   }
 
   function resetGuessCells() {
+    clearFeedback()
     guessCells.value = emptyGuessCells(WORDLE_WORD_LENGTH)
   }
 
   async function submitCurrentGuess() {
-    if (isSubmitting.value || isFinished.value) return
+    if (isSubmitting.value || isFinished.value || (!isPractice.value && isGuest.value)) return
     const word = guessCells.value.map((cell) => cell ?? '').join('')
     if (word.length < WORDLE_WORD_LENGTH) {
       shake()
+      const hints = hintLetters(activeState.value?.guesses ?? [], WORDLE_WORD_LENGTH)
+      const hasUnfilledHint = guessCells.value.some((cell, i) => cell === null && hints[i] !== null)
+      showFeedback(hasUnfilledHint ? 'Серые подсказки тоже нужно ввести' : 'Введи слово из 5 букв')
       return
     }
 
@@ -213,9 +264,7 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
         resetGuessCells()
       } catch (error) {
         shake()
-        toast.error('Ошибка', {
-          description: await parseApiError(error, 'Не удалось отправить слово'),
-        })
+        showFeedback(await parseApiError(error, 'Не удалось отправить слово'))
       }
       return
     }
@@ -229,9 +278,7 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
       }
     } catch (error) {
       shake()
-      toast.error('Ошибка', {
-        description: await parseApiError(error, 'Не удалось отправить слово'),
-      })
+      showFeedback(await parseApiError(error, 'Не удалось отправить слово'))
     }
   }
 
@@ -244,6 +291,19 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
       shake()
       toast.error('Ошибка', {
         description: await parseApiError(error, 'Не удалось начать тренировку'),
+      })
+    }
+  }
+
+  /** Сдаться в тренировке: раскрывает слово, сбрасывает серию тренировки. */
+  async function giveUpCurrentPractice() {
+    if (!isPractice.value || isFinished.value || isSubmitting.value) return
+    try {
+      await submitPracticeGiveUp()
+      resetGuessCells()
+    } catch (error) {
+      toast.error('Ошибка', {
+        description: await parseApiError(error, 'Не удалось раскрыть слово'),
       })
     }
   }
@@ -263,17 +323,29 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
     const played = current.played + 1
     const wins = current.wins + (won ? 1 : 0)
     const currentStreak = won ? current.currentStreak + 1 : 0
+    const distribution = current.distribution.slice()
+    if (won && finished.attempts >= 1 && finished.attempts <= distribution.length) {
+      distribution[finished.attempts - 1] = (distribution[finished.attempts - 1] ?? 0) + 1
+    }
+    const weightedTotal = distribution.reduce((sum, count, i) => sum + count * (i + 1), 0)
+    const avgAttempts = wins === 0 ? 0 : Math.round((weightedTotal / wins) * 10) / 10
 
     queryCache.setQueryData([WORDLE_STATS_KEY], {
       ...current,
       played,
       wins,
       winRate: Math.round((wins / played) * 100),
+      avgAttempts,
       currentStreak,
       maxStreak: Math.max(current.maxStreak, currentStreak),
+      distribution,
       history: current.history.map((day) =>
-        day.date === finished.date
-          ? { ...day, status: won ? WordleHistoryStatus.WON : WordleHistoryStatus.LOST }
+        toWordleDateKey(day.date) === toWordleDateKey(finished.date)
+          ? {
+              ...day,
+              status: won ? WordleHistoryStatus.WON : WordleHistoryStatus.LOST,
+              attempts: finished.attempts,
+            }
           : day,
       ),
     })
@@ -284,10 +356,15 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
   }
 
   async function refreshAll() {
+    if (!isLoggedIn.value) {
+      await Promise.allSettled([refetchLeaderboard()])
+      return
+    }
     await Promise.allSettled([refetchState(), refetchStats(), refetchLeaderboard()])
   }
 
   return {
+    isGuest,
     state,
     stats,
     leaderboard,
@@ -299,7 +376,9 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
     isPracticeLoading,
     refetchPractice,
     isStartingPractice,
+    isGivingUpPractice,
     startNewPracticeRound,
+    giveUpCurrentPractice,
     status,
     isFinished,
     isInputLocked,
@@ -307,6 +386,7 @@ export const useWordle = defineStore('wordle/use-wordle', () => {
     isSubmitting,
     guessCells,
     isShaking,
+    feedbackMessage,
     letterStates,
     addLetter,
     placeLetterAt,

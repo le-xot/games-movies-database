@@ -222,11 +222,12 @@ describe('WordleService', () => {
       expect(stats.played).toBe(2)
       expect(stats.wins).toBe(1)
       expect(stats.winRate).toBe(50)
+      expect(stats.avgAttempts).toBe(1)
       expect(stats.distribution).toEqual([1, 0, 0, 0, 0, 0])
       expect(stats.rank).toBeNull()
       expect(stats.totalPlayers).toBe(0)
-      expect(stats.history).toHaveLength(7)
-      expect(stats.history[6]).toEqual({ date: TODAY, status: 'NONE' })
+      expect(stats.history).toHaveLength(14)
+      expect(stats.history[13]).toEqual({ date: TODAY, status: 'NONE', attempts: null })
     })
 
     it('includes the player rank from the leaderboard', async () => {
@@ -281,20 +282,22 @@ describe('WordleService', () => {
 
     beforeEach(() => {
       mockRepo.findFinishedWithUsers = mock(() => Promise.resolve([row]))
-      mockRepo.findFinishedWithUsersByDate = mock(() => Promise.resolve([]))
-      mockRepo.countWinsByDate = mock(() => Promise.resolve(1))
+      mockRepo.findFinishedWithUsersByDate = mock(() => Promise.resolve([row]))
     })
 
     it('maps repository rows to the leaderboard', async () => {
       const leaderboard = await service.getLeaderboard(NOW)
 
       expect(mockRepo.closeStaleGames).not.toHaveBeenCalled()
+      expect(mockRepo.countWinsByDate).not.toHaveBeenCalled()
       expect(leaderboard.winsToday).toBe(1)
       expect(leaderboard.totalGames).toBe(1)
       expect(leaderboard.entries[0]).toMatchObject({
         userId: 'user-1',
         login: 'lexa',
+        played: 1,
         wins: 1,
+        winRate: 100,
         avgAttempts: 1,
       })
     })

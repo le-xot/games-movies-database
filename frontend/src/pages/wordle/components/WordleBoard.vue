@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useWordleDrag } from '@/pages/wordle/composables/use-wordle-drag'
-import { useWordleSettings } from '@/pages/wordle/composables/use-wordle-settings'
 import {
-  COLORBLIND_LETTER_STATE_CLASS,
   LETTER_STATE_CLASS,
   emptyGuessCells,
   hintLetters,
@@ -27,11 +25,6 @@ interface BoardCell {
 }
 
 const emptyRow = () => Array.from({ length: props.wordLength }, () => ({ letter: '' }))
-
-const { isColorblind } = useWordleSettings()
-const letterStateClass = computed(() =>
-  isColorblind.value ? COLORBLIND_LETTER_STATE_CLASS : LETTER_STATE_CLASS,
-)
 
 // Подсказка нужна только пока игрок может вводить: в завершённой партии пустые
 // строки остаются пустыми, иначе серые буквы выглядят как недоигранный ход.
@@ -141,7 +134,7 @@ onMounted(() => {
         class="flex size-[var(--wordle-tile,52px)] items-center justify-center border-2 text-[length:var(--wordle-letter,24px)] font-bold uppercase sm:size-[var(--wordle-tile-sm,62px)] sm:text-[length:var(--wordle-letter-sm,30px)]"
         :class="[
           cell.state
-            ? letterStateClass[cell.state]
+            ? LETTER_STATE_CLASS[cell.state]
             : cell.letter
               ? 'border-zinc-500 bg-transparent text-white'
               : cell.hint

@@ -1,7 +1,12 @@
-import { WordleLetterState } from '@/lib/api'
-import type { WordleGuessStateDTO, WordleLeaderboardDTO } from '@/lib/api'
+import { WordleGameStatus, WordleLetterState } from '@/lib/api'
+import type {
+  WordleDailyLeaderboardEntryDTO,
+  WordleGuessStateDTO,
+  WordleLeaderboardDTO,
+} from '@/lib/api'
 
 export type WordleLeaderboardMode = 'today' | 'wins' | 'streak'
+export type WordleRailTab = 'today' | 'stats' | 'leaders'
 
 export const WORDLE_MAX_ATTEMPTS = 6
 export const WORDLE_WORD_LENGTH = 5
@@ -57,18 +62,6 @@ export const LETTER_STATE_CLASS: Record<WordleLetterState, string> = {
 export const KEY_STATE_CLASS: Record<WordleLetterState, string> = {
   [WordleLetterState.CORRECT]: 'bg-[#538d4e] text-white',
   [WordleLetterState.PRESENT]: 'bg-[#b59f3b] text-white',
-  [WordleLetterState.ABSENT]: 'bg-zinc-700 text-white',
-}
-
-export const COLORBLIND_LETTER_STATE_CLASS: Record<WordleLetterState, string> = {
-  [WordleLetterState.CORRECT]: 'border-blue-600 bg-blue-600 text-white',
-  [WordleLetterState.PRESENT]: 'border-orange-600 bg-orange-600 text-white',
-  [WordleLetterState.ABSENT]: 'border-zinc-700 bg-zinc-700 text-white',
-}
-
-export const COLORBLIND_KEY_STATE_CLASS: Record<WordleLetterState, string> = {
-  [WordleLetterState.CORRECT]: 'bg-blue-600 text-white',
-  [WordleLetterState.PRESENT]: 'bg-orange-600 text-white',
   [WordleLetterState.ABSENT]: 'bg-zinc-700 text-white',
 }
 
@@ -151,4 +144,102 @@ export function hintLetters(
 
 export function formatWordleGlobalStats(leaderboard?: WordleLeaderboardDTO): string {
   return `Игроков ${leaderboard?.totalPlayers ?? 0} · Игр ${leaderboard?.totalGames ?? 0} · Побед сегодня ${leaderboard?.winsToday ?? 0}`
+}
+
+export function formatAttemptOrdinal(attempts: number): string {
+  return attempts === 2 ? 'со 2-й попытки' : `с ${attempts}-й попытки`
+}
+
+export interface WordleDailySummary {
+  total: number
+  wins: number
+  winRate: number
+  avgAttempts: number
+}
+
+export function computeDailySummary(
+  entries: readonly WordleDailyLeaderboardEntryDTO[],
+): WordleDailySummary {
+  const total = entries.length
+  if (total === 0) return { total: 0, wins: 0, winRate: 0, avgAttempts: 0 }
+
+  let wins = 0
+  let totalAttempts = 0
+  for (const entry of entries) {
+    if (entry.status !== WordleGameStatus.WON) continue
+    wins += 1
+    totalAttempts += entry.attempts
+  }
+
+  return {
+    total,
+    wins,
+    winRate: Math.round((wins / total) * 100),
+    avgAttempts: wins === 0 ? 0 : Math.round((totalAttempts / wins) * 10) / 10,
+  }
+}
+
+const MONTHS_SHORT_RU = [
+  'янв',
+  'фев',
+  'мар',
+  'апр',
+  'мая',
+  'июн',
+  'июл',
+  'авг',
+  'сен',
+  'окт',
+  'ноя',
+  'дек',
+] as const
+
+const MONTHS_GENITIVE_RU = [
+  'января',
+  'февраля',
+  'марта',
+  'апреля',
+  'мая',
+  'июня',
+  'июля',
+  'августа',
+  'сентября',
+  'октября',
+  'ноября',
+  'декабря',
+] as const
+
+/** Eden Treaty может оживлять ISO-даты в `Date` — приводим оба варианта к `YYYY-MM-DD`. */
+export function toWordleDateKey(value: string | Date): string {
+  if (value instanceof Date) return value.toISOString().slice(0, 10)
+  return String(value).slice(0, 10)
+}
+
+export function formatWordleDateShort(dateKey: string | Date): string {
+  const iso = toWordleDateKey(dateKey)
+  const [, monthStr, dayStr] = iso.split('-')
+  const day = Number(dayStr)
+  const month = MONTHS_SHORT_RU[Number(monthStr) - 1]
+  return day && month ? `${day} ${month}` : iso
+}
+
+const WEEKDAYS_SHORT_RU = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] as const
+
+export function weekdayShortRu(dateKey: string | Date): string {
+  const iso = toWordleDateKey(dateKey)
+  const day = new Date(`${iso}T00:00:00Z`).getUTCDay()
+  return WEEKDAYS_SHORT_RU[day] ?? ''
+}
+
+/** Ограничивает длинные цепочки комбинируемых диакритик (Zalgo), чтобы ник не ломал строки. */
+export function sanitizeDisplayLogin(login: string): string {
+  return login.replace(/(\p{M})\p{M}+/gu, '$1')
+}
+
+export function formatWordleDateLong(dateKey: string | Date): string {
+  const iso = toWordleDateKey(dateKey)
+  const [, monthStr, dayStr] = iso.split('-')
+  const day = Number(dayStr)
+  const month = MONTHS_GENITIVE_RU[Number(monthStr) - 1]
+  return day && month ? `${day} ${month}` : iso
 }

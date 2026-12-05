@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'bun:test'
-import { WordleLetterState } from '@/lib/api'
+import { WordleGameStatus, WordleLetterState } from '@/lib/api'
 import {
   KEYBOARD_CODE_MAP,
+  computeDailySummary,
   firstEmptyIndex,
+  formatAttemptOrdinal,
+  formatWordleDateLong,
+  formatWordleDateShort,
   hintLetters,
   lastFilledIndex,
   moveLetterInCells,
   normalizeWordleWord,
   placeLetterInCells,
+  sanitizeDisplayLogin,
+  weekdayShortRu,
 } from '@/pages/wordle/constants/wordle-constants'
 
 const { CORRECT, PRESENT, ABSENT } = WordleLetterState
@@ -135,5 +141,61 @@ describe('hintLetters', () => {
   it('stops at the requested word length', () => {
     const guesses = [{ word: 'слово', states: [CORRECT, CORRECT, CORRECT, CORRECT, CORRECT] }]
     expect(hintLetters(guesses, 3)).toEqual(['с', 'л', 'о'])
+  })
+})
+
+describe('daily summary and formatting', () => {
+  it('computes daily win rate and average winning attempts', () => {
+    const summary = computeDailySummary([
+      {
+        userId: '1',
+        login: 'a',
+        profileImageUrl: '',
+        color: '#000',
+        avatarFrameId: null,
+        status: WordleGameStatus.WON,
+        attempts: 2,
+        guesses: [],
+      },
+      {
+        userId: '2',
+        login: 'b',
+        profileImageUrl: '',
+        color: '#000',
+        avatarFrameId: null,
+        status: WordleGameStatus.WON,
+        attempts: 5,
+        guesses: [],
+      },
+      {
+        userId: '3',
+        login: 'c',
+        profileImageUrl: '',
+        color: '#000',
+        avatarFrameId: null,
+        status: WordleGameStatus.LOST,
+        attempts: 6,
+        guesses: [],
+      },
+    ])
+
+    expect(summary).toEqual({ total: 3, wins: 2, winRate: 67, avgAttempts: 3.5 })
+  })
+
+  it('formats attempt ordinals and Russian dates for both strings and revived Dates', () => {
+    expect(formatAttemptOrdinal(2)).toBe('со 2-й попытки')
+    expect(formatAttemptOrdinal(3)).toBe('с 3-й попытки')
+    expect(formatWordleDateShort('2026-12-05')).toBe('5 дек')
+    expect(formatWordleDateShort(new Date('2026-12-05T00:00:00.000Z'))).toBe('5 дек')
+    expect(formatWordleDateLong('2026-12-05')).toBe('5 декабря')
+    expect(formatWordleDateLong(new Date('2026-12-05T00:00:00.000Z'))).toBe('5 декабря')
+    expect(weekdayShortRu('2026-12-05')).toBe('Сб')
+    expect(weekdayShortRu(new Date('2026-12-07T00:00:00.000Z'))).toBe('Пн')
+  })
+
+  it('strips stacked combining marks from Zalgo nicknames while keeping regular diacritics', () => {
+    expect(sanitizeDisplayLogin('Лешот')).toBe('Лешот')
+    expect(sanitizeDisplayLogin('Йошкар')).toBe('Йошкар')
+    expect(sanitizeDisplayLogin('B\u0301\u0302\u0303C\u0308\u0323')).toBe('B\u0301C\u0308')
   })
 })

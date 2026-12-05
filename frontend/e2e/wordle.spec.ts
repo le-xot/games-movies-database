@@ -28,15 +28,16 @@ async function dragOnto(page: Page, from: Locator, to: Locator): Promise<void> {
   })
 }
 
-test('guest sees the placeholder and the leaderboard', async ({ page }) => {
+test('guest lands in playable practice mode and sees the leaderboard', async ({ page }) => {
   await page.goto('/wordle')
-  await expect(page.getByRole('heading', { name: 'Вордли' })).toBeVisible()
-  await expect(page.getByText('Угадайте слово дня и попадите в таблицу лидеров')).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: 'Войдите в аккаунт, чтобы сыграть в Вордли' }),
-  ).toBeVisible()
-  await expect(page.getByText('Лидеры').first()).toBeVisible()
-  await expect(page.getByText('Сегодня').first()).toBeVisible()
+  await expect(page.locator('[data-wordle-practice]')).toBeVisible()
+  await expect(page.getByRole('grid', { name: 'Игровое поле' })).toBeVisible()
+  await expect(page.locator('[aria-label="Клавиатура"]')).toBeVisible()
+  await expect(page.getByRole('tab', { name: /Сегодня/ }).first()).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Лидеры' }).first()).toBeVisible()
+
+  await page.getByRole('tab', { name: /Слово дня/ }).click()
+  await expect(page.getByRole('button', { name: 'Войти и сыграть' })).toBeVisible()
 })
 
 test.describe('authorized player', () => {
@@ -45,19 +46,18 @@ test.describe('authorized player', () => {
     viewport: { width: 1024, height: 900 },
   })
 
-  test('board and stats dialog render for an authorized player', async ({ page }) => {
+  test('board and stats rail render for an authorized player', async ({ page }) => {
     await page.goto('/wordle')
     await expect(page.getByRole('grid', { name: 'Игровое поле' })).toBeVisible()
     await expect(page.locator('[aria-label="Клавиатура"]')).toBeVisible()
-    await page.getByRole('button', { name: 'Статистика' }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('heading', { name: 'Статистика' })).toBeVisible()
-    await expect(dialog.getByText('Играно')).toBeVisible()
+    await page.getByRole('tab', { name: 'Статистика' }).click()
+    await expect(page.getByText('Распределение попыток')).toBeVisible()
   })
 
-  test('tapping a player in the stats dialog expands their grid inline', async ({ page }) => {
+  test('tapping a player in the mobile sheet expands their grid inline', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/wordle')
-    await page.getByRole('button', { name: 'Статистика' }).click()
+    await page.getByRole('button', { name: /Сегодня/ }).click()
     const dialog = page.getByRole('dialog')
 
     await dialog.getByRole('button', { name: /e2e-wordle-player/ }).click()
@@ -208,14 +208,16 @@ test.describe('authorized player', () => {
     await page.goto('/wordle')
     await page.getByRole('tab', { name: 'Тренировка' }).click()
     await expect(page.locator('[data-wordle-practice]')).toBeVisible()
-    await expect(page.getByText('Тренировка не влияет на статистику и серию')).toBeVisible()
 
     // Сессия в Redis переживает прогоны — принудительно начинаем свежий раунд.
-    const attemptButton = page.getByRole('button', { name: /Ещё слово|Другое слово/ })
-    await attemptButton.first().click()
+    const attemptButton = page.getByRole('button', { name: /Ещё слово|Другое слово/ }).first()
+    await attemptButton.click()
+    const confirmReset = page.getByRole('button', { name: 'Сменить слово?' })
+    if (await confirmReset.isVisible()) {
+      await confirmReset.click()
+    }
 
     const keyboard = page.locator('[aria-label="Клавиатура"]')
-    const dialog = page.getByRole('dialog')
 
     for (const word of ['кокос', 'ежики', 'птица', 'кокос', 'ежики', 'птица']) {
       for (const letter of word) {
@@ -236,10 +238,13 @@ test.describe('authorized player', () => {
       if (state.status !== 'IN_PROGRESS') break
     }
 
-    // Вьюпорт этого блока — 1024 < 1280, поэтому диалог результата открывается сам.
-    await expect(dialog).toBeVisible()
-    await dialog.getByRole('button', { name: 'Ещё слово' }).click()
-    await expect(page.getByRole('button', { name: 'Другое слово' })).toBeVisible()
+    // После окончания раунда вердикт показывается inline над полем без диалога.
+    const playAgainButton = page
+      .locator('[role="status"]')
+      .getByRole('button', { name: /Ещё слово/ })
+    await expect(playAgainButton).toBeVisible()
+    await playAgainButton.click()
+    await expect(page.getByRole('button', { name: 'Другое слово' }).first()).toBeVisible()
 
     const statsAfter = await readStats()
     expect(statsAfter.played).toBe(statsBefore.played)

@@ -18,6 +18,8 @@ export interface WordlePracticeState {
   wordLength: number
   guesses: WordleGuessState[]
   answer: string | null
+  sessionStreak: number
+  sessionSolved: number
 }
 
 export interface WordleState {
@@ -28,18 +30,21 @@ export interface WordleState {
   wordLength: number
   guesses: WordleGuessState[]
   answer: string | null
+  yesterdayAnswer: string
   msUntilNextWord: number
 }
 
 export interface WordleHistoryDay {
   date: string
   status: WordleHistoryStatus
+  attempts: number | null
 }
 
 export interface WordleStats {
   played: number
   wins: number
   winRate: number
+  avgAttempts: number
   currentStreak: number
   maxStreak: number
   distribution: number[]
@@ -54,7 +59,9 @@ export interface WordleLeaderboardEntry {
   profileImageUrl: string
   color: string
   avatarFrameId: string | null
+  played: number
   wins: number
+  winRate: number
   currentStreak: number
   maxStreak: number
   avgAttempts: number

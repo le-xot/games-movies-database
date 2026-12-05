@@ -23,3 +23,51 @@ export function getImageUrl(originalUrl: string, variant?: ImageVariant): string
 
   return `/api/img?${params.toString()}`
 }
+
+const warmedImageUrls = new Set<string>()
+const inflightImages = new Set<HTMLImageElement>()
+
+/**
+ * Прогревает картинку в memory cache браузера до появления `<img>` в DOM,
+ * чтобы `isImageReady()` сразу вернул `true` и постер открылся без фейда.
+ * При ошибке загрузки URL снимается из кэша прогретых, чтобы следующая попытка
+ * могла повторить загрузку.
+ */
+export function preloadImage(originalUrl?: string | null, variant?: ImageVariant): void {
+  if (!originalUrl || typeof Image === 'undefined') return
+
+  const src = getImageUrl(originalUrl, variant)
+  if (!src || warmedImageUrls.has(src)) return
+
+  warmedImageUrls.add(src)
+
+  const image = new Image()
+  inflightImages.add(image)
+
+  const cleanup = () => {
+    inflightImages.delete(image)
+    image.onload = null
+    image.onerror = null
+  }
+
+  image.onload = () => {
+    if (typeof image.decode === 'function') {
+      void image
+        .decode()
+        .catch(() => {})
+        .finally(cleanup)
+    } else {
+      cleanup()
+    }
+  }
+  image.onerror = () => {
+    cleanup()
+    warmedImageUrls.delete(src)
+  }
+
+  image.src = src
+
+  if (isImageReady(image)) {
+    cleanup()
+  }
+}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpDown, EyeOff, ListPlus } from '@lucide/vue'
+import { ArrowUpDown, EyeOff, HandPlatter, ListPlus } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { useDialog } from '@/components/dialog/composables/use-dialog'
@@ -120,18 +120,26 @@ function handleMarkAllAsViewed() {
       v-if="
         !suggestion.isLoading && !suggestion.error && (suggestion.suggestions?.length ?? 0) === 0
       "
-      style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%)"
-      class="text-center flex flex-col items-center"
+      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
     >
-      <img class="w-[120px] h-[120px] mx-auto" src="/images/aga.webp" alt="Ага" />
-      <span class="text-xl font-bold block mt-4 mb-4">Пока советов нет</span>
-      <Button class="w-fit" @click="handleSuggestClick">
+      <div
+        class="flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-muted-foreground"
+      >
+        <HandPlatter class="size-5" aria-hidden="true" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <p class="text-sm font-medium text-foreground">Пока советов нет</p>
+        <p class="text-xs text-muted-foreground">
+          Предложи игру, фильм, сериал или аниме — оно появится здесь
+        </p>
+      </div>
+      <Button size="sm" class="mt-1 h-9 px-3" @click="handleSuggestClick">
         <Skeleton v-if="!user.isInitialized" class="h-4 w-32" aria-hidden="true" />
-        <span v-else-if="user.isLoggedIn" class="flex items-center gap-2">
-          Посоветовать
-          <ListPlus class="icon" />
+        <span v-else-if="user.isLoggedIn" class="flex items-center gap-1.5">
+          <ListPlus class="size-4" />
+          <span>Посоветовать</span>
         </span>
-        <span v-else> Авторизуйтесь, чтобы посоветовать </span>
+        <span v-else>Авторизуйтесь, чтобы посоветовать</span>
       </Button>
     </div>
   </div>

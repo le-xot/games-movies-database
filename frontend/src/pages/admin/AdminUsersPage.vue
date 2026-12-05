@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { Search, Trash2Icon, Tv } from '@lucide/vue'
+import { Search, Trash2Icon } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
-import { TwitchIcon } from 'vue3-simple-icons'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -9,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import UserAvatar from '@/components/user/UserAvatar.vue'
+import PlatformBadge from '@/pages/admin/components/PlatformBadge.vue'
 import { useAdminUsers } from '@/pages/admin/composables/use-admin-users'
 import { pluralRu } from '@/utils/plural-ru'
 
@@ -123,13 +123,11 @@ function toggleId(id: string) {
             </div>
 
             <div class="mt-2 flex flex-wrap gap-1.5">
-              <template v-for="account in accounts[user.id]" :key="account.id">
-                <Badge variant="secondary" class="gap-1 text-xs">
-                  <TwitchIcon v-if="account.platform === 'TWITCH'" class="size-3" />
-                  <Tv v-else class="size-3" />
-                  {{ account.platformLogin }}
-                </Badge>
-              </template>
+              <PlatformBadge
+                v-for="account in accounts[user.id]"
+                :key="account.id"
+                :account="account"
+              />
               <span v-if="!accounts[user.id]?.length" class="text-xs text-muted-foreground">
                 Нет привязанных аккаунтов
               </span>

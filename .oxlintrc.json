@@ -31,14 +31,7 @@
       }
     ]
   },
-  "ignorePatterns": [
-    "dist",
-    "node_modules",
-    "coverage",
-    "frontend/src/lib/api.ts",
-    "**/__tests__/**",
-    "**/*.spec.ts"
-  ],
+  "ignorePatterns": ["dist", "node_modules", "coverage", "**/__tests__/**", "**/*.spec.ts"],
   "overrides": [
     {
       "files": ["backend/src/**/*.ts"],
@@ -51,6 +44,46 @@
       ],
       "rules": {
         "eslint/no-console": "error"
+      }
+    },
+    {
+      "files": ["frontend/src/**/*.{ts,vue}", "frontend/server/**/*.ts", "frontend/e2e/**/*.ts"],
+      "excludeFiles": ["frontend/src/lib/api.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@backend", "@backend/**", "**/backend/src", "**/backend/src/**"],
+                "message": "Импортируй API-типы через '@/lib/api', а рантайм-значения — через '@gmdb/contract'."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["frontend/src/lib/api.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@backend",
+                  "@backend/**",
+                  "!@backend/gateway",
+                  "!@backend/api-types",
+                  "**/backend/src",
+                  "**/backend/src/**"
+                ],
+                "message": "Фронту открыты только type-only точки входа '@backend/gateway' и '@backend/api-types'."
+              }
+            ]
+          }
+        ]
       }
     }
   ]

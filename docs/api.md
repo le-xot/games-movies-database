@@ -158,19 +158,19 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 
 ## Wordle
 
-| Метод    | Путь                         | Доступ | Лимит          | Описание                    |
-| -------- | ---------------------------- | ------ | -------------- | --------------------------- |
-| `GET`    | `/wordle/state`              | user   | public         | состояние дня               |
-| `POST`   | `/wordle/guess`              | user   | write          | попытка                     |
-| `GET`    | `/wordle/stats`              | user   | public         | личная статистика           |
-| `GET`    | `/wordle/leaderboard`        | public | public         | лидерборд дня               |
-| `GET`    | `/wordle/practice`           | user   | public         | состояние тренировки        |
-| `POST`   | `/wordle/practice`           | user   | wordlePractice | начать тренировку           |
-| `POST`   | `/wordle/practice/guess`     | user   | wordlePractice | попытка в тренировке        |
-| `GET`    | `/wordle/notifications`      | user   | public         | статус подписки             |
-| `PATCH`  | `/wordle/notifications`      | user   | public         | вкл/выкл и слоты            |
-| `POST`   | `/wordle/notifications/link` | user   | write          | deep-link для привязки чата |
-| `DELETE` | `/wordle/notifications`      | user   | public         | отписка                     |
+| Метод    | Путь                         | Доступ | Лимит          | Описание                      |
+| -------- | ---------------------------- | ------ | -------------- | ----------------------------- |
+| `GET`    | `/wordle/state`              | user   | public         | состояние дня                 |
+| `POST`   | `/wordle/guess`              | user   | write          | попытка                       |
+| `GET`    | `/wordle/stats`              | user   | public         | личная статистика             |
+| `GET`    | `/wordle/leaderboard`        | public | public         | лидерборд дня                 |
+| `GET`    | `/wordle/practice`           | user   | public         | состояние тренировки          |
+| `POST`   | `/wordle/practice`           | user   | wordlePractice | начать тренировку             |
+| `POST`   | `/wordle/practice/guess`     | user   | wordlePractice | попытка в тренировке          |
+| `GET`    | `/wordle/notifications`      | user   | public         | статус подписки               |
+| `PATCH`  | `/wordle/notifications`      | user   | public         | вкл/выкл и время слотов (МСК) |
+| `POST`   | `/wordle/notifications/link` | user   | write          | deep-link для привязки чата   |
+| `DELETE` | `/wordle/notifications`      | user   | public         | отписка                       |
 
 ### Telegram Mini App
 

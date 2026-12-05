@@ -2,7 +2,10 @@ import { randomBytes } from 'node:crypto'
 import { AccountPlatform, WordleGameStatus } from '@backend/enums'
 import { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
 import { UserService } from '@backend/modules/user/user.service'
-import { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
+import {
+  DrizzleWordleNotificationRepository,
+  type WordleNotificationSubscriptionRecord,
+} from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
 import {
   OPEN_SITE_BUTTON_TEXT,
   buildConnectedText,
@@ -13,15 +16,19 @@ import {
 } from '@backend/modules/wordle/wordle-notification.messages'
 import {
   formatSlotTime,
-  nextSlotAt,
+  minutesToSlotTime,
+  moscowMinutesOfDay,
+  parseSlotTime,
   pickCatchUpSlot,
   resolveSlots,
+  resolveUserSlots,
+  slotTimeToMinutes,
   type SlotName,
   type Slots,
 } from '@backend/modules/wordle/wordle-notification.schedule'
 import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { computeWordleStats } from '@backend/modules/wordle/wordle.stats'
-import { NotFoundError, ServiceUnavailableError } from '@backend/utils/errors'
+import { BadRequestError, NotFoundError, ServiceUnavailableError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import type { TelegramCommandContext } from '@backend/modules/telegram/telegram-bot.types'
 import type {
@@ -54,14 +61,18 @@ export interface WordleNotificationRecipient {
   userId: string
   chatId: string
   streak: number
+  slot: SlotName
+}
+
+interface ScheduledTarget {
+  subscription: WordleNotificationSubscriptionRecord
+  slot: SlotName
 }
 
 export class WordleNotificationService {
   private readonly logger = new Logger(WordleNotificationService.name)
   private readonly appPublicUrl: string
-  private readonly slots: Slots
-  private timer: ReturnType<typeof setTimeout> | null = null
-  private pendingSlot: SlotName | null = null
+  private readonly defaultSlots: Slots
 
   constructor(
     private readonly telegram: TelegramBotService,
@@ -71,7 +82,7 @@ export class WordleNotificationService {
     config: WordleNotificationConfig,
   ) {
     this.appPublicUrl = config.appPublicUrl
-    this.slots = resolveSlots(config.morningRaw, config.eveningRaw, (message) =>
+    this.defaultSlots = resolveSlots(config.morningRaw, config.eveningRaw, (message) =>
       this.logger.warn(message),
     )
     telegram.registerCommand('wordle_notification', 'Включить напоминания про Вордли', (context) =>
@@ -85,36 +96,82 @@ export class WordleNotificationService {
     telegram.registerStartHandler((context) => this.handleStartToken(context))
   }
 
-  async runSlot(slot: SlotName, now: Date = new Date()): Promise<void> {
+  /** Ежеминутный тик от общего `Scheduler`. */
+  async runTick(now: Date = new Date()): Promise<void> {
+    await this.runAtMinute(moscowMinutesOfDay(now), now)
+  }
+
+  async runAtMinute(targetMinutes: number, now: Date = new Date()): Promise<void> {
+    const subscriptions = await this.notifications.findAll()
+    const targets: ScheduledTarget[] = []
+
+    for (const subscription of subscriptions) {
+      const slots = resolveUserSlots(
+        subscription.morningTime,
+        subscription.eveningTime,
+        this.defaultSlots,
+      )
+      if (subscription.morningEnabled && slotTimeToMinutes(slots.morning) === targetMinutes) {
+        targets.push({ subscription, slot: 'morning' })
+      }
+      if (subscription.eveningEnabled && slotTimeToMinutes(slots.evening) === targetMinutes) {
+        targets.push({ subscription, slot: 'evening' })
+      }
+    }
+
+    const label = formatSlotTime(minutesToSlotTime(targetMinutes))
+    await this.dispatchTargets(targets, now, `минута ${label}`)
+  }
+
+  async runCatchUp(now: Date = new Date()): Promise<void> {
+    const subscriptions = await this.notifications.findAll()
+    const targets: ScheduledTarget[] = []
+
+    for (const subscription of subscriptions) {
+      const slots = resolveUserSlots(
+        subscription.morningTime,
+        subscription.eveningTime,
+        this.defaultSlots,
+      )
+      const slot = pickCatchUpSlot(now, slots)
+      if (!slot) continue
+      const enabled = slot === 'morning' ? subscription.morningEnabled : subscription.eveningEnabled
+      if (enabled) targets.push({ subscription, slot })
+    }
+
+    await this.dispatchTargets(targets, now, 'catch-up')
+  }
+
+  private async dispatchTargets(
+    targets: ScheduledTarget[],
+    now: Date,
+    label: string,
+  ): Promise<void> {
     const today = getMoscowDateKey(now)
     const yesterday = getMoscowDateKey(new Date(now.getTime() - DAY_MS))
-    const recipients = await this.collectRecipients(slot, today, yesterday)
+    const recipients = await this.collectRecipients(targets, today, yesterday)
 
     if (recipients.length === 0) {
-      this.logger.debug(`Слот «${slot}» (${today}): получателей нет`)
+      this.logger.debug(`Прогон «${label}» (${today}): получателей нет`)
       return
     }
 
     const results = await Promise.allSettled(
-      recipients.map((recipient) => this.sendTo(recipient, slot, today)),
+      recipients.map((recipient) => this.sendTo(recipient, today)),
     )
     const sent = results.filter((result) => result.status === 'fulfilled' && result.value).length
     const failed = results.filter((result) => result.status === 'rejected').length
     this.logger.log(
-      `Слот «${slot}» (${today}): получателей ${recipients.length}, отправлено ${sent}, ошибок ${failed}`,
+      `Прогон «${label}» (${today}): получателей ${recipients.length}, отправлено ${sent}, ошибок ${failed}`,
     )
   }
 
-  async collectRecipients(
-    slot: SlotName,
+  private async collectRecipients(
+    targets: ScheduledTarget[],
     today: string,
     yesterday: string,
   ): Promise<WordleNotificationRecipient[]> {
-    const subscriptions = await this.notifications.findAll()
-    const enabled = subscriptions.filter((subscription) =>
-      slot === 'morning' ? subscription.morningEnabled : subscription.eveningEnabled,
-    )
-    if (enabled.length === 0) return []
+    if (targets.length === 0) return []
 
     const [winners, finishedToday] = await Promise.all([
       this.notifications.findUserIdsWonOnDate(yesterday),
@@ -122,14 +179,14 @@ export class WordleNotificationService {
     ])
     const winnerIds = new Set(winners)
     const finishedIds = new Set(finishedToday)
-    const candidates = enabled.filter(
-      (subscription) => winnerIds.has(subscription.userId) && !finishedIds.has(subscription.userId),
+    const candidates = targets.filter(
+      ({ subscription }) =>
+        winnerIds.has(subscription.userId) && !finishedIds.has(subscription.userId),
     )
     if (candidates.length === 0) return []
 
-    const games = await this.notifications.findFinishedGamesByUserIds(
-      candidates.map((subscription) => subscription.userId),
-    )
+    const uniqueUserIds = [...new Set(candidates.map(({ subscription }) => subscription.userId))]
+    const games = await this.notifications.findFinishedGamesByUserIds(uniqueUserIds)
     const gamesByUser = new Map<
       string,
       { date: string; status: WordleGameStatus; attempts: number }[]
@@ -141,7 +198,7 @@ export class WordleNotificationService {
     }
 
     const recipients: WordleNotificationRecipient[] = []
-    for (const subscription of candidates) {
+    for (const { subscription, slot } of candidates) {
       const streak = computeWordleStats(
         gamesByUser.get(subscription.userId) ?? [],
         today,
@@ -151,22 +208,21 @@ export class WordleNotificationService {
           userId: subscription.userId,
           chatId: subscription.chatId,
           streak,
+          slot,
         })
       }
     }
     return recipients
   }
 
-  private async sendTo(
-    recipient: WordleNotificationRecipient,
-    slot: SlotName,
-    today: string,
-  ): Promise<boolean> {
-    const key = this.dedupKey(slot, today, recipient.userId)
+  private async sendTo(recipient: WordleNotificationRecipient, today: string): Promise<boolean> {
+    const key = this.dedupKey(recipient.slot, today, recipient.userId)
     if (!(await this.claimSend(key))) return false
 
     const text =
-      slot === 'morning' ? buildMorningText(recipient.streak) : buildEveningText(recipient.streak)
+      recipient.slot === 'morning'
+        ? buildMorningText(recipient.streak)
+        : buildEveningText(recipient.streak)
 
     let ok = false
     try {
@@ -211,56 +267,6 @@ export class WordleNotificationService {
     }
   }
 
-  onModuleInit(): void {
-    if (!this.telegram.isConfigured()) {
-      this.logger.log('Telegram-уведомления выключены: не задан полный TELEGRAM_BOT_* конфиг')
-      return
-    }
-    void this.handleStartup().catch((error) => {
-      this.logger.error(`Startup-прогон уведомлений не удался: ${String(error)}`)
-    })
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) {
-      clearTimeout(this.timer)
-      this.timer = null
-    }
-  }
-
-  async handleStartup(now: Date = new Date()): Promise<void> {
-    try {
-      const catchUp = pickCatchUpSlot(now, this.slots)
-      if (catchUp) await this.runSlot(catchUp, now)
-    } catch (error) {
-      this.logger.error(`Catch-up уведомлений не удался: ${String(error)}`)
-    } finally {
-      this.scheduleNext(now)
-    }
-  }
-
-  scheduleNext(now: Date = new Date()): void {
-    if (this.timer) clearTimeout(this.timer)
-    const next = nextSlotAt(now, this.slots)
-    this.pendingSlot = next.slot
-    this.timer = setTimeout(() => {
-      void this.handleTimer()
-    }, next.at.getTime() - now.getTime())
-    this.logger.log(`Следующий слот «${next.slot}»: ${next.at.toISOString()}`)
-  }
-
-  private async handleTimer(): Promise<void> {
-    const slot = this.pendingSlot
-    if (!slot) return
-    try {
-      await this.runSlot(slot)
-    } catch (error) {
-      this.logger.error(`Прогон слота «${slot}» не удался: ${String(error)}`)
-    } finally {
-      this.scheduleNext()
-    }
-  }
-
   async createLink(userId: string): Promise<WordleNotificationLink> {
     if (!this.telegram.isConfigured()) {
       throw new ServiceUnavailableError('Уведомления недоступны')
@@ -286,31 +292,71 @@ export class WordleNotificationService {
 
   async getStatus(userId: string): Promise<WordleNotificationStatus> {
     const subscription = await this.notifications.findByUserId(userId)
+    return this.toStatus(subscription)
+  }
+
+  async updateSettings(
+    userId: string,
+    input: WordleNotificationUpdate,
+  ): Promise<WordleNotificationStatus> {
+    const existing = await this.notifications.findByUserId(userId)
+    if (!existing) throw new NotFoundError('Подписка не найдена')
+
+    const parsedMorning =
+      input.morningTime !== undefined ? parseSlotTime(input.morningTime) : undefined
+    if (input.morningTime !== undefined && !parsedMorning) {
+      throw new BadRequestError('Некорректный формат времени (ЧЧ:ММ)')
+    }
+
+    const parsedEvening =
+      input.eveningTime !== undefined ? parseSlotTime(input.eveningTime) : undefined
+    if (input.eveningTime !== undefined && !parsedEvening) {
+      throw new BadRequestError('Некорректный формат времени (ЧЧ:ММ)')
+    }
+
+    if (parsedMorning || parsedEvening) {
+      const currentSlots = resolveUserSlots(
+        existing.morningTime,
+        existing.eveningTime,
+        this.defaultSlots,
+      )
+      const nextMorning = parsedMorning ?? currentSlots.morning
+      const nextEvening = parsedEvening ?? currentSlots.evening
+      if (slotTimeToMinutes(nextMorning) >= slotTimeToMinutes(nextEvening)) {
+        throw new BadRequestError('Утреннее напоминание должно быть раньше вечернего')
+      }
+    }
+
+    const updated = await this.notifications.updateSettings(userId, {
+      morningEnabled: input.morningEnabled,
+      eveningEnabled: input.eveningEnabled,
+      morningTime: parsedMorning ? formatSlotTime(parsedMorning) : undefined,
+      eveningTime: parsedEvening ? formatSlotTime(parsedEvening) : undefined,
+    })
+    if (!updated) throw new NotFoundError('Подписка не найдена')
+
+    return this.toStatus(updated)
+  }
+
+  async disconnect(userId: string): Promise<void> {
+    await this.notifications.deleteByUserId(userId)
+  }
+
+  private toStatus(
+    subscription: WordleNotificationSubscriptionRecord | null,
+  ): WordleNotificationStatus {
+    const slots = subscription
+      ? resolveUserSlots(subscription.morningTime, subscription.eveningTime, this.defaultSlots)
+      : this.defaultSlots
     return {
       available: this.telegram.isConfigured(),
       connected: Boolean(subscription),
       telegramUsername: subscription?.telegramUsername ?? null,
       morningEnabled: subscription?.morningEnabled ?? true,
       eveningEnabled: subscription?.eveningEnabled ?? true,
-      morningTime: formatSlotTime(this.slots.morning),
-      eveningTime: formatSlotTime(this.slots.evening),
+      morningTime: formatSlotTime(slots.morning),
+      eveningTime: formatSlotTime(slots.evening),
     }
-  }
-
-  async updateFlags(
-    userId: string,
-    flags: WordleNotificationUpdate,
-  ): Promise<WordleNotificationStatus> {
-    const updated = await this.notifications.updateFlags(userId, {
-      morningEnabled: flags.morningEnabled,
-      eveningEnabled: flags.eveningEnabled,
-    })
-    if (!updated) throw new NotFoundError('Подписка не найдена')
-    return this.getStatus(userId)
-  }
-
-  async disconnect(userId: string): Promise<void> {
-    await this.notifications.deleteByUserId(userId)
   }
 
   private async handleSubscribe(context: TelegramCommandContext): Promise<void> {
@@ -346,14 +392,19 @@ export class WordleNotificationService {
   }
 
   private async bind(context: TelegramCommandContext, userId: string): Promise<void> {
-    await this.notifications.upsert({
+    const subscription = await this.notifications.upsert({
       userId,
       chatId: context.chatId,
       telegramUsername: context.username,
     })
+    const slots = resolveUserSlots(
+      subscription?.morningTime ?? null,
+      subscription?.eveningTime ?? null,
+      this.defaultSlots,
+    )
     await this.telegram.sendMessage(
       context.chatId,
-      buildConnectedText(formatSlotTime(this.slots.morning), formatSlotTime(this.slots.evening)),
+      buildConnectedText(formatSlotTime(slots.morning), formatSlotTime(slots.evening)),
     )
   }
 

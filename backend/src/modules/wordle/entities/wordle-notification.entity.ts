@@ -1,5 +1,5 @@
 /**
- * Доменные типы уведомлений Wordle. Тело PUT принимает частичный набор флагов;
+ * Доменные типы уведомлений Wordle. Тело PATCH принимает частичный набор настроек;
  * ответы гейтвея типизированы этими же формами.
  */
 export interface WordleNotificationStatus {
@@ -19,4 +19,6 @@ export interface WordleNotificationLink {
 export interface WordleNotificationUpdate {
   morningEnabled?: boolean
   eveningEnabled?: boolean
+  morningTime?: string
+  eveningTime?: string
 }

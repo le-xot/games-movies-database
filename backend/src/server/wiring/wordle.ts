@@ -28,10 +28,12 @@ export function wordlePorts({
     },
     wordleNotifications: {
       getStatus: (userId) => wordleNotifications.getStatus(userId),
-      updateFlags: (userId, input) =>
-        wordleNotifications.updateFlags(userId, {
+      updateSettings: (userId, input) =>
+        wordleNotifications.updateSettings(userId, {
           ...(input.morningEnabled !== undefined ? { morningEnabled: input.morningEnabled } : {}),
           ...(input.eveningEnabled !== undefined ? { eveningEnabled: input.eveningEnabled } : {}),
+          ...(input.morningTime !== undefined ? { morningTime: input.morningTime } : {}),
+          ...(input.eveningTime !== undefined ? { eveningTime: input.eveningTime } : {}),
         }),
       createLink: (userId) => wordleNotifications.createLink(userId),
       disconnect: (userId) => wordleNotifications.disconnect(userId),

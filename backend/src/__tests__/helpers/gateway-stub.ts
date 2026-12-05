@@ -180,8 +180,8 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       getStatus: async () => {
         throw new Error('getStatus не заглушен')
       },
-      updateFlags: async () => {
-        throw new Error('updateFlags не заглушен')
+      updateSettings: async () => {
+        throw new Error('updateSettings не заглушен')
       },
       createLink: async () => ({ url: '' }),
       disconnect: async () => {},

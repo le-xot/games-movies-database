@@ -9,6 +9,8 @@ const ROW = {
   telegramUsername: 'ivan',
   morningEnabled: false,
   eveningEnabled: true,
+  morningTime: '10:30',
+  eveningTime: '21:15',
   createdAt: '2026-09-20T09:00:00Z',
 }
 
@@ -79,7 +81,7 @@ describe('DrizzleWordleNotificationRepository', () => {
     expect(inserts[0]).toEqual({ userId: 'user-1', chatId: '42', telegramUsername: null })
   })
 
-  it('returns null when updating flags of a missing subscription', async () => {
+  it('returns null when updating settings of a missing subscription', async () => {
     const db = {
       update: mock(() => ({
         set: mock(() => ({
@@ -89,7 +91,9 @@ describe('DrizzleWordleNotificationRepository', () => {
     }
     const repository = new DrizzleWordleNotificationRepository({ db } as never)
 
-    expect(await repository.updateFlags('user-1', { morningEnabled: true })).toBeNull()
+    expect(
+      await repository.updateSettings('user-1', { morningEnabled: true, morningTime: '09:00' }),
+    ).toBeNull()
   })
 
   it('collects yesterday winners as user ids', async () => {

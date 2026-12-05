@@ -7,9 +7,11 @@ import type { SelectRow } from '@gmd/database'
 
 export type WordleNotificationSubscriptionRecord = SelectRow<'wordleNotificationSubscriptions'>
 
-export interface WordleNotificationFlags {
+export interface WordleNotificationSettingsPatch {
   morningEnabled?: boolean | undefined
   eveningEnabled?: boolean | undefined
+  morningTime?: string | null | undefined
+  eveningTime?: string | null | undefined
 }
 
 export class DrizzleWordleNotificationRepository {
@@ -63,12 +65,12 @@ export class DrizzleWordleNotificationRepository {
     })
   }
 
-  async updateFlags(
+  async updateSettings(
     userId: string,
-    flags: WordleNotificationFlags,
+    patch: WordleNotificationSettingsPatch,
   ): Promise<WordleNotificationSubscriptionRecord | null> {
     const values = Object.fromEntries(
-      Object.entries(flags).filter(([, value]) => value !== undefined),
+      Object.entries(patch).filter(([, value]) => value !== undefined),
     )
     if (Object.keys(values).length === 0) return this.findByUserId(userId)
 

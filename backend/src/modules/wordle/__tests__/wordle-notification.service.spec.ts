@@ -1,4 +1,4 @@
-import { describe, expect, it, mock, spyOn } from 'bun:test'
+import { describe, expect, it, mock } from 'bun:test'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { WordleGameStatus } from '@backend/enums'
 import { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
@@ -33,7 +33,9 @@ function makeSubscription(overrides: Partial<Record<string, unknown>> = {}) {
     telegramUsername: 'ivan',
     morningEnabled: true,
     eveningEnabled: true,
-    createdAt: new Date('2026-09-01T00:00:00Z'),
+    morningTime: null,
+    eveningTime: null,
+    createdAt: '2026-09-01T00:00:00Z',
     ...overrides,
   }
 }
@@ -46,7 +48,7 @@ function makeGame(overrides: Partial<Record<string, unknown>> = {}) {
     answer: 'слово',
     guesses: ['слово'],
     status: WordleGameStatus.WON,
-    createdAt: new Date('2026-09-19T10:00:00Z'),
+    createdAt: '2026-09-19T10:00:00Z',
     ...overrides,
   }
 }
@@ -54,6 +56,7 @@ function makeGame(overrides: Partial<Record<string, unknown>> = {}) {
 function createService() {
   const telegram = createMock(TelegramBotService)
   const notifications = createMock(DrizzleWordleNotificationRepository)
+  notifications.findAll = mock(() => Promise.resolve([]))
   const users = createMock(UserService)
   const redis: { send: (command: string, args: string[]) => Promise<unknown> } = {
     send: () => Promise.resolve('OK'),
@@ -127,6 +130,7 @@ function createRoutedService() {
   ) as unknown as TelegramBotService['sendMessage']
 
   const notifications = createMock(DrizzleWordleNotificationRepository)
+  notifications.findAll = mock(() => Promise.resolve([]))
   const users = createMock(UserService)
   const redis = { send: mock(() => Promise.resolve('OK')) }
   const service = new WordleNotificationService(
@@ -181,7 +185,7 @@ describe('WordleNotificationService через настоящий роутинг
   })
 })
 
-describe('WordleNotificationService.runSlot', () => {
+describe('WordleNotificationService.runAtMinute', () => {
   it('sends the morning text with the streak to winners without a finished game', async () => {
     const { service, notifications, telegram, redis } = createService()
     redis.send = mock((command: string) => Promise.resolve(command === 'EXISTS' ? 0 : 'OK'))
@@ -195,12 +199,56 @@ describe('WordleNotificationService.runSlot', () => {
       games: [makeGame()],
     })
 
-    await service.runSlot('morning', NOW)
+    await service.runAtMinute(12 * 60, NOW)
 
     expect(telegram.sendMessage).toHaveBeenCalledTimes(1)
     const [chatId, text] = sentCalls(telegram)[0] as SentCall
     expect(chatId).toBe('42')
     expect(text).toContain('Уже 1 день подряд в серии')
+  })
+
+  it('dispatches custom per-user morning and evening slots scheduled for the same minute', async () => {
+    const { service, notifications, telegram } = createService()
+    stubAudience(notifications, telegram, {
+      subscriptions: [
+        makeSubscription({
+          id: 1,
+          userId: 'user-1',
+          chatId: '42',
+          morningTime: '15:30',
+          eveningTime: '22:00',
+        }),
+        makeSubscription({
+          id: 2,
+          userId: 'user-2',
+          chatId: '43',
+          morningTime: '09:00',
+          eveningTime: '15:30',
+        }),
+        makeSubscription({
+          id: 3,
+          userId: 'user-3',
+          chatId: '44',
+          morningTime: '12:00',
+          eveningTime: '20:00',
+        }),
+      ],
+      winners: ['user-1', 'user-2', 'user-3'],
+      games: [
+        makeGame({ id: 'g1', userId: 'user-1' }),
+        makeGame({ id: 'g2', userId: 'user-2' }),
+        makeGame({ id: 'g3', userId: 'user-3' }),
+      ],
+    })
+
+    await service.runAtMinute(15 * 60 + 30, NOW)
+
+    expect(telegram.sendMessage).toHaveBeenCalledTimes(2)
+    const calls = sentCalls(telegram)
+    expect(calls[0]?.[0]).toBe('42')
+    expect(calls[0]?.[1]).toContain('Новый день — новое слово')
+    expect(calls[1]?.[0]).toBe('43')
+    expect(calls[1]?.[1]).toContain('под угрозой')
   })
 
   it('skips a disabled slot', async () => {
@@ -209,7 +257,7 @@ describe('WordleNotificationService.runSlot', () => {
       subscriptions: [makeSubscription({ morningEnabled: false })],
     })
 
-    await service.runSlot('morning', NOW)
+    await service.runAtMinute(12 * 60, NOW)
 
     expect(telegram.sendMessage).not.toHaveBeenCalled()
   })
@@ -219,7 +267,7 @@ describe('WordleNotificationService.runSlot', () => {
     redis.send = mock((command: string) => Promise.resolve(command === 'SET' ? null : 'OK'))
     stubAudience(notifications, telegram)
 
-    await service.runSlot('morning', NOW)
+    await service.runAtMinute(12 * 60, NOW)
 
     expect(telegram.sendMessage).not.toHaveBeenCalled()
   })
@@ -233,7 +281,7 @@ describe('WordleNotificationService.runSlot', () => {
     })
     stubAudience(notifications, telegram)
 
-    await service.runSlot('morning', NOW)
+    await service.runAtMinute(12 * 60, NOW)
 
     expect(calls).toEqual([
       {
@@ -252,7 +300,7 @@ describe('WordleNotificationService.runSlot', () => {
     })
     stubAudience(notifications, telegram, { send: () => Promise.resolve(false) })
 
-    await service.runSlot('morning', NOW)
+    await service.runAtMinute(12 * 60, NOW)
 
     expect(calls).toEqual([
       {
@@ -295,7 +343,7 @@ describe('WordleNotificationService.runSlot', () => {
     stubAudience(notifA, tgA)
     stubAudience(notifB, tgB)
 
-    await Promise.all([replicaA.runSlot('morning', NOW), replicaB.runSlot('morning', NOW)])
+    await Promise.all([replicaA.runAtMinute(12 * 60, NOW), replicaB.runAtMinute(12 * 60, NOW)])
 
     expect(sentCalls(tgA).length + sentCalls(tgB).length).toBe(1)
   })
@@ -315,85 +363,84 @@ describe('WordleNotificationService.runSlot', () => {
       },
     })
 
-    await service.runSlot('morning', NOW)
+    await service.runAtMinute(12 * 60, NOW)
 
     expect(telegram.sendMessage).toHaveBeenCalledTimes(2)
   })
 })
 
-describe('WordleNotificationService scheduler', () => {
-  it('runs the morning catch-up during the day and schedules the next slot', async () => {
-    const { service, telegram } = createService()
-    telegram.isConfigured = mock(() => true)
-    const spy = spyOn(service, 'runSlot').mockResolvedValue()
+describe('WordleNotificationService.runCatchUp', () => {
+  it('picks morning, evening, or nothing per user according to their custom schedule', async () => {
+    const { service, notifications, telegram } = createService()
+    stubAudience(notifications, telegram, {
+      subscriptions: [
+        // 13:00 MSK: between 12:00 and 20:00 -> morning
+        makeSubscription({ id: 1, userId: 'user-1', chatId: '42' }),
+        // 13:00 MSK: after custom evening 12:30 -> evening
+        makeSubscription({
+          id: 2,
+          userId: 'user-2',
+          chatId: '43',
+          morningTime: '09:00',
+          eveningTime: '12:30',
+        }),
+        // 13:00 MSK: before custom morning 15:00 -> skip
+        makeSubscription({
+          id: 3,
+          userId: 'user-3',
+          chatId: '44',
+          morningTime: '15:00',
+          eveningTime: '22:00',
+        }),
+      ],
+      winners: ['user-1', 'user-2', 'user-3'],
+      games: [
+        makeGame({ id: 'g1', userId: 'user-1' }),
+        makeGame({ id: 'g2', userId: 'user-2' }),
+        makeGame({ id: 'g3', userId: 'user-3' }),
+      ],
+    })
 
-    await service.handleStartup(new Date('2026-09-20T10:00:00.000Z')) // 13:00 MSK
+    await service.runCatchUp(NOW) // 13:00 MSK
 
-    expect(spy).toHaveBeenCalledWith('morning', expect.anything())
-    expect(service['timer']).not.toBeNull()
-    service.onModuleDestroy()
-    expect(service['timer']).toBeNull()
+    expect(telegram.sendMessage).toHaveBeenCalledTimes(2)
+    const calls = sentCalls(telegram)
+    expect(calls[0]?.[0]).toBe('42')
+    expect(calls[0]?.[1]).toContain('Новый день — новое слово')
+    expect(calls[1]?.[0]).toBe('43')
+    expect(calls[1]?.[1]).toContain('под угрозой')
   })
 
-  it('runs the evening catch-up after the evening slot', async () => {
-    const { service, telegram } = createService()
-    telegram.isConfigured = mock(() => true)
-    const spy = spyOn(service, 'runSlot').mockResolvedValue()
+  it('does not catch up after 23:30 MSK for default slots', async () => {
+    const { service, notifications, telegram } = createService()
+    stubAudience(notifications, telegram)
 
-    await service.handleStartup(new Date('2026-09-20T18:00:00.000Z')) // 21:00 MSK
+    await service.runCatchUp(new Date('2026-09-20T20:45:00.000Z')) // 23:45 MSK
 
-    expect(spy).toHaveBeenCalledWith('evening', expect.anything())
-    service.onModuleDestroy()
-  })
-
-  it('does not catch up after 23:30 MSK', async () => {
-    const { service, telegram } = createService()
-    telegram.isConfigured = mock(() => true)
-    const spy = spyOn(service, 'runSlot').mockResolvedValue()
-
-    await service.handleStartup(new Date('2026-09-20T20:45:00.000Z')) // 23:45 MSK
-
-    expect(spy).not.toHaveBeenCalled()
-    expect(service['timer']).not.toBeNull()
-    service.onModuleDestroy()
-  })
-
-  it('does not start when the bot is not configured', () => {
-    const { service, telegram } = createService()
-    telegram.isConfigured = mock(() => false)
-
-    service.onModuleInit()
-
-    expect(service['timer']).toBeNull()
-  })
-
-  it('keeps scheduling after a failed catch-up run', async () => {
-    const { service, telegram } = createService()
-    telegram.isConfigured = mock(() => true)
-    spyOn(service, 'runSlot').mockImplementation(() => Promise.reject(new Error('db down')))
-
-    await expect(
-      service.handleStartup(new Date('2026-09-20T10:00:00.000Z')),
-    ).resolves.toBeUndefined()
-
-    expect(service['timer']).not.toBeNull()
-    service.onModuleDestroy()
-  })
-
-  it('keeps scheduling after a failed timer run', async () => {
-    const { service, telegram } = createService()
-    telegram.isConfigured = mock(() => true)
-    service['pendingSlot'] = 'morning'
-    spyOn(service, 'runSlot').mockImplementation(() => Promise.reject(new Error('db down')))
-
-    await expect(service['handleTimer']()).resolves.toBeUndefined()
-
-    expect(service['timer']).not.toBeNull()
-    service.onModuleDestroy()
+    expect(telegram.sendMessage).not.toHaveBeenCalled()
   })
 })
 
-describe('WordleNotificationService commands', () => {
+describe('WordleNotificationService.runTick', () => {
+  it('dispatches subscriptions matching the Moscow minute of the tick', async () => {
+    const { service, notifications, telegram } = createService()
+    stubAudience(notifications, telegram, {
+      subscriptions: [
+        makeSubscription({ morningTime: '14:15', eveningTime: '21:00' }),
+        makeSubscription({ id: 2, userId: 'user-2', chatId: '43' }),
+      ],
+      winners: ['user-1', 'user-2'],
+      games: [makeGame(), makeGame({ id: 'g2', userId: 'user-2' })],
+    })
+
+    await service.runTick(new Date('2026-09-20T11:15:00.000Z')) // 14:15 MSK
+
+    expect(telegram.sendMessage).toHaveBeenCalledTimes(1)
+    expect(sentCalls(telegram)[0]?.[0]).toBe('42')
+  })
+})
+
+describe('WordleNotificationService commands & settings', () => {
   it('registers the wordle commands in the bot', () => {
     const { telegram } = createService()
 
@@ -413,10 +460,13 @@ describe('WordleNotificationService commands', () => {
     expect(telegram.registerStartHandler).toHaveBeenCalledTimes(1)
   })
 
-  it('binds a chat with a valid start token', async () => {
+  it('binds a chat with a valid start token and reports custom times if kept', async () => {
     const { service, telegram, notifications, users, redis } = createService()
     redis.send = mock(() => Promise.resolve('user-1'))
     users.getUserById = mock(() => Promise.resolve({ id: 'user-1' } as never))
+    notifications.upsert = mock(() =>
+      Promise.resolve(makeSubscription({ morningTime: '09:30', eveningTime: '21:45' }) as never),
+    )
     telegram.sendMessage = mock(() => Promise.resolve(true))
 
     await expect(
@@ -435,7 +485,7 @@ describe('WordleNotificationService commands', () => {
       telegramUsername: 'ivan',
     })
     const text = sentCalls(telegram)[0]?.[1]
-    expect(text).toContain('12:00 и 20:00')
+    expect(text).toContain('09:30 и 21:45')
   })
 
   it('ignores a start payload that belongs to another feature', async () => {
@@ -556,7 +606,7 @@ describe('WordleNotificationService commands', () => {
     await expect(service.createLink('user-1')).rejects.toThrow('Уведомления недоступны')
   })
 
-  it('returns status defaults and the stored subscription', async () => {
+  it('returns status defaults and stored custom times', async () => {
     const { service, notifications, telegram } = createService()
     telegram.isConfigured = mock(() => true)
     notifications.findByUserId = mock(() => Promise.resolve(null))
@@ -573,24 +623,68 @@ describe('WordleNotificationService commands', () => {
     })
 
     notifications.findByUserId = mock(() =>
-      Promise.resolve({
-        userId: 'user-1',
-        chatId: '42',
-        telegramUsername: 'ivan',
-        morningEnabled: false,
-        eveningEnabled: true,
-      } as never),
+      Promise.resolve(
+        makeSubscription({
+          morningEnabled: false,
+          eveningEnabled: true,
+          morningTime: '09:15',
+          eveningTime: '22:30',
+        }) as never,
+      ),
     )
     const connected = await service.getStatus('user-1')
     expect(connected.connected).toBe(true)
     expect(connected.morningEnabled).toBe(false)
+    expect(connected.morningTime).toBe('09:15')
+    expect(connected.eveningTime).toBe('22:30')
   })
 
-  it('throws when updating flags without a subscription', async () => {
-    const { service, notifications } = createService()
-    notifications.updateFlags = mock(() => Promise.resolve(null))
+  it('updates custom notification times and returns the new status', async () => {
+    const { service, notifications, telegram } = createService()
+    telegram.isConfigured = mock(() => true)
+    notifications.findByUserId = mock(() => Promise.resolve(makeSubscription() as never))
+    notifications.updateSettings = mock(() =>
+      Promise.resolve(makeSubscription({ morningTime: '09:30', eveningTime: '21:15' }) as never),
+    )
 
-    await expect(service.updateFlags('user-1', { morningEnabled: false })).rejects.toThrow(
+    const status = await service.updateSettings('user-1', {
+      morningTime: '09:30',
+      eveningTime: '21:15',
+    })
+
+    expect(notifications.updateSettings).toHaveBeenCalledWith('user-1', {
+      morningEnabled: undefined,
+      eveningEnabled: undefined,
+      morningTime: '09:30',
+      eveningTime: '21:15',
+    })
+    expect(status.morningTime).toBe('09:30')
+    expect(status.eveningTime).toBe('21:15')
+  })
+
+  it('rejects invalid time format and inverted slot order', async () => {
+    const { service, notifications } = createService()
+    notifications.findByUserId = mock(() => Promise.resolve(makeSubscription() as never))
+
+    await expect(service.updateSettings('user-1', { morningTime: '25:00' })).rejects.toThrow(
+      'Некорректный формат времени (ЧЧ:ММ)',
+    )
+    await expect(service.updateSettings('user-1', { eveningTime: '9:00' })).rejects.toThrow(
+      'Некорректный формат времени (ЧЧ:ММ)',
+    )
+    await expect(service.updateSettings('user-1', { morningTime: '20:00' })).rejects.toThrow(
+      'Утреннее напоминание должно быть раньше вечернего',
+    )
+    await expect(
+      service.updateSettings('user-1', { morningTime: '21:00', eveningTime: '20:30' }),
+    ).rejects.toThrow('Утреннее напоминание должно быть раньше вечернего')
+  })
+
+  it('throws when updating settings without a subscription', async () => {
+    const { service, notifications } = createService()
+    notifications.findByUserId = mock(() => Promise.resolve(null))
+
+    await expect(service.updateSettings('user-1', { morningEnabled: false })).rejects.toThrow(
       'Подписка не найдена',
     )
   })

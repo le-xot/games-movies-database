@@ -12,6 +12,8 @@ export const wordleNotificationSubscriptions = pgTable(
     telegramUsername: text('telegramUsername'),
     morningEnabled: boolean('morningEnabled').default(true).notNull(),
     eveningEnabled: boolean('eveningEnabled').default(true).notNull(),
+    morningTime: text('morningTime'),
+    eveningTime: text('eveningTime'),
     createdAt: isoTimestamp('createdAt').default(currentTimestamp).notNull(),
   },
   (table) => [

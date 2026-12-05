@@ -92,11 +92,15 @@ export function useCommandPaletteSearch(options: {
     void loadRecords(value)
   })
 
-  watch(options.isOpen, (open) => {
-    if (!open) return
-    query.value = ''
-    void loadRecords('')
-  })
+  watch(
+    options.isOpen,
+    (open) => {
+      if (!open) return
+      query.value = ''
+      void loadRecords('')
+    },
+    { immediate: true },
+  )
 
   return { query, commandResults, records, isLoading, isSearching }
 }

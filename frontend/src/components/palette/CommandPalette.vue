@@ -5,7 +5,6 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppNavigation } from '@/components/layout/app/use-app-navigation'
 import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
-import { useCommandPaletteHotkey } from '@/components/palette/composables/use-command-palette-hotkey'
 import { useCommandPaletteSearch } from '@/components/palette/composables/use-command-palette-search'
 import { PALETTE_SHORTCUT_HINT } from '@/components/palette/constants/palette-constants'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -60,11 +59,15 @@ const isActive = (index: number) => index === activeIndex.value
 const inputRef = ref<InstanceType<typeof Input> | null>(null)
 const listRef = ref<HTMLElement | null>(null)
 
-watch(isOpen, async (open) => {
-  if (!open) return
-  await nextTick()
-  inputRef.value?.$el?.focus()
-})
+watch(
+  isOpen,
+  async (open) => {
+    if (!open) return
+    await nextTick()
+    inputRef.value?.$el?.focus()
+  },
+  { immediate: true },
+)
 
 watch(activeIndex, async () => {
   await nextTick()
@@ -123,8 +126,6 @@ function handleInputKeydown(event: KeyboardEvent) {
     selectAt(activeIndex.value, { edit: event.altKey })
   }
 }
-
-useCommandPaletteHotkey()
 
 const initials = (title: string) => title.slice(0, 2).toUpperCase()
 const recordGenreLabel = (genre: RecordEntity['genre']) => genreLabel(genre)

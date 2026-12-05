@@ -1,19 +1,45 @@
 <script setup lang="ts">
-import { AccountDialog } from '@/components/account'
-import Dialog from '@/components/dialog/Dialog.vue'
-import { LoginDialog } from '@/components/form'
+import { defineAsyncComponent, onMounted } from 'vue'
+import { useDialog } from '@/components/dialog/composables/use-dialog'
 import AppBody from '@/components/layout/app/AppBody.vue'
 import AppSidebar from '@/components/layout/app/AppSidebar.vue'
 import AppTopBar from '@/components/layout/app/AppTopBar.vue'
-import RecordEditSheet from '@/components/studio/RecordEditSheet.vue'
+import { useLazyMount } from '@/composables/use-lazy-mount'
+import { ACCOUNT_DIALOG_ON_LOAD_KEY, useAccountDialog } from '@/stores/use-account-dialog'
+import { useLoginDialog } from '@/stores/use-login-dialog'
+import { useRecordEditor } from '@/stores/use-record-editor'
+
+const Dialog = defineAsyncComponent(() => import('@/components/dialog/Dialog.vue'))
+const LoginDialog = defineAsyncComponent(() => import('@/components/form/LoginDialog.vue'))
+const AccountDialog = defineAsyncComponent(() => import('@/components/account/AccountDialog.vue'))
+const RecordEditSheet = defineAsyncComponent(
+  () => import('@/components/studio/RecordEditSheet.vue'),
+)
+
+const dialog = useDialog()
+const loginDialog = useLoginDialog()
+const accountDialog = useAccountDialog()
+const recordEditor = useRecordEditor()
+
+const dialogMounted = useLazyMount(() => dialog.isOpen)
+const loginMounted = useLazyMount(() => loginDialog.isOpen)
+const accountMounted = useLazyMount(() => accountDialog.isOpen)
+const recordEditorMounted = useLazyMount(() => recordEditor.isOpen)
+
+onMounted(() => {
+  if (sessionStorage.getItem(ACCOUNT_DIALOG_ON_LOAD_KEY) === '1') {
+    sessionStorage.removeItem(ACCOUNT_DIALOG_ON_LOAD_KEY)
+    accountDialog.open()
+  }
+})
 </script>
 
 <template>
   <div class="app-layout">
-    <Dialog />
-    <LoginDialog />
-    <AccountDialog />
-    <RecordEditSheet />
+    <Dialog v-if="dialogMounted" />
+    <LoginDialog v-if="loginMounted" />
+    <AccountDialog v-if="accountMounted" />
+    <RecordEditSheet v-if="recordEditorMounted" />
     <AppTopBar />
     <div class="app-workspace">
       <AppSidebar />

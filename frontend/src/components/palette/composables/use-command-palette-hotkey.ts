@@ -1,4 +1,4 @@
-import { useEventListener } from '@vueuse/core'
+import { onBeforeUnmount, onMounted } from 'vue'
 import { useCommandPalette } from '@/stores/use-command-palette'
 
 export interface ShortcutEventLike {
@@ -17,9 +17,12 @@ export function isPaletteShortcut(event: ShortcutEventLike): boolean {
 export function useCommandPaletteHotkey() {
   const palette = useCommandPalette()
 
-  useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+  function onKeydown(event: KeyboardEvent) {
     if (!isPaletteShortcut(event)) return
     event.preventDefault()
     palette.toggle()
-  })
+  }
+
+  onMounted(() => window.addEventListener('keydown', onKeydown))
+  onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 }

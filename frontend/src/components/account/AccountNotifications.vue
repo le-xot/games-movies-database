@@ -9,7 +9,15 @@ import { Switch } from '@/components/ui/switch'
 import { assertOk, unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import { parseApiError } from '@/utils/api-error'
-import { formatMskAsLocalHint, parseClockTime } from '@/utils/time'
+import {
+  formatClockTime,
+  formatUtcOffsetMinutes,
+  getLocalUtcOffsetMinutes,
+  getMskOffsetDiffMinutes,
+  localToMskClockTime,
+  mskToLocalClockTime,
+  parseClockTime,
+} from '@/utils/time'
 import type { WeatherNotificationStatus, WordleNotificationStatus } from '@/lib/api'
 
 const POLL_INTERVAL_MS = 3000
@@ -33,6 +41,10 @@ const pollHint = ref(false)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let pollDeadline = 0
 
+const localUtcOffset = formatUtcOffsetMinutes(getLocalUtcOffsetMinutes())
+const mskOffsetDiffMinutes = getMskOffsetDiffMinutes()
+const wordleDayStartLocal = formatClockTime(mskOffsetDiffMinutes)
+
 const available = computed(() =>
   Boolean(wordleStatus.value?.available || weatherStatus.value?.available),
 )
@@ -42,25 +54,36 @@ const connected = computed(() =>
 const telegramUsername = computed(
   () => wordleStatus.value?.telegramUsername ?? weatherStatus.value?.telegramUsername ?? null,
 )
-const morningLocalHint = computed(() => formatMskAsLocalHint(morningTimeDraft.value))
-const eveningLocalHint = computed(() => formatMskAsLocalHint(eveningTimeDraft.value))
 
 onMounted(loadStatus)
 onBeforeUnmount(stopPolling)
 
 function syncWordleDrafts(next: WordleNotificationStatus) {
-  morningTimeDraft.value = next.morningTime
-  eveningTimeDraft.value = next.eveningTime
+  morningTimeDraft.value =
+    mskToLocalClockTime(next.morningTime, mskOffsetDiffMinutes) ?? next.morningTime
+  eveningTimeDraft.value =
+    mskToLocalClockTime(next.eveningTime, mskOffsetDiffMinutes) ?? next.eveningTime
   timeError.value = ''
 }
 
 function validateDraftTimes(): string {
-  const morning = parseClockTime(morningTimeDraft.value)
-  const evening = parseClockTime(eveningTimeDraft.value)
-  if (morning === null || evening === null) {
+  const morningLocal = parseClockTime(morningTimeDraft.value)
+  const eveningLocal = parseClockTime(eveningTimeDraft.value)
+  if (morningLocal === null || eveningLocal === null) {
     return 'Укажи время в формате ЧЧ:ММ'
   }
-  if (morning >= evening) {
+  const morningMsk = localToMskClockTime(morningTimeDraft.value, mskOffsetDiffMinutes)
+  const eveningMsk = localToMskClockTime(eveningTimeDraft.value, mskOffsetDiffMinutes)
+  const morningMskMinutes = morningMsk !== null ? parseClockTime(morningMsk) : null
+  const eveningMskMinutes = eveningMsk !== null ? parseClockTime(eveningMsk) : null
+  if (
+    morningMskMinutes !== null &&
+    eveningMskMinutes !== null &&
+    morningMskMinutes >= eveningMskMinutes
+  ) {
+    if (mskOffsetDiffMinutes !== 0 && morningLocal < eveningLocal) {
+      return `Новое слово появляется в ${wordleDayStartLocal} — утреннее должно быть после него и раньше вечернего`
+    }
     return 'Утреннее напоминание должно быть раньше вечернего'
   }
   return ''
@@ -167,12 +190,16 @@ async function commitTimes() {
   timeError.value = error
   if (error) return
 
+  const morningMsk = localToMskClockTime(morningTimeDraft.value, mskOffsetDiffMinutes)
+  const eveningMsk = localToMskClockTime(eveningTimeDraft.value, mskOffsetDiffMinutes)
+  if (morningMsk === null || eveningMsk === null) return
+
   const payload: { morningTime?: string; eveningTime?: string } = {}
-  if (morningTimeDraft.value !== wordleStatus.value.morningTime) {
-    payload.morningTime = morningTimeDraft.value
+  if (morningMsk !== wordleStatus.value.morningTime) {
+    payload.morningTime = morningMsk
   }
-  if (eveningTimeDraft.value !== wordleStatus.value.eveningTime) {
-    payload.eveningTime = eveningTimeDraft.value
+  if (eveningMsk !== wordleStatus.value.eveningTime) {
+    payload.eveningTime = eveningMsk
   }
   if (Object.keys(payload).length === 0) return
 
@@ -281,23 +308,23 @@ async function disconnect() {
 
         <section class="flex flex-col gap-2">
           <div class="flex items-baseline justify-between gap-2">
-            <h3 class="text-sm font-medium text-foreground">Напоминания про Вордли</h3>
-            <span class="text-xs text-muted-foreground">Время по МСК</span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-medium text-foreground">Напоминания про Вордли</h3>
+              <div class="text-xs text-muted-foreground">По вашему времени</div>
+            </div>
+            <span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+              {{ localUtcOffset }}
+            </span>
           </div>
 
           <div class="divide-y divide-white/[0.06]">
             <div class="flex items-center justify-between gap-3 py-2.5">
-              <div class="min-w-0">
-                <label :for="MORNING_INPUT_ID" class="block text-sm text-foreground">Утром</label>
-                <div v-if="morningLocalHint" class="text-xs tabular-nums text-muted-foreground">
-                  {{ morningLocalHint }}
-                </div>
-              </div>
+              <label :for="MORNING_INPUT_ID" class="min-w-0 text-sm text-foreground">Утром</label>
               <div class="flex shrink-0 items-center gap-3">
                 <TimeInput24
                   :id="MORNING_INPUT_ID"
                   :model-value="morningTimeDraft"
-                  label="Время утреннего напоминания по МСК"
+                  label="Время утреннего напоминания"
                   :disabled="isSaving"
                   :dimmed="!wordleStatus.morningEnabled"
                   @update:model-value="onTimeInput('morningTime', $event)"
@@ -312,17 +339,12 @@ async function disconnect() {
             </div>
 
             <div class="flex items-center justify-between gap-3 py-2.5">
-              <div class="min-w-0">
-                <label :for="EVENING_INPUT_ID" class="block text-sm text-foreground">Вечером</label>
-                <div v-if="eveningLocalHint" class="text-xs tabular-nums text-muted-foreground">
-                  {{ eveningLocalHint }}
-                </div>
-              </div>
+              <label :for="EVENING_INPUT_ID" class="min-w-0 text-sm text-foreground">Вечером</label>
               <div class="flex shrink-0 items-center gap-3">
                 <TimeInput24
                   :id="EVENING_INPUT_ID"
                   :model-value="eveningTimeDraft"
-                  label="Время вечернего напоминания по МСК"
+                  label="Время вечернего напоминания"
                   :disabled="isSaving"
                   :dimmed="!wordleStatus.eveningEnabled"
                   @update:model-value="onTimeInput('eveningTime', $event)"

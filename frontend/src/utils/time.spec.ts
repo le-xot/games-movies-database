@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import {
   formatClockTime,
-  formatMskAsLocalHint,
+  formatTimeInLocalHint,
+  formatUtcOffsetMinutes,
+  localToMskClockTime,
+  mskToLocalClockTime,
   normalizeClockTime,
   parseClockTime,
+  parseUtcOffsetMinutes,
+  shiftClockTime,
   stepClockTime,
 } from './time'
 
@@ -31,20 +36,77 @@ describe('formatClockTime', () => {
   })
 })
 
-describe('formatMskAsLocalHint', () => {
-  it('returns null when user is in MSK', () => {
-    expect(formatMskAsLocalHint('12:00', 0)).toBeNull()
+describe('formatUtcOffsetMinutes', () => {
+  it('formats integer, zero, negative and fractional offsets', () => {
+    expect(formatUtcOffsetMinutes(0)).toBe('UTC+0')
+    expect(formatUtcOffsetMinutes(180)).toBe('UTC+3')
+    expect(formatUtcOffsetMinutes(300)).toBe('UTC+5')
+    expect(formatUtcOffsetMinutes(-240)).toBe('UTC-4')
+    expect(formatUtcOffsetMinutes(330)).toBe('UTC+5:30')
+    expect(formatUtcOffsetMinutes(-210)).toBe('UTC-3:30')
+  })
+})
+
+describe('parseUtcOffsetMinutes', () => {
+  it('parses valid UTC offset strings', () => {
+    expect(parseUtcOffsetMinutes('UTC+0')).toBe(0)
+    expect(parseUtcOffsetMinutes('UTC-0')).toBe(0)
+    expect(parseUtcOffsetMinutes('UTC+5')).toBe(300)
+    expect(parseUtcOffsetMinutes('UTC-4')).toBe(-240)
+    expect(parseUtcOffsetMinutes('UTC+5:30')).toBe(330)
+    expect(parseUtcOffsetMinutes('UTC-3:30')).toBe(-210)
   })
 
-  it('converts MSK time to positive and negative offsets', () => {
-    expect(formatMskAsLocalHint('12:00', 120)).toBe('14:00 у вас')
-    expect(formatMskAsLocalHint('23:00', 120)).toBe('01:00 у вас')
-    expect(formatMskAsLocalHint('01:00', -120)).toBe('23:00 у вас')
+  it('rejects malformed or out-of-range strings', () => {
+    expect(parseUtcOffsetMinutes(null)).toBeNull()
+    expect(parseUtcOffsetMinutes(undefined)).toBeNull()
+    expect(parseUtcOffsetMinutes('')).toBeNull()
+    expect(parseUtcOffsetMinutes('GMT+5')).toBeNull()
+    expect(parseUtcOffsetMinutes('UTC+15')).toBeNull()
+    expect(parseUtcOffsetMinutes('UTC+5:60')).toBeNull()
+  })
+})
+
+describe('shiftClockTime / MSK <-> local conversion', () => {
+  it('converts between MSK and local time across midnight and round-trips', () => {
+    expect(shiftClockTime('12:00', 120)).toBe('14:00')
+    expect(mskToLocalClockTime('12:00', 120)).toBe('14:00')
+    expect(mskToLocalClockTime('23:00', 120)).toBe('01:00')
+    expect(mskToLocalClockTime('01:00', -120)).toBe('23:00')
+    expect(localToMskClockTime('14:00', 120)).toBe('12:00')
+    expect(localToMskClockTime('01:00', 120)).toBe('23:00')
+    expect(localToMskClockTime('23:00', -120)).toBe('01:00')
+
+    for (const diff of [-300, -120, 0, 120, 150, 360]) {
+      for (const sample of ['00:00', '01:30', '12:00', '20:00', '23:45']) {
+        const local = mskToLocalClockTime(sample, diff)
+        expect(local).not.toBeNull()
+        expect(localToMskClockTime(local!, diff)).toBe(sample)
+      }
+    }
   })
 
   it('returns null for invalid time input', () => {
-    expect(formatMskAsLocalHint('', 120)).toBeNull()
-    expect(formatMskAsLocalHint('bad', 120)).toBeNull()
+    expect(mskToLocalClockTime('', 120)).toBeNull()
+    expect(localToMskClockTime('bad', 120)).toBeNull()
+  })
+})
+
+describe('formatTimeInLocalHint', () => {
+  it('returns null when source timezone matches local timezone or is missing', () => {
+    expect(formatTimeInLocalHint('12:00', 300, 300)).toBeNull()
+    expect(formatTimeInLocalHint('12:00', null, 300)).toBeNull()
+  })
+
+  it('converts time from another timezone to local hint', () => {
+    expect(formatTimeInLocalHint('12:00', 180, 300)).toBe('14:00 у вас')
+    expect(formatTimeInLocalHint('23:00', 180, 300)).toBe('01:00 у вас')
+    expect(formatTimeInLocalHint('01:00', 300, 180)).toBe('23:00 у вас')
+  })
+
+  it('returns null for invalid time input', () => {
+    expect(formatTimeInLocalHint('', 180, 300)).toBeNull()
+    expect(formatTimeInLocalHint('bad', 180, 300)).toBeNull()
   })
 })
 

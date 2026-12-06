@@ -9,6 +9,7 @@ import { WordleGameStatus, assertOk, unwrap } from '@/lib/api'
 import { useWordle } from '@/pages/wordle/composables/use-wordle'
 import { formatWordleDateLong } from '@/pages/wordle/constants/wordle-constants'
 import { useApi } from '@/stores/use-api'
+import { formatUtcOffsetMinutes, getLocalUtcOffsetMinutes, mskToLocalClockTime } from '@/utils/time'
 import type { WordleNotificationStatus } from '@/lib/api'
 import type { WordleMode } from '@/pages/wordle/composables/use-wordle'
 
@@ -218,6 +219,18 @@ const canGiveUp = computed(
     !isPracticeLoading.value &&
     !isStartingPractice.value &&
     Boolean(practiceState.value),
+)
+
+const localUtcOffset = formatUtcOffsetMinutes(getLocalUtcOffsetMinutes())
+const morningLocalTime = computed(() =>
+  notifStatus.value
+    ? (mskToLocalClockTime(notifStatus.value.morningTime) ?? notifStatus.value.morningTime)
+    : '',
+)
+const eveningLocalTime = computed(() =>
+  notifStatus.value
+    ? (mskToLocalClockTime(notifStatus.value.eveningTime) ?? notifStatus.value.eveningTime)
+    : '',
 )
 
 const isTgActive = computed(
@@ -463,15 +476,18 @@ function selectMode(next: WordleMode) {
               </template>
 
               <template v-else>
-                <p
-                  v-if="notifStatus.telegramUsername"
-                  class="-mt-1 text-[11px] text-muted-foreground"
+                <div
+                  class="-mt-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground"
                 >
-                  @{{ notifStatus.telegramUsername }}
-                </p>
+                  <span v-if="notifStatus.telegramUsername" class="truncate">
+                    @{{ notifStatus.telegramUsername }}
+                  </span>
+                  <span v-else>По вашему времени</span>
+                  <span class="shrink-0 font-mono tabular-nums">{{ localUtcOffset }}</span>
+                </div>
                 <div class="flex items-center justify-between gap-3 py-1">
-                  <span class="text-xs text-foreground">
-                    Утром ({{ notifStatus.morningTime }})
+                  <span class="text-xs tabular-nums text-foreground">
+                    Утром ({{ morningLocalTime }})
                   </span>
                   <Switch
                     :model-value="notifStatus.morningEnabled"
@@ -482,8 +498,8 @@ function selectMode(next: WordleMode) {
                 </div>
                 <div class="h-px bg-white/[0.08]" />
                 <div class="flex items-center justify-between gap-3 py-1">
-                  <span class="text-xs text-foreground">
-                    Вечером ({{ notifStatus.eveningTime }})
+                  <span class="text-xs tabular-nums text-foreground">
+                    Вечером ({{ eveningLocalTime }})
                   </span>
                   <Switch
                     :model-value="notifStatus.eveningEnabled"

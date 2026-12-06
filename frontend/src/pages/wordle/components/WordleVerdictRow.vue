@@ -154,7 +154,7 @@ const canMobileGiveUp = computed(
       >
         <RotateCcw class="size-3.5" aria-hidden="true" />
         <span>Ещё слово</span>
-        <kbd class="hidden font-mono text-[11px] opacity-60 sm:inline">↵</kbd>
+        <kbd class="hidden font-mono text-[0.6875rem] opacity-60 sm:inline">↵</kbd>
       </Button>
     </div>
 

@@ -142,7 +142,7 @@ const slices = computed<DonutSlice[]>(() => {
             <span class="max-w-full truncate text-xs text-muted-foreground">
               {{ activeItem.label }}
             </span>
-            <span class="text-[11px] tabular-nums text-muted-foreground/80">
+            <span class="text-[0.6875rem] tabular-nums text-muted-foreground/80">
               {{ toPercent(activeItem.count, total) }}
             </span>
           </template>

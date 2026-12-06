@@ -96,7 +96,7 @@ const query = defineModel<string>('query', { required: true })
               <span class="truncate text-sm font-medium">{{ user.login }}</span>
               <span
                 v-if="user.role === 'ADMIN'"
-                class="text-[10px] font-semibold uppercase text-destructive"
+                class="text-[0.625rem] font-semibold uppercase text-destructive"
               >
                 admin
               </span>

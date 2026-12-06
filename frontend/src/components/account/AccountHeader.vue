@@ -94,7 +94,7 @@ async function resetAvatar() {
             {{ user.login }}
           </div>
           <span
-            class="inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium"
+            class="inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium"
             :class="
               isAdmin ? 'bg-red-500/15 text-red-300' : 'bg-white/[0.07] text-muted-foreground'
             "

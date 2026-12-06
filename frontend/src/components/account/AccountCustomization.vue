@@ -101,7 +101,7 @@ onMounted(loadCustomization)
         <UserAvatar :profile-image-url="user.profileImageUrl" :login="user.login" size="size-8" />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="text-xs font-medium leading-tight text-foreground">Без рамки</span>
-          <span class="text-[11px] leading-tight text-muted-foreground">Аватар как есть</span>
+          <span class="text-[0.6875rem] leading-tight text-muted-foreground">Аватар как есть</span>
         </span>
         <Check
           v-if="frameId === null"
@@ -146,7 +146,7 @@ onMounted(loadCustomization)
         </span>
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="text-xs font-medium leading-tight text-foreground">{{ frame.title }}</span>
-          <span class="line-clamp-2 text-[11px] leading-tight text-muted-foreground">
+          <span class="line-clamp-2 text-[0.6875rem] leading-tight text-muted-foreground">
             {{ unlockedFrames.has(frame.id) ? frame.description : frame.requirement }}
           </span>
         </span>

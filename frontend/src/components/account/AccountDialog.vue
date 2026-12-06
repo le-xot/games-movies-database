@@ -97,7 +97,7 @@ async function logout() {
 <template>
   <Dialog v-model:open="accountDialog.isOpen">
     <DialogContent
-      class="inset-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-[560px] sm:max-h-[85dvh] sm:w-[calc(100vw-2rem)] sm:max-w-[700px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:flex-row sm:rounded-xl sm:border sm:border-white/[0.1] sm:shadow-2xl"
+      class="inset-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-[35rem] sm:max-h-[85dvh] sm:w-[calc(100vw-2rem)] sm:max-w-[43.75rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:flex-row sm:rounded-xl sm:border sm:border-white/[0.1] sm:shadow-2xl"
     >
       <aside
         class="flex shrink-0 flex-col border-b border-white/[0.08] bg-black sm:w-[200px] sm:border-r sm:border-b-0"

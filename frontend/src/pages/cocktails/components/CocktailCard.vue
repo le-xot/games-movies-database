@@ -53,7 +53,7 @@ const summaryLine = computed(() =>
         <div class="flex shrink-0 items-center gap-2">
           <span
             v-if="missingCount > 0"
-            class="rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-400"
+            class="rounded-full bg-amber-400/10 px-2 py-0.5 text-[0.6875rem] font-medium text-amber-400"
             :aria-label="`Не хватает ${missingCount} ${pluralRu(missingCount, INGREDIENT_FORMS)}`"
           >
             не хватает {{ missingCount }}

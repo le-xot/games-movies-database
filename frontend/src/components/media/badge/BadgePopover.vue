@@ -53,7 +53,7 @@ function handleSelect(value: string) {
     <Popover v-if="editable">
       <PopoverTrigger as-child>
         <div
-          class="inline-flex cursor-pointer h-6 px-2 text-[10px] sm:h-7 sm:px-3 sm:text-xs items-center justify-center font-semibold text-white/80! select-none rounded-full w-fit"
+          class="inline-flex cursor-pointer h-6 px-2 text-[0.625rem] sm:h-7 sm:px-3 sm:text-xs items-center justify-center font-semibold text-white/80! select-none rounded-full w-fit"
           :class="data.tag?.class ?? 'border border-input'"
         >
           <span class="whitespace-nowrap">{{ placeholder }}</span>
@@ -75,7 +75,7 @@ function handleSelect(value: string) {
     </Popover>
     <div
       v-else
-      class="inline-flex cursor-default h-6 px-2 text-[10px] sm:h-7 sm:px-3 sm:text-xs items-center justify-center font-semibold select-none rounded-full w-fit"
+      class="inline-flex cursor-default h-6 px-2 text-[0.625rem] sm:h-7 sm:px-3 sm:text-xs items-center justify-center font-semibold select-none rounded-full w-fit"
       :class="data.tag?.class ?? 'border border-input'"
     >
       <span class="whitespace-nowrap text-white/80!">{{ placeholder }}</span>

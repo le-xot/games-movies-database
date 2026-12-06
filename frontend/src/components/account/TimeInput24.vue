@@ -188,7 +188,9 @@ function pickMinute(minute: string) {
       >
         <div class="grid grid-cols-2 gap-1">
           <div class="flex flex-col">
-            <div class="pb-1 text-center text-[11px] font-medium text-muted-foreground">Часы</div>
+            <div class="pb-1 text-center text-[0.6875rem] font-medium text-muted-foreground">
+              Часы
+            </div>
             <div
               ref="hoursListRef"
               class="flex max-h-48 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-0.5"
@@ -212,7 +214,9 @@ function pickMinute(minute: string) {
           </div>
 
           <div class="flex flex-col border-l border-white/[0.08] pl-1">
-            <div class="pb-1 text-center text-[11px] font-medium text-muted-foreground">Мин</div>
+            <div class="pb-1 text-center text-[0.6875rem] font-medium text-muted-foreground">
+              Мин
+            </div>
             <div
               ref="minutesListRef"
               class="flex max-h-48 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-0.5"

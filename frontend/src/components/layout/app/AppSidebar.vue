@@ -58,7 +58,7 @@ watch(
           <div class="flex flex-col gap-0.5 px-3">
             <p
               v-if="section.label && !collapsed"
-              class="truncate px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/85"
+              class="truncate px-2.5 pb-1 text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground/85"
             >
               {{ section.label }}
             </p>

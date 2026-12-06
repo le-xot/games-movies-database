@@ -99,6 +99,13 @@
       "when": 1796489425791,
       "tag": "0013_drop_wordle_notification_chat_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796557683372,
+      "tag": "0014_add_weather_notification_extended",
+      "breakpoints": true
     }
   ]
 }

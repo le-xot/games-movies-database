@@ -83,6 +83,7 @@ describe('Weather notification routes', () => {
       connected: true,
       telegramUsername: 'ivan',
       enabled: true,
+      extended: true,
       cityId: city.id,
       cityName: city.name,
       region: city.region,
@@ -117,7 +118,7 @@ describe('Weather notification routes', () => {
       new Request('http://localhost/weather/notifications', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json', cookie: 'token=valid' },
-        body: JSON.stringify({ cityId: city.id, sendTime: '08:30', enabled: true }),
+        body: JSON.stringify({ cityId: city.id, sendTime: '08:30', enabled: true, extended: true }),
       }),
     )
     expect(patchRes.status).toBe(200)
@@ -125,6 +126,7 @@ describe('Weather notification routes', () => {
       cityId: city.id,
       sendTime: '08:30',
       enabled: true,
+      extended: true,
     })
 
     const testRes = await app.handle(
@@ -143,8 +145,9 @@ describe('Weather notification routes', () => {
       city: 'Екатеринбург',
       date: '2026-12-05',
       focus: 'holiday' as const,
-      text: 'Екб: −4°, снег. С Днём пряника!',
-      length: 31,
+      extended: true,
+      text: 'Екатеринбург · 5 декабря, суббота\nУтро: −7°, снег\n\nС Днём пряника!',
+      length: 66,
       llmUsed: true,
       holidays: ['День пряника'],
       sent: false,
@@ -193,11 +196,15 @@ describe('Weather notification routes', () => {
       new Request('http://localhost/weather/notifications/preview', {
         method: 'POST',
         headers: { 'content-type': 'application/json', cookie: 'token=valid' },
-        body: JSON.stringify({ city: 'Екатеринбург', focus: 'holiday' }),
+        body: JSON.stringify({ city: 'Екатеринбург', focus: 'holiday', extended: true }),
       }),
     )
     expect(okRes.status).toBe(200)
     expect(await okRes.json()).toEqual(previewResult)
-    expect(preview).toHaveBeenCalledWith(ADMIN.id, { city: 'Екатеринбург', focus: 'holiday' })
+    expect(preview).toHaveBeenCalledWith(ADMIN.id, {
+      city: 'Екатеринбург',
+      focus: 'holiday',
+      extended: true,
+    })
   })
 })

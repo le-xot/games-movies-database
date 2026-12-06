@@ -12,6 +12,7 @@ export interface WeatherNotificationSubscriptionWithChat extends WeatherNotifica
 
 export interface WeatherNotificationUpsertData {
   enabled: boolean
+  extended: boolean
   cityId: number
   cityName: string
   region: string | null

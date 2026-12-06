@@ -168,7 +168,7 @@
 - Два Compose-стека: `docker-compose.infra.yml` (`postgres`, `rustfs`, `redis`, `dbx`, `logs`,
   сеть `gmd-internal`) и `docker-compose.yml` (`migrations`, `backend`, `frontend`); наружу за
   Traefik (`traefik-public`): `/api` и `/ws` → `backend`, остальное → `frontend`
-- Секреты рендерит `scripts/render-env.sh` из Doppler или Infisical; руками `.env` не правится;
+- Секреты рендерит `scripts/render-env.sh` из зашифрованного `secrets/prod.enc.env` (SOPS + age); руками `.env` не правится;
   контейнер `frontend` секретов не получает
 - Деплой: GHCR-образы по SHA, сборка и выкатка только изменившихся целей; health-check и
   авто-откат каждого сервиса через `scripts/rollback.sh`

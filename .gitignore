@@ -47,6 +47,11 @@ coverage
 .env.production.local
 .env.local
 
+# SOPS / age: never commit plaintext secrets or private keys
+secrets/*.env
+!secrets/*.enc.env
+*.age.key
+
 # Temporary directories
 temp
 tmp

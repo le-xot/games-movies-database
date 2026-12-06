@@ -69,12 +69,19 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 
 ### Прод-секреты на сервере
 
-Хранятся во внешнем провайдере секретов (**Doppler** по умолчанию или **Infisical**):
+Хранятся в репозитории в зашифрованном виде с помощью **SOPS + age** ([.sops.yaml](../.sops.yaml) + `secrets/prod.enc.env`, формат `dotenv`):
 
-- На сервере установлен CLI провайдера, read-only токен читается из файла с правами `600` (путь задаётся через `GMD_SECRETS_ENV`).
-- `bash render-env.sh` (из каталога деплоя) рендерит `.env`. Руками продовый `.env` править нельзя — следующий деплой его перезапишет.
-- Провайдер выбирается через `SECRETS_PROVIDER=doppler|infisical`; для Infisical дополнительно поддерживаются `INFISICAL_TOKEN`, `INFISICAL_PROJECT_ID`, `INFISICAL_ENV`, `INFISICAL_DOMAIN`.
-- `render-env.sh` падает закрыто: если провайдер вернул пустой ответ или не хватает обязательных переменных compose (`POSTGRES_PASSWORD`, `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`, `APP_DOMAIN`, `DBX_DOMAIN`, `LOGS_DOMAIN`), текущий `.env` остаётся нетронутым.
+- Имена переменных открыты для читаемого `git diff`, значения зашифрованы для двух `age`-ключей — личного (редактирование) и серверного (только расшифровка на VPS в `~/.config/sops/age/keys.txt`, права `600`).
+- На сервере установлен бинарь `sops` (в `PATH` или `~/.local/bin/sops`); при деплое CI загружает `secrets/prod.enc.env` в `$DEPLOY_DIR/prod.enc.env`. GitHub Actions не видит ни приватный `age`-ключ, ни расшифрованный `.env`.
+- `bash render-env.sh` (из каталога деплоя) расшифровывает `./prod.enc.env` (или `./secrets/prod.enc.env` в корне репо; переопределяется через `SOPS_FILE` / `SOPS_AGE_KEY_FILE`) и атомарно записывает `.env` с правами `600`. Руками продовый `.env` править нельзя — следующий деплой его перезапишет.
+- `render-env.sh` падает закрыто: если расшифровка не удалась, вернула пустой результат или не хватает обязательных переменных compose (`POSTGRES_PASSWORD`, `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`, `APP_DOMAIN`, `DBX_DOMAIN`, `LOGS_DOMAIN`), текущий `.env` остаётся нетронутым.
+- Правки `secrets/*.enc.env` автоматически триггерят деплой `infra` + `backend` (без пересборки Docker-образов).
+
+#### Работа с секретами
+
+- Редактирование: `sops secrets/prod.enc.env` → сохранить → commit & push в `master` → CI обновит `.env`, `infra` и выкатит `backend`.
+- Ротация/добавление ключа: обновить публичные ключи в `.sops.yaml` и выполнить `sops updatekeys secrets/prod.enc.env`.
+- Настройка нового сервера: поставить `sops`, сгенерировать новый серверный `age`-ключ в `~/.config/sops/age/keys.txt` (`chmod 600`), добавить его публичный ключ в `.sops.yaml` и прогнать `sops updatekeys secrets/prod.enc.env`.
 
 ## CI/CD (GitHub Actions)
 
@@ -89,7 +96,7 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 3. **Сборка, smoke-тесты и публикация (`build-backend`, `build-frontend`, `build-migrations`, параллельно после зелёных тестов, только для изменившихся образов):**
    - каждый образ собирается один раз (кэш `type=gha`), `backend` и `frontend` проходят smoke-тест через `scripts/smoke-test.sh`;
    - на `pull_request` образы не пушатся; на `master` и `workflow_dispatch` проверенный образ пушится в GHCR с тегами `latest` и `sha-<commit>`.
-4. **deploy** (только на `master` и `workflow_dispatch`, если затронута хотя бы одна деплой-цель) — копирует на сервер `docker-compose.infra.yml`, `docker-compose.yml`, `scripts/render-env.sh`, `scripts/rollback.sh` и `scripts/cleanup-server.sh`, затем по SSH:
+4. **deploy** (только на `master` и `workflow_dispatch`, если затронута хотя бы одна деплой-цель) — копирует на сервер `docker-compose.infra.yml`, `docker-compose.yml`, `secrets/prod.enc.env`, `scripts/render-env.sh`, `scripts/rollback.sh` и `scripts/cleanup-server.sh`, затем по SSH:
    - устанавливает/проверяет плагин `docker-rollout` (версия и sha256 закреплены в workflow);
    - рендерит `.env` через `bash render-env.sh`;
    - обновляет инфру только при изменении `docker-compose.infra.yml` (или если ещё не создана сеть `gmd-internal`);

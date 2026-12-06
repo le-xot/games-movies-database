@@ -97,7 +97,7 @@ async function logout() {
 <template>
   <Dialog v-model:open="accountDialog.isOpen">
     <DialogContent
-      class="inset-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-[35rem] sm:max-h-[85dvh] sm:w-[calc(100vw-2rem)] sm:max-w-[43.75rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:flex-row sm:rounded-xl sm:border sm:border-white/[0.1] sm:shadow-2xl"
+      class="inset-0 flex h-auto max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-[35rem] sm:max-h-[85dvh] sm:w-[calc(100vw-2rem)] sm:max-w-[43.75rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:flex-row sm:rounded-xl sm:border sm:border-white/[0.1] sm:shadow-2xl"
     >
       <aside
         class="flex shrink-0 flex-col border-b border-white/[0.08] bg-black sm:w-[200px] sm:border-r sm:border-b-0"
@@ -177,7 +177,7 @@ async function logout() {
 
         <div
           ref="contentRef"
-          class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6 sm:py-5"
+          class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-5 sm:px-6 sm:py-5"
         >
           <div
             v-if="accountDialog.isOpen"
@@ -220,7 +220,7 @@ async function logout() {
         </div>
 
         <div
-          class="flex shrink-0 items-center gap-2 border-t border-white/[0.08] bg-black px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden"
+          class="flex shrink-0 items-center gap-2 border-t border-white/[0.08] bg-black px-4 py-3 sm:hidden"
         >
           <button
             v-if="isRealAdmin"

@@ -1,14 +1,17 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, mock } from 'bun:test'
 import { analyticsPorts } from '@backend/server/wiring/analytics'
 import type { QueueService } from '@backend/modules/queue/queue.service'
 import type { StatsService } from '@backend/modules/stats/stats.service'
 import type { WeatherNotificationService } from '@backend/modules/weather/weather-notification.service'
 import type { WeatherService } from '@backend/modules/weather/weather.service'
 
-function build(queue: QueueService) {
+function build(
+  queue: QueueService,
+  weatherNotifications: WeatherNotificationService = {} as WeatherNotificationService,
+) {
   return analyticsPorts({
     weather: {} as WeatherService,
-    weatherNotifications: {} as WeatherNotificationService,
+    weatherNotifications,
     stats: {} as StatsService,
     queue,
   })
@@ -47,10 +50,23 @@ describe('analyticsPorts', () => {
     expect(result.games[0]?.createdAt).not.toBe(createdAt)
   })
 
-  it('погода и статистика уходят в гейтвей без обёрток', () => {
-    const ports = build({} as QueueService)
+  it('погода, уведомления погоды и статистика уходят в гейтвей без потери полей', async () => {
+    const updateSettings = mock(async () => ({}) as never)
+    const preview = mock(async () => ({}) as never)
+    const weatherNotifications = {
+      updateSettings,
+      preview,
+    } as unknown as WeatherNotificationService
+    const ports = build({} as QueueService, weatherNotifications)
 
     expect(ports.weather).toEqual({} as WeatherService)
     expect(ports.stats).toEqual({} as StatsService)
+    expect(ports.weatherNotifications).toBe(weatherNotifications)
+
+    await ports.weatherNotifications.updateSettings('user-1', { extended: true })
+    expect(updateSettings).toHaveBeenCalledWith('user-1', { extended: true })
+
+    await ports.weatherNotifications.preview('admin-1', { city: 'Уфа', extended: true })
+    expect(preview).toHaveBeenCalledWith('admin-1', { city: 'Уфа', extended: true })
   })
 })

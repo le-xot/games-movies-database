@@ -18,6 +18,8 @@ import {
 import type { WeatherCity, WeatherNotificationStatus } from '@/lib/api'
 
 const SEARCH_DEBOUNCE_MS = 300
+const ENABLED_SWITCH_ID = 'weather-notify-enabled'
+const EXTENDED_SWITCH_ID = 'weather-notify-extended'
 const TIME_INPUT_ID = 'weather-notify-time'
 const CITY_INPUT_ID = 'weather-notify-city'
 
@@ -193,11 +195,16 @@ async function sendTest() {
 <template>
   <section class="flex flex-col gap-4">
     <div class="flex items-center justify-between gap-3">
-      <div class="min-w-0">
+      <label
+        :for="ENABLED_SWITCH_ID"
+        class="min-w-0 flex-1 select-none"
+        :class="hasCity ? 'cursor-pointer' : 'cursor-default'"
+      >
         <h3 class="text-sm font-medium text-foreground">Ежедневная погода</h3>
         <div class="text-xs text-muted-foreground">Прогноз погоды раз в день</div>
-      </div>
+      </label>
       <Switch
+        :id="ENABLED_SWITCH_ID"
         :model-value="status.enabled"
         :disabled="!hasCity || isSaving"
         aria-label="Ежедневная рассылка погоды"
@@ -290,11 +297,16 @@ async function sendTest() {
     </div>
 
     <div class="flex items-center justify-between gap-3">
-      <div class="min-w-0">
+      <label
+        :for="EXTENDED_SWITCH_ID"
+        class="min-w-0 flex-1 select-none"
+        :class="hasCity ? 'cursor-pointer' : 'cursor-default'"
+      >
         <div class="text-sm text-foreground">Расширенный прогноз</div>
         <div class="text-xs text-muted-foreground">Утро, день, вечер, осадки и ветер</div>
-      </div>
+      </label>
       <Switch
+        :id="EXTENDED_SWITCH_ID"
         :model-value="status.extended"
         :disabled="!hasCity || isSaving"
         aria-label="Расширенный прогноз погоды"

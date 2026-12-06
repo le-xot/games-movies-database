@@ -36,25 +36,7 @@ export function analyticsPorts({
 }: AnalyticsServices): Pick<GatewayDeps, 'weather' | 'weatherNotifications' | 'stats' | 'queue'> {
   return {
     weather,
-    weatherNotifications: {
-      searchCities: (query) => weatherNotifications.searchCities(query),
-      getStatus: (userId) => weatherNotifications.getStatus(userId),
-      updateSettings: (userId, input) =>
-        weatherNotifications.updateSettings(userId, {
-          ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
-          ...(input.cityId !== undefined ? { cityId: input.cityId } : {}),
-          ...(input.sendTime !== undefined ? { sendTime: input.sendTime } : {}),
-        }),
-      sendTestNow: (userId) => weatherNotifications.sendTestNow(userId),
-      preview: (userId, input) =>
-        weatherNotifications.preview(userId, {
-          ...(input.city !== undefined ? { city: input.city } : {}),
-          ...(input.cityId !== undefined ? { cityId: input.cityId } : {}),
-          ...(input.date !== undefined ? { date: input.date } : {}),
-          ...(input.focus !== undefined ? { focus: input.focus } : {}),
-          ...(input.send !== undefined ? { send: input.send } : {}),
-        }),
-    },
+    weatherNotifications,
     stats,
     queue: {
       getQueue: async () => {

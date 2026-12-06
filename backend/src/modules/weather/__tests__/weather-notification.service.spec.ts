@@ -6,7 +6,10 @@ import { TelegramLinkService } from '@backend/modules/telegram/telegram-link.ser
 import { HolidaysService } from '@backend/modules/weather/holidays.service'
 import { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
 import { DrizzleWeatherNotificationRepository } from '@backend/modules/weather/repositories/drizzle-weather-notification.repository'
-import { WEATHER_LLM_UNAVAILABLE_TEXT } from '@backend/modules/weather/weather-notification.prompt'
+import {
+  WEATHER_LLM_UNAVAILABLE_TEXT,
+  formatWeatherHeader,
+} from '@backend/modules/weather/weather-notification.prompt'
 import {
   WeatherNotificationService,
   parseWeatherCommandArgs,
@@ -62,6 +65,7 @@ function makeSub(overrides: Partial<Record<string, unknown>> = {}) {
     chatId: '42',
     telegramUsername: 'ivan',
     enabled: true,
+    extended: false,
     cityId: CITY_EKB.id,
     cityName: CITY_EKB.name,
     region: CITY_EKB.region,
@@ -163,9 +167,7 @@ function createHarness() {
 
   const llm = createMock(LlmService)
   llm.isConfigured = mock(() => true)
-  llm.complete = mock(() =>
-    Promise.resolve('Екб: −7…−2°, снег. В День пряника грех не надеть шапку и зайти за чаем.'),
-  )
+  llm.complete = mock(() => Promise.resolve('В День пряника грех не надеть шапку и зайти за чаем.'))
 
   const redis = makeRedisMock()
   const service = new WeatherNotificationService(
@@ -230,14 +232,67 @@ describe('WeatherNotificationService', () => {
     await service.runTick(new Date('2026-12-05T03:00:00.000Z'))
     expect(llm.complete).toHaveBeenCalledTimes(1)
     expect(sent).toHaveLength(1)
-    expect(sent[0]?.text).toContain('День пряника')
+    expect(sent[0]?.text).toBe(
+      'Екатеринбург: −7…−2° (ощущ. −11…−6°), снег\nВ День пряника грех не надеть шапку и зайти за чаем.',
+    )
 
     // Повторный тик / catch-up не дублирует отправку
     await service.runCatchUp(new Date('2026-12-05T03:15:00.000Z'))
     expect(sent).toHaveLength(1)
   })
 
-  it('sends fallback notice when LLM is unavailable', async () => {
+  it('formats extended weather header with morning, day, evening, wind and excludes night', async () => {
+    const { service, subscriptions, llm, sent } = createHarness()
+    subscriptions.findAllEnabledWithChats = mock(() =>
+      Promise.resolve([makeSub({ extended: true }) as never]),
+    )
+
+    await service.runTick(new Date('2026-12-05T03:00:00.000Z'))
+
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.text).toBe(
+      [
+        'Екатеринбург · 5 декабря, суббота',
+        'Утро: −7° (ощущ. −11°), снег · осадки 50%',
+        'День: −2° (ощущ. −6°), снег · осадки 70%',
+        'Вечер: −5° (ощущ. −9°), пасмурно · осадки 40%',
+        'Ветер: до 6 м/с (порывы 11 м/с)',
+        '',
+        'В День пряника грех не надеть шапку и зайти за чаем.',
+      ].join('\n'),
+    )
+    expect(sent[0]?.text).not.toContain('Ночь')
+
+    // Проверяем, что в LLM не уходит название города — шапка собирается кодом
+    const firstCallMessages = (llm.complete as ReturnType<typeof mock>).mock.calls[0]?.[0] as
+      | Array<{ role: string; content: string }>
+      | undefined
+    const userPayload = JSON.parse(firstCallMessages?.[1]?.content ?? '{}') as Record<
+      string,
+      unknown
+    >
+    expect(userPayload.city).toBeUndefined()
+  })
+
+  it('uses daytime temperatures from dayparts instead of night lows in standard header', () => {
+    const header = formatWeatherHeader({
+      cityName: 'Екатеринбург',
+      localDate: '2026-12-05',
+      extended: false,
+      forecast: {
+        ...FORECAST,
+        tempMin: -18,
+        feelsLikeMin: -24,
+        morning: { temp: -10, feelsLike: -14, precipitationProbability: 10, condition: 'ясно' },
+        afternoon: { temp: -8, feelsLike: -11, precipitationProbability: 0, condition: 'ясно' },
+        evening: { temp: -9, feelsLike: -13, precipitationProbability: 10, condition: 'ясно' },
+      },
+    })
+
+    expect(header).toBe('Екатеринбург: −10…−8° (ощущ. −14…−11°), снег')
+  })
+
+  it('sends deterministic weather header without remark when LLM is unavailable', async () => {
     const { service, subscriptions, llm, sent } = createHarness()
     subscriptions.findAllEnabledWithChats = mock(() => Promise.resolve([makeSub() as never]))
     llm.isConfigured = mock(() => false)
@@ -245,26 +300,37 @@ describe('WeatherNotificationService', () => {
     await service.runTick(new Date('2026-12-05T03:00:00.000Z'))
 
     expect(sent).toHaveLength(1)
+    expect(sent[0]?.text).toBe('Екатеринбург: −7…−2° (ощущ. −11…−6°), снег')
+  })
+
+  it('sends fallback notice when Open-Meteo forecast is unavailable', async () => {
+    const { service, subscriptions, openMeteo, sent } = createHarness()
+    subscriptions.findAllEnabledWithChats = mock(() => Promise.resolve([makeSub() as never]))
+    openMeteo.getDailyForecast = mock(() => Promise.resolve(null))
+
+    await service.runTick(new Date('2026-12-05T03:00:00.000Z'))
+
+    expect(sent).toHaveLength(1)
     expect(sent[0]?.text).toBe(WEATHER_LLM_UNAVAILABLE_TEXT)
   })
 
-  it('retries once when LLM response exceeds soft max length', async () => {
+  it('retries once when LLM remark exceeds soft max length and keeps exact weather header', async () => {
     const { service, subscriptions, llm, sent } = createHarness()
     subscriptions.findAllEnabledWithChats = mock(() => Promise.resolve([makeSub() as never]))
     let call = 0
     llm.complete = mock(async () => {
       call += 1
-      return call === 1 ? 'А'.repeat(220) : 'Екб: −4°, снег. Бери шапку.'
+      return call === 1 ? 'А'.repeat(220) : 'Бери шапку.'
     })
 
     await service.runTick(new Date('2026-12-05T03:00:00.000Z'))
 
     expect(llm.complete).toHaveBeenCalledTimes(2)
-    expect(sent[0]?.text).toBe('Екб: −4°, снег. Бери шапку.')
+    expect(sent[0]?.text).toBe('Екатеринбург: −7…−2° (ощущ. −11…−6°), снег\nБери шапку.')
   })
 
-  it('validates cityId via Open-Meteo on updateSettings', async () => {
-    const { service, openMeteo, subscriptions } = createHarness()
+  it('validates cityId via Open-Meteo and updates extended mode on updateSettings', async () => {
+    const { service, openMeteo, subscriptions, redis } = createHarness()
     openMeteo.getCityById = mock(() => Promise.resolve(null))
 
     await expect(service.updateSettings('user-1', { cityId: 999_999 })).rejects.toThrow(
@@ -275,11 +341,18 @@ describe('WeatherNotificationService', () => {
     const status = await service.updateSettings('user-1', {
       cityId: CITY_EKB.id,
       sendTime: '09:15',
+      extended: true,
     })
     expect(subscriptions.upsert).toHaveBeenCalledTimes(1)
     expect(status.cityName).toBe('Екатеринбург')
     expect(status.sendTime).toBe('09:15')
     expect(status.utcOffset).toBe('UTC+5')
+    expect(status.extended).toBe(true)
+
+    subscriptions.findByUserId = mock(() => Promise.resolve(makeSub({ extended: true }) as never))
+    const toggled = await service.updateSettings('user-1', { extended: false })
+    expect(toggled.extended).toBe(false)
+    expect(redis.send).toHaveBeenCalledWith('DEL', expect.any(Array))
   })
 
   it('shows inline buttons for ambiguous cities and saves on callback click', async () => {
@@ -342,6 +415,23 @@ describe('WeatherNotificationService', () => {
     expect(sent[1]?.text).toContain('на паузу')
   })
 
+  it('defaults telegram bot setup to standard mode and preserves extended when updating time', async () => {
+    const { telegram, subscriptions } = createHarness()
+
+    await telegram.handleUpdate(textUpdate('/weather Екатеринбург 08:30'))
+    expect(subscriptions.upsert).toHaveBeenLastCalledWith(
+      'user-1',
+      expect.objectContaining({ extended: false, sendTime: '08:30' }),
+    )
+
+    subscriptions.findByUserId = mock(() => Promise.resolve(makeSub({ extended: true }) as never))
+    await telegram.handleUpdate(textUpdate('/weather time 09:00'))
+    expect(subscriptions.upsert).toHaveBeenLastCalledWith(
+      'user-1',
+      expect.objectContaining({ extended: true, sendTime: '09:00' }),
+    )
+  })
+
   it('generates admin preview without requiring a telegram chat and optionally sends it', async () => {
     const { service, telegramLink, sent } = createHarness()
     telegramLink.getChatByUserId = mock(() => Promise.resolve(null))
@@ -350,16 +440,21 @@ describe('WeatherNotificationService', () => {
       city: 'Екатеринбург',
       date: '2026-12-05',
       focus: 'holiday',
+      extended: true,
     })
 
     expect(preview).toMatchObject({
       city: 'Екатеринбург',
       date: '2026-12-05',
       focus: 'holiday',
+      extended: true,
       llmUsed: true,
       holidays: ['Всемирный день ниндзя', 'День пряника'],
       sent: false,
     })
+    expect(preview.text).toContain('Утро:')
+    expect(preview.text).toContain('День:')
+    expect(preview.text).toContain('Вечер:')
     expect(preview.length).toBe(preview.text.length)
     expect(sent).toHaveLength(0)
 

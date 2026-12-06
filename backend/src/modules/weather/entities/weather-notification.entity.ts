@@ -41,6 +41,7 @@ export interface WeatherNotificationStatus {
   connected: boolean
   telegramUsername: string | null
   enabled: boolean
+  extended: boolean
   cityId: number | null
   cityName: string | null
   region: string | null
@@ -51,6 +52,7 @@ export interface WeatherNotificationStatus {
 
 export interface WeatherNotificationUpdate {
   enabled?: boolean | undefined
+  extended?: boolean | undefined
   cityId?: number | undefined
   sendTime?: string | undefined
 }
@@ -62,6 +64,7 @@ export interface WeatherPreviewInput {
   cityId?: number | undefined
   date?: string | undefined
   focus?: WeatherPreviewFocus | undefined
+  extended?: boolean | undefined
   send?: boolean | undefined
 }
 
@@ -69,6 +72,7 @@ export interface WeatherPreviewResult {
   city: string
   date: string
   focus: WeatherPreviewFocus
+  extended: boolean
   text: string
   length: number
   llmUsed: boolean

@@ -13,6 +13,8 @@ import {
   WEATHER_SOFT_MAX_LENGTH,
   buildShortenMessages,
   buildWeatherPromptMessages,
+  composeWeatherMessage,
+  formatWeatherHeader,
   pickDailyFocus,
   sanitizeLlmWeatherText,
 } from '@backend/modules/weather/weather-notification.prompt'
@@ -144,8 +146,12 @@ export class WeatherNotificationService {
       throw new BadRequestError('Сначала выбери город')
     }
 
+    const extended = input.extended ?? existing?.extended ?? false
+    const extendedChanged = input.extended !== undefined && input.extended !== existing?.extended
+
     const updated = await this.subscriptions.upsert(userId, {
       enabled: input.enabled ?? existing?.enabled ?? true,
+      extended,
       cityId: resolvedCity?.id ?? existing!.cityId,
       cityName: resolvedCity?.name ?? existing!.cityName,
       region: resolvedCity ? resolvedCity.region : existing!.region,
@@ -155,7 +161,7 @@ export class WeatherNotificationService {
       sendTime: normalizedTime ?? existing?.sendTime ?? DEFAULT_WEATHER_SEND_TIME,
     })
 
-    if (resolvedCity || normalizedTime) {
+    if (resolvedCity || normalizedTime || extendedChanged) {
       const localDate = getLocalClock(new Date(), updated.timezone).date
       await this.clearPreparedText(localDate, userId)
     }
@@ -202,9 +208,10 @@ export class WeatherNotificationService {
       city: target.cityName,
       date: localDate,
       focus: result.focus,
+      extended: target.extended,
       text,
       length: text.length,
-      llmUsed: result.text !== null,
+      llmUsed: result.llmUsed,
       holidays: result.holidays,
       sent,
     }
@@ -216,7 +223,7 @@ export class WeatherNotificationService {
   ): Promise<
     Pick<
       WeatherNotificationSubscriptionRecord,
-      'userId' | 'cityName' | 'latitude' | 'longitude' | 'timezone'
+      'userId' | 'cityName' | 'latitude' | 'longitude' | 'timezone' | 'extended'
     >
   > {
     if (input.cityId !== undefined) {
@@ -228,6 +235,7 @@ export class WeatherNotificationService {
         latitude: city.latitude,
         longitude: city.longitude,
         timezone: city.timezone,
+        extended: input.extended ?? false,
       }
     }
 
@@ -241,11 +249,17 @@ export class WeatherNotificationService {
         latitude: city.latitude,
         longitude: city.longitude,
         timezone: city.timezone,
+        extended: input.extended ?? false,
       }
     }
 
     const existing = await this.subscriptions.findByUserId(userId)
-    if (existing) return existing
+    if (existing) {
+      return {
+        ...existing,
+        extended: input.extended ?? existing.extended,
+      }
+    }
 
     const fallbackCities = await this.openMeteo.searchCities(DEFAULT_PREVIEW_CITY)
     const fallback = fallbackCities[0]
@@ -257,6 +271,7 @@ export class WeatherNotificationService {
       latitude: fallback.latitude,
       longitude: fallback.longitude,
       timezone: fallback.timezone,
+      extended: input.extended ?? false,
     }
   }
 
@@ -323,14 +338,14 @@ export class WeatherNotificationService {
     const lockKey = `${WEATHER_PREPARE_LOCK_PREFIX}:${localDate}:${sub.userId}`
     if (!(await this.claimKey(lockKey, WEATHER_PREPARED_TTL_SECONDS))) return
 
-    const generated = await this.generateWeatherMessage(sub, localDate)
-    if (!generated) {
-      // Не кэшируем заглушку: в минуту отправки попробуем сгенерировать ещё раз.
+    const result = await this.generateWeatherDetailed(sub, localDate)
+    if (!result.text || (this.llm.isConfigured() && !result.llmUsed)) {
+      // Не кэшируем заглушку или сбой LLM: в минуту отправки попробуем ещё раз.
       await this.deleteKey(lockKey)
       return
     }
 
-    await this.writePreparedText(localDate, sub.userId, generated)
+    await this.writePreparedText(localDate, sub.userId, result.text)
   }
 
   private async sendFor(
@@ -361,7 +376,7 @@ export class WeatherNotificationService {
   async generateWeatherMessage(
     subscription: Pick<
       WeatherNotificationSubscriptionRecord,
-      'userId' | 'cityName' | 'latitude' | 'longitude' | 'timezone'
+      'userId' | 'cityName' | 'latitude' | 'longitude' | 'timezone' | 'extended'
     >,
     localDate: string,
   ): Promise<string | null> {
@@ -372,11 +387,16 @@ export class WeatherNotificationService {
   private async generateWeatherDetailed(
     subscription: Pick<
       WeatherNotificationSubscriptionRecord,
-      'userId' | 'cityName' | 'latitude' | 'longitude' | 'timezone'
+      'userId' | 'cityName' | 'latitude' | 'longitude' | 'timezone' | 'extended'
     >,
     localDate: string,
     forcedFocus?: WeatherPreviewFocus,
-  ): Promise<{ text: string | null; focus: WeatherPreviewFocus; holidays: string[] }> {
+  ): Promise<{
+    text: string | null
+    focus: WeatherPreviewFocus
+    holidays: string[]
+    llmUsed: boolean
+  }> {
     const [forecast, holidays] = await Promise.all([
       this.openMeteo.getDailyForecast(
         subscription.latitude,
@@ -391,18 +411,24 @@ export class WeatherNotificationService {
       forcedFocus ??
       (forecast ? pickDailyFocus(forecast, holidays, localDate, subscription.userId) : 'joke')
 
-    if (!this.llm.isConfigured()) {
-      this.logger.warn('LLM не настроена — будет отправлена заглушка погоды')
-      return { text: null, focus, holidays }
-    }
-
     if (!forecast) {
       this.logger.warn(`Не удалось получить прогноз Open-Meteo для ${subscription.cityName}`)
-      return { text: null, focus, holidays }
+      return { text: null, focus, holidays, llmUsed: false }
+    }
+
+    const header = formatWeatherHeader({
+      cityName: subscription.cityName,
+      localDate,
+      forecast,
+      extended: subscription.extended,
+    })
+
+    if (!this.llm.isConfigured()) {
+      this.logger.warn('LLM не настроена — будет отправлена погода без комментария')
+      return { text: header, focus, holidays, llmUsed: false }
     }
 
     const messages = buildWeatherPromptMessages({
-      cityName: subscription.cityName,
       localDate,
       forecast,
       holidays,
@@ -418,24 +444,31 @@ export class WeatherNotificationService {
       temperature: 0.9,
       sessionId,
     })
-    if (!firstRaw) return { text: null, focus, holidays }
+    if (!firstRaw) return { text: header, focus, holidays, llmUsed: false }
 
-    const first = sanitizeLlmWeatherText(firstRaw)
-    if (first.length <= WEATHER_SOFT_MAX_LENGTH) return { text: first, focus, holidays }
+    let remark = sanitizeLlmWeatherText(firstRaw)
+    if (!remark) return { text: header, focus, holidays, llmUsed: false }
 
-    const shortenedRaw = await this.llm.complete(buildShortenMessages(first), {
-      maxTokens: this.llm.isThinkingDisabled() ? 120 : 1024,
-      temperature: 0.5,
-      sessionId,
-    })
-    if (shortenedRaw) {
-      const shortened = sanitizeLlmWeatherText(shortenedRaw)
-      if (shortened.length > 0 && shortened.length <= first.length) {
-        return { text: shortened, focus, holidays }
+    if (remark.length > WEATHER_SOFT_MAX_LENGTH) {
+      const shortenedRaw = await this.llm.complete(buildShortenMessages(remark), {
+        maxTokens: this.llm.isThinkingDisabled() ? 120 : 1024,
+        temperature: 0.5,
+        sessionId,
+      })
+      if (shortenedRaw) {
+        const shortened = sanitizeLlmWeatherText(shortenedRaw)
+        if (shortened.length > 0 && shortened.length <= remark.length) {
+          remark = shortened
+        }
       }
     }
 
-    return { text: first, focus, holidays }
+    return {
+      text: composeWeatherMessage(header, remark, subscription.extended),
+      focus,
+      holidays,
+      llmUsed: true,
+    }
   }
 
   private async handleWeatherCommand(context: TelegramCommandContext): Promise<void> {
@@ -550,6 +583,7 @@ export class WeatherNotificationService {
 
     await this.subscriptions.upsert(userId, {
       enabled: true,
+      extended: existing.extended,
       cityId: existing.cityId,
       cityName: existing.cityName,
       region: existing.region,
@@ -660,8 +694,10 @@ export class WeatherNotificationService {
     city: WeatherCity,
     sendTime: string,
   ): Promise<void> {
+    const existing = await this.subscriptions.findByUserId(userId)
     await this.subscriptions.upsert(userId, {
       enabled: true,
+      extended: existing?.extended ?? false,
       cityId: city.id,
       cityName: city.name,
       region: city.region,
@@ -683,6 +719,7 @@ export class WeatherNotificationService {
       connected: Boolean(chat),
       telegramUsername: chat?.telegramUsername ?? null,
       enabled: subscription?.enabled ?? false,
+      extended: subscription?.extended ?? false,
       cityId: subscription?.cityId ?? null,
       cityName: subscription?.cityName ?? null,
       region: subscription?.region ?? null,

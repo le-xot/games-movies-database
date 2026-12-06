@@ -133,15 +133,17 @@ async function selectCity(city: WeatherCity) {
   }
 }
 
-async function toggleEnabled(value: boolean) {
+async function toggleFlag(key: 'enabled' | 'extended', value: boolean) {
   if (!hasCity.value || isSaving.value) return
-  const previous = status.value.enabled
+  const previous = status.value[key]
   isSaving.value = true
-  status.value = { ...status.value, enabled: value }
+  status.value = { ...status.value, [key]: value }
   try {
-    status.value = await unwrap(api.weather.notifications.patch({ enabled: value }))
+    status.value = await unwrap(
+      api.weather.notifications.patch(key === 'enabled' ? { enabled: value } : { extended: value }),
+    )
   } catch (err) {
-    status.value = { ...status.value, enabled: previous }
+    status.value = { ...status.value, [key]: previous }
     toast.error(await parseApiError(err, 'Не удалось сохранить настройку'))
   } finally {
     isSaving.value = false
@@ -193,13 +195,13 @@ async function sendTest() {
     <div class="flex items-center justify-between gap-3">
       <div class="min-w-0">
         <h3 class="text-sm font-medium text-foreground">Ежедневная погода</h3>
-        <div class="text-xs text-muted-foreground">Короткая сводка раз в день</div>
+        <div class="text-xs text-muted-foreground">Прогноз погоды раз в день</div>
       </div>
       <Switch
         :model-value="status.enabled"
         :disabled="!hasCity || isSaving"
         aria-label="Ежедневная рассылка погоды"
-        @update:model-value="toggleEnabled"
+        @update:model-value="toggleFlag('enabled', $event)"
       />
     </div>
 
@@ -285,6 +287,19 @@ async function sendTest() {
           Тест
         </Button>
       </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-sm text-foreground">Расширенный прогноз</div>
+        <div class="text-xs text-muted-foreground">Утро, день, вечер, осадки и ветер</div>
+      </div>
+      <Switch
+        :model-value="status.extended"
+        :disabled="!hasCity || isSaving"
+        aria-label="Расширенный прогноз погоды"
+        @update:model-value="toggleFlag('extended', $event)"
+      />
     </div>
   </section>
 </template>

@@ -18,6 +18,7 @@ export const weatherNotificationSubscriptions = pgTable(
     id: serial('id').primaryKey(),
     userId: text('userId').notNull(),
     enabled: boolean('enabled').default(true).notNull(),
+    extended: boolean('extended').default(false).notNull(),
     cityId: integer('cityId').notNull(),
     cityName: text('cityName').notNull(),
     region: text('region'),

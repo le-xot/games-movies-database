@@ -1,0 +1,1 @@
+ALTER TABLE "weather_notification_subscriptions" ADD COLUMN "extended" boolean DEFAULT false NOT NULL;

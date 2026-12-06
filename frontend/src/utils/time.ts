@@ -74,20 +74,72 @@ export function formatClockTime(totalMinutes: number): string {
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
 }
 
-export function getMskOffsetDiffMinutes(date: Date = new Date()): number {
-  return -date.getTimezoneOffset() - MSK_UTC_OFFSET_MINUTES
+export function getLocalUtcOffsetMinutes(date: Date = new Date()): number {
+  const offset = -date.getTimezoneOffset()
+  return offset === 0 ? 0 : offset
 }
 
-/**
- * Если браузер пользователя не в часовом поясе МСК, показывает эквивалент
- * выбранного московского времени по местным часам.
- */
-export function formatMskAsLocalHint(
+export function getMskOffsetDiffMinutes(date: Date = new Date()): number {
+  return getLocalUtcOffsetMinutes(date) - MSK_UTC_OFFSET_MINUTES
+}
+
+/** Форматирует смещение в минутах в виде `UTC+5`, `UTC+0`, `UTC-4`, `UTC+5:30`. */
+export function formatUtcOffsetMinutes(offsetMinutes: number): string {
+  if (offsetMinutes === 0) return 'UTC+0'
+  const sign = offsetMinutes > 0 ? '+' : '-'
+  const abs = Math.abs(offsetMinutes)
+  const hours = Math.floor(abs / 60)
+  const minutes = abs % 60
+  return minutes === 0
+    ? `UTC${sign}${hours}`
+    : `UTC${sign}${hours}:${String(minutes).padStart(2, '0')}`
+}
+
+/** Разбирает строку смещения вида `UTC+5`, `UTC+0`, `UTC-4`, `UTC+5:30` в минуты. */
+export function parseUtcOffsetMinutes(utcOffset: string | null | undefined): number | null {
+  if (!utcOffset) return null
+  const match = /^UTC([+-])(\d{1,2})(?::(\d{2}))?$/.exec(utcOffset.trim())
+  if (!match) return null
+  const sign = match[1] === '-' ? -1 : 1
+  const hours = Number(match[2])
+  const minutes = match[3] ? Number(match[3]) : 0
+  if (hours > 14 || minutes > 59) return null
+  const total = sign * (hours * 60 + minutes)
+  return total === 0 ? 0 : total
+}
+
+export function shiftClockTime(raw: string, deltaMinutes: number): string | null {
+  const minutes = parseClockTime(raw)
+  if (minutes === null) return null
+  return formatClockTime(minutes + deltaMinutes)
+}
+
+export function mskToLocalClockTime(
   mskTime: string,
   offsetDiffMinutes: number = getMskOffsetDiffMinutes(),
 ): string | null {
-  if (offsetDiffMinutes === 0) return null
-  const minutes = parseClockTime(mskTime)
-  if (minutes === null) return null
-  return `${formatClockTime(minutes + offsetDiffMinutes)} у вас`
+  return shiftClockTime(mskTime, offsetDiffMinutes)
+}
+
+export function localToMskClockTime(
+  localTime: string,
+  offsetDiffMinutes: number = getMskOffsetDiffMinutes(),
+): string | null {
+  return shiftClockTime(localTime, -offsetDiffMinutes)
+}
+
+/**
+ * Если время задано в другом часовом поясе, возвращает его эквивалент
+ * по местным часам пользователя (например, `14:00 у вас`).
+ */
+export function formatTimeInLocalHint(
+  sourceTime: string,
+  sourceOffsetMinutes: number | null,
+  localOffsetMinutes: number = getLocalUtcOffsetMinutes(),
+): string | null {
+  if (sourceOffsetMinutes === null) return null
+  const diff = localOffsetMinutes - sourceOffsetMinutes
+  if (diff === 0) return null
+  const shifted = shiftClockTime(sourceTime, diff)
+  return shifted ? `${shifted} у вас` : null
 }

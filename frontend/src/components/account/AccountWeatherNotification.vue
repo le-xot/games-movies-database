@@ -9,7 +9,12 @@ import { Switch } from '@/components/ui/switch'
 import { unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import { parseApiError } from '@/utils/api-error'
-import { parseClockTime } from '@/utils/time'
+import {
+  formatTimeInLocalHint,
+  getLocalUtcOffsetMinutes,
+  parseClockTime,
+  parseUtcOffsetMinutes,
+} from '@/utils/time'
 import type { WeatherCity, WeatherNotificationStatus } from '@/lib/api'
 
 const SEARCH_DEBOUNCE_MS = 300
@@ -32,12 +37,20 @@ const isSendingTest = ref(false)
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 let searchSeq = 0
 
+const localUtcOffsetMinutes = getLocalUtcOffsetMinutes()
+
 const hasCity = computed(() => status.value.cityId !== null && Boolean(status.value.cityName))
 const citySubtitle = computed(() => {
   if (!hasCity.value) return 'Выбери город из списка — время подстроится под его часовой пояс'
-  const parts = [status.value.region, status.value.utcOffset].filter(Boolean)
-  return parts.join(' · ')
+  return status.value.region ?? ''
 })
+const localTimeHint = computed(() =>
+  formatTimeInLocalHint(
+    timeDraft.value,
+    parseUtcOffsetMinutes(status.value.utcOffset),
+    localUtcOffsetMinutes,
+  ),
+)
 
 watch(
   () => status.value,
@@ -239,7 +252,7 @@ async function sendTest() {
         </button>
       </div>
 
-      <p class="text-xs text-muted-foreground">{{ citySubtitle }}</p>
+      <p v-if="citySubtitle" class="text-xs text-muted-foreground">{{ citySubtitle }}</p>
     </div>
 
     <div
@@ -247,8 +260,8 @@ async function sendTest() {
     >
       <div class="min-w-0">
         <label :for="TIME_INPUT_ID" class="block text-sm text-foreground">Время отправки</label>
-        <div class="text-xs text-muted-foreground">
-          {{ status.utcOffset ? `По времени города (${status.utcOffset})` : 'По времени города' }}
+        <div class="text-xs tabular-nums text-muted-foreground">
+          {{ localTimeHint ? `По времени города · ${localTimeHint}` : 'По времени города' }}
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-2">

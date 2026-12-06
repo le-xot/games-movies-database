@@ -70,7 +70,9 @@ describe('avatar', () => {
 
   it('serves the avatar with a short cache', async () => {
     const gateway = build(null, {
-      avatars: { getAvatar: async () => new Uint8Array([9, 9]) },
+      avatars: {
+        getAvatar: async () => ({ buffer: new Uint8Array([9, 9]), contentType: 'image/webp' }),
+      },
     })
 
     const response = await gateway.handle(request('/avatar/user-1', {}, false))
@@ -78,6 +80,26 @@ describe('avatar', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toBe('image/webp')
     expect(response.headers.get('cache-control')).toBe('public, max-age=86400')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('content-security-policy')).toBeNull()
+  })
+
+  it('serves an svg default avatar with sandbox CSP', async () => {
+    const gateway = build(null, {
+      avatars: {
+        getAvatar: async () => ({
+          buffer: new TextEncoder().encode('<svg/>'),
+          contentType: 'image/svg+xml',
+        }),
+      },
+    })
+
+    const response = await gateway.handle(request('/avatar/user-1', {}, false))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/svg+xml')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
   })
 })
 

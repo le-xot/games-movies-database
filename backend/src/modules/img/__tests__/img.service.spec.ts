@@ -1,30 +1,20 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
+import {
+  makeOversizedPngHeaderFixture,
+  makePngFixture,
+} from '@backend/__tests__/helpers/image-fixtures'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { S3Service } from '@backend/modules/s3/s3.service'
 import { env } from '@backend/utils/enviroments'
 import { BadRequestError } from '@backend/utils/errors'
-import sharp from 'sharp'
 import { MAX_IMAGE_BYTES } from '../img-url-safety'
 import { ImgVariant } from '../img-variant'
 import { ImgService } from '../img.service'
 
-const svgFixture = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="180">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1e3a8a"/>
-      <stop offset="0.5" stop-color="#ef4444"/>
-      <stop offset="1" stop-color="#f59e0b"/>
-    </linearGradient>
-  </defs>
-  <rect width="120" height="180" fill="url(#g)"/>
-  <circle cx="60" cy="60" r="42" fill="#0ea5e9"/>
-  <rect x="20" y="120" width="80" height="30" fill="#111827"/>
-</svg>`
-
 function makeImageFixture(): Promise<Buffer> {
-  return sharp(Buffer.from(svgFixture)).jpeg({ quality: 92 }).toBuffer()
+  return new Bun.Image(makePngFixture(120, 180)).jpeg({ quality: 92 }).buffer()
 }
 
 function installFetch(
@@ -236,11 +226,7 @@ describe('ImgService', () => {
 
     it('rejects images above the pixel limit', async () => {
       mockS3.fileExists = mock(() => Promise.resolve(false))
-      const big = await sharp({
-        create: { width: 5001, height: 5000, channels: 3, background: 'red' },
-      })
-        .png()
-        .toBuffer()
+      const big = makeOversizedPngHeaderFixture(5001, 5000)
       const { restore } = installFetch(big, 'image/png')
 
       try {

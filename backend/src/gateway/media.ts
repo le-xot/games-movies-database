@@ -13,7 +13,7 @@ export interface ImageReader {
 }
 
 export interface AvatarReader {
-  getAvatar(userId: string): Promise<Uint8Array | null>
+  getAvatar(userId: string): Promise<{ buffer: Uint8Array; contentType: string } | null>
 }
 
 export interface MediaRouteDeps {
@@ -61,9 +61,9 @@ export function mediaRoutes({ images, avatars, rateLimit }: MediaRouteDeps) {
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.public)
 
-        const buffer = await avatars.getAvatar(ctx.params.userId)
+        const avatar = await avatars.getAvatar(ctx.params.userId)
 
-        if (!buffer) {
+        if (!avatar) {
           // Контракт обещает `ApiErrorDto` на 404 — пустое тело ему противоречит.
           return new Response(JSON.stringify(errorBody(404, 'Not Found')), {
             status: 404,
@@ -71,12 +71,16 @@ export function mediaRoutes({ images, avatars, rateLimit }: MediaRouteDeps) {
           })
         }
 
-        return new Response(new Uint8Array(buffer), {
-          headers: {
-            'content-type': 'image/webp',
-            'cache-control': AVATAR_CACHE,
-          },
-        })
+        const headers: Record<string, string> = {
+          'content-type': avatar.contentType,
+          'cache-control': AVATAR_CACHE,
+          'x-content-type-options': 'nosniff',
+        }
+        if (avatar.contentType === 'image/svg+xml') {
+          headers['content-security-policy'] = "default-src 'none'; sandbox"
+        }
+
+        return new Response(new Uint8Array(avatar.buffer), { headers })
       },
       {
         params: t.Object({ userId: t.String() }),

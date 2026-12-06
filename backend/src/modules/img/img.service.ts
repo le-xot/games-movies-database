@@ -10,7 +10,7 @@ import { ImgVariant } from '@backend/modules/img/img-variant'
 import { S3Service } from '@backend/modules/s3/s3.service'
 import { env } from '@backend/utils/enviroments'
 import { BadRequestError } from '@backend/utils/errors'
-import { assertPixelLimit } from '@backend/utils/image-limits'
+import { assertPixelLimit, getImageErrorCode, MAX_IMAGE_PIXELS } from '@backend/utils/image-limits'
 import { Logger } from '@backend/utils/logger'
 
 interface ImgPreset {
@@ -118,12 +118,19 @@ export class ImgService {
 
       const fileContent = await readBodyWithLimit(response, MAX_IMAGE_BYTES)
 
-      const metadata = await new Bun.Image(fileContent).metadata().catch((): null => null)
+      const metadata = await new Bun.Image(fileContent, { maxPixels: MAX_IMAGE_PIXELS })
+        .metadata()
+        .catch((error: unknown) => {
+          if (getImageErrorCode(error) === 'ERR_IMAGE_TOO_MANY_PIXELS') {
+            throw new BadRequestError('Image is too large')
+          }
+          return null
+        })
       if (metadata?.width && metadata?.height) {
         assertPixelLimit(metadata.width, metadata.height)
       }
 
-      const imageBytes = await new Bun.Image(fileContent)
+      const imageBytes = await new Bun.Image(fileContent, { maxPixels: MAX_IMAGE_PIXELS })
         .resize(preset.width, preset.height)
         .webp({ quality: preset.quality })
         .bytes()

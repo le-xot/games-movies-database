@@ -71,7 +71,7 @@ export function integrationPorts({
         ),
     },
     avatars: {
-      getAvatar: (userId) => avatars.getAvatarBuffer(userId),
+      getAvatar: (userId) => avatars.getAvatar(userId),
     },
     steam: {
       getGames: async () => {

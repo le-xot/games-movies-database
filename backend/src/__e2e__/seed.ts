@@ -4,6 +4,7 @@ import process from 'node:process'
 import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { assertTestDatabase } from '@backend/utils/assert-test-database'
 import { limits, records, users, wordleGames } from '@gmd/database/schema'
+import { seedWordle } from '@gmd/database/seed'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { SignJWT } from 'jose'
@@ -44,6 +45,8 @@ try {
         set: { login, role, profileImageUrl: '', hasCustomAvatar: false },
       })
   }
+
+  await seedWordle(pool)
 
   const today = getMoscowDateKey(new Date())
   await db.delete(wordleGames).where(eq(wordleGames.userId, ADMIN_ID))

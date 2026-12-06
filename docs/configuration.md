@@ -8,11 +8,10 @@
 | ----------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | `DATASOURCE_URL`              | Строка подключения к PostgreSQL                                                   | Да                                                            |
 | `JWT_SECRET`                  | Секрет для подписи JWT-токенов                                                    | Да                                                            |
-| `NODE_ENV`                    | Режим: `production` включает CSP и требует `WORDLE_ANSWERS_SALT`                  | Нет (`development`)                                           |
+| `NODE_ENV`                    | Режим: `production` включает CSP и строгие настройки безопасности                 | Нет (`development`)                                           |
 | `APP_PORT`                    | Порт backend-сервера                                                              | Нет (`3000`)                                                  |
 | `LOG_LEVEL`                   | Уровень логов: `debug` \| `info` \| `warn` \| `error`                             | Нет (`info`, dev — `debug`)                                   |
 | `CORS_ORIGINS`                | Список разрешённых origin через запятую                                           | Нет (dev: localhost)                                          |
-| `WORDLE_ANSWERS_SALT`         | Соль для перемешивания слова дня                                                  | Да в проде (в dev есть небезопасный дефолт)                   |
 | `REDIS_URL`                   | Строка подключения к Redis (rate limits)                                          | Нет (`redis://localhost:6379`)                                |
 | `TWITCH_CLIENT_ID`            | Twitch OAuth Client ID                                                            | Нет                                                           |
 | `TWITCH_CLIENT_SECRET`        | Twitch OAuth Client Secret                                                        | Нет                                                           |

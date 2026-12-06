@@ -2,12 +2,11 @@ import { describe, expect, it, mock } from 'bun:test'
 import { WordleGameStatus } from '@backend/enums'
 import {
   PRACTICE_KEY_PREFIX,
-  PRACTICE_SPOILER_WINDOW_DAYS,
   PRACTICE_TTL_SECONDS,
   WordlePracticeService,
   derivePracticeStatus,
 } from '@backend/modules/wordle/wordle-practice.service'
-import { getMoscowDateKey, shiftDateKey } from '@backend/modules/wordle/wordle.date'
+import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { WordleLetterState } from '@backend/modules/wordle/wordle.scoring'
 import { BadRequestError } from '@backend/utils/errors'
 import type { WordleDictionary } from '@backend/modules/wordle/wordle.dictionary'
@@ -44,9 +43,9 @@ function makeService(session?: {
   if (session) redis.store.set(KEY, JSON.stringify(session))
 
   const dictionary = {
-    isValidWord: mock((word: string) => [ANSWER, ...WRONG_GUESSES].includes(word)),
-    getAnswerForDate: mock((date: string) => `ответ-${date}`),
-    getRandomAnswer: mock((exclude: readonly string[]) => {
+    isValidWord: mock(async (word: string) => [ANSWER, ...WRONG_GUESSES].includes(word)),
+    getScheduledAnswersFrom: mock(async (date: string) => [`ответ-${date}`]),
+    getRandomAnswer: mock(async (exclude: readonly string[]) => {
       void exclude
       return ANSWER
     }),
@@ -91,12 +90,8 @@ describe('WordlePracticeService', () => {
     expect(state.attempts).toBe(0)
 
     const excluded = dictionary.getRandomAnswer.mock.calls[0]?.[0] as string[]
-    expect(excluded).toEqual(
-      Array.from(
-        { length: PRACTICE_SPOILER_WINDOW_DAYS },
-        (_, offset) => `ответ-${shiftDateKey(TODAY, offset)}`,
-      ),
-    )
+    expect(excluded).toEqual([`ответ-${TODAY}`])
+    expect(dictionary.getScheduledAnswersFrom).toHaveBeenCalledWith(TODAY)
 
     const lastCall = redis.send.mock.calls.at(-1) as [string, string[]]
     expect(lastCall[1]).toEqual([

@@ -3,7 +3,7 @@ import type { InsertRows, SelectRow, SelectRows, TableName } from './types'
 type Equals<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 type Expect<T extends true> = T
 
-/** Only real tables are discovered: 16 tables, no enums/relations/defaults. */
+/** Only real tables are discovered: 18 tables, no enums/relations/defaults. */
 export type TableNames = Expect<
   Equals<
     TableName,
@@ -21,8 +21,10 @@ export type TableNames = Expect<
     | 'userAccounts'
     | 'users'
     | 'weatherNotificationSubscriptions'
+    | 'wordleDailyWords'
     | 'wordleGames'
     | 'wordleNotificationSubscriptions'
+    | 'wordleWords'
   >
 >
 

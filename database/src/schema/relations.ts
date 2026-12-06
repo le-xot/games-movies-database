@@ -8,7 +8,9 @@ import { records } from './records'
 import { suggestionOwnerships } from './suggestion-ownerships'
 import { userAccounts } from './user-accounts'
 import { users } from './users'
+import { wordleDailyWords } from './wordle-daily-words'
 import { wordleGames } from './wordle-games'
+import { wordleWords } from './wordle-words'
 
 export const usersRelations = relations(users, ({ many }) => ({
   suggestionOwnerships: many(suggestionOwnerships),
@@ -45,6 +47,17 @@ export const userAccountsRelations = relations(userAccounts, ({ one }) => ({
 
 export const wordleGamesRelations = relations(wordleGames, ({ one }) => ({
   user: one(users, { fields: [wordleGames.userId], references: [users.id] }),
+}))
+
+export const wordleWordsRelations = relations(wordleWords, ({ many }) => ({
+  dailyWords: many(wordleDailyWords),
+}))
+
+export const wordleDailyWordsRelations = relations(wordleDailyWords, ({ one }) => ({
+  dictionaryWord: one(wordleWords, {
+    fields: [wordleDailyWords.word],
+    references: [wordleWords.word],
+  }),
 }))
 
 export const cocktailsRelations = relations(cocktails, ({ many }) => ({

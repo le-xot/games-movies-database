@@ -44,8 +44,10 @@ describe('WordleService', () => {
     cache = new WordleLeaderboardCache(60_000)
     events = new DomainEvents()
     mockDictionary = {
-      isValidWord: mock((word: string) => ['слово', 'кокос', 'ежики', 'птица'].includes(word)),
-      getAnswerForDate: mock(() => ANSWER),
+      isValidWord: mock(async (word: string) =>
+        ['слово', 'кокос', 'ежики', 'птица'].includes(word),
+      ),
+      getAnswerForDate: mock(async () => ANSWER),
     }
     service = new WordleService(
       mockRepo,

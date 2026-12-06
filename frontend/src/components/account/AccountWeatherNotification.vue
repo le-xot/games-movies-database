@@ -133,30 +133,17 @@ async function selectCity(city: WeatherCity) {
   }
 }
 
-async function toggleEnabled(value: boolean) {
+async function toggleFlag(key: 'enabled' | 'extended', value: boolean) {
   if (!hasCity.value || isSaving.value) return
-  const previous = status.value.enabled
+  const previous = status.value[key]
   isSaving.value = true
-  status.value = { ...status.value, enabled: value }
+  status.value = { ...status.value, [key]: value }
   try {
-    status.value = await unwrap(api.weather.notifications.patch({ enabled: value }))
+    status.value = await unwrap(
+      api.weather.notifications.patch(key === 'enabled' ? { enabled: value } : { extended: value }),
+    )
   } catch (err) {
-    status.value = { ...status.value, enabled: previous }
-    toast.error(await parseApiError(err, 'Не удалось сохранить настройку'))
-  } finally {
-    isSaving.value = false
-  }
-}
-
-async function toggleExtended(value: boolean) {
-  if (!hasCity.value || isSaving.value) return
-  const previous = status.value.extended
-  isSaving.value = true
-  status.value = { ...status.value, extended: value }
-  try {
-    status.value = await unwrap(api.weather.notifications.patch({ extended: value }))
-  } catch (err) {
-    status.value = { ...status.value, extended: previous }
+    status.value = { ...status.value, [key]: previous }
     toast.error(await parseApiError(err, 'Не удалось сохранить настройку'))
   } finally {
     isSaving.value = false
@@ -214,7 +201,7 @@ async function sendTest() {
         :model-value="status.enabled"
         :disabled="!hasCity || isSaving"
         aria-label="Ежедневная рассылка погоды"
-        @update:model-value="toggleEnabled"
+        @update:model-value="toggleFlag('enabled', $event)"
       />
     </div>
 
@@ -311,7 +298,7 @@ async function sendTest() {
         :model-value="status.extended"
         :disabled="!hasCity || isSaving"
         aria-label="Расширенный прогноз погоды"
-        @update:model-value="toggleExtended"
+        @update:model-value="toggleFlag('extended', $event)"
       />
     </div>
   </section>

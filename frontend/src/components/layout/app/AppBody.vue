@@ -18,7 +18,7 @@ const contentWidthClass = computed(() => {
   if (activeWorkspace.value.contentWidth === 'focused') {
     return 'max-w-6xl p-4 sm:p-6'
   }
-  return 'max-w-[1440px] p-4 sm:p-6'
+  return 'max-w-[90rem] p-4 sm:p-6'
 })
 
 // Контейнер скроллится не окном, поэтому scrollBehavior роутера его не трогает.
@@ -79,7 +79,7 @@ watch(
 .app-body-content {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 1rem;
   margin: 0 auto;
   width: 100%;
   transition: max-width 200ms ease-out;

@@ -160,13 +160,13 @@ function confirmDelete() {
                 {{ record.title }}
               </SheetTitle>
               <SheetDescription class="flex flex-wrap items-center gap-1.5">
-                <Badge variant="outline" class="h-5 px-1.5 text-[11px] font-normal">
+                <Badge variant="outline" class="h-5 px-1.5 text-[0.6875rem] font-normal">
                   {{ genreLabel(record.genre) }}
                 </Badge>
                 <Badge
                   v-if="hasEpisode && record.episode"
                   variant="secondary"
-                  class="h-5 px-1.5 text-[11px] font-normal"
+                  class="h-5 px-1.5 text-[0.6875rem] font-normal"
                 >
                   {{ record.episode }}
                 </Badge>

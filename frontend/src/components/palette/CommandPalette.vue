@@ -175,7 +175,7 @@ const emptyText = computed(() => {
             <span class="truncate">{{ command.name }}</span>
             <span
               v-if="command.workspaceLabel"
-              class="ml-auto shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-muted-foreground"
+              class="ml-auto shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground"
             >
               {{ command.workspaceLabel }}
             </span>
@@ -210,7 +210,7 @@ const emptyText = computed(() => {
               />
               <span
                 v-else
-                class="flex h-10 w-7 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-semibold"
+                class="flex h-10 w-7 shrink-0 items-center justify-center rounded bg-muted text-[0.625rem] font-semibold"
               >
                 {{ initials(record.title) }}
               </span>
@@ -253,7 +253,7 @@ const emptyText = computed(() => {
       </div>
 
       <div
-        class="flex items-center justify-between border-t border-border px-4 py-2 text-[11px] text-muted-foreground"
+        class="flex items-center justify-between border-t border-border px-4 py-2 text-[0.6875rem] text-muted-foreground"
       >
         <span>
           ↑↓ — навигация · Enter — открыть

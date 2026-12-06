@@ -19,7 +19,7 @@ function share(segment: StackedSegment): number {
       <div
         v-for="segment in visible"
         :key="segment.key"
-        class="flex h-full items-center justify-center text-[11px] font-medium text-white/90"
+        class="flex h-full items-center justify-center text-[0.6875rem] font-medium text-white/90"
         :style="{ width: `${share(segment) * 100}%`, backgroundColor: segment.color }"
         :title="`${segment.label}: ${segment.count} (${toPercent(segment.count, total)})`"
       >

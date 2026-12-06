@@ -122,7 +122,7 @@ function adminActions(item: RecordEntity) {
             <transition name="fade">
               <Badge
                 v-if="isNew"
-                class="shrink-0 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
+                class="shrink-0 px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide"
               >
                 Новое
               </Badge>

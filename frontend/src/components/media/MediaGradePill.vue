@@ -18,7 +18,7 @@ const pillStyle = computed(() => ({
 <template>
   <span
     :title="entry.label"
-    class="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border px-1.5 py-1 text-[11px] font-medium leading-none text-zinc-100"
+    class="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border px-1.5 py-1 text-[0.6875rem] font-medium leading-none text-zinc-100"
     :style="pillStyle"
   >
     <span class="shrink-0 leading-none" aria-hidden="true">{{ entry.name }}</span>

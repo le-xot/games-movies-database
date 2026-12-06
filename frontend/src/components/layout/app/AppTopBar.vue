@@ -68,7 +68,7 @@ function prefetchWorkspace(path: string) {
               <div v-for="(section, i) in sidebarSections" :key="i" class="flex flex-col gap-1">
                 <p
                   v-if="section.label"
-                  class="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70"
+                  class="px-2.5 pb-1 text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground/70"
                 >
                   {{ section.label }}
                 </p>
@@ -130,7 +130,7 @@ function prefetchWorkspace(path: string) {
           <PopoverContent align="start" :side-offset="6" class="w-72 p-1.5">
             <nav aria-label="Разделы сайта" class="flex flex-col gap-0.5">
               <p
-                class="px-2.5 pb-1 pt-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70"
+                class="px-2.5 pb-1 pt-1 text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground/70"
               >
                 Разделы
               </p>
@@ -182,7 +182,7 @@ function prefetchWorkspace(path: string) {
         >
           <Search class="size-3.5 shrink-0" />
           <span>Поиск</span>
-          <kbd class="rounded border border-border bg-black/60 px-1.5 py-0.5 text-[10px]">
+          <kbd class="rounded border border-border bg-black/60 px-1.5 py-0.5 text-[0.625rem]">
             {{ PALETTE_SHORTCUT_HINT }}
           </kbd>
         </Button>

@@ -55,7 +55,7 @@ const categoryTotals = computed(() =>
           <div
             v-for="segment in segmentsFor(row)"
             :key="segment.key"
-            class="flex h-full items-center justify-center text-[11px] font-medium text-white/90"
+            class="flex h-full items-center justify-center text-[0.6875rem] font-medium text-white/90"
             :style="{ width: `${segment.share * 100}%`, backgroundColor: segment.color }"
             :title="`${row.label} · ${segment.label}: ${segment.count} (${toPercent(segment.count, rowTotal(row))})`"
           >

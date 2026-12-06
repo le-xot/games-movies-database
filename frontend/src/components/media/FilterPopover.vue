@@ -60,7 +60,7 @@ const selectedCount = computed(() => props.value?.length ?? 0)
         <span v-if="props.label" class="hidden md:inline">{{ props.label }}</span>
         <span
           v-if="selectedCount > 0"
-          class="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold tabular-nums text-primary-foreground"
+          class="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.6875rem] font-semibold tabular-nums text-primary-foreground"
         >
           {{ selectedCount }}
         </span>

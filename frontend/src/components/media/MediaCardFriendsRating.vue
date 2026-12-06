@@ -111,7 +111,7 @@ function buttonAriaLabel(grade: RecordGrade, label: string): string {
       <span class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
         <Users class="size-3.5 shrink-0" aria-hidden="true" />
         <span>Зрители</span>
-        <span v-if="friendsTotalCount > 0" class="text-[11px] tabular-nums text-zinc-400">
+        <span v-if="friendsTotalCount > 0" class="text-[0.6875rem] tabular-nums text-zinc-400">
           ·{{ friendsTotalCount }}
         </span>
       </span>
@@ -170,7 +170,7 @@ function buttonAriaLabel(grade: RecordGrade, label: string): string {
         >
           {{ btn.emoji }}
         </span>
-        <span v-if="friendsCounts[btn.grade] > 0" class="text-[11px] leading-none">
+        <span v-if="friendsCounts[btn.grade] > 0" class="text-[0.6875rem] leading-none">
           {{ friendsCounts[btn.grade] }}
         </span>
       </button>

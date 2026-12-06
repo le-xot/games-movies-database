@@ -181,7 +181,7 @@ function retry() {
                 <span class="truncate text-lg font-semibold">{{ member.login }}</span>
                 <span
                   v-if="isSelf(member)"
-                  class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider"
+                  class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[0.625rem] uppercase tracking-wider"
                 >
                   ты
                 </span>

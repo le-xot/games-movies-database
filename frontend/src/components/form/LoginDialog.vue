@@ -44,7 +44,7 @@ async function handleDevLogin() {
 <template>
   <Dialog v-model:open="loginDialog.isOpen">
     <DialogContent
-      class="w-[calc(100vw-2rem)] gap-0 overflow-hidden rounded-xl border border-white/[0.1] bg-background p-0 shadow-2xl sm:max-w-[380px]"
+      class="w-[calc(100vw-2rem)] gap-0 overflow-hidden rounded-xl border border-white/[0.1] bg-background p-0 shadow-2xl sm:max-w-[23.75rem]"
     >
       <div class="border-b border-white/[0.08] bg-black px-5 py-4 pr-12">
         <DialogTitle class="text-sm font-semibold tracking-tight text-foreground">Вход</DialogTitle>

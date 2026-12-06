@@ -403,7 +403,9 @@ function selectMode(next: WordleMode) {
                   <span>Этой буквы в слове нет</span>
                 </div>
               </div>
-              <div class="flex flex-col gap-1.5 border-t border-white/[0.08] pt-2.5 text-[11px]">
+              <div
+                class="flex flex-col gap-1.5 border-t border-white/[0.08] pt-2.5 text-[0.6875rem]"
+              >
                 <p>
                   Серые буквы в активной строке — подсказки на уже угаданных позициях, их нужно
                   ввести вручную.
@@ -443,7 +445,7 @@ function selectMode(next: WordleMode) {
                 <button
                   v-if="notifStatus?.available && notifStatus.connected"
                   type="button"
-                  class="cursor-pointer text-[11px] text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
+                  class="cursor-pointer text-[0.6875rem] text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
                   :disabled="isNotifDisconnecting"
                   @click="disconnectTelegram"
                 >
@@ -477,7 +479,7 @@ function selectMode(next: WordleMode) {
 
               <template v-else>
                 <div
-                  class="-mt-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground"
+                  class="-mt-1 flex items-center justify-between gap-2 text-[0.6875rem] text-muted-foreground"
                 >
                   <span v-if="notifStatus.telegramUsername" class="truncate">
                     @{{ notifStatus.telegramUsername }}

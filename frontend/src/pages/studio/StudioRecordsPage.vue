@@ -259,7 +259,7 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
           <span>{{ item.label }}</span>
           <span
             v-if="presetCounts[item.id] !== null"
-            class="rounded-full px-1.5 py-0.5 text-[11px] tabular-nums"
+            class="rounded-full px-1.5 py-0.5 text-[0.6875rem] tabular-nums"
             :class="
               preset === item.id
                 ? 'bg-background/70 text-foreground'
@@ -282,7 +282,7 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
           <span>Все жанры</span>
           <span
             v-if="genreCounts.total !== null"
-            class="text-[11px] tabular-nums text-muted-foreground"
+            class="text-[0.6875rem] tabular-nums text-muted-foreground"
           >
             {{ genreCounts.total }}
           </span>
@@ -304,7 +304,7 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
           <span>{{ entry.label }}</span>
           <span
             v-if="genrePillCount(entry.genre) !== null"
-            class="text-[11px] tabular-nums text-muted-foreground"
+            class="text-[0.6875rem] tabular-nums text-muted-foreground"
           >
             {{ genrePillCount(entry.genre) }}
           </span>
@@ -408,7 +408,7 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
         :class="isFetching ? 'opacity-65' : 'opacity-100'"
       >
         <div
-          class="hidden grid-cols-[minmax(0,1fr)_136px_112px_84px] items-center gap-3 border-b border-border/80 bg-white/[0.02] px-3 py-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground md:grid"
+          class="hidden grid-cols-[minmax(0,1fr)_136px_112px_84px] items-center gap-3 border-b border-border/80 bg-white/[0.02] px-3 py-2 text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground md:grid"
         >
           <span>Запись</span>
           <span>Статус</span>
@@ -452,13 +452,13 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <Badge variant="outline" class="h-5 px-1.5 text-[11px] font-normal">
+                  <Badge variant="outline" class="h-5 px-1.5 text-[0.6875rem] font-normal">
                     {{ genreLabel(item.genre) }}
                   </Badge>
                   <Badge
                     v-if="hasEpisodeColumn(item.genre) && item.episode"
                     variant="secondary"
-                    class="h-5 px-1.5 text-[11px] font-normal"
+                    class="h-5 px-1.5 text-[0.6875rem] font-normal"
                   >
                     {{ item.episode }}
                   </Badge>

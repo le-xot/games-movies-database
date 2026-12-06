@@ -126,7 +126,7 @@ function getInitials(title: string): string {
 
         <span
           v-if="statusMeta"
-          class="absolute bottom-2 right-2 z-10 inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-medium leading-none text-white/95 backdrop-blur-md select-none"
+          class="absolute bottom-2 right-2 z-10 inline-flex items-center rounded-full border px-2.5 py-1 text-[0.6875rem] font-medium leading-none text-white/95 backdrop-blur-md select-none"
           :class="layout === 'horizontal' ? 'max-w-[calc(100%-1rem)]' : 'max-w-[calc(100%-3.5rem)]'"
           :style="statusPillStyle"
         >
@@ -141,7 +141,7 @@ function getInitials(title: string): string {
               <Tooltip>
                 <TooltipTrigger as-child>
                   <CardTitle
-                    class="line-clamp-2 overflow-hidden text-[15px] font-semibold leading-snug tracking-[-0.01em] text-foreground"
+                    class="line-clamp-2 overflow-hidden text-[0.9375rem] font-semibold leading-snug tracking-[-0.01em] text-foreground"
                   >
                     <a
                       :href="generateWatchLink(item.link) || item.link"
@@ -153,7 +153,7 @@ function getInitials(title: string): string {
                     </a>
                   </CardTitle>
                 </TooltipTrigger>
-                <TooltipContent side="top" class="max-w-[300px]">
+                <TooltipContent side="top" class="max-w-[18.75rem]">
                   <p>{{ item.title }}</p>
                 </TooltipContent>
               </Tooltip>
@@ -162,7 +162,7 @@ function getInitials(title: string): string {
 
           <div
             v-if="hasEpisodeColumn && item.episode"
-            class="flex items-center gap-1.5 text-[11px] text-muted-foreground"
+            class="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground"
           >
             <span>Серии</span>
             <span class="font-mono tabular-nums">
@@ -184,7 +184,7 @@ function getInitials(title: string): string {
                 :login="authorLogin"
                 :frame-id="authorAvatarFrameId"
                 size="size-5"
-                fallback-class="text-[10px]"
+                fallback-class="text-[0.625rem]"
                 :class="authorAvatarFrameId ? undefined : 'ring-1 ring-white/20'"
               />
               <span class="truncate">{{ authorLogin }}</span>

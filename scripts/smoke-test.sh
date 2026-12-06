@@ -30,7 +30,6 @@ case "$target" in
       -e DATASOURCE_URL=postgresql://user:password@127.0.0.1:5432/db \
       -e JWT_SECRET=ci-smoke-secret \
       -e TWITCH_CALLBACK_URL=http://localhost:3000/api/auth/twitch/callback \
-      -e WORDLE_ANSWERS_SALT=ci-smoke-salt \
       "$image" >/dev/null
 
     # --max-time обязателен: пока Redis недоступен, первый запрос ждёт

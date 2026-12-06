@@ -40,6 +40,7 @@ import { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
 import { DrizzleWeatherNotificationRepository } from '@backend/modules/weather/repositories/drizzle-weather-notification.repository'
 import { WeatherNotificationService } from '@backend/modules/weather/weather-notification.service'
 import { WeatherService } from '@backend/modules/weather/weather.service'
+import { DrizzleWordleDictionaryRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-dictionary.repository'
 import { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
 import { DrizzleWordleRepository } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
 import { WordleLeaderboardCache } from '@backend/modules/wordle/wordle-leaderboard.cache'
@@ -140,7 +141,9 @@ export function createContainer(): Container {
 
   const redisClient = new RedisClient(env.REDIS_URL)
 
-  const dictionary = new WordleDictionary(env.WORDLE_ANSWERS_SALT)
+  const dictionary = lifecycle.add(
+    new WordleDictionary(new DrizzleWordleDictionaryRepository(drizzle)),
+  )
   const wordle = lifecycle.add(
     new WordleService(
       new DrizzleWordleRepository(drizzle),

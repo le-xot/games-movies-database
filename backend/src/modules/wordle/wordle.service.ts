@@ -58,8 +58,11 @@ export class WordleService {
 
   async getState(userId: string, now: Date = new Date()): Promise<WordleState> {
     const date = getMoscowDateKey(now)
-    const game = await this.repository.findByUserAndDate(userId, date)
-    return this.buildState(game, date, now)
+    const [game, yesterdayAnswer] = await Promise.all([
+      this.repository.findByUserAndDate(userId, date),
+      this.dictionary.getAnswerForDate(shiftDateKey(date, -1)),
+    ])
+    return this.buildState(game, date, yesterdayAnswer, now)
   }
 
   async makeGuess(userId: string, rawWord: string, now: Date = new Date()): Promise<WordleState> {
@@ -69,7 +72,7 @@ export class WordleService {
     if (!WORD_PATTERN.test(word)) {
       throw new BadRequestError('Слово должно состоять из 5 русских букв')
     }
-    if (!this.dictionary.isValidWord(word)) {
+    if (!(await this.dictionary.isValidWord(word))) {
       throw new BadRequestError('Слово не найдено в словаре')
     }
 
@@ -79,7 +82,7 @@ export class WordleService {
         id: crypto.randomUUID(),
         userId,
         date,
-        answer: this.dictionary.getAnswerForDate(date),
+        answer: await this.dictionary.getAnswerForDate(date),
       })
     }
 
@@ -98,7 +101,8 @@ export class WordleService {
       emitWs(this.eventEmitter, WsEvents.UPDATE_WORDLE, payload)
     }
 
-    return this.buildState(updated, date, now)
+    const yesterdayAnswer = await this.dictionary.getAnswerForDate(shiftDateKey(date, -1))
+    return this.buildState(updated, date, yesterdayAnswer, now)
   }
 
   async getStats(userId: string, now: Date = new Date()): Promise<WordleStats> {
@@ -174,7 +178,12 @@ export class WordleService {
     }
   }
 
-  private buildState(game: WordleGameRecord | null, date: string, now: Date): WordleState {
+  private buildState(
+    game: WordleGameRecord | null,
+    date: string,
+    yesterdayAnswer: string,
+    now: Date,
+  ): WordleState {
     const guesses = game?.guesses ?? []
     const status = game?.status ?? WordleGameStatus.IN_PROGRESS
     const answer = game?.answer ?? null
@@ -187,7 +196,7 @@ export class WordleService {
       wordLength: WORD_LENGTH,
       guesses: guesses.map((word) => ({ word, states: scoreGuess(answer ?? '', word) })),
       answer: status === WordleGameStatus.IN_PROGRESS ? null : answer,
-      yesterdayAnswer: this.dictionary.getAnswerForDate(shiftDateKey(date, -1)),
+      yesterdayAnswer,
       msUntilNextWord: msUntilNextMoscowMidnight(now),
     }
   }

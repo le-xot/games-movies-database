@@ -1,5 +1,5 @@
 import { WordleGameStatus } from '@backend/enums'
-import { getMoscowDateKey, shiftDateKey } from '@backend/modules/wordle/wordle.date'
+import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import {
   WordleDictionary,
   WORD_PATTERN,
@@ -14,8 +14,6 @@ import type { WordlePracticeState } from '@backend/modules/wordle/entities/wordl
 
 export const PRACTICE_KEY_PREFIX = 'wordle:practice'
 export const PRACTICE_TTL_SECONDS = 86_400
-/** Практика не должна спойлерить слово дня: исключаем ответы сегодня и ближайших двух недель. */
-export const PRACTICE_SPOILER_WINDOW_DAYS = 14
 
 export interface WordlePracticeSession {
   answer: string
@@ -49,9 +47,11 @@ export class WordlePracticeService {
   }
 
   async start(sessionId: string, now: Date = new Date()): Promise<WordlePracticeState> {
-    const previous = await this.readSession(sessionId)
-    const excluded = this.getUpcomingAnswers(getMoscowDateKey(now))
-    if (previous) excluded.push(previous.answer)
+    const [previous, scheduled] = await Promise.all([
+      this.readSession(sessionId),
+      this.dictionary.getScheduledAnswersFrom(getMoscowDateKey(now)),
+    ])
+    const excluded = previous ? [...scheduled, previous.answer] : scheduled
 
     const previousStatus = previous
       ? derivePracticeStatus(previous.answer, previous.guesses, Boolean(previous.givenUp))
@@ -62,7 +62,7 @@ export class WordlePracticeService {
     const sessionSolved = previous?.sessionSolved ?? 0
 
     const session: WordlePracticeSession = {
-      answer: this.dictionary.getRandomAnswer(excluded),
+      answer: await this.dictionary.getRandomAnswer(excluded),
       guesses: [],
       givenUp: false,
       sessionStreak,
@@ -77,7 +77,7 @@ export class WordlePracticeService {
     if (!WORD_PATTERN.test(word)) {
       throw new BadRequestError('Слово должно состоять из 5 русских букв')
     }
-    if (!this.dictionary.isValidWord(word)) {
+    if (!(await this.dictionary.isValidWord(word))) {
       throw new BadRequestError('Слово не найдено в словаре')
     }
 
@@ -122,12 +122,6 @@ export class WordlePracticeService {
     session.sessionStreak = 0
     await this.writeSession(sessionId, session)
     return this.buildState(session)
-  }
-
-  private getUpcomingAnswers(today: string): string[] {
-    return Array.from({ length: PRACTICE_SPOILER_WINDOW_DAYS }, (_, offset) =>
-      this.dictionary.getAnswerForDate(shiftDateKey(today, offset)),
-    )
   }
 
   private buildState(session: WordlePracticeSession): WordlePracticeState {

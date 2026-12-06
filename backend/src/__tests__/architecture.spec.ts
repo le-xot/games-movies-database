@@ -12,7 +12,6 @@ const ENTRYPOINTS = new Set([
   '__e2e__/seed.ts',
   '__integration__/setup-db.ts',
   '__tests__/setup.ts',
-  'modules/wordle/scripts/build-dictionary.ts',
 ])
 
 const SOURCE_ROOT = resolve(import.meta.dir, '..')

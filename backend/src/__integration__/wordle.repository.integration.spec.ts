@@ -1,9 +1,10 @@
 import { expect, it } from 'bun:test'
 import crypto from 'node:crypto'
 import { DrizzleTelegramChatRepository } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
+import { DrizzleWordleDictionaryRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-dictionary.repository'
 import { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
 import { DrizzleWordleRepository } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
-import { wordleGames } from '@gmd/database/schema'
+import { wordleDailyWords, wordleGames, wordleWords } from '@gmd/database/schema'
 import { seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
 import type { DrizzleService } from '@backend/database/drizzle.service'
@@ -12,6 +13,7 @@ const WRONG_GUESSES = ['ййййй', 'ццццц', 'ууууу', 'ккккк', '
 
 setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
   const repository = new DrizzleWordleRepository({ db } as unknown as DrizzleService)
+  const dictionaryRepo = new DrizzleWordleDictionaryRepository({ db } as unknown as DrizzleService)
   const chats = new DrizzleTelegramChatRepository({ db } as unknown as DrizzleService)
   const notifications = new DrizzleWordleNotificationRepository({
     db,
@@ -257,5 +259,30 @@ setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
 
     expect(first.id).toBe(second.id)
     expect(await db.select().from(wordleGames)).toHaveLength(1)
+  })
+
+  it('loads enabled words and atomically claims daily words without race duplicates', async () => {
+    await db.insert(wordleWords).values([
+      { word: 'слово', isAnswer: true, enabled: true },
+      { word: 'кокос', isAnswer: true, enabled: true },
+      { word: 'птица', isAnswer: false, enabled: true },
+      { word: 'запре', isAnswer: true, enabled: false },
+    ])
+
+    const enabled = await dictionaryRepo.findEnabledWords()
+    expect(enabled.map((entry) => entry.word).sort()).toEqual(['кокос', 'птица', 'слово'])
+
+    expect(await dictionaryRepo.findDailyWord('2026-10-01')).toBeNull()
+
+    const [a, b] = await Promise.all([
+      dictionaryRepo.claimDailyWord('2026-10-01', 'слово'),
+      dictionaryRepo.claimDailyWord('2026-10-01', 'кокос'),
+    ])
+
+    expect(a).toBe(b)
+    expect(['слово', 'кокос']).toContain(a)
+    expect(await dictionaryRepo.findDailyWord('2026-10-01')).toBe(a)
+    expect(await dictionaryRepo.findAllDailyWords()).toEqual([{ date: '2026-10-01', word: a }])
+    expect(await db.select().from(wordleDailyWords)).toHaveLength(1)
   })
 })

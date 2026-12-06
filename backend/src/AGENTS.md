@@ -16,7 +16,7 @@ backend/src/
 │   ├── errors.ts        # ApiErrorDto-модели и errorBody (сами ошибки — utils/errors.ts)
 │   ├── ws.ts            # native WebSocket на Bun + мост из доменных событий
 │   └── <домен>.ts       # модели + роуты одного домена
-├── server/              # composition root, wiring/, http-сервер, статика
+├── server/              # composition root, wiring/, http-сервер, lifecycle/shutdown
 ├── api-types.ts         # алиасы доменных типов для фронта (только типы)
 ├── database/            # DrizzleService (pg.Pool + drizzle)
 ├── enums/               # ре-экспорт pgEnum-констант из @gmd/database

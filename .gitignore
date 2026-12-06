@@ -83,3 +83,5 @@ frontend/e2e/.auth/
 /.opencode/plans/
 /docs/superpowers/specs/
 /docs/superpowers/
+.codegraph/
+.impeccable/

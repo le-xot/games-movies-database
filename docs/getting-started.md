@@ -88,17 +88,17 @@ bun dev
 | `bun format:check`   | Проверка форматирования без изменений                                                             |
 | `bun typecheck`      | Проверка типов: `bun check -b` (backend, database, contract) + `tsc --runExternalCode` (frontend) |
 | `bun hooks:install`  | Включить git-хук `.githooks/pre-commit` (`bun fmt --staged`)                                      |
-| `bun test:scripts`   | Тесты скриптов `render-env.sh` и `rollback.sh`                                                    |
+| `bun test:scripts`   | Тесты скриптов деплоя и CI (`render-env`, `rollback`, `detect-changes`, `cleanup-*`)              |
 
 ## Тестирование
 
-| Команда                            | Описание                                                                                 |
-| ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| `cd backend && bun test`           | Unit-тесты backend (без БД и внешних сервисов)                                           |
-| `bun --filter=./frontend run test` | Unit-тесты frontend (`bun test src`: коалесцер WS-событий, палитра, статистика, утилиты) |
-| `bun run test:integration`         | Интеграционные тесты репозиториев на реальном Postgres (см. ниже)                        |
-| `bun run test:e2e`                 | E2E (Playwright, Chromium): гости + админ на изолированных портах `3100`/`5273`          |
-| `bun run test:scripts`             | Тесты деплой-скриптов `render-env.sh` и `rollback.sh`                                    |
+| Команда                            | Описание                                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `cd backend && bun test`           | Unit-тесты backend (без БД и внешних сервисов)                                                    |
+| `bun --filter=./frontend run test` | Unit-тесты frontend (`bun test src` + `frontend/server/`: коалесцер WS, палитра, статистика, SEO) |
+| `bun run test:integration`         | Интеграционные тесты репозиториев на реальном Postgres (см. ниже)                                 |
+| `bun run test:e2e`                 | E2E (Playwright, Chromium): гости + админ на изолированных портах `3100`/`5273`                   |
+| `bun run test:scripts`             | Тесты скриптов деплоя и CI (`render-env`, `rollback`, `detect-changes`, `cleanup-*`)              |
 
 Поведение роутов покрыто тестами в `backend/src/gateway/__tests__/`: конверты ошибок, авторизация, лимиты и коды ответов. Отдельного эталона OpenAPI нет — типы фронта выводятся из тех же схем через Eden, поэтому смена контракта ломает типизацию сама по себе.
 

@@ -34,18 +34,19 @@ Elysia через Eden (`import type { App }`). Этот файл — справ
 
 Фикс-окно 60 секунд, ключ `rl:{METHOD} {path}:{ip}` (путь из `ctx.route`, параметры не попадают), IP берётся из `X-Real-Ip` (или последнего хопа `X-Forwarded-For` от reverse proxy). Роут закрывает `rateLimitGuard`.
 
-| Пресет           | Запросов в минуту | Где                           |
-| ---------------- | ----------------- | ----------------------------- |
-| `public`         | 1000              | чтение                        |
-| `auth`           | 5                 | OAuth-редиректы и logout      |
-| `write`          | 20                | создание/изменение/удаление   |
-| `like`           | 60                | лайки и оценки                |
-| `cocktailBar`    | 120               | автосохранение бара коктейлей |
-| `suggestion`     | 20                | создание предложки            |
-| `img`            | 3000              | `/api/img`                    |
-| `twir`           | 120               | TWIR-вебхуки                  |
-| `wordlePractice` | 120               | тренировка Wordle             |
-| `telegramWebApp` | 20                | вход из Telegram Mini App     |
+| Пресет           | Запросов в минуту | Где                                        |
+| ---------------- | ----------------- | ------------------------------------------ |
+| `public`         | 1000              | чтение                                     |
+| `auth`           | 5                 | OAuth-редиректы и logout                   |
+| `write`          | 20                | создание/изменение/удаление                |
+| `like`           | 60                | лайки и оценки                             |
+| `cocktailBar`    | 120               | автосохранение бара коктейлей              |
+| `suggestion`     | 20                | создание предложки                         |
+| `img`            | 3000              | `/api/img`                                 |
+| `twir`           | 120               | TWIR-вебхуки                               |
+| `wordlePractice` | 120               | тренировка Wordle                          |
+| `telegramWebApp` | 20                | вход из Telegram Mini App                  |
+| `weatherTest`    | 5                 | тестовая отправка сводки погоды в Telegram |
 
 Превышение — `429` с конвертом ошибки и заголовком `retry-after`.
 
@@ -158,22 +159,24 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 
 ## Wordle
 
-| Метод   | Путь                     | Доступ | Лимит          | Описание                      |
-| ------- | ------------------------ | ------ | -------------- | ----------------------------- |
-| `GET`   | `/wordle/state`          | user   | public         | состояние дня                 |
-| `POST`  | `/wordle/guess`          | user   | write          | попытка                       |
-| `GET`   | `/wordle/stats`          | user   | public         | личная статистика             |
-| `GET`   | `/wordle/leaderboard`    | public | public         | лидерборд дня                 |
-| `GET`   | `/wordle/practice`       | user   | public         | состояние тренировки          |
-| `POST`  | `/wordle/practice`       | user   | wordlePractice | начать тренировку             |
-| `POST`  | `/wordle/practice/guess` | user   | wordlePractice | попытка в тренировке          |
-| `GET`   | `/wordle/notifications`  | user   | public         | статус подписки               |
-| `PATCH` | `/wordle/notifications`  | user   | public         | вкл/выкл и время слотов (МСК) |
+| Метод   | Путь                       | Доступ | Лимит          | Описание                                        |
+| ------- | -------------------------- | ------ | -------------- | ----------------------------------------------- |
+| `GET`   | `/wordle/state`            | user   | public         | состояние дня                                   |
+| `POST`  | `/wordle/guess`            | user   | write          | попытка                                         |
+| `GET`   | `/wordle/stats`            | user   | public         | личная статистика                               |
+| `GET`   | `/wordle/leaderboard`      | public | public         | лидерборд дня                                   |
+| `GET`   | `/wordle/practice`         | public | public         | состояние тренировки (гость по cookie или user) |
+| `POST`  | `/wordle/practice`         | public | wordlePractice | начать тренировку                               |
+| `POST`  | `/wordle/practice/guess`   | public | wordlePractice | попытка в тренировке                            |
+| `POST`  | `/wordle/practice/give-up` | public | wordlePractice | сдаться в тренировке и раскрыть слово           |
+| `GET`   | `/wordle/notifications`    | user   | public         | статус подписки                                 |
+| `PATCH` | `/wordle/notifications`    | user   | public         | вкл/выкл и время слотов (МСК)                   |
 
-## Telegram и уведомления о погоде
+## Погода и Telegram-уведомления
 
 | Метод    | Путь                             | Доступ | Лимит       | Описание                                                                  |
 | -------- | -------------------------------- | ------ | ----------- | ------------------------------------------------------------------------- |
+| `GET`    | `/weather`                       | public | public      | текущая погода для виджета на главной (`503`, пока кэш не прогрет)        |
 | `POST`   | `/telegram/notifications/link`   | user   | write       | единый deep-link для привязки Telegram-чата к аккаунту                    |
 | `DELETE` | `/telegram/notifications`        | user   | public      | отвязать Telegram-чат от уведомлений аккаунта                             |
 | `GET`    | `/weather/cities?q=...`          | user   | public      | поиск города (Open-Meteo Geocoding, язык `ru`)                            |
@@ -231,12 +234,12 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 
 ## Медиа и TWIR
 
-| Метод  | Путь                | Доступ  | Лимит  | Описание                                                |
-| ------ | ------------------- | ------- | ------ | ------------------------------------------------------- |
-| `GET`  | `/img`              | public  | img    | прокси и ресайз изображений (бинарный ответ)            |
-| `GET`  | `/avatar/:userId`   | public  | public | аватар пользователя (бинарный ответ)                    |
-| `POST` | `/twir/suggestion`  | api-key | twir   | вебхук внешнего бота                                    |
-| `POST` | `/telegram/webhook` | secret  | public | апдейты бота Wordle (`x-telegram-bot-api-secret-token`) |
+| Метод  | Путь                | Доступ  | Лимит  | Описание                                                  |
+| ------ | ------------------- | ------- | ------ | --------------------------------------------------------- |
+| `GET`  | `/img`              | public  | img    | прокси и ресайз изображений (бинарный ответ)              |
+| `GET`  | `/avatar/:userId`   | public  | public | аватар пользователя (бинарный ответ)                      |
+| `POST` | `/twir/suggestion`  | api-key | twir   | вебхук внешнего бота                                      |
+| `POST` | `/telegram/webhook` | secret  | public | апдейты Telegram-бота (`x-telegram-bot-api-secret-token`) |
 
 ## WebSocket
 

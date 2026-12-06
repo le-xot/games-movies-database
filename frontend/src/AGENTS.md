@@ -1,6 +1,6 @@
 # FRONTEND KNOWLEDGE BASE
 
-**Updated:** 2026-11-28
+**Updated:** 2026-12-06
 **Root:** frontend/src/
 
 ## OVERVIEW
@@ -15,20 +15,23 @@ frontend/src/
 ├── main.ts        # createApp + pinia + router
 ├── assets/        # Global styles, OKLCH colors, dark mode, autofill hacks
 ├── components/    # Shared components (PascalCase .vue) + ui/ (shadcn-vue, DO NOT EDIT)
-│   ├── account/   # AccountDialog, AccountHeader, AccountNickname, AccountCustomization, ConnectedAccounts, AccountDangerZone, AccountNotifications, AccountWeatherNotification
+│   ├── account/   # AccountDialog, AccountHeader, AccountNickname, AccountCustomization, ConnectedAccounts, AccountDangerZone, AccountNotifications, AccountWeatherNotification, TimeInput24
 │   ├── dialog/    # Dialog
+│   ├── feedback/  # ErrorRetry
 │   ├── form/      # LoginForm, LoginDialog
 │   ├── layout/    # app/ (AppLayout, AppTopBar, AppSidebar, AppBody, AppNavItem, use-app-navigation) + home/ (LayoutHome)
-│   ├── media/     # DataCards, filters, search, badge/
+│   ├── media/     # DataCards, MediaCard, MediaCardFriendsRating, filters, search, badge/
 │   ├── palette/   # CommandPalette + composables/ + constants/
-│   └── ui/        # shadcn-vue primitives (managed, do not edit)
-├── composables/   # Plain composables (useWebSocket, useRating, useScrollContainer, factories/)
-├── lib/           # Eden API client (api.ts), cn() helper
+│   ├── studio/    # RecordEditSheet
+│   ├── ui/        # shadcn-vue primitives (managed, do not edit)
+│   └── user/      # UserAvatar
+├── composables/   # Plain composables (useWebSocket, useScrollContainer, useLazyMount, useRecordMutations, ws-handlers, factories/)
+├── lib/           # Eden API client (api.ts), реестры (genre, platform, workspaces, vocabulary, storage-keys, user-customization), cn()
 ├── pages/         # Route components (feature folders, PascalCase .vue)
 ├── router/        # Vue Router config + route paths
-├── stores/        # Pinia stores + plain useApi helper
+├── stores/        # Pinia stores (user, owner, rating, record-editor, dialogs, title, new-records) + plain useApi helper
 ├── types/         # RouteMeta / RouteNamedMap augmentation (vue-router.d.ts)
-└── utils/         # Image proxy, watch link generation, plural-ru, time, api-error
+└── utils/         # Image proxy, watch link generation, optimistic-sync, friends-rating, plural-ru, time, api-error
 ```
 
 ## WHERE TO LOOK
@@ -42,6 +45,7 @@ frontend/src/
 | Utils            | `lib/utils.ts`               | Primary `cn()` helper (clsx + tailwind-merge)                                                                                    |
 | Status/grade     | `lib/record-vocabulary.ts`   | Имена, цвета и классы статусов/оценок; порядки — тоже оттуда                                                                     |
 | Storage          | `lib/storage-keys.ts`        | Все ключи localStorage/sessionStorage; сброс по версии — из того же списка                                                       |
+| Auth platforms   | `lib/platform-registry.ts`   | Реестр OAuth-провайдеров (Twitch, Kick, Telegram): подписи, цвета, иконки                                                        |
 | Add media genre  | `pages/{genre}/composables/` | Shared `pages/media/MediaPage.vue`; genre from `route.meta.genre`; factories in `composables/factories/`                         |
 | Account UI       | `components/account/`        | Modal sections; opened via `use-account-dialog` store                                                                            |
 | Login modal      | `components/form/`           | `LoginDialog.vue`; opened via `use-login-dialog` store                                                                           |
@@ -55,6 +59,9 @@ frontend/src/
 | Name                | Purpose                                                                         |
 | ------------------- | ------------------------------------------------------------------------------- |
 | `useUser`           | Auth state, login/logout, /auth/me data, admin/login getters                    |
+| `useOwner`          | Публичный профиль владельца сайта (`defineQuery`, для карточек коллекции)       |
+| `useRating`         | Оптимистичная мутация оценки записи (PUT/DELETE `/ratings` via Eden)            |
+| `useRecordEditor`   | Состояние `RecordEditSheet` в Студии (открытие, текущая запись, lastChange)     |
 | `useAccountDialog`  | Account modal open state (`ACCOUNT_DIALOG_ON_LOAD_KEY`); из `createDialogStore` |
 | `useLoginDialog`    | Login modal open state; из `createDialogStore`                                  |
 | `useCommandPalette` | Command palette open state; из `createDialogStore`                              |
@@ -71,8 +78,10 @@ frontend/src/
 | Name                   | Purpose                                                                  |
 | ---------------------- | ------------------------------------------------------------------------ |
 | `useWebSocket`         | Native WebSocket (`/ws`), кадры `{event, payload}`; рефетчит по событиям |
-| `useRating`            | Mutation for rating a record (PUT/DELETE `/ratings` via Eden)            |
+| `ws-handlers`          | Диспетчер WS-событий по реестру жанров и кэш-ключам                      |
 | `useScrollContainer`   | `provide`/`inject` для scroll-контейнера медиа-страниц                   |
+| `useLazyMount`         | Отложенный маунт тяжёлых модалок/шитов до первого открытия               |
+| `useRecordMutations`   | Общие мутации записей (обновление/удаление + синхронизация кэша)         |
 | `createEventCoalescer` | Debounced event batching for WebSocket updates                           |
 | `websocket-resync`     | Догоняющий рефетч после реконнекта                                       |
 | `query-keys`           | Ключи кэша @pinia/colada                                                 |
@@ -98,7 +107,7 @@ frontend/src/
 
 - **Setup**: Always use `<script setup lang="ts">`.
 - **Naming**: `.vue` files use PascalCase (e.g., `AnimePage.vue`, `DataCards.vue`). `.ts` files use kebab-case (e.g., `use-api.ts`). Exception: `app.vue` (root component).
-- **Import paths**: `@/` alias for all internal paths. Feature directories import by file (`@/components/media/DataCards.vue`); barrels (`index.ts`) exist only where the directory is a public API: `components/ui/*` primitives and `components/{form,account,palette}`. Directories without barrels: `components/{media,layout,dialog}`, `composables/`, `stores/`, `utils/`.
+- **Import paths**: `@/` alias for all internal paths. Feature directories import by file (`@/components/media/DataCards.vue`); barrels (`index.ts`) exist only for `components/ui/*` primitives. Directories without barrels: `components/{account,form,palette,media,layout,dialog}`, `composables/`, `stores/`, `utils/`.
 - **Imports**: `.vue` imports MUST keep extension; `.ts` imports MUST NOT have extension.
 - **UI Primitives**: shadcn-vue + reka-ui. Import via barrel: `import { Button } from '@/components/ui/button'`.
 - **Toasts**: vue-sonner (wrapper in `components/ui/sonner`).

@@ -441,7 +441,7 @@ jobs:
       - name: Upload compose files and deploy scripts
         run: |
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
-            docker-compose.infra.yml docker-compose.yml scripts/render-env.sh scripts/rollback.sh scripts/cleanup-server.sh \
+            docker-compose.infra.yml docker-compose.yml secrets/prod.enc.env scripts/render-env.sh scripts/rollback.sh scripts/cleanup-server.sh \
             "$SERVER_USER@$SERVER_HOST:$DEPLOY_DIR/"
 
       - name: Deploy

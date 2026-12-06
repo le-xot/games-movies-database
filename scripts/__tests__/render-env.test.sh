@@ -12,24 +12,29 @@ fail() { echo "not ok - $1"; failures=$((failures + 1)); }
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/bin"
+mkdir -p "$work/bin" "$work/cleanbin"
+for cmd in bash env mktemp sed grep mv chmod rm; do
+  ln -sf "$(command -v "$cmd")" "$work/cleanbin/$cmd"
+done
 
 write_shim() { # $1=name $2=body
   printf '#!/usr/bin/env bash\n%s\n' "$2" > "$work/bin/$1"
   chmod +x "$work/bin/$1"
 }
 
-run() { (cd "$work" && PATH="$work/bin:$PATH" GMD_SECRETS_ENV="$work/nonexistent.env" "$@"); }
+run() { (cd "$work" && PATH="$work/bin:$work/cleanbin" "$@"); }
 
 REQUIRED_LINES='"POSTGRES_PASSWORD=x" "RUSTFS_ACCESS_KEY=rk" "RUSTFS_SECRET_KEY=rs" "APP_DOMAIN=app.example" "DBX_DOMAIN=dbx.example" "LOGS_DOMAIN=logs.example"'
 
-# 1. renders .env through the doppler branch
-write_shim doppler "printf '%s\n' $REQUIRED_LINES 'FOO=bar'"
+# 1. renders .env from ./prod.enc.env by default
+printf 'ENC=placeholder\n' > "$work/prod.enc.env"
+write_shim sops "printf '%s\n' $REQUIRED_LINES \"ARGS=\$*\" 'FOO=bar'"
 if run bash "$SCRIPT" >/dev/null 2>&1 \
-  && grep -q '^FOO=bar$' "$work/.env" 2>/dev/null; then
-  pass "renders .env from doppler provider"
+  && grep -q '^FOO=bar$' "$work/.env" 2>/dev/null \
+  && grep -q '^ARGS=decrypt --input-type dotenv --output-type dotenv \./prod\.enc\.env$' "$work/.env"; then
+  pass "renders .env from ./prod.enc.env"
 else
-  fail "renders .env from doppler provider"
+  fail "renders .env from ./prod.enc.env"
 fi
 
 # 2. .env is chmod 600
@@ -38,91 +43,119 @@ if [ "$(stat -c %a "$work/.env" 2>/dev/null)" = "600" ]; then
 else
   fail ".env has mode 600"
 fi
+rm -f "$work/prod.enc.env"
 
-# 3. infisical branch works and forwards optional project/env/domain flags
-write_shim infisical "printf '%s\n' $REQUIRED_LINES \"ARGS=\$*\" 'BAZ=qux'"
-if run env SECRETS_PROVIDER=infisical \
-     INFISICAL_PROJECT_ID=proj-1 INFISICAL_ENV=prod INFISICAL_DOMAIN=https://infisical.example \
-     bash "$SCRIPT" >/dev/null 2>&1 \
-  && grep -q '^BAZ=qux$' "$work/.env" \
-  && grep -q '^ARGS=export --format=dotenv --projectId proj-1 --env prod --domain https://infisical.example$' "$work/.env"; then
-  pass "renders .env from infisical provider with optional flags"
+# 3. falls back to ./secrets/prod.enc.env when ./prod.enc.env is absent
+mkdir -p "$work/secrets"
+printf 'ENC=repo\n' > "$work/secrets/prod.enc.env"
+if run bash "$SCRIPT" >/dev/null 2>&1 \
+  && grep -q '^ARGS=decrypt --input-type dotenv --output-type dotenv \./secrets/prod\.enc\.env$' "$work/.env"; then
+  pass "falls back to ./secrets/prod.enc.env"
 else
-  fail "renders .env from infisical provider with optional flags"
+  fail "falls back to ./secrets/prod.enc.env"
+fi
+rm -rf "$work/secrets"
+
+# 4. respects SOPS_FILE and forwards SOPS_AGE_KEY_FILE
+printf 'ENC=custom\n' > "$work/custom.enc.env"
+write_shim sops "printf '%s\n' $REQUIRED_LINES \"ARGS=\$*\" \"KEY_FILE=\$SOPS_AGE_KEY_FILE\""
+if run env SOPS_FILE="$work/custom.enc.env" SOPS_AGE_KEY_FILE="$work/keys.txt" bash "$SCRIPT" >/dev/null 2>&1 \
+  && grep -q "^ARGS=decrypt --input-type dotenv --output-type dotenv $work/custom.enc.env$" "$work/.env" \
+  && grep -q "^KEY_FILE=$work/keys.txt$" "$work/.env"; then
+  pass "forwards SOPS_FILE and SOPS_AGE_KEY_FILE"
+else
+  fail "forwards SOPS_FILE and SOPS_AGE_KEY_FILE"
 fi
 
-# 4. unknown provider: exits non-zero, leaves .env untouched, no temp file
-echo "KEEP=1" > "$work/.env"
-if run env SECRETS_PROVIDER=nope bash "$SCRIPT" >/dev/null 2>&1; then
-  fail "unknown provider exits non-zero"
+# 5. falls back to $HOME/.local/bin/sops when sops is not on PATH
+rm -f "$work/bin/sops"
+mkdir -p "$work/fakehome/.local/bin"
+cat > "$work/fakehome/.local/bin/sops" <<SHIM
+#!/usr/bin/env bash
+printf '%s\n' $REQUIRED_LINES 'FROM_LOCAL_BIN=1'
+SHIM
+chmod +x "$work/fakehome/.local/bin/sops"
+if (cd "$work" && HOME="$work/fakehome" PATH="$work/cleanbin" SOPS_FILE="$work/custom.enc.env" bash "$SCRIPT") >/dev/null 2>&1 \
+  && grep -q '^FROM_LOCAL_BIN=1$' "$work/.env"; then
+  pass "falls back to \$HOME/.local/bin/sops"
 else
-  pass "unknown provider exits non-zero"
-  [ "$(cat "$work/.env")" = "KEEP=1" ] && pass "unknown provider leaves .env untouched" || fail "unknown provider leaves .env untouched"
+  fail "falls back to \$HOME/.local/bin/sops"
+fi
+
+# 6. missing sops binary: exits non-zero, leaves .env untouched, no temp file
+echo "KEEP=1" > "$work/.env"
+if (cd "$work" && HOME="$work/emptyhome" PATH="$work/cleanbin" SOPS_FILE="$work/custom.enc.env" bash "$SCRIPT") >/dev/null 2>&1; then
+  fail "missing sops binary exits non-zero"
+else
+  pass "missing sops binary exits non-zero"
+  [ "$(cat "$work/.env")" = "KEEP=1" ] && pass "missing sops binary leaves .env untouched" || fail "missing sops binary leaves .env untouched"
   if compgen -G "$work/.env.tmp*" > /dev/null; then
-    fail "unknown provider leaves no temp file"
+    fail "missing sops binary leaves no temp file"
   else
-    pass "unknown provider leaves no temp file"
+    pass "missing sops binary leaves no temp file"
+  fi
+fi
+rm -f "$work/custom.enc.env"
+
+# 7. missing encrypted file: exits non-zero, leaves .env untouched, no temp file
+write_shim sops "printf '%s\n' $REQUIRED_LINES"
+echo "KEEP=2" > "$work/.env"
+if run bash "$SCRIPT" >/dev/null 2>&1; then
+  fail "missing sops file exits non-zero"
+else
+  pass "missing sops file exits non-zero"
+  [ "$(cat "$work/.env")" = "KEEP=2" ] && pass "missing sops file leaves .env untouched" || fail "missing sops file leaves .env untouched"
+  if compgen -G "$work/.env.tmp*" > /dev/null; then
+    fail "missing sops file leaves no temp file"
+  else
+    pass "missing sops file leaves no temp file"
   fi
 fi
 
-# 5. provider failure: exits non-zero, leaves .env untouched
-write_shim doppler 'exit 3'
-echo "KEEP=2" > "$work/.env"
-if run bash "$SCRIPT" >/dev/null 2>&1; then
-  fail "provider failure exits non-zero"
-else
-  pass "provider failure exits non-zero"
-  [ "$(cat "$work/.env")" = "KEEP=2" ] && pass "provider failure leaves .env untouched" || fail "provider failure leaves .env untouched"
-fi
-
-# 6. credentials are sourced from GMD_SECRETS_ENV
-write_shim doppler "printf '%s\n' $REQUIRED_LINES \"TOKEN=\$DOPPLER_TOKEN\""
-printf 'DOPPLER_TOKEN=dp.test.123\n' > "$work/secrets.env"
-if run env GMD_SECRETS_ENV="$work/secrets.env" bash "$SCRIPT" >/dev/null 2>&1 \
-  && grep -q '^TOKEN=dp.test.123$' "$work/.env"; then
-  pass "credentials sourced from GMD_SECRETS_ENV"
-else
-  fail "credentials sourced from GMD_SECRETS_ENV"
-fi
-
-# 7. reserved DOPPLER_* variables are filtered out of .env
-write_shim doppler "printf '%s\n' $REQUIRED_LINES 'FOO=bar' 'DOPPLER_PROJECT=xyz' 'DOPPLER_CONFIG=prd' 'DOPPLER_ENVIRONMENT=Production' 'BAZ=qux'"
-if run bash "$SCRIPT" >/dev/null 2>&1 \
-  && [ "$(grep -c '^DOPPLER_' "$work/.env")" = "0" ] \
-  && grep -q '^FOO=bar$' "$work/.env" && grep -q '^BAZ=qux$' "$work/.env"; then
-  pass "reserved DOPPLER_* vars are filtered"
-else
-  fail "reserved DOPPLER_* vars are filtered"
-fi
-
-# 8. provider exits 0 with empty output: refuses to wipe .env
-write_shim doppler 'true'
+# 8. sops failure: exits non-zero, leaves .env untouched, no temp file
+printf 'ENC=broken\n' > "$work/prod.enc.env"
+write_shim sops 'exit 3'
 echo "KEEP=3" > "$work/.env"
 if run bash "$SCRIPT" >/dev/null 2>&1; then
-  fail "empty provider output exits non-zero"
+  fail "sops failure exits non-zero"
 else
-  pass "empty provider output exits non-zero"
-  [ "$(cat "$work/.env")" = "KEEP=3" ] && pass "empty provider output leaves .env untouched" || fail "empty provider output leaves .env untouched"
+  pass "sops failure exits non-zero"
+  [ "$(cat "$work/.env")" = "KEEP=3" ] && pass "sops failure leaves .env untouched" || fail "sops failure leaves .env untouched"
+  if compgen -G "$work/.env.tmp*" > /dev/null; then
+    fail "sops failure leaves no temp file"
+  else
+    pass "sops failure leaves no temp file"
+  fi
 fi
 
-# 9. provider output without required compose keys: refuses (wrong config / partial render)
-write_shim doppler 'printf "%s\n" "POSTGRES_PASSWORD=x" "SOME_OTHER_CONFIG=1"'
+# 9. empty decrypted output: refuses to wipe .env
+write_shim sops 'true'
 echo "KEEP=4" > "$work/.env"
 if run bash "$SCRIPT" >/dev/null 2>&1; then
-  fail "incomplete provider output exits non-zero"
+  fail "empty sops output exits non-zero"
 else
-  pass "incomplete provider output exits non-zero"
-  [ "$(cat "$work/.env")" = "KEEP=4" ] && pass "incomplete provider output leaves .env untouched" || fail "incomplete provider output leaves .env untouched"
+  pass "empty sops output exits non-zero"
+  [ "$(cat "$work/.env")" = "KEEP=4" ] && pass "empty sops output leaves .env untouched" || fail "empty sops output leaves .env untouched"
 fi
 
-# 10. temp file uses a unique mktemp name (no fixed .env.tmp collisions)
-cat > "$work/bin/doppler" <<SHIM
+# 10. decrypted output without required compose keys: refuses (wrong file / partial render)
+write_shim sops 'printf "%s\n" "POSTGRES_PASSWORD=x" "SOME_OTHER_CONFIG=1"'
+echo "KEEP=5" > "$work/.env"
+if run bash "$SCRIPT" >/dev/null 2>&1; then
+  fail "incomplete sops output exits non-zero"
+else
+  pass "incomplete sops output exits non-zero"
+  [ "$(cat "$work/.env")" = "KEEP=5" ] && pass "incomplete sops output leaves .env untouched" || fail "incomplete sops output leaves .env untouched"
+fi
+
+# 11. temp file uses a unique mktemp name (no fixed .env.tmp collisions)
+cat > "$work/bin/sops" <<SHIM
 #!/usr/bin/env bash
 ls ./.env.tmp* | sed 's#^\\./##' > "\$SEEN_FILE"
 printf '%s\n' $REQUIRED_LINES 'FOO=bar'
 SHIM
-chmod +x "$work/bin/doppler"
-if run env SEEN_FILE="$work/seen.txt" bash "$SCRIPT" >/dev/null 2>&1 \
+chmod +x "$work/bin/sops"
+if (cd "$work" && PATH="$work/bin:/usr/bin:/bin" SEEN_FILE="$work/seen.txt" bash "$SCRIPT") >/dev/null 2>&1 \
   && grep -qE '^\.env\.tmp\.[A-Za-z0-9]{6,}$' "$work/seen.txt" \
   && ! grep -qx '\.env\.tmp' "$work/seen.txt"; then
   pass "temp file uses a unique mktemp name"
@@ -130,8 +163,8 @@ else
   fail "temp file uses a unique mktemp name"
 fi
 
-# 11. real doppler --format docker output shape is preserved verbatim (minus reserved vars)
-cat > "$work/doppler-sample.env" <<'FIXTURE'
+# 12. decrypted dotenv output is preserved verbatim
+cat > "$work/sops-sample.env" <<'FIXTURE'
 POSTGRES_PASSWORD=s3cret
 RUSTFS_ACCESS_KEY=rustfs-key
 RUSTFS_SECRET_KEY=rustfs-secret
@@ -141,25 +174,21 @@ LOGS_DOMAIN=logs.example
 DATASOURCE_URL=postgresql://user:s3cret@postgres:5432/lists
 CORS_ORIGINS=http://localhost:3000,https://app.example
 JWT_SECRET="secret with spaces"
-DOPPLER_PROJECT=sample-project
-DOPPLER_CONFIG=prd
-DOPPLER_ENVIRONMENT=Production
 FIXTURE
-cat > "$work/bin/doppler" <<'SHIM'
+cat > "$work/bin/sops" <<'SHIM'
 #!/usr/bin/env bash
 cat "$SAMPLE"
 SHIM
-chmod +x "$work/bin/doppler"
-grep -v '^DOPPLER_' "$work/doppler-sample.env" > "$work/expected.env"
-if run env SAMPLE="$work/doppler-sample.env" bash "$SCRIPT" >/dev/null 2>&1 \
-  && diff -q "$work/expected.env" "$work/.env" > /dev/null; then
-  pass "provider output is preserved verbatim apart from reserved vars"
+chmod +x "$work/bin/sops"
+if (cd "$work" && PATH="$work/bin:/usr/bin:/bin" SAMPLE="$work/sops-sample.env" bash "$SCRIPT") >/dev/null 2>&1 \
+  && diff -q "$work/sops-sample.env" "$work/.env" > /dev/null; then
+  pass "decrypted dotenv output is preserved verbatim"
 else
-  fail "provider output is preserved verbatim apart from reserved vars"
+  fail "decrypted dotenv output is preserved verbatim"
 fi
 
-# 12. host-hijacking vars (DOCKER_CONFIG) are filtered out of .env
-write_shim doppler "printf '%s\n' $REQUIRED_LINES 'FOO=bar' 'DOCKER_CONFIG=/root/.docker'"
+# 13. host-hijacking vars (DOCKER_CONFIG) are filtered out of .env
+write_shim sops "printf '%s\n' $REQUIRED_LINES 'FOO=bar' 'DOCKER_CONFIG=/root/.docker'"
 if run bash "$SCRIPT" >/dev/null 2>&1 \
   && ! grep -q '^DOCKER_CONFIG=' "$work/.env" \
   && grep -q '^FOO=bar$' "$work/.env"; then

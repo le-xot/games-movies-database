@@ -12,6 +12,8 @@ dist
 .sisyphus
 .opencode
 docs
+secrets
+.sops.yaml
 backend/images
 **/.env
 **/.env.*

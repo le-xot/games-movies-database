@@ -85,6 +85,18 @@ assert_outputs "docker-compose.infra.yml triggers infra only" \
   infra=true migrations=false backend=false frontend=false scripts=false \
   typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
 
+# 7b. secrets/*.enc.env: обновляет infra и backend без пересборки образов
+assert_outputs "secrets/prod.enc.env triggers infra and backend deploy without rebuilds" \
+  $'secrets/prod.enc.env' \
+  infra=true migrations=false backend=false frontend=false scripts=false \
+  typecheck_frontend=false deploy_migrations=false deploy_backend=true deploy_frontend=false
+
+# 7c. .sops.yaml сам по себе ничего не триггерит
+assert_outputs ".sops.yaml triggers nothing" \
+  $'.sops.yaml' \
+  infra=false migrations=false backend=false frontend=false scripts=false \
+  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
+
 # 8. scripts/*: только тесты скриптов; scripts/smoke-test.sh ещё и сборки образов без деплоя
 assert_outputs "scripts/render-env.sh triggers scripts tests only" \
   $'scripts/render-env.sh' \

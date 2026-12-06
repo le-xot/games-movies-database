@@ -39,6 +39,10 @@ else
         deploy_backend=true
         deploy_frontend=true
         ;;
+      secrets/*.enc.env)
+        infra=true
+        deploy_backend=true
+        ;;
       database/*)
         migrations=true
         backend=true

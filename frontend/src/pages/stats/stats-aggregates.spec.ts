@@ -1,25 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { RecordGenre, RecordGrade } from '@/lib/api'
-import { buildBreakdownRows, sumCounts, sumCountsByGenre } from './stats-aggregates'
-
-describe('sumCountsByGenre', () => {
-  it('sums counts per genre in display order', () => {
-    expect(
-      sumCountsByGenre([
-        { genre: RecordGenre.MOVIE, count: 2 },
-        { genre: RecordGenre.GAME, count: 1 },
-        { genre: RecordGenre.MOVIE, count: 3 },
-      ]),
-    ).toEqual([
-      { genre: RecordGenre.GAME, count: 1 },
-      { genre: RecordGenre.MOVIE, count: 5 },
-    ])
-  })
-
-  it('drops genres without votes', () => {
-    expect(sumCountsByGenre([{ genre: RecordGenre.ANIME, count: 0 }])).toEqual([])
-  })
-})
+import {
+  ACTIVE_STATUS_ORDER,
+  ARCHIVE_STATUS_ORDER,
+  STATUS_ORDER,
+  toPercent,
+  toWholePercent,
+} from '@/pages/stats/constants/stats-constants'
+import { buildBreakdownRows, sumCounts } from './stats-aggregates'
 
 describe('sumCounts', () => {
   it('adds up all counts', () => {
@@ -52,5 +40,20 @@ describe('buildBreakdownRows', () => {
 
   it('returns no rows when nothing has data', () => {
     expect(buildBreakdownRows([], categories)).toEqual([])
+  })
+})
+
+describe('stats status partition & formatting', () => {
+  it('splits STATUS_ORDER into disjoint archive and active groups without omission', () => {
+    const combined = [...ARCHIVE_STATUS_ORDER, ...ACTIVE_STATUS_ORDER]
+    expect(new Set(combined).size).toBe(combined.length)
+    expect(new Set(combined)).toEqual(new Set(STATUS_ORDER))
+  })
+
+  it('formats percentages safely on zero and non-zero totals', () => {
+    expect(toPercent(0, 0)).toBe('0%')
+    expect(toPercent(594, 770)).toBe('77.1%')
+    expect(toWholePercent(0, 0)).toBe('0%')
+    expect(toWholePercent(97, 313)).toBe('31%')
   })
 })

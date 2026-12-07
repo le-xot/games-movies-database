@@ -1,82 +1,80 @@
 <script setup lang="ts">
 import { computed, ref, toRefs } from 'vue'
+import { useRouter } from 'vue-router'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
-import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { RecordGrade } from '@/lib/api'
-import StatsGenreBreakdown from '@/pages/stats/components/StatsGenreBreakdown.vue'
-import StatsGenreDonut from '@/pages/stats/components/StatsGenreDonut.vue'
-import StatsStackedBar from '@/pages/stats/components/StatsStackedBar.vue'
-import StatsSummaryCards from '@/pages/stats/components/StatsSummaryCards.vue'
+import { RecordGenre, RecordGrade, RecordStatus } from '@/lib/api'
+import { GENRE_REGISTRY } from '@/lib/genre-registry'
+import { GRADE_VOCABULARY, STATUS_VOCABULARY } from '@/lib/record-vocabulary'
+import { GENRE_STORES } from '@/pages/media/genre-stores'
+import StatsArchiveHeader from '@/pages/stats/components/StatsArchiveHeader.vue'
+import StatsGenreBreakdown, {
+  type BreakdownMode,
+} from '@/pages/stats/components/StatsGenreBreakdown.vue'
+import StatsGradeMirror from '@/pages/stats/components/StatsGradeMirror.vue'
 import { useStats } from '@/pages/stats/composables/use-stats'
 import {
+  ACTIVE_STATUS_ORDER,
+  ARCHIVE_STATUS_ORDER,
   GRADE_COLORS,
   GRADE_ORDER,
   STATUS_COLORS,
   STATUS_ORDER,
+  type BreakdownCategory,
+  type GradeComparisonRow,
+  type StatusSegment,
 } from '@/pages/stats/constants/stats-constants'
-import {
-  buildBreakdownRows,
-  sumCounts,
-  sumCountsByGenre,
-  type BreakdownEntry,
-} from '@/pages/stats/stats-aggregates'
-import type { BreakdownCategory, StackedSegment } from '@/pages/stats/constants/stats-constants'
+import { buildBreakdownRows, sumCounts, type BreakdownEntry } from '@/pages/stats/stats-aggregates'
+import { ROUTER_PATHS } from '@/router/router-paths'
 
-const RECORD_FORMS = ['запись', 'записи', 'записей'] as const
-const VOTE_FORMS = ['голос', 'голоса', 'голосов'] as const
-
+const router = useRouter()
 const statsStore = useStats()
 const { stats, isLoading, error } = toRefs(statsStore)
-const { statusTags, gradeTags } = useBadgeSelect()
 
 const total = computed(() => stats.value?.total ?? 0)
 const byStatus = computed(() => stats.value?.byStatus ?? [])
-const byGenre = computed(() => stats.value?.byGenre ?? [])
 const byGrade = computed(() => stats.value?.byGrade ?? [])
 const byFriendsGrade = computed(() => stats.value?.byFriendsGrade ?? [])
+
+const ratedTotal = computed(() => sumCounts(byGrade.value))
 const friendsVotes = computed(() => sumCounts(byFriendsGrade.value))
-const friendsGenres = computed(() =>
-  sumCountsByGenre(
-    (stats.value?.byFriendsGenreGrade ?? []).map((item) => ({
-      genre: item.genre,
-      count: item.count,
-    })),
-  ),
-)
 
-const gradeLabel = (grade: RecordGrade) =>
-  `${gradeTags[grade].name} ${gradeTags[grade].label ?? ''}`.trim()
-
-const statusSegments = computed<StackedSegment[]>(() =>
-  STATUS_ORDER.map((status) => ({
-    key: status,
-    label: statusTags[status].name,
+function buildStatusSegments(order: readonly RecordStatus[]): StatusSegment[] {
+  return order.map((status) => ({
+    status,
+    label: STATUS_VOCABULARY[status].name,
     color: STATUS_COLORS[status],
     count: byStatus.value.find((item) => item.status === status)?.count ?? 0,
-  })).filter((segment) => segment.count > 0),
-)
+  }))
+}
 
-const gradeSegments = computed<StackedSegment[]>(() =>
+const archiveSegments = computed<StatusSegment[]>(() => buildStatusSegments(ARCHIVE_STATUS_ORDER))
+const activeSegments = computed<StatusSegment[]>(() => buildStatusSegments(ACTIVE_STATUS_ORDER))
+
+const gradeComparisonRows = computed<GradeComparisonRow[]>(() =>
   GRADE_ORDER.map((grade) => ({
-    key: grade,
-    label: gradeLabel(grade),
+    grade,
+    emoji: GRADE_VOCABULARY[grade].name,
+    label: GRADE_VOCABULARY[grade].label ?? GRADE_VOCABULARY[grade].name,
     color: GRADE_COLORS[grade],
-    count: byGrade.value.find((item) => item.grade === grade)?.count ?? 0,
-  })).filter((segment) => segment.count > 0),
+    myCount: byGrade.value.find((item) => item.grade === grade)?.count ?? 0,
+    friendsCount: byFriendsGrade.value.find((item) => item.grade === grade)?.count ?? 0,
+  })),
 )
 
-const friendsGradeSegments = computed<StackedSegment[]>(() =>
-  GRADE_ORDER.map((grade) => ({
-    key: grade,
-    label: gradeLabel(grade),
-    color: GRADE_COLORS[grade],
-    count: byFriendsGrade.value.find((item) => item.grade === grade)?.count ?? 0,
-  })).filter((segment) => segment.count > 0),
-)
+const breakdownMode = ref<BreakdownMode>('grade')
+const hoveredKey = ref<string | null>(null)
 
-const breakdownMode = ref<'friends' | 'grade' | 'status'>('grade')
+const hoveredGrade = computed<RecordGrade | null>({
+  get: () => {
+    if (breakdownMode.value === 'status') return null
+    return GRADE_ORDER.includes(hoveredKey.value as RecordGrade)
+      ? (hoveredKey.value as RecordGrade)
+      : null
+  },
+  set: (value) => {
+    hoveredKey.value = value
+  },
+})
 
 const breakdownEntries = computed<BreakdownEntry[]>(() => {
   if (breakdownMode.value === 'status') {
@@ -105,12 +103,13 @@ const breakdownCategories = computed<BreakdownCategory[]>(() => {
     breakdownMode.value === 'status'
       ? STATUS_ORDER.map((status) => ({
           key: status,
-          label: statusTags[status].name,
+          label: STATUS_VOCABULARY[status].name,
           color: STATUS_COLORS[status],
         }))
       : GRADE_ORDER.map((grade) => ({
           key: grade,
-          label: gradeLabel(grade),
+          emoji: GRADE_VOCABULARY[grade].name,
+          label: GRADE_VOCABULARY[grade].label ?? GRADE_VOCABULARY[grade].name,
           color: GRADE_COLORS[grade],
         }))
 
@@ -124,31 +123,56 @@ const breakdownRows = computed(() =>
 )
 
 const isEmpty = computed(() => !isLoading.value && !error.value && total.value === 0)
+
+function handleSelectGenre(genre: RecordGenre) {
+  const paramsStore = GENRE_STORES[genre].useParams()
+  paramsStore.setGradeFilter(null)
+  paramsStore.setStatusFilter(null)
+  void router.push(GENRE_REGISTRY[genre].path)
+}
+
+function handleSelectSegment(payload: { genre: RecordGenre; key: string }) {
+  if (breakdownMode.value === 'friends') {
+    void router.push(ROUTER_PATHS.friends)
+    return
+  }
+
+  const paramsStore = GENRE_STORES[payload.genre].useParams()
+  if (breakdownMode.value === 'status') {
+    paramsStore.setStatusFilter([payload.key as RecordStatus])
+    paramsStore.setGradeFilter(null)
+  } else {
+    paramsStore.setGradeFilter([payload.key as RecordGrade])
+    paramsStore.setStatusFilter(null)
+  }
+  void router.push(GENRE_REGISTRY[payload.genre].path)
+}
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-6">
     <template v-if="isLoading">
-      <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Card v-for="n in 5" :key="n">
-          <CardHeader class="pb-2">
-            <div class="h-4 w-16 animate-pulse rounded bg-zinc-700" />
-          </CardHeader>
-          <CardContent>
-            <div class="h-8 w-20 animate-pulse rounded bg-zinc-700" />
-          </CardContent>
-        </Card>
+      <div class="flex flex-col gap-4 border-b border-border pb-6">
+        <div class="flex items-baseline justify-between gap-4">
+          <div class="h-10 w-48 animate-pulse rounded bg-secondary" />
+          <div class="h-4 w-44 animate-pulse rounded bg-secondary" />
+        </div>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-[1fr_14rem]">
+          <div class="h-7 animate-pulse rounded-md bg-secondary" />
+          <div class="h-7 animate-pulse rounded-md bg-secondary" />
+        </div>
+        <div class="h-4 w-80 animate-pulse rounded bg-secondary/70" />
       </div>
 
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card v-for="n in 3" :key="n" class="lg:last:col-span-2">
-          <CardHeader>
-            <div class="h-5 w-32 animate-pulse rounded bg-zinc-700" />
-          </CardHeader>
-          <CardContent>
-            <div class="h-[240px] animate-pulse rounded bg-zinc-700/40" />
-          </CardContent>
-        </Card>
+      <div class="flex flex-col gap-3 border-b border-border pb-6">
+        <div class="h-5 w-44 animate-pulse rounded bg-secondary" />
+        <div v-for="n in 4" :key="n" class="h-6 animate-pulse rounded bg-secondary/60" />
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <div class="h-5 w-32 animate-pulse rounded bg-secondary" />
+        <div class="h-10 animate-pulse rounded-lg bg-secondary/45" />
+        <div v-for="n in 5" :key="n" class="h-8 animate-pulse rounded bg-secondary/50" />
       </div>
     </template>
 
@@ -159,76 +183,29 @@ const isEmpty = computed(() => !isLoading.value && !error.value && total.value =
     </div>
 
     <template v-else>
-      <StatsSummaryCards :total="total" :by-status="byStatus" :friends-votes="friendsVotes" />
+      <StatsArchiveHeader
+        :total="total"
+        :rated-total="ratedTotal"
+        :friends-votes="friendsVotes"
+        :archive-segments="archiveSegments"
+        :active-segments="activeSegments"
+      />
 
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>По жанрам</CardTitle>
-            <CardDescription>Мои записи и голоса друзей</CardDescription>
-          </CardHeader>
-          <CardContent class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <div class="flex min-w-0 flex-col gap-3">
-              <h3 class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Мои</h3>
-              <StatsGenreDonut :data="byGenre" :unit="RECORD_FORMS" />
-            </div>
-            <div class="flex min-w-0 flex-col gap-3">
-              <h3 class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Друзья
-              </h3>
-              <StatsGenreDonut :data="friendsGenres" :unit="VOTE_FORMS" />
-            </div>
-          </CardContent>
-        </Card>
+      <StatsGradeMirror
+        v-model:hovered-grade="hoveredGrade"
+        :rows="gradeComparisonRows"
+        :my-total="ratedTotal"
+        :friends-total="friendsVotes"
+      />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Статусы и оценки</CardTitle>
-            <CardDescription>Прогресс коллекции и распределение оценок</CardDescription>
-          </CardHeader>
-          <CardContent class="flex flex-col gap-6">
-            <div class="flex flex-col gap-3">
-              <h3 class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Статусы
-              </h3>
-              <StatsStackedBar :segments="statusSegments" />
-            </div>
-            <div class="flex flex-col gap-3">
-              <h3 class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Мои оценки
-              </h3>
-              <StatsStackedBar :segments="gradeSegments" />
-            </div>
-            <div class="flex flex-col gap-3">
-              <h3 class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Оценки друзей
-              </h3>
-              <StatsStackedBar :segments="friendsGradeSegments" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card class="lg:col-span-2">
-          <CardHeader
-            class="flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div class="flex flex-col gap-1.5">
-              <CardTitle>Разрезы по жанрам</CardTitle>
-              <CardDescription>Как распределены оценки и статусы внутри жанров</CardDescription>
-            </div>
-            <Tabs v-model="breakdownMode">
-              <TabsList>
-                <TabsTrigger value="grade">Оценки</TabsTrigger>
-                <TabsTrigger value="status">Статусы</TabsTrigger>
-                <TabsTrigger value="friends">Друзья</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </CardHeader>
-          <CardContent>
-            <StatsGenreBreakdown :rows="breakdownRows" :categories="breakdownCategories" />
-          </CardContent>
-        </Card>
-      </div>
+      <StatsGenreBreakdown
+        v-model:mode="breakdownMode"
+        v-model:hovered-key="hoveredKey"
+        :rows="breakdownRows"
+        :categories="breakdownCategories"
+        @select-genre="handleSelectGenre"
+        @select-segment="handleSelectSegment"
+      />
 
       <p class="text-xs text-muted-foreground">
         Оценки друзей считаются без записей «Не интересно» и советов.

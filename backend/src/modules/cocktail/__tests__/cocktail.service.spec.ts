@@ -1,10 +1,10 @@
 import { describe, expect, it, mock } from 'bun:test'
+import { CocktailMethod, CocktailTier, IngredientCategory } from '@gmdb/contract'
 import {
   CocktailService,
   type CocktailRepository,
 } from '@backend/modules/cocktail/cocktail.service'
 import { BadRequestError } from '@backend/utils/errors'
-import { CocktailMethod, CocktailTier, IngredientCategory } from '@gmdb/contract'
 import type { CatalogCocktail, CatalogIngredient } from '@backend/modules/cocktail/cocktail.types'
 
 const GIN: CatalogIngredient = {

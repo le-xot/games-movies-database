@@ -16,7 +16,7 @@
       "side_effect",
       "unknown"
     ],
-    "internalPattern": ["@/"],
+    "internalPattern": ["@/", "@backend/"],
     "newlinesBetween": false,
     "sortSideEffects": true
   }

@@ -1,15 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { authModels } from '@backend/gateway/auth'
-import { cocktailModels } from '@backend/gateway/cocktails'
-import {
-  AccountPlatform as AccountPlatformModel,
-  LimitType as LimitTypeModel,
-  RecordGenre as RecordGenreModel,
-  RecordGrade as RecordGradeModel,
-  RecordStatus as RecordStatusModel,
-  RecordType as RecordTypeModel,
-} from '@backend/gateway/models'
-import { wordleModels } from '@backend/gateway/wordle'
 import {
   cocktailMethodEnum,
   cocktailTierEnum,
@@ -38,6 +27,17 @@ import {
   WordleHistoryStatus,
   WordleLetterState,
 } from '@gmdb/contract'
+import { authModels } from '@backend/gateway/auth'
+import { cocktailModels } from '@backend/gateway/cocktails'
+import {
+  AccountPlatform as AccountPlatformModel,
+  LimitType as LimitTypeModel,
+  RecordGenre as RecordGenreModel,
+  RecordGrade as RecordGradeModel,
+  RecordStatus as RecordStatusModel,
+  RecordType as RecordTypeModel,
+} from '@backend/gateway/models'
+import { wordleModels } from '@backend/gateway/wordle'
 
 /**
  * Инвариант SSOT для перечислений: значения объявлены в `@gmdb/contract`,

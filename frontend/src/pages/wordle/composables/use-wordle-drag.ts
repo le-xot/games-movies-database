@@ -1,4 +1,4 @@
-import { readonly, ref } from 'vue'
+import { onScopeDispose, readonly, ref } from 'vue'
 import { useWordle } from '@/pages/wordle/composables/use-wordle'
 
 export type WordleDragSource = { kind: 'board'; index: number } | { kind: 'keyboard' }
@@ -27,6 +27,7 @@ let pending: {
   source: WordleDragSource
   size: number
   element: HTMLElement
+  owner: symbol
 } | null = null
 let suppressClickElement: HTMLElement | null = null
 
@@ -131,6 +132,18 @@ function handlePointerCancel(event: PointerEvent) {
 }
 
 export function useWordleDrag() {
+  const owner = Symbol('wordle-drag-scope')
+
+  onScopeDispose(() => {
+    if (pending?.owner === owner) {
+      cleanup(false)
+    }
+    if (suppressClickElement) {
+      suppressClickElement = null
+      window.removeEventListener('click', handleSuppressingClick, { capture: true })
+    }
+  })
+
   function startDrag(
     event: PointerEvent,
     payload: { letter: string; source: WordleDragSource; element: HTMLElement },
@@ -147,6 +160,7 @@ export function useWordleDrag() {
       source: payload.source,
       size: Math.min(rect.width, rect.height),
       element: payload.element,
+      owner,
     }
     window.addEventListener('pointermove', handlePointerMove, { passive: false })
     window.addEventListener('pointerup', handlePointerUp)

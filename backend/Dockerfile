@@ -2,10 +2,11 @@ FROM oven/bun:1.4.5-alpine AS runtime-deps
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 COPY backend/package.json ./backend/
+COPY frontend/package.json ./frontend/
 COPY database/package.json ./database/
 COPY contract/package.json ./contract/
 RUN --mount=type=cache,target=/root/.bun/install/cache,sharing=locked \
-    bun install --frozen-lockfile --production && \
+    bun install --frozen-lockfile --production --filter=./backend && \
     mkdir -p /app/backend/node_modules /app/database/node_modules
 
 FROM oven/bun:1.4.5-alpine
@@ -20,5 +21,6 @@ COPY ./backend ./backend
 COPY ./database ./database
 COPY ./contract ./contract
 
+USER bun
 EXPOSE 3000
-CMD ["bun", "run", "--cwd", "backend", "start"]
+CMD ["bun", "./backend/src/main.ts"]

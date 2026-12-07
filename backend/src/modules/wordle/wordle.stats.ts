@@ -1,6 +1,6 @@
+import { WordleHistoryStatus } from '@gmdb/contract'
 import { WordleGameStatus } from '@backend/enums'
 import { daysBetween, shiftDateKey } from '@backend/modules/wordle/wordle.date'
-import { WordleHistoryStatus } from '@gmdb/contract'
 import type { WordleLetterState } from '@backend/modules/wordle/wordle.scoring'
 
 export const MAX_ATTEMPTS = 6

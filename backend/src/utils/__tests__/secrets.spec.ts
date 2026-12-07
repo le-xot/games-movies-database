@@ -23,6 +23,12 @@ describe('secretsMatch', () => {
     expect(secretsMatch('super-secret-key-longer', expected)).toBe(false)
   })
 
+  it('rejects multi-byte UTF-8 input of equal JS string length without throwing', () => {
+    const cyrillicSameLen = 'а'.repeat(expected.length)
+    expect(cyrillicSameLen.length).toBe(expected.length)
+    expect(secretsMatch(cyrillicSameLen, expected)).toBe(false)
+  })
+
   it('rejects non-string values', () => {
     expect(secretsMatch(['super-secret-key'], expected)).toBe(false)
     expect(secretsMatch(undefined, expected)).toBe(false)

@@ -1,3 +1,5 @@
+import { isAvatarFrameId } from '@gmdb/contract'
+import { Elysia, t } from 'elysia'
 import {
   authModels,
   type Authenticator,
@@ -15,8 +17,6 @@ import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { userModels, type UserAccount } from '@backend/gateway/users'
 import { BadRequestError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { isAvatarFrameId } from '@gmdb/contract'
-import { Elysia, t } from 'elysia'
 import type { AccountPlatform } from '@gmdb/contract'
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024
@@ -61,10 +61,23 @@ export interface AuthSessionRouteDeps {
   authSession: AuthSessionPort
   auth: Authenticator
   rateLimit: RateLimiter
+  production?: boolean
 }
 
-export function authSessionRoutes({ authSession, auth, rateLimit }: AuthSessionRouteDeps) {
+export function authSessionRoutes({
+  authSession,
+  auth,
+  rateLimit,
+  production = false,
+}: AuthSessionRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
+  const clearTokenCookie = () =>
+    clearCookie(
+      'token',
+      production
+        ? { httpOnly: true, secure: true, sameSite: 'none' }
+        : { httpOnly: true, sameSite: 'lax' },
+    )
 
   const requireSession = async (request: Request) => await requireAuthenticated(auth, request)
 
@@ -174,7 +187,7 @@ export function authSessionRoutes({ authSession, auth, rateLimit }: AuthSessionR
         const user = await requireSession(ctx.request)
 
         await authSession.deleteUser(user.id)
-        ctx.set.headers['set-cookie'] = clearCookie('token')
+        ctx.set.headers['set-cookie'] = clearTokenCookie()
 
         return { success: true }
       },
@@ -189,7 +202,7 @@ export function authSessionRoutes({ authSession, auth, rateLimit }: AuthSessionR
       '/auth/logout',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.auth)
-        ctx.set.headers['set-cookie'] = clearCookie('token')
+        ctx.set.headers['set-cookie'] = clearTokenCookie()
         // Именно `undefined`: `null` не проходит схему `t.Void()` и даёт 422.
         return undefined
       },

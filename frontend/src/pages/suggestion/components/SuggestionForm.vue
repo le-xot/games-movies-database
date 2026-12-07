@@ -71,7 +71,7 @@ async function submitSuggestion() {
 
       <div
         v-if="errorMessage"
-        class="flex items-center gap-2 rounded-md bg-red-50 p-2 text-sm text-red-500"
+        class="flex items-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 p-2 text-sm text-red-400"
       >
         <AlertCircle class="h-4 w-4" />
         <span>{{ errorMessage }}</span>

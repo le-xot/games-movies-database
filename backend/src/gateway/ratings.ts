@@ -1,3 +1,5 @@
+import { UserRole, type RecordGrade } from '@gmdb/contract'
+import { Elysia, t } from 'elysia'
 import {
   authModels,
   resolveUser,
@@ -10,8 +12,6 @@ import { coerceQueryNumbers, collectArrayQuery } from '@backend/gateway/query'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { recordModels } from '@backend/gateway/records'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { UserRole, type RecordGrade } from '@gmdb/contract'
-import { Elysia, t } from 'elysia'
 
 const { RecordGrade: recordGradeSchema } = recordEnumModels
 const { UserEntity } = authModels

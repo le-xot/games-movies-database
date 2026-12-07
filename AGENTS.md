@@ -49,7 +49,7 @@ Full-stack personal media tracker (games, movies, anime, cartoons, series, PC ga
 | Router paths         | `frontend/src/router/router-paths.ts`                           | ROUTER_PATHS constant                                                                                                           |
 | Image proxy          | `frontend/src/utils/image.ts`                                   | Routes through `/api/img`                                                                                                       |
 | Watch links          | `frontend/src/utils/generate-watch-link.ts`                     | Kinobox canonical URLs                                                                                                          |
-| Env validation       | `backend/src/utils/enviroments.ts`                              | envalid; note the typo in filename                                                                                              |
+| Env validation       | `backend/src/utils/enviroments.ts`                              | Zero-dep typed parser (`parseEnv`); note the typo in filename                                                                   |
 | Media page factories | `frontend/src/composables/factories/`                           | `create-params-store.ts`, `create-records-store.ts`                                                                             |
 | Архитектура          | `docs/architecture.md`                                          | Слои, жизненный цикл запроса, чек-лист нового домена                                                                            |
 | API-справочник       | `docs/api.md`                                                   | Роуты, доступ, лимиты, WS-события (Swagger нет)                                                                                 |
@@ -96,7 +96,7 @@ Full-stack personal media tracker (games, movies, anime, cartoons, series, PC ga
 4. **Auth и лимиты.** В роуте порядок: лимит → auth → роли. Ключ лимита строится из `ctx.route`,
    а не из имени контроллера.
 5. **Жизненный цикл.** Сервис создаётся через `lifecycle.add(new X(...))`; хуки — по имени
-   (`onModuleInit` / `onModuleDestroy`), порядок = порядок создания; ошибка хука не роняет старт.
+   (`onModuleInit` / `onModuleDestroy`), порядок init = порядок создания, порядок close = обратный; ошибка хука не роняет старт.
 6. **Логи и env.** `Logger`; `console.*` запрещён oxlint'ом; `process.env` — только в
    `backend/src/utils/enviroments.ts`.
 7. **Удаление вместо наслоения.** Новый канон = миграция всех вызывающих + удаление старого +
@@ -117,7 +117,7 @@ Full-stack personal media tracker (games, movies, anime, cartoons, series, PC ga
 | имена, пути и заголовки маршрутов                                                                                                 | `frontend/src/router/router.spec.ts`, `router/title-rules.spec.ts`                |
 | полнота словарей, ключи хранилища, граница `@backend/*`, WS-хендлеры                                                              | `frontend/src/lib/*.spec.ts`, `composables/ws-handlers.spec.ts`, `.oxlintrc.json` |
 
-Перед PR: `bun lint && bun typecheck`, `cd backend && bun test`, `cd frontend && bun test src`.
+Перед PR: `bun lint && bun typecheck`, `bun test` (`test:backend` + `test:frontend`, включая `frontend/server`).
 Менял поведение — прогони e2e после `bun infra:start` (postgres + redis обязательны).
 
 ## ANTI-PATTERNS (THIS PROJECT)

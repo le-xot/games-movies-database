@@ -20,6 +20,9 @@
     "db:migrate": "bun --filter=./database run migrate",
     "db:baseline": "bun --filter=./database run baseline",
     "db:seed": "bun --filter=./database run seed",
+    "test": "bun run test:backend && bun run test:frontend",
+    "test:backend": "bun --filter=./backend run test",
+    "test:frontend": "bun --filter=./frontend run test",
     "test:integration": "bun --filter=./backend run test:integration",
     "test:e2e": "bun --filter=./frontend run test:e2e",
     "lint": "oxlint .",
@@ -32,17 +35,12 @@
     "infra:start": "docker compose -f docker-compose.dev.yml up -d",
     "infra:stop": "docker compose -f docker-compose.dev.yml down"
   },
-  "dependencies": {
-    "typescript": "6.0.2"
-  },
   "devDependencies": {
     "@types/node": "26.6.11",
-    "oxlint": "1.96.0"
+    "oxlint": "1.96.0",
+    "typescript": "6.0.2"
   },
   "trustedDependencies": [
-    "@parcel/watcher",
-    "esbuild",
-    "vite",
-    "vue-demi"
+    "esbuild"
   ]
 }

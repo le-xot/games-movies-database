@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from 'bun:test'
 import {
-  createTestPool,
+  createTestSql,
   integrationDescribe,
   integrationEnabled,
   TABLE_NAMES,
@@ -9,22 +9,22 @@ import {
 
 integrationDescribe('integration harness', () => {
   if (!integrationEnabled) return
-  const pool = createTestPool()
+  const sql = createTestSql()
 
   beforeAll(async () => {
-    await pool.query('select 1')
+    await sql`select 1`
   })
 
   afterAll(async () => {
-    await pool.end()
+    await sql.close()
   })
 
   it('has all schema tables after migrations', async () => {
-    const rows = await pool.query(
-      `select tablename from pg_tables where schemaname = 'public' order by tablename`,
-    )
-    const names = rows.rows.map((row) => row.tablename)
+    const rows = await sql<{ tablename: string }[]>`
+      select tablename from pg_tables where schemaname = 'public' order by tablename
+    `
+    const names = rows.map((row) => row.tablename)
     expect(names).toEqual(TABLE_NAMES)
-    await truncateAll(pool)
+    await truncateAll(sql)
   })
 })

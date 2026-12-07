@@ -2,7 +2,6 @@
 import { storeToRefs } from 'pinia'
 import { ref } from 'vue'
 import { Button } from '@/components/ui/button'
-import { Toaster } from '@/components/ui/sonner'
 import { prepareTelegramMiniApp } from '@/lib/telegram-webapp'
 import WordlePlay from '@/pages/wordle/components/WordlePlay.vue'
 import { ROUTER_PATHS } from '@/router/router-paths'
@@ -52,8 +51,6 @@ async function retry() {
         </Button>
       </div>
     </div>
-
-    <Toaster />
   </div>
 </template>
 

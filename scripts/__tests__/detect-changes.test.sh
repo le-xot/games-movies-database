@@ -85,11 +85,11 @@ assert_outputs "docker-compose.infra.yml triggers infra only" \
   infra=true migrations=false backend=false frontend=false scripts=false \
   typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
 
-# 7b. secrets/*.enc.env: обновляет infra и backend без пересборки образов
-assert_outputs "secrets/prod.enc.env triggers infra and backend deploy without rebuilds" \
+# 7b. secrets/*.enc.env: обновляет infra, backend и frontend без пересборки образов
+assert_outputs "secrets/prod.enc.env triggers infra, backend and frontend deploy without rebuilds" \
   $'secrets/prod.enc.env' \
   infra=true migrations=false backend=false frontend=false scripts=false \
-  typecheck_frontend=false deploy_migrations=false deploy_backend=true deploy_frontend=false
+  typecheck_frontend=false deploy_migrations=false deploy_backend=true deploy_frontend=true
 
 # 7c. .sops.yaml сам по себе ничего не триггерит
 assert_outputs ".sops.yaml triggers nothing" \

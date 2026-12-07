@@ -1,8 +1,8 @@
+import { Elysia, t } from 'elysia'
 import { apiErrorModels, publicErrors } from '@backend/gateway/errors'
 import { recordEnumModels } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { Elysia, t } from 'elysia'
 
 const {
   RecordGenre: recordGenreSchema,

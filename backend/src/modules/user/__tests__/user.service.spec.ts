@@ -51,10 +51,11 @@ describe('UserService', () => {
       createdAt: '2024-01-01',
     }
 
-    it('regenerates the default avatar on every login without custom avatar', async () => {
+    it('preserves existing default avatar on login without overwriting custom nickname initial', async () => {
       const updatedUser: UserDomain = {
         ...baseUser,
-        profileImageUrl: '/api/avatar/user-1?t=1',
+        role: UserRole.ADMIN,
+        color: '#222222',
       }
       mockRepo.findByPlatformId = mock(() => Promise.resolve(baseUser)) as any
       const update = mock(() => Promise.resolve(updatedUser)) as any
@@ -72,14 +73,34 @@ describe('UserService', () => {
       )
 
       expect(result).toEqual(updatedUser)
-      expect(mockAvatarService.generateAndStoreDefaultAvatar).toHaveBeenCalledWith(
-        'user-1',
-        'new-login',
-      )
+      expect(mockAvatarService.generateAndStoreDefaultAvatar).not.toHaveBeenCalled()
       expect(update).toHaveBeenCalledWith('user-1', {
         role: UserRole.ADMIN,
-        profileImageUrl: '/api/avatar/user-1?t=1',
         color: '#222222',
+      })
+    })
+
+    it('generates default avatar using site login when profileImageUrl is empty', async () => {
+      const emptyAvatarUser: UserDomain = { ...baseUser, profileImageUrl: '' }
+      const updatedUser: UserDomain = {
+        ...emptyAvatarUser,
+        profileImageUrl: '/api/avatar/user-1?t=1',
+      }
+      mockRepo.findByPlatformId = mock(() => Promise.resolve(emptyAvatarUser)) as any
+      const update = mock(() => Promise.resolve(updatedUser)) as any
+      mockRepo.update = update
+
+      const result = await service.upsertUser('user-1', { login: 'oauth-login' }, 'TWITCH')
+
+      expect(result).toEqual(updatedUser)
+      expect(mockAvatarService.generateAndStoreDefaultAvatar).toHaveBeenCalledWith(
+        'user-1',
+        'old-login',
+      )
+      expect(update).toHaveBeenCalledWith('user-1', {
+        role: undefined,
+        profileImageUrl: '/api/avatar/user-1?t=1',
+        color: undefined,
       })
     })
 
@@ -98,9 +119,10 @@ describe('UserService', () => {
       })
     })
 
-    it('keeps the previous url when generation fails on login', async () => {
-      const updatedUser: UserDomain = { ...baseUser }
-      mockRepo.findByPlatformId = mock(() => Promise.resolve(baseUser)) as any
+    it('keeps empty url when generation fails on login', async () => {
+      const emptyAvatarUser: UserDomain = { ...baseUser, profileImageUrl: '' }
+      const updatedUser: UserDomain = { ...emptyAvatarUser }
+      mockRepo.findByPlatformId = mock(() => Promise.resolve(emptyAvatarUser)) as any
       const update = mock(() => Promise.resolve(updatedUser)) as any
       mockRepo.update = update
       mockAvatarService.generateAndStoreDefaultAvatar = mock(() =>
@@ -112,7 +134,7 @@ describe('UserService', () => {
       expect(result).toEqual(updatedUser)
       expect(update).toHaveBeenCalledWith('user-1', {
         role: undefined,
-        profileImageUrl: baseUser.profileImageUrl,
+        profileImageUrl: '',
         color: undefined,
       })
       expect(mockEventEmitter.emit).toHaveBeenCalledWith('update-users', {

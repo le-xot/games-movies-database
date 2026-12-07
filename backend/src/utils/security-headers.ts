@@ -15,6 +15,7 @@ export function buildSecurityHeaders(isProduction: boolean): Record<string, stri
 
   if (isProduction) {
     headers['Content-Security-Policy'] = "default-src 'none'; frame-ancestors 'none'"
+    headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
   }
 
   return headers

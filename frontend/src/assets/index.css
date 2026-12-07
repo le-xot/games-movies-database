@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@plugin 'tailwindcss-animate';
+@import 'tw-animate-css';
 
 /* Шрифты лежат в public/fonts и продублированы инлайном в index.html:
    заставка рисуется до загрузки этого бандла и не должна менять шрифт на глазах. */

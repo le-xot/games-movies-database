@@ -1,3 +1,5 @@
+import { WsEvents } from '@gmdb/contract'
+import { RedisClient } from 'bun'
 import { DrizzleService } from '@backend/database/drizzle.service'
 import { createJwtAuthenticator } from '@backend/gateway/jwt-authenticator'
 import { AuthService } from '@backend/modules/auth/auth.service'
@@ -61,7 +63,6 @@ import { env } from '@backend/utils/enviroments'
 import { Logger } from '@backend/utils/logger'
 import { hitRateLimit } from '@backend/utils/rate-limit'
 import { Scheduler } from '@backend/utils/scheduler'
-import { RedisClient } from 'bun'
 import type { GatewayDeps } from '@backend/gateway'
 import type { RateLimiter } from '@backend/gateway/rate-limit'
 
@@ -152,6 +153,9 @@ export function createContainer(): Container {
       events,
     ),
   )
+  events.on(WsEvents.UPDATE_USERS, () => {
+    wordle.handleUserUpdated()
+  })
   const wordlePractice = lifecycle.add(new WordlePracticeService(redisClient, dictionary))
   const telegramService = lifecycle.add(new TelegramService())
   const kick = lifecycle.add(new KickService())

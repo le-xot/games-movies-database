@@ -55,6 +55,8 @@ function handleImageError() {
       v-if="url && !hasError"
       ref="image"
       :src="getImageUrl(url)"
+      loading="lazy"
+      decoding="async"
       class="w-full h-full object-cover"
       :class="[
         skipFade ? '' : 'transition-opacity duration-300 ease-out',

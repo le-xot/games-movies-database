@@ -204,7 +204,7 @@ const emptyText = computed(() => {
             >
               <img
                 v-if="record.posterUrl"
-                :src="getImageUrl(record.posterUrl, 'poster')"
+                :src="getImageUrl(record.posterUrl)"
                 alt=""
                 class="h-10 w-7 shrink-0 rounded object-cover"
               />

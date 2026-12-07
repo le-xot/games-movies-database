@@ -1,9 +1,9 @@
+import { UserRole } from '@gmdb/contract'
+import { Elysia, t } from 'elysia'
 import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { UserRole } from '@gmdb/contract'
-import { Elysia, t } from 'elysia'
 
 const { UserEntity } = authModels
 

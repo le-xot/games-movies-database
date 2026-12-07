@@ -1,6 +1,6 @@
-import { DrizzleService } from '@backend/database/drizzle.service'
 import { wordleDailyWords, wordleWords } from '@gmd/database/schema'
 import { eq } from 'drizzle-orm'
+import { DrizzleService } from '@backend/database/drizzle.service'
 
 export interface WordleWordEntry {
   word: string

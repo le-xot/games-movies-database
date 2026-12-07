@@ -1,4 +1,4 @@
-import { foreignKey, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { foreignKey, index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
 import { currentTimestamp } from './defaults'
 import { records } from './records'
 import { isoTimestamp } from './timestamp'
@@ -14,6 +14,7 @@ export const suggestionOwnerships = pgTable(
   },
   (table) => [
     uniqueIndex('suggestion_ownerships_recordId_key').on(table.recordId),
+    index('suggestion_ownerships_userId_idx').on(table.userId),
     foreignKey({
       columns: [table.recordId],
       foreignColumns: [records.id],

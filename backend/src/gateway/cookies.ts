@@ -34,6 +34,10 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
 }
 
 /** Удаление cookie: пустое значение и нулевой срок жизни. */
-export function clearCookie(name: string): string {
-  return `${name}=; Path=/; Max-Age=0`
+export function clearCookie(name: string, options: Omit<CookieOptions, 'maxAge'> = {}): string {
+  return serializeCookie(name, '', {
+    path: '/',
+    ...options,
+    maxAge: 0,
+  })
 }

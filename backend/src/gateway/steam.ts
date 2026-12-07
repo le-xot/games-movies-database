@@ -1,3 +1,5 @@
+import { UserRole, type RecordGrade, type RecordStatus } from '@gmdb/contract'
+import { Elysia, t } from 'elysia'
 import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
 import { likeModels } from '@backend/gateway/likes'
@@ -5,8 +7,6 @@ import { recordEnumModels } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { recordModels, type GatewayRecord } from '@backend/gateway/records'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { UserRole, type RecordGrade, type RecordStatus } from '@gmdb/contract'
-import { Elysia, t } from 'elysia'
 
 const { RecordGrade: recordGradeSchema, RecordStatus: recordStatusSchema } = recordEnumModels
 const { RecordEntity } = recordModels
@@ -38,7 +38,7 @@ export const steamModels = {
   }),
   SteamImportGameDto,
   SteamImportDTO: t.Object({
-    games: t.Array(SteamImportGameDto),
+    games: t.Array(SteamImportGameDto, { maxItems: 100 }),
   }),
   SteamImportFailureDto,
   SteamImportResultDTO: t.Object({

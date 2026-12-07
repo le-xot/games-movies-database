@@ -29,6 +29,7 @@ import {
 } from '@backend/modules/weather/weather-notification.schedule'
 import { BadRequestError, NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
+import { redisSend } from '@backend/utils/redis'
 import type { TelegramNotificationChatRecord } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import type {
   TelegramCallbackContext,
@@ -735,7 +736,7 @@ export class WeatherNotificationService {
 
   private async writePreparedText(localDate: string, userId: string, text: string): Promise<void> {
     try {
-      await this.redis.send('SET', [
+      await redisSend(this.redis, 'SET', [
         this.preparedKey(localDate, userId),
         text,
         'EX',
@@ -748,7 +749,7 @@ export class WeatherNotificationService {
 
   private async consumePreparedText(localDate: string, userId: string): Promise<string | null> {
     try {
-      const value = await this.redis.send('GETDEL', [this.preparedKey(localDate, userId)])
+      const value = await redisSend(this.redis, 'GETDEL', [this.preparedKey(localDate, userId)])
       return typeof value === 'string' && value.length > 0 ? value : null
     } catch (error) {
       this.logger.warn(`Redis недоступен при чтении прегенерации: ${String(error)}`)
@@ -763,7 +764,7 @@ export class WeatherNotificationService {
 
   private async claimKey(key: string, ttlSeconds: number): Promise<boolean> {
     try {
-      const result = await this.redis.send('SET', [key, '1', 'EX', String(ttlSeconds), 'NX'])
+      const result = await redisSend(this.redis, 'SET', [key, '1', 'EX', String(ttlSeconds), 'NX'])
       return result === 'OK'
     } catch (error) {
       this.logger.warn(`Redis недоступен, дедуп пропущен: ${String(error)}`)
@@ -773,7 +774,7 @@ export class WeatherNotificationService {
 
   private async deleteKey(key: string): Promise<void> {
     try {
-      await this.redis.send('DEL', [key])
+      await redisSend(this.redis, 'DEL', [key])
     } catch (error) {
       this.logger.warn(`Redis недоступен при удалении ключа ${key}: ${String(error)}`)
     }
@@ -782,9 +783,9 @@ export class WeatherNotificationService {
   private async checkNowRateLimit(chatId: string): Promise<boolean> {
     const key = `${WEATHER_NOW_RATE_PREFIX}:${chatId}`
     try {
-      const count = Number(await this.redis.send('INCR', [key]))
+      const count = Number(await redisSend(this.redis, 'INCR', [key]))
       if (count === 1) {
-        await this.redis.send('EXPIRE', [key, String(WEATHER_NOW_RATE_WINDOW_SECONDS)])
+        await redisSend(this.redis, 'EXPIRE', [key, String(WEATHER_NOW_RATE_WINDOW_SECONDS)])
       }
       return count <= WEATHER_NOW_RATE_LIMIT
     } catch (error) {

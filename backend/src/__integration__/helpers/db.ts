@@ -1,10 +1,10 @@
 import { describe } from 'bun:test'
-import { assertTestDatabase } from '@backend/utils/assert-test-database'
 import * as schema from '@gmd/database/schema'
+import { SQL } from 'bun'
 import { getTableName, is } from 'drizzle-orm'
-import { drizzle } from 'drizzle-orm/node-postgres'
+import { drizzle } from 'drizzle-orm/bun-sql'
 import { PgTable } from 'drizzle-orm/pg-core'
-import { Pool } from 'pg'
+import { assertTestDatabase } from '@backend/utils/assert-test-database'
 
 export const TEST_DATASOURCE_URL = process.env.TEST_DATASOURCE_URL
 
@@ -26,18 +26,18 @@ export const TABLE_NAMES = Object.values(schema)
 
 export { assertTestDatabase }
 
-export function createTestPool(): Pool {
+export function createTestSql(): SQL {
   if (!TEST_DATASOURCE_URL) throw new Error('TEST_DATASOURCE_URL is not set')
   assertTestDatabase(TEST_DATASOURCE_URL)
-  return new Pool({ connectionString: TEST_DATASOURCE_URL })
+  return new SQL(TEST_DATASOURCE_URL)
 }
 
-export function createTestDb(pool: Pool) {
-  return drizzle(pool, { schema })
+export function createTestDb(client: SQL) {
+  return drizzle(client, { schema })
 }
 
-export async function truncateAll(pool: Pool): Promise<void> {
-  await pool.query(
+export async function truncateAll(client: SQL): Promise<void> {
+  await client.unsafe(
     `TRUNCATE TABLE ${TABLE_NAMES.map((name) => `"${name}"`).join(', ')} RESTART IDENTITY CASCADE`,
   )
 }

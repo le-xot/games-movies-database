@@ -104,6 +104,17 @@ describe('users', () => {
     expect(await response.json()).toEqual({ owner: null })
   })
 
+  it('requires admin auth for GET /users/users', async () => {
+    const guestRes = await build(null).handle(request('/users/users', {}, false))
+    expect(guestRes.status).toBe(401)
+
+    const userRes = await build(USER).handle(request('/users/users'))
+    expect(userRes.status).toBe(403)
+
+    const adminRes = await build(ADMIN).handle(request('/users/users'))
+    expect(adminRes.status).toBe(200)
+  })
+
   it('returns 404 for an unknown user', async () => {
     const response = await build(ADMIN).handle(request('/users/missing'))
 

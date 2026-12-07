@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
+import { ImageVariant } from '@gmdb/contract'
+import { Elysia, t } from 'elysia'
 import { apiErrorModels, errorBody, publicErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { ImageVariant } from '@gmdb/contract'
-import { Elysia, t } from 'elysia'
 
 export interface ImageReader {
   getImage(
@@ -37,8 +37,19 @@ export function mediaRoutes({ images, avatars, rateLimit }: MediaRouteDeps) {
 
         const query = ctx.query as { urlEncoded: string; variant?: ImageVariant }
         const variant = query.variant ?? 'poster'
-        const { buffer, contentType } = await images.getImage(query.urlEncoded, variant)
         const etag = `"${createHash('sha256').update(`${query.urlEncoded}:${variant}`).digest('hex')}"`
+
+        if (ctx.request.headers.get('if-none-match') === etag) {
+          return new Response(null, {
+            status: 304,
+            headers: {
+              'cache-control': IMMUTABLE_CACHE,
+              etag,
+            },
+          })
+        }
+
+        const { buffer, contentType } = await images.getImage(query.urlEncoded, variant)
 
         return new Response(new Uint8Array(buffer), {
           headers: {
@@ -50,10 +61,10 @@ export function mediaRoutes({ images, avatars, rateLimit }: MediaRouteDeps) {
       },
       {
         query: t.Object({
-          urlEncoded: t.String(),
+          urlEncoded: t.String({ minLength: 1, maxLength: 2048 }),
           variant: t.Optional(t.Enum(ImageVariant)),
         }),
-        response: { 200: t.Void(), ...publicErrors() },
+        response: { 200: t.Void(), 304: t.Void(), ...publicErrors() },
       },
     )
     .get(
@@ -83,7 +94,9 @@ export function mediaRoutes({ images, avatars, rateLimit }: MediaRouteDeps) {
         return new Response(new Uint8Array(avatar.buffer), { headers })
       },
       {
-        params: t.Object({ userId: t.String() }),
+        params: t.Object({
+          userId: t.String({ minLength: 1, maxLength: 64, pattern: '^[a-zA-Z0-9_-]+$' }),
+        }),
         response: { 200: t.Void(), ...publicErrors() },
       },
     )

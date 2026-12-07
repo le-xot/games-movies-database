@@ -1,9 +1,9 @@
 import { Logger } from '@backend/utils/logger'
 
 const wsLogger = new Logger('WS')
-import { isOriginAllowed } from '@backend/utils/cors-origins'
 import { WsEvents } from '@gmdb/contract'
 import { Elysia } from 'elysia'
+import { isOriginAllowed } from '@backend/utils/cors-origins'
 import type { DomainEvents } from '@backend/utils/domain-events'
 
 /** Все клиенты сидят в одной комнате: события широковещательные. */

@@ -58,6 +58,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     logging: *default-logging
+    command: ['redis-server', '--maxmemory', '192mb', '--maxmemory-policy', 'allkeys-lru']
     mem_limit: 256m
     cpus: '0.25'
     labels:
@@ -66,6 +67,12 @@ services:
       - redis_data:/data
     networks:
       - internal
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
 
   dbx:
     image: t8y2/dbx:0.6.45

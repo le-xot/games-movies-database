@@ -1,6 +1,6 @@
 import process from 'node:process'
 import { runMigrations } from '@gmd/database/migrations'
-import { Pool } from 'pg'
+import { SQL } from 'bun'
 import { assertTestDatabase } from './helpers/db'
 
 const url = process.env.TEST_DATASOURCE_URL
@@ -16,24 +16,24 @@ const adminUrl = new URL(url)
 adminUrl.pathname = '/postgres'
 adminUrl.search = ''
 
-const admin = new Pool({ connectionString: adminUrl.toString() })
+const admin = new SQL(adminUrl.toString())
 try {
   if (process.argv.includes('--reset')) {
-    await admin.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`)
+    await admin.unsafe(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`)
     console.log(`♻️  Пересоздаю тестовую БД: ${dbName}`)
   }
-  const exists = await admin.query('select 1 from pg_database where datname = $1', [dbName])
-  if ((exists.rowCount ?? 0) === 0) {
-    await admin.query(`CREATE DATABASE "${dbName}"`)
+  const exists = await admin`select 1 from pg_database where datname = ${dbName}`
+  if (exists.length === 0) {
+    await admin.unsafe(`CREATE DATABASE "${dbName}"`)
   }
 } finally {
-  await admin.end()
+  await admin.close()
 }
 
-const pool = new Pool({ connectionString: url })
+const sql = new SQL(url)
 try {
-  await runMigrations(pool)
+  await runMigrations(sql)
 } finally {
-  await pool.end()
+  await sql.close()
 }
 console.log(`✅ test database ready: ${dbName}`)

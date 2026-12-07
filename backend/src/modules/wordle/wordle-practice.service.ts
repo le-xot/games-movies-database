@@ -1,3 +1,4 @@
+import { RedisClient } from 'bun'
 import { WordleGameStatus } from '@backend/enums'
 import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import {
@@ -7,9 +8,9 @@ import {
 } from '@backend/modules/wordle/wordle.dictionary'
 import { scoreGuess } from '@backend/modules/wordle/wordle.scoring'
 import { MAX_ATTEMPTS, WORD_LENGTH } from '@backend/modules/wordle/wordle.stats'
-import { BadRequestError } from '@backend/utils/errors'
+import { BadRequestError, ServiceUnavailableError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
-import { RedisClient } from 'bun'
+import { redisSend } from '@backend/utils/redis'
 import type { WordlePracticeState } from '@backend/modules/wordle/entities/wordle.entity'
 
 export const PRACTICE_KEY_PREFIX = 'wordle:practice'
@@ -147,7 +148,13 @@ export class WordlePracticeService {
   }
 
   private async readSession(sessionId: string): Promise<WordlePracticeSession | null> {
-    const raw = await this.redis.send('GET', [this.key(sessionId)])
+    let raw: unknown
+    try {
+      raw = await redisSend(this.redis, 'GET', [this.key(sessionId)])
+    } catch (error) {
+      this.logger.warn(`Redis недоступен при чтении тренировки Wordle: ${String(error)}`)
+      throw new ServiceUnavailableError('Тренировка временно недоступна')
+    }
     if (typeof raw !== 'string') return null
 
     try {
@@ -179,11 +186,16 @@ export class WordlePracticeService {
   }
 
   private async writeSession(sessionId: string, session: WordlePracticeSession): Promise<void> {
-    await this.redis.send('SET', [
-      this.key(sessionId),
-      JSON.stringify(session),
-      'EX',
-      String(PRACTICE_TTL_SECONDS),
-    ])
+    try {
+      await redisSend(this.redis, 'SET', [
+        this.key(sessionId),
+        JSON.stringify(session),
+        'EX',
+        String(PRACTICE_TTL_SECONDS),
+      ])
+    } catch (error) {
+      this.logger.warn(`Redis недоступен при сохранении тренировки Wordle: ${String(error)}`)
+      throw new ServiceUnavailableError('Тренировка временно недоступна')
+    }
   }
 }

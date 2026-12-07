@@ -1,6 +1,6 @@
-import { Logger } from '@backend/utils/logger'
 import { CommandGroup } from '@grammyjs/commands'
 import { Bot, BotError, type CommandContext, type Context } from 'grammy'
+import { Logger } from '@backend/utils/logger'
 import type {
   TelegramCallbackContext,
   TelegramCallbackHandler,

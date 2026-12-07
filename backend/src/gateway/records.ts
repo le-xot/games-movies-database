@@ -1,4 +1,14 @@
 import {
+  RecordDirection,
+  RecordOrderBy,
+  UserRole,
+  type RecordGenre,
+  type RecordGrade,
+  type RecordStatus,
+  type RecordType,
+} from '@gmdb/contract'
+import { Elysia, t } from 'elysia'
+import {
   authModels,
   resolveUser,
   type Authenticator,
@@ -10,16 +20,6 @@ import { HTTP_URL_PATTERN, recordEnumModels } from '@backend/gateway/models'
 import { coerceQueryNumbers, collectArrayQuery } from '@backend/gateway/query'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import {
-  RecordDirection,
-  RecordOrderBy,
-  UserRole,
-  type RecordGenre,
-  type RecordGrade,
-  type RecordStatus,
-  type RecordType,
-} from '@gmdb/contract'
-import { Elysia, t } from 'elysia'
 
 const { UserEntity } = authModels
 const { LikeEntity } = likeModels

@@ -1,4 +1,5 @@
-import { boolean, index, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, index, pgTable, text } from 'drizzle-orm/pg-core'
 import { currentTimestamp } from './defaults'
 import { userRoleEnum } from './enums'
 import { isoTimestamp } from './timestamp'
@@ -19,5 +20,8 @@ export const users = pgTable(
     // Открытые рамки-чекпоинты: условие достаточно выполнить один раз.
     unlockedAvatarFrameIds: text('unlockedAvatarFrameIds').array().notNull().default([]),
   },
-  (table) => [uniqueIndex('users_id_key').on(table.id), index('users_login_idx').on(table.login)],
+  (table) => [
+    index('users_login_idx').on(table.login),
+    index('users_login_lower_idx').on(sql`lower(${table.login})`),
+  ],
 )

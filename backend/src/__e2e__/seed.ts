@@ -1,14 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
-import { assertTestDatabase } from '@backend/utils/assert-test-database'
 import { limits, records, users, wordleGames } from '@gmd/database/schema'
 import { seedWordle } from '@gmd/database/seed'
+import { SQL } from 'bun'
 import { eq } from 'drizzle-orm'
-import { drizzle } from 'drizzle-orm/node-postgres'
+import { drizzle } from 'drizzle-orm/bun-sql'
 import { SignJWT } from 'jose'
-import { Pool } from 'pg'
+import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
+import { assertTestDatabase } from '@backend/utils/assert-test-database'
 
 const ADMIN_ID = 'e2e-admin'
 const VICTIM_ID = 'e2e-victim'
@@ -27,8 +27,8 @@ if (!datasourceUrl || !jwtSecret || !stateFile) {
 }
 assertTestDatabase(datasourceUrl)
 
-const pool = new Pool({ connectionString: datasourceUrl })
-const db = drizzle(pool)
+const sql = new SQL(datasourceUrl)
+const db = drizzle(sql)
 
 try {
   for (const [id, login, role] of [
@@ -46,7 +46,7 @@ try {
       })
   }
 
-  await seedWordle(pool)
+  await seedWordle(sql)
 
   const today = getMoscowDateKey(new Date())
   await db.delete(wordleGames).where(eq(wordleGames.userId, ADMIN_ID))
@@ -116,5 +116,5 @@ try {
     `✅ E2E seed: ${ADMIN_ID}, ${VICTIM_ID}, ${WORDLE_PLAYER_ID}, запись «${RECORD_TITLE}» (🔥)`,
   )
 } finally {
-  await pool.end()
+  await sql.close()
 }

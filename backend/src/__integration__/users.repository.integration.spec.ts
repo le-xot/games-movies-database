@@ -1,7 +1,5 @@
 import { expect, it } from 'bun:test'
 import crypto from 'node:crypto'
-import { RecordGrade, UserRole } from '@backend/enums'
-import { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
 import {
   cocktailBarItems,
   cocktailIngredients,
@@ -14,6 +12,8 @@ import {
   wordleGames,
 } from '@gmd/database/schema'
 import { eq } from 'drizzle-orm'
+import { RecordGrade, UserRole } from '@backend/enums'
+import { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
 import { seedLike, seedRecord, seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
 import type { DrizzleService } from '@backend/database/drizzle.service'

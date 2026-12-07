@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
-import { DrizzleService } from '@backend/database/drizzle.service'
 import { likes, records } from '@gmd/database/schema'
 import { and, count, eq } from 'drizzle-orm'
+import { DrizzleService } from '@backend/database/drizzle.service'
 import { LikeDomain } from '../entities/like-domain.entity'
 
 export class DrizzleLikeRepository {
@@ -34,10 +34,11 @@ export class DrizzleLikeRepository {
   }
 
   async deleteByUserAndRecord(userId: string, recordId: number): Promise<number> {
-    const result = await this.drizzle.db
+    const deleted = await this.drizzle.db
       .delete(likes)
       .where(and(eq(likes.userId, userId), eq(likes.recordId, recordId)))
-    return result.rowCount ?? 0
+      .returning({ id: likes.id })
+    return deleted.length
   }
 
   async findByRecord(recordId: number): Promise<LikeDomain[]> {

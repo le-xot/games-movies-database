@@ -1,10 +1,10 @@
+import { limits, records, suggestionOwnerships } from '@gmd/database/schema'
+import { and, count, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { DrizzleService } from '@backend/database/drizzle.service'
 import { LimitType, RecordGenre, RecordStatus, RecordType } from '@backend/enums'
 import { LimitDomain } from '@backend/modules/limit/entities/limit.entity'
 import { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
 import { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
-import { limits, records, suggestionOwnerships } from '@gmd/database/schema'
-import { and, count, eq, inArray, or, type SQL } from 'drizzle-orm'
 
 export interface CreateSuggestionData {
   title: string

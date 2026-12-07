@@ -30,6 +30,7 @@ import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { computeWordleStats } from '@backend/modules/wordle/wordle.stats'
 import { BadRequestError, NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
+import { redisSend } from '@backend/utils/redis'
 import type { TelegramNotificationChatRecord } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import type { TelegramCommandContext } from '@backend/modules/telegram/telegram-bot.types'
 import type {
@@ -239,7 +240,13 @@ export class WordleNotificationService {
 
   private async claimSend(key: string): Promise<boolean> {
     try {
-      const result = await this.redis.send('SET', [key, '1', 'EX', String(DEDUP_TTL_SECONDS), 'NX'])
+      const result = await redisSend(this.redis, 'SET', [
+        key,
+        '1',
+        'EX',
+        String(DEDUP_TTL_SECONDS),
+        'NX',
+      ])
       return result === 'OK'
     } catch (error) {
       this.logger.warn(`Redis недоступен, дедуп пропущен: ${String(error)}`)
@@ -249,7 +256,7 @@ export class WordleNotificationService {
 
   private async releaseClaim(key: string): Promise<void> {
     try {
-      await this.redis.send('DEL', [key])
+      await redisSend(this.redis, 'DEL', [key])
     } catch (error) {
       this.logger.warn(`Redis недоступен, снятие отметки отправки пропущено: ${String(error)}`)
     }

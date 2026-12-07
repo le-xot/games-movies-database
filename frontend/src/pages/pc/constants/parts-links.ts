@@ -24,13 +24,13 @@ import {
 } from '@lucide/vue'
 import {
   AlacrittyIcon,
+  ArchLinuxIcon,
   GnomeIcon,
   JetBrainsIcon,
   StarshipIcon,
   ZenBrowserIcon,
   ZshIcon,
 } from 'vue3-simple-icons'
-import Arch from '@/pages/pc/assets/archlinux.svg?component'
 import type { Component } from 'vue'
 
 interface PartLink {
@@ -41,7 +41,7 @@ interface PartLink {
 const SOFTWARE: PartLink[] = [
   {
     name: 'Arch Linux LTS',
-    icon: Arch,
+    icon: ArchLinuxIcon,
   },
   {
     name: 'GNOME',

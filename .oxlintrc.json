@@ -8,7 +8,6 @@
   "env": {
     "builtin": true,
     "browser": true,
-    "commonjs": true,
     "es2024": true,
     "node": true
   },
@@ -18,12 +17,7 @@
     "eslint/no-console": "off",
     "eslint/no-alert": "off",
     "typescript/no-explicit-any": "warn",
-    "typescript/no-extraneous-class": [
-      "warn",
-      {
-        "allowWithDecorator": true
-      }
-    ],
+    "typescript/no-extraneous-class": "warn",
     "import/no-unassigned-import": [
       "warn",
       {
@@ -38,9 +32,7 @@
       "excludeFiles": [
         "backend/src/__e2e__/**",
         "backend/src/__integration__/**",
-        "backend/src/main.ts",
-        "backend/src/utils/logger.ts",
-        "backend/src/modules/wordle/scripts/**"
+        "backend/src/utils/logger.ts"
       ],
       "rules": {
         "eslint/no-console": "error"

@@ -1,4 +1,6 @@
 import crypto from 'node:crypto'
+import { UserRole, WordleGameStatus, WordleHistoryStatus, WordleLetterState } from '@gmdb/contract'
+import { Elysia, t } from 'elysia'
 import {
   authModels,
   type Authenticator,
@@ -12,8 +14,6 @@ import { standardErrors, apiErrorModels, publicErrors } from '@backend/gateway/e
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { BadRequestError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { UserRole, WordleGameStatus, WordleHistoryStatus, WordleLetterState } from '@gmdb/contract'
-import { Elysia, t } from 'elysia'
 import type {
   WordleNotificationStatus,
   WordleNotificationUpdate,
@@ -346,7 +346,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
     .patch(
       '/wordle/notifications',
       async (ctx) => {
-        await limit(ctx, RATE_LIMITS.public)
+        await limit(ctx, RATE_LIMITS.write)
 
         return await wordleNotifications.updateSettings(
           (await requirePlayer(ctx.request)).id,

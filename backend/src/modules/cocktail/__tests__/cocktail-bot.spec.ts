@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test'
+import { CocktailMethod } from '@gmdb/contract'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { AccountPlatform } from '@backend/enums'
 import {
@@ -13,7 +14,6 @@ import {
 import { CocktailService } from '@backend/modules/cocktail/cocktail.service'
 import { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
 import { UserService } from '@backend/modules/user/user.service'
-import { CocktailMethod } from '@gmdb/contract'
 import type { MatchedCocktail } from '@backend/modules/cocktail/cocktail.types'
 import type { TelegramCommandHandler } from '@backend/modules/telegram/telegram-bot.types'
 

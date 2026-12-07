@@ -72,6 +72,15 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
   const security = buildSecurityHeaders(production)
   const miniAppSecurity = buildSecurityHeaders(production, { telegramMiniApp: true })
   const sitemap = buildSitemap(siteUrl)
+  let cachedIndexHtml: string | null = null
+
+  async function readIndexHtml(): Promise<string | null> {
+    if (cachedIndexHtml !== null) return cachedIndexHtml
+    const index = Bun.file(indexFile)
+    if (!(await index.exists())) return null
+    cachedIndexHtml = await index.text()
+    return cachedIndexHtml
+  }
 
   return async function handleFrontend(request: Request): Promise<Response> {
     const url = new URL(request.url)
@@ -119,14 +128,18 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
       if (await file.exists()) {
         const headers = new Headers({ 'content-type': contentTypeFor(candidate) })
         applyHeaders(headers, baseSecurity)
-        setAssetCacheHeaders({ setHeader: (name, value) => headers.set(name, value) }, candidate)
+        setAssetCacheHeaders(
+          { setHeader: (name, value) => headers.set(name, value) },
+          candidate,
+          resolvedRoot,
+        )
 
         return new Response(headOnly ? null : file, { status: 200, headers })
       }
     }
 
-    const index = Bun.file(indexFile)
-    if (!(await index.exists())) {
+    const indexHtml = await readIndexHtml()
+    if (indexHtml === null) {
       const headers = new Headers()
       applyHeaders(headers, baseSecurity)
       return new Response(headOnly ? null : 'Not Found', { status: 404, headers })
@@ -142,7 +155,7 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
       return new Response(null, { status: 200, headers })
     }
 
-    return new Response(injectPageMeta(await index.text(), requested, siteUrl), {
+    return new Response(injectPageMeta(indexHtml, requested, siteUrl), {
       status: 200,
       headers,
     })

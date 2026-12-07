@@ -17,7 +17,7 @@ export const wordleGames = pgTable(
   },
   (table) => [
     uniqueIndex('wordle_games_userId_date_key').on(table.userId, table.date),
-    index('wordle_games_status_date_idx').on(table.status, table.date),
+    index('wordle_games_date_status_idx').on(table.date, table.status),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [users.id],

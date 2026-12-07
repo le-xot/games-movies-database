@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
-import { ConflictError } from '@backend/utils/errors'
 import { jwtVerify } from 'jose'
+import { ConflictError } from '@backend/utils/errors'
 import { AuthService } from '../auth.service'
 
 const JWT_SECRET = 'test-secret'

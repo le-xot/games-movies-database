@@ -28,5 +28,6 @@ ENV STATIC_ROOT=/app/dist
 COPY --from=builder /app/frontend/dist ./dist
 COPY ./frontend/server ./server
 
+USER bun
 EXPOSE 8080
-CMD ["bun", "run", "./server/main.ts"]
+CMD ["bun", "./server/main.ts"]

@@ -25,41 +25,47 @@ trap cleanup EXIT
 
 case "$target" in
   backend)
-    docker run -d --name "$container" -p 3000:3000 \
+    docker run -d --name "$container" -p 127.0.0.1::3000 \
       -e NODE_ENV=production \
       -e DATASOURCE_URL=postgresql://user:password@127.0.0.1:5432/db \
       -e JWT_SECRET=ci-smoke-secret \
       -e TWITCH_CALLBACK_URL=http://localhost:3000/api/auth/twitch/callback \
       "$image" >/dev/null
 
+    host_port="$(docker port "$container" 3000/tcp | head -n 1 | awk -F: '{print $NF}')"
+    base_url="http://127.0.0.1:${host_port}"
+
     # --max-time обязателен: пока Redis недоступен, первый запрос ждёт
     # переподключения десятками секунд, и цикл перестаёт быть ограничением.
     for _ in $(seq 1 30); do
-      if curl -fsS --max-time 2 http://localhost:3000/api/health >/dev/null; then break; fi
+      if curl -fsS --max-time 2 "${base_url}/api/health" >/dev/null; then break; fi
       sleep 1
     done
 
-    curl -fsS --max-time 5 http://localhost:3000/api/health | grep -q '"status":"ok"'
+    curl -fsS --max-time 5 "${base_url}/api/health" | grep -q '"status":"ok"'
     # Проверяем, что неизвестный путь под /api отдаёт JSON-конверт ApiErrorDto.
-    curl -sS --max-time 5 http://localhost:3000/api/nope | grep -q '"statusCode":404'
+    curl -sS --max-time 5 "${base_url}/api/nope" | grep -q '"statusCode":404'
     ;;
 
   frontend)
-    docker run -d --name "$container" -p 8080:8080 \
+    docker run -d --name "$container" -p 127.0.0.1::8080 \
       -e APP_PUBLIC_URL=https://le-xot.dev \
       "$image" >/dev/null
 
+    host_port="$(docker port "$container" 8080/tcp | head -n 1 | awk -F: '{print $NF}')"
+    base_url="http://127.0.0.1:${host_port}"
+
     for _ in $(seq 1 30); do
-      if curl -fsS --max-time 2 http://localhost:8080/healthz >/dev/null; then break; fi
+      if curl -fsS --max-time 2 "${base_url}/healthz" >/dev/null; then break; fi
       sleep 1
     done
 
-    curl -fsS --max-time 5 http://localhost:8080/healthz | grep -q '"status":"ok"'
-    curl -fsS --max-time 5 http://localhost:8080/db/games | grep -q '<!doctype html'
-    curl -fsS --max-time 5 http://localhost:8080/db/games | grep -q 'Игры Лешота'
-    curl -fsS --max-time 5 http://localhost:8080/sitemap.xml | grep -q '<urlset'
+    curl -fsS --max-time 5 "${base_url}/healthz" | grep -q '"status":"ok"'
+    curl -fsS --max-time 5 "${base_url}/db/games" | grep -q '<!doctype html'
+    curl -fsS --max-time 5 "${base_url}/db/games" | grep -q 'Игры Лешота'
+    curl -fsS --max-time 5 "${base_url}/sitemap.xml" | grep -q '<urlset'
 
-    miniapp_headers="$(curl -fsSI --max-time 5 http://localhost:8080/tg/wordle)"
+    miniapp_headers="$(curl -fsSI --max-time 5 "${base_url}/tg/wordle")"
     printf '%s\n' "$miniapp_headers" | grep -qi 'https://web.telegram.org'
     ! printf '%s\n' "$miniapp_headers" | grep -qi '^x-frame-options:'
     ;;

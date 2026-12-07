@@ -17,8 +17,8 @@ function buildCsp(telegramMiniApp: boolean): string {
   return [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data: blob:",
     "connect-src 'self'",
     "object-src 'none'",
@@ -61,6 +61,7 @@ export function buildSecurityHeaders(
 
   if (isProduction) {
     headers['Content-Security-Policy'] = buildCsp(options.telegramMiniApp === true)
+    headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
   }
 
   return headers

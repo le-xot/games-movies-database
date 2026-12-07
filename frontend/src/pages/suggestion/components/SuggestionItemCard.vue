@@ -6,7 +6,7 @@ import MediaPoster from '@/components/media/MediaPoster.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import { RecordEntity, UserRole } from '@/lib/api'
 import { isQueuedRecord } from '@/pages/suggestion/composables/suggestion-groups'
@@ -174,49 +174,47 @@ function adminActions(item: RecordEntity) {
                 <span class="hidden sm:inline">В очереди</span>
               </span>
 
-              <TooltipProvider v-else :delay-duration="200">
-                <Tooltip>
-                  <TooltipTrigger as-child>
-                    <button
-                      type="button"
-                      :data-like-btn="item.id"
-                      class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors"
-                      :class="
-                        isLiked
-                          ? 'border-red-500/50 bg-red-500/15 text-red-300 hover:bg-red-500/20'
-                          : 'border-border bg-secondary/50 text-muted-foreground hover:border-foreground/30 hover:text-foreground'
-                      "
-                      @click="handleLikeClick(item)"
-                    >
-                      <Heart
-                        class="size-3.5 shrink-0"
-                        :class="isLiked ? 'fill-red-500 text-red-500' : ''"
-                      />
-                      <span class="tabular-nums">{{ effectiveLikes.length }}</span>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent
-                    v-if="effectiveLikes.length"
-                    side="top"
-                    class="flex flex-col gap-1.5 p-2"
+              <Tooltip v-else>
+                <TooltipTrigger as-child>
+                  <button
+                    type="button"
+                    :data-like-btn="item.id"
+                    class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors"
+                    :class="
+                      isLiked
+                        ? 'border-red-500/50 bg-red-500/15 text-red-300 hover:bg-red-500/20'
+                        : 'border-border bg-secondary/50 text-muted-foreground hover:border-foreground/30 hover:text-foreground'
+                    "
+                    @click="handleLikeClick(item)"
                   >
-                    <div
-                      v-for="likeItem in effectiveLikes"
-                      :key="likeItem.id"
-                      class="flex items-center gap-2"
-                    >
-                      <UserAvatar
-                        v-if="likeItem.user"
-                        :profile-image-url="likeItem.user.profileImageUrl"
-                        :login="likeItem.user.login"
-                        :frame-id="likeItem.user.avatarFrameId"
-                        size="size-5"
-                      />
-                      <span class="text-sm">{{ likeItem.user?.login }}</span>
-                    </div>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+                    <Heart
+                      class="size-3.5 shrink-0"
+                      :class="isLiked ? 'fill-red-500 text-red-500' : ''"
+                    />
+                    <span class="tabular-nums">{{ effectiveLikes.length }}</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  v-if="effectiveLikes.length"
+                  side="top"
+                  class="flex flex-col gap-1.5 p-2"
+                >
+                  <div
+                    v-for="likeItem in effectiveLikes"
+                    :key="likeItem.id"
+                    class="flex items-center gap-2"
+                  >
+                    <UserAvatar
+                      v-if="likeItem.user"
+                      :profile-image-url="likeItem.user.profileImageUrl"
+                      :login="likeItem.user.login"
+                      :frame-id="likeItem.user.avatarFrameId"
+                      size="size-5"
+                    />
+                    <span class="text-sm">{{ likeItem.user?.login }}</span>
+                  </div>
+                </TooltipContent>
+              </Tooltip>
             </div>
           </div>
 

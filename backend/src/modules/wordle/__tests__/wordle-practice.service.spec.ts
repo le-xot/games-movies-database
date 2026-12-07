@@ -8,7 +8,7 @@ import {
 } from '@backend/modules/wordle/wordle-practice.service'
 import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { WordleLetterState } from '@backend/modules/wordle/wordle.scoring'
-import { BadRequestError } from '@backend/utils/errors'
+import { BadRequestError, ServiceUnavailableError } from '@backend/utils/errors'
 import type { WordleDictionary } from '@backend/modules/wordle/wordle.dictionary'
 import type { RedisClient } from 'bun'
 
@@ -196,7 +196,7 @@ describe('WordlePracticeService', () => {
     expect(await service.getState('user-1')).toBeNull()
   })
 
-  it('propagates redis failures', async () => {
+  it('maps redis failures to ServiceUnavailableError', async () => {
     const failing = {
       send: mock(async () => {
         throw new Error('ECONNREFUSED')
@@ -211,6 +211,6 @@ describe('WordlePracticeService', () => {
       } as unknown as WordleDictionary,
     )
 
-    await expect(service.getState('user-1')).rejects.toThrow('ECONNREFUSED')
+    await expect(service.getState('user-1')).rejects.toBeInstanceOf(ServiceUnavailableError)
   })
 })

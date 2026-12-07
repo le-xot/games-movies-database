@@ -1,6 +1,6 @@
-import { DrizzleService } from '@backend/database/drizzle.service'
 import { telegramNotificationChats } from '@gmd/database/schema'
 import { and, eq, ne } from 'drizzle-orm'
+import { DrizzleService } from '@backend/database/drizzle.service'
 import type { SelectRow } from '@gmd/database'
 
 export type TelegramNotificationChatRecord = SelectRow<'telegramNotificationChats'>

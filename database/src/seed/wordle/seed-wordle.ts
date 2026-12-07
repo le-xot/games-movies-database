@@ -1,7 +1,7 @@
-import { drizzle } from 'drizzle-orm/node-postgres'
+import { drizzle } from 'drizzle-orm/bun-sql'
 import { wordleDailyWords, wordleWords } from '../../schema'
 import { DEV_WORDLE_WORDS } from './dev-words'
-import type { Pool } from 'pg'
+import type { SQL } from 'bun'
 
 const WORD_PATTERN = /^[а-я]{5}$/
 
@@ -17,13 +17,11 @@ function normalizeWord(word: string): string {
  * - даты из `wordle_games`, которых ещё нет в `wordle_daily_words`, идемпотентно
  *   переносим (`ON CONFLICT DO NOTHING`), чтобы не потерять историю при переезде.
  */
-export async function seedWordle(pool: Pool): Promise<boolean> {
-  const countsResult = await pool.query<{ words: number }>(
-    'select count(*)::int as words from wordle_words',
-  )
-  const db = drizzle(pool)
+export async function seedWordle(sql: SQL): Promise<boolean> {
+  const [counts] = await sql<{ words: number }[]>`select count(*)::int as words from wordle_words`
+  const db = drizzle(sql)
 
-  if ((countsResult.rows[0]?.words ?? 0) === 0) {
+  if ((counts?.words ?? 0) === 0) {
     await db
       .insert(wordleWords)
       .values(DEV_WORDLE_WORDS.map(({ word, isAnswer }) => ({ word, isAnswer, enabled: true })))
@@ -34,16 +32,16 @@ export async function seedWordle(pool: Pool): Promise<boolean> {
     console.log('Словарь Вордли уже наполнен, бутстрап пропущен')
   }
 
-  const played = await pool.query<{ date: string; answer: string }>(
-    `select distinct on (g.date) g.date::text as date, g.answer
-     from wordle_games g
-     left join wordle_daily_words d on d.date = g.date
-     where d.date is null
-     order by g.date asc, g."createdAt" asc`,
-  )
+  const played = await sql<{ date: string; answer: string }[]>`
+    select distinct on (g.date) g.date::text as date, g.answer
+    from wordle_games g
+    left join wordle_daily_words d on d.date = g.date
+    where d.date is null
+    order by g.date asc, g."createdAt" asc
+  `
 
-  if (played.rows.length > 0) {
-    const normalized = played.rows
+  if (played.length > 0) {
+    const normalized = played
       .map((row) => ({ date: row.date, word: normalizeWord(row.answer) }))
       .filter((row) => WORD_PATTERN.test(row.word))
 

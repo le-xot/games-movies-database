@@ -91,6 +91,7 @@ export class ImgService {
         const fetchUrl = `${proxyBase}${proxyBase.includes('?') ? '&' : '?'}url=${encodeURIComponent(originalUrl)}`
         const proxyResponse = await fetch(fetchUrl, {
           headers: defaultHeaders,
+          redirect: 'manual',
           signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS),
         }).catch((): null => null)
         response =
@@ -135,18 +136,15 @@ export class ImgService {
         .webp({ quality: preset.quality })
         .bytes()
 
+      const imageBuffer = Buffer.from(imageBytes)
+
       try {
-        await this.s3Service.uploadFile(
-          key,
-          Buffer.from(imageBytes),
-          env.S3_BUCKET_IMAGES,
-          'image/webp',
-        )
+        await this.s3Service.uploadFile(key, imageBuffer, env.S3_BUCKET_IMAGES, 'image/webp')
       } catch (e) {
         this.logger.error(`Failed to cache image in S3: ${key}`, e)
       }
 
-      return { buffer: Buffer.from(imageBytes), contentType: 'image/webp' }
+      return { buffer: imageBuffer, contentType: 'image/webp' }
     } catch (error) {
       if (error instanceof BadRequestError) {
         throw error

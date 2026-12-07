@@ -1,8 +1,8 @@
-import { drizzle } from 'drizzle-orm/node-postgres'
-import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import { drizzle } from 'drizzle-orm/bun-sql'
+import { migrate } from 'drizzle-orm/bun-sql/migrator'
 import { MIGRATIONS_FOLDER } from './connection'
-import type { Pool } from 'pg'
+import type { SQL } from 'bun'
 
-export async function runMigrations(pool: Pool): Promise<void> {
-  await migrate(drizzle(pool), { migrationsFolder: MIGRATIONS_FOLDER })
+export async function runMigrations(client: SQL): Promise<void> {
+  await migrate(drizzle(client), { migrationsFolder: MIGRATIONS_FOLDER })
 }

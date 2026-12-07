@@ -1,20 +1,25 @@
-import { createPool } from './lib/connection'
+import { createSqlClient } from './lib/connection'
 import { runMigrations } from './lib/migrations'
 
 async function main() {
-  const pool = createPool()
-  if (!pool) return
+  const sql = createSqlClient()
+  if (!sql) return
 
   try {
-    const prismaTable = await pool.query(`select to_regclass('public._prisma_migrations') as table`)
+    const [prismaRow] = await sql<{ table: string | null }[]>`
+      select to_regclass('public._prisma_migrations') as table
+    `
 
-    if (prismaTable.rows[0]?.table) {
-      const drizzleTable = await pool.query(
-        `select to_regclass('drizzle.__drizzle_migrations') as table`,
-      )
-      const count = drizzleTable.rows[0]?.table
-        ? (await pool.query(`select count(*)::int as count from "drizzle"."__drizzle_migrations"`))
-            .rows[0]?.count
+    if (prismaRow?.table) {
+      const [drizzleRow] = await sql<{ table: string | null }[]>`
+        select to_regclass('drizzle.__drizzle_migrations') as table
+      `
+      const count = drizzleRow?.table
+        ? ((
+            await sql<{ count: number }[]>`
+              select count(*)::int as count from "drizzle"."__drizzle_migrations"
+            `
+          )[0]?.count ?? 0)
         : 0
 
       if (!count) {
@@ -27,13 +32,13 @@ async function main() {
     }
 
     console.log('🔌 Applying migrations')
-    await runMigrations(pool)
+    await runMigrations(sql)
     console.log('✅ Migrations applied')
   } catch (error) {
     console.error('❌ Migration failed:', error)
     process.exitCode = 1
   } finally {
-    await pool.end()
+    await sql.close()
   }
 }
 

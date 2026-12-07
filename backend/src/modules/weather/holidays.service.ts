@@ -1,4 +1,5 @@
 import { Logger } from '@backend/utils/logger'
+import { redisSend } from '@backend/utils/redis'
 import type { RedisClient } from 'bun'
 
 const HOLIDAYS_CACHE_PREFIX = 'weather:holidays'
@@ -165,7 +166,7 @@ export class HolidaysService {
 
   private async readCache(localDate: string): Promise<string[] | null> {
     try {
-      const raw = await this.redis.send('GET', [this.cacheKey(localDate)])
+      const raw = await redisSend(this.redis, 'GET', [this.cacheKey(localDate)])
       if (typeof raw !== 'string') return null
       const parsed: unknown = JSON.parse(raw)
       return Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')
@@ -180,7 +181,7 @@ export class HolidaysService {
   private async writeCache(localDate: string, holidays: string[]): Promise<void> {
     try {
       const ttl = holidays.length > 0 ? HOLIDAYS_TTL_SECONDS : EMPTY_TTL_SECONDS
-      await this.redis.send('SET', [
+      await redisSend(this.redis, 'SET', [
         this.cacheKey(localDate),
         JSON.stringify(holidays),
         'EX',

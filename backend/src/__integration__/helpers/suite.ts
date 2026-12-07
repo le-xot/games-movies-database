@@ -1,16 +1,16 @@
 import { afterAll, beforeEach } from 'bun:test'
 import {
   createTestDb,
-  createTestPool,
+  createTestSql,
   integrationDescribe,
   integrationEnabled,
   truncateAll,
 } from './db'
 import type { TestDb } from './fixtures'
-import type { Pool } from 'pg'
+import type { SQL } from 'bun'
 
 export interface IntegrationContext {
-  pool: Pool
+  sql: SQL
   db: TestDb
 }
 
@@ -25,17 +25,17 @@ export function setupIntegrationSuite(
 ): void {
   integrationDescribe(name, () => {
     if (!integrationEnabled) return
-    const pool = createTestPool()
-    const db = createTestDb(pool)
+    const sql = createTestSql()
+    const db = createTestDb(sql)
 
     beforeEach(async () => {
-      await truncateAll(pool)
+      await truncateAll(sql)
     })
 
     afterAll(async () => {
-      await pool.end()
+      await sql.close()
     })
 
-    define({ pool, db })
+    define({ sql, db })
   })
 }

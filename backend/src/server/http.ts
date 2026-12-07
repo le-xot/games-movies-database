@@ -1,8 +1,8 @@
+import { Elysia } from 'elysia'
 import { errorBody } from '@backend/gateway/errors'
 import { wsRoutes, type WsRegistry } from '@backend/gateway/ws'
 import { isOriginAllowed } from '@backend/utils/cors-origins'
 import { buildSecurityHeaders } from '@backend/utils/security-headers'
-import { Elysia } from 'elysia'
 import type { Gateway } from '@backend/gateway'
 
 export interface HttpOptions {

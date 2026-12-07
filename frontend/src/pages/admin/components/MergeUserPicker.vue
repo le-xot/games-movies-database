@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import PlatformBadge from '@/pages/admin/components/PlatformBadge.vue'
+import { sortUserAccounts } from '@/pages/admin/composables/admin-users-helpers'
 import type { UserEntity } from '@/lib/api'
 import type { UserAccount } from '@/pages/admin/composables/use-admin-users'
 
@@ -43,7 +44,7 @@ const query = defineModel<string>('query', { required: true })
         <div class="truncate text-sm font-medium">{{ selected.login }}</div>
         <div class="mt-1 flex flex-wrap gap-1">
           <PlatformBadge
-            v-for="account in accounts[selected.id] ?? []"
+            v-for="account in sortUserAccounts(accounts[selected.id])"
             :key="account.id"
             :account="account"
           />
@@ -103,7 +104,7 @@ const query = defineModel<string>('query', { required: true })
             </span>
             <span class="mt-1 flex flex-wrap gap-1">
               <PlatformBadge
-                v-for="account in accounts[user.id] ?? []"
+                v-for="account in sortUserAccounts(accounts[user.id])"
                 :key="account.id"
                 :account="account"
               />

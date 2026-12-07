@@ -10,6 +10,7 @@ export interface PlatformMeta {
   label: string
   icon: Component
   badgeClass: string
+  textClass: string
   iconClass: string
 }
 
@@ -24,6 +25,7 @@ export const PLATFORM_REGISTRY = {
     label: 'Twitch',
     icon: TwitchIcon,
     badgeClass: 'bg-[#9146FF]/15 text-[#A970FF]',
+    textClass: 'text-[#A970FF]',
     iconClass: 'size-4',
   },
   [AccountPlatform.KICK]: {
@@ -32,6 +34,7 @@ export const PLATFORM_REGISTRY = {
     label: 'Kick',
     icon: KickIcon,
     badgeClass: 'bg-[#53FC18]/12 text-[#53FC18]',
+    textClass: 'text-[#53FC18]',
     iconClass: 'size-3.5',
   },
   [AccountPlatform.TELEGRAM]: {
@@ -40,6 +43,7 @@ export const PLATFORM_REGISTRY = {
     label: 'Telegram',
     icon: TelegramIcon,
     badgeClass: 'bg-[#26A5E4]/15 text-[#38BDF8]',
+    textClass: 'text-[#38BDF8]',
     iconClass: 'size-4',
   },
 } as const satisfies Record<AccountPlatform, PlatformMeta>

@@ -2,7 +2,6 @@ import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
-import svgLoader from 'vite-svg-loader'
 import type { Plugin } from 'vite'
 
 const backendTarget = process.env.VITE_BACKEND_TARGET ?? 'http://localhost:3000'
@@ -56,7 +55,7 @@ export default defineConfig(() => {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
     },
-    plugins: [vue(), svgLoader(), tailwindcss(), rejectCircularChunks()],
+    plugins: [vue(), tailwindcss(), rejectCircularChunks()],
     build: {
       reportCompressedSize: false,
       rolldownOptions: {

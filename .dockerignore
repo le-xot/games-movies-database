@@ -22,3 +22,15 @@ coverage
 *.log
 README*.md
 **/AGENTS.md
+**/__tests__
+**/*.spec.ts
+backend/src/__integration__
+backend/src/__e2e__
+frontend/e2e
+frontend/playwright-report
+frontend/test-results
+frontend/playwright.config.ts
+scripts
+.github
+.githooks
+docker-compose*.yml

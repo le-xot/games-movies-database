@@ -40,7 +40,7 @@ const MAPPED_ERRORS = [
   [new NotFoundError('missing'), 404, 'Not Found'],
   [new ConflictError('already linked'), 409, 'Conflict'],
   [new TooManyRequestsError('slow down'), 429, 'Too Many Requests'],
-  [new BadGatewayError('upstream failed'), 502, 'Error'],
+  [new BadGatewayError('upstream failed'), 502, 'Bad Gateway'],
   [new ServiceUnavailableError('maintenance'), 503, 'Service Unavailable'],
 ] as const
 

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { Elysia, t } from 'elysia'
 import {
   authModels,
   readCookie,
@@ -19,7 +20,6 @@ import {
 import { BadRequestError, HttpError, NotFoundError, UnauthorizedError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { Elysia, t } from 'elysia'
 
 const logger = new Logger('OAuth')
 
@@ -149,21 +149,21 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
 
   const twitchUrl = (state: string) =>
     'https://id.twitch.tv/oauth2/authorize?' +
-    `client_id=${config.twitchClientId}&` +
-    `redirect_uri=${config.twitchCallbackUrl}&` +
+    `client_id=${encodeURIComponent(config.twitchClientId)}&` +
+    `redirect_uri=${encodeURIComponent(config.twitchCallbackUrl)}&` +
     'response_type=code&' +
     'scope=user:read:email&' +
-    `state=${state}`
+    `state=${encodeURIComponent(state)}`
 
   const kickUrl = (state: string, challenge: string) =>
     'https://id.kick.com/oauth/authorize?' +
-    `client_id=${config.kickClientId}&` +
-    `redirect_uri=${config.kickCallbackUrl}&` +
+    `client_id=${encodeURIComponent(config.kickClientId)}&` +
+    `redirect_uri=${encodeURIComponent(config.kickCallbackUrl)}&` +
     'response_type=code&' +
     'scope=user:read&' +
-    `code_challenge=${challenge}&` +
+    `code_challenge=${encodeURIComponent(challenge)}&` +
     'code_challenge_method=S256&' +
-    `state=${state}`
+    `state=${encodeURIComponent(state)}`
 
   return (
     new Elysia({ name: 'auth-oauth' })
@@ -390,9 +390,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
 
           try {
             if (query.error) throw new BadRequestError(`Telegram: ${query.error}`)
-            if (!storedState || !query.state || query.state !== storedState) {
-              throw new BadRequestError('Invalid state')
-            }
+            assertOAuthState(storedState, query.state)
             if (!query.code || !verifier) throw new BadRequestError('Missing code or verifier')
 
             const profile = await oauth.exchangeTelegram(query.code, verifier)
@@ -409,13 +407,14 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
 
             return redirect(`${config.telegramCallbackUrl}?mode=login`)
           } catch (error) {
-            const message = error instanceof Error ? error.message : 'Telegram authorization failed'
-            if (error instanceof HttpError && error.statusCode < 500) {
-              logger.warn(`Telegram OIDC ${mode} failed: ${message}`)
+            const isClientError = error instanceof HttpError && error.statusCode < 500
+            const clientMessage = isClientError ? error.message : 'Telegram authorization failed'
+            if (isClientError) {
+              logger.warn(`Telegram OIDC ${mode} failed: ${error.message}`)
             } else {
               logger.error(`Telegram OIDC ${mode} failed`, error)
             }
-            const params = new URLSearchParams({ mode, error: message })
+            const params = new URLSearchParams({ mode, error: clientMessage })
 
             return redirect(`${config.telegramCallbackUrl}?${params.toString()}`)
           }
@@ -474,7 +473,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
 
 /** Гасим одноразовые cookies после успешного обмена — как это делал Nest. */
 function clearCookies(names: string[]): string[] {
-  return names.map(clearCookie)
+  return names.map((name) => clearCookie(name))
 }
 
 function telegramCookies(
@@ -499,5 +498,5 @@ function telegramClearCookies(): string[] {
     TELEGRAM_OIDC_STATE_COOKIE,
     TELEGRAM_OIDC_VERIFIER_COOKIE,
     TELEGRAM_OIDC_LINKING_COOKIE,
-  ].map(clearCookie)
+  ].map((name) => clearCookie(name))
 }

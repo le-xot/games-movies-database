@@ -5,6 +5,7 @@ import { TelegramBotService } from '@backend/modules/telegram/telegram-bot.servi
 import { UserService } from '@backend/modules/user/user.service'
 import { ServiceUnavailableError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
+import { redisSend } from '@backend/utils/redis'
 import type { TelegramNotificationChatRecord } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import type { TelegramCommandContext } from '@backend/modules/telegram/telegram-bot.types'
 import type { RedisClient } from 'bun'
@@ -69,7 +70,7 @@ export class TelegramLinkService {
 
     const token = randomBytes(32).toString('base64url')
     try {
-      await this.redis.send('SET', [
+      await redisSend(this.redis, 'SET', [
         `${TELEGRAM_LINK_KEY_PREFIX}:${token}`,
         userId,
         'EX',
@@ -177,10 +178,10 @@ export class TelegramLinkService {
   private async consumeLinkToken(token: string): Promise<string | null> {
     if (!token) return null
     try {
-      const value = await this.redis.send('GETDEL', [`${TELEGRAM_LINK_KEY_PREFIX}:${token}`])
+      const value = await redisSend(this.redis, 'GETDEL', [`${TELEGRAM_LINK_KEY_PREFIX}:${token}`])
       if (typeof value === 'string' && value.length > 0) return value
       // Поддержка ссылок, созданных до обновления на общий префикс.
-      const legacy = await this.redis.send('GETDEL', [`wordle:notify:link:${token}`])
+      const legacy = await redisSend(this.redis, 'GETDEL', [`wordle:notify:link:${token}`])
       return typeof legacy === 'string' && legacy.length > 0 ? legacy : null
     } catch (error) {
       this.logger.warn(`Redis недоступен при проверке токена: ${String(error)}`)

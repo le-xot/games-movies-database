@@ -1,3 +1,5 @@
+import { UserRole, type AccountPlatform } from '@gmdb/contract'
+import { Elysia, t } from 'elysia'
 import {
   UserEntity,
   authModels,
@@ -10,8 +12,6 @@ import { accountEnumModels } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { NotFoundError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { UserRole, type AccountPlatform } from '@gmdb/contract'
-import { Elysia, t } from 'elysia'
 
 const { AccountPlatform: accountPlatformSchema } = accountEnumModels
 
@@ -114,6 +114,7 @@ export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
       '/users/users',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.public)
+        await requireAuthenticated(auth, ctx.request, ADMIN)
 
         return await users.getAll()
       },

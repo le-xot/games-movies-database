@@ -3,7 +3,7 @@ import { RecordGenre } from '@/lib/api'
 import { GENRE_QUERY_KEYS } from '@/lib/genre-keys'
 import { ROUTER_PATHS } from '@/router/router-paths'
 import type { RecordsQueryParams } from '@/composables/factories/create-params-store'
-import type { RecordEntity, RecordGrade, RecordStatus, RecordUpdateDTO } from '@/lib/api'
+import type { RecordEntity, RecordGrade, RecordStatus } from '@/lib/api'
 import type { Component } from 'vue'
 
 /**
@@ -133,9 +133,6 @@ export interface GenreRecordsStore {
   isLoadingNext: boolean
   loadNextPage: () => Promise<unknown>
   retry: () => Promise<unknown>
-  updateRecord: (payload: { id: number; data: RecordUpdateDTO }) => Promise<unknown>
-  updatePoster: (payload: { id: number; url: string }) => Promise<unknown>
-  deleteRecord: (id: number) => Promise<unknown>
 }
 
 /** Контракт стор параметров жанровой страницы. */

@@ -56,8 +56,8 @@ const {
   submittedSearch,
   searchCocktails,
   isSearchInitialLoading,
-  error: searchError,
-  refetch: refetchSearch,
+  searchError,
+  refetchSearch,
 } = useCocktailMatch(() => ingredientIds.value, {
   enabled: computed(() => ingredientIds.value.length > 0),
   searchQuery: query,

@@ -1,4 +1,17 @@
 import crypto from 'node:crypto'
+import {
+  cocktailBarItems,
+  likes,
+  recordRatings,
+  suggestionOwnerships,
+  telegramNotificationChats,
+  userAccounts,
+  users,
+  weatherNotificationSubscriptions,
+  wordleGames,
+  wordleNotificationSubscriptions,
+} from '@gmd/database/schema'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { DrizzleService } from '@backend/database/drizzle.service'
 import { AccountPlatform, UserRole } from '@backend/enums'
 import {
@@ -8,16 +21,6 @@ import {
   UpdateUserData,
   UserDomain,
 } from '@backend/modules/user/entities/user-domain.entity'
-import {
-  cocktailBarItems,
-  likes,
-  recordRatings,
-  suggestionOwnerships,
-  userAccounts,
-  users,
-  wordleGames,
-} from '@gmd/database/schema'
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 
 export class DrizzleUserRepository {
   constructor(private readonly drizzle: DrizzleService) {}
@@ -308,8 +311,70 @@ export class DrizzleUserRepository {
           .values([...barIngredientIds].map((ingredientId) => ({ userId: targetId, ingredientId })))
       }
 
-      if (sourceUser?.role === UserRole.ADMIN && targetUser?.role !== UserRole.ADMIN) {
-        await tx.update(users).set({ role: UserRole.ADMIN }).where(eq(users.id, targetId))
+      const [targetChat] = await tx
+        .select({ id: telegramNotificationChats.id })
+        .from(telegramNotificationChats)
+        .where(eq(telegramNotificationChats.userId, targetId))
+      const [sourceChat] = await tx
+        .select({ id: telegramNotificationChats.id })
+        .from(telegramNotificationChats)
+        .where(eq(telegramNotificationChats.userId, sourceId))
+      if (sourceChat && !targetChat) {
+        await tx
+          .update(telegramNotificationChats)
+          .set({ userId: targetId })
+          .where(eq(telegramNotificationChats.id, sourceChat.id))
+      }
+
+      const [targetWordleSub] = await tx
+        .select({ id: wordleNotificationSubscriptions.id })
+        .from(wordleNotificationSubscriptions)
+        .where(eq(wordleNotificationSubscriptions.userId, targetId))
+      const [sourceWordleSub] = await tx
+        .select({ id: wordleNotificationSubscriptions.id })
+        .from(wordleNotificationSubscriptions)
+        .where(eq(wordleNotificationSubscriptions.userId, sourceId))
+      if (sourceWordleSub && !targetWordleSub) {
+        await tx
+          .update(wordleNotificationSubscriptions)
+          .set({ userId: targetId })
+          .where(eq(wordleNotificationSubscriptions.id, sourceWordleSub.id))
+      }
+
+      const [targetWeatherSub] = await tx
+        .select({ id: weatherNotificationSubscriptions.id })
+        .from(weatherNotificationSubscriptions)
+        .where(eq(weatherNotificationSubscriptions.userId, targetId))
+      const [sourceWeatherSub] = await tx
+        .select({ id: weatherNotificationSubscriptions.id })
+        .from(weatherNotificationSubscriptions)
+        .where(eq(weatherNotificationSubscriptions.userId, sourceId))
+      if (sourceWeatherSub && !targetWeatherSub) {
+        await tx
+          .update(weatherNotificationSubscriptions)
+          .set({ userId: targetId })
+          .where(eq(weatherNotificationSubscriptions.id, sourceWeatherSub.id))
+      }
+
+      const mergedFrames = Array.from(
+        new Set([
+          ...(targetUser?.unlockedAvatarFrameIds ?? []),
+          ...(sourceUser?.unlockedAvatarFrameIds ?? []),
+        ]),
+      )
+      const framesChanged =
+        mergedFrames.length !== (targetUser?.unlockedAvatarFrameIds ?? []).length
+      const promoteAdmin =
+        sourceUser?.role === UserRole.ADMIN && targetUser?.role !== UserRole.ADMIN
+
+      if (promoteAdmin || framesChanged) {
+        await tx
+          .update(users)
+          .set({
+            ...(promoteAdmin ? { role: UserRole.ADMIN } : {}),
+            ...(framesChanged ? { unlockedAvatarFrameIds: mergedFrames } : {}),
+          })
+          .where(eq(users.id, targetId))
       }
 
       await tx.delete(users).where(eq(users.id, sourceId))

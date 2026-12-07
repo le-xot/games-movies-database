@@ -8,8 +8,9 @@ import { customType } from 'drizzle-orm/pg-core'
  * на каждый ответ. `fromDriver` повторяет то, что drizzle делает сам
  * (`new Date(value + '+0000')`), поэтому инстант не меняется.
  */
-export const isoTimestamp = customType<{ data: string; driverData: string }>({
+export const isoTimestamp = customType<{ data: string; driverData: string | Date }>({
   dataType: () => 'timestamp(3)',
-  fromDriver: (value) => new Date(`${value}+0000`).toISOString(),
+  fromDriver: (value) =>
+    value instanceof Date ? value.toISOString() : new Date(`${value}+0000`).toISOString(),
   toDriver: (value) => value,
 })

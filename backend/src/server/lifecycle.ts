@@ -40,7 +40,7 @@ export class Lifecycle {
   }
 
   async close(): Promise<void> {
-    for (const service of this.services) {
+    for (const service of [...this.services].reverse()) {
       const hooks = service as DestroyHooks
       await this.run(service, 'onModuleDestroy', hooks.onModuleDestroy)
     }

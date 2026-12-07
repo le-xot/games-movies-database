@@ -117,7 +117,9 @@ export function useCocktailMatch(
     error: searchError,
     refetch: refetchSearch,
   } = useQuery<MatchedCocktail[]>({
-    key: () => [COCKTAIL_SEARCH_KEY, requestIds.value.join(','), submittedSearch.value],
+    // Поиск фильтрует полный справочник на клиенте, поэтому `submittedSearch` не входит
+    // в ключ кэша — иначе каждый символ шлёт повторный POST за теми же данными.
+    key: () => [COCKTAIL_SEARCH_KEY, requestIds.value.join(',')],
     query: () =>
       unwrap(
         api.cocktails.match.post({

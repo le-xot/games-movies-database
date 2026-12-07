@@ -43,7 +43,7 @@ export class SteamService {
     url.searchParams.set('include_played_free_games', '1')
     url.searchParams.set('format', 'json')
 
-    const response = await fetch(url.toString())
+    const response = await fetch(url.toString(), { signal: AbortSignal.timeout(10_000) })
     if (!response.ok) {
       this.logger.error(`Steam API error: ${response.status}`)
       return []
@@ -143,23 +143,27 @@ export class SteamService {
           userId,
         })
 
-        importedAppIds.add(appIdStr)
-        existingGames.push(record)
-
+        let savedRecord = record
         if (game.grade) {
-          await this.recordRepository.update(record.id, { grade: game.grade })
+          savedRecord = await this.recordRepository.update(record.id, { grade: game.grade })
         }
 
+        importedAppIds.add(appIdStr)
+        existingGames.push(savedRecord)
+
         emitWs(this.eventEmitter, WsEvents.UPDATE_RECORDS, {
-          genre: record.genre ?? undefined,
-          id: record.id,
+          genre: savedRecord.genre ?? undefined,
+          id: savedRecord.id,
           action: 'created',
         })
 
-        created.push(record)
+        created.push(savedRecord)
       } catch (error) {
         this.logger.error(`Failed to import Steam app ${game.appId}: ${error}`)
-        failed.push({ appId: game.appId, reason: String(error) })
+        failed.push({
+          appId: game.appId,
+          reason: error instanceof Error ? error.message : 'Failed to import game',
+        })
       }
     }
 
@@ -170,7 +174,10 @@ export class SteamService {
     appId: number,
   ): Promise<{ name: string; header_image: string } | null> {
     try {
-      const response = await fetch(`https://store.steampowered.com/api/appdetails?appids=${appId}`)
+      const response = await fetch(
+        `https://store.steampowered.com/api/appdetails?appids=${appId}`,
+        { signal: AbortSignal.timeout(10_000) },
+      )
       if (!response.ok) return null
       const data: unknown = await response.json()
       if (!data || typeof data !== 'object') return null

@@ -24,9 +24,9 @@ Nest здесь больше нет: модуль — это папка с се�
 | Module                | Files | Purpose                                                                 |
 | :-------------------- | :---- | :---------------------------------------------------------------------- |
 | **auth**              | 2     | Выпуск JWT, OAuth-state/PKCE (роуты OAuth — в гейтвее)                  |
-| **avatar**            | 1     | Avatar upload/delete via S3, Sharp image processing                     |
+| **avatar**            | 1     | Avatar upload/delete via S3, `Bun.Image` processing + SVG defaults      |
 | **cocktail**          | 7     | Каталог ингредиентов, подбор коктейлей, бар пользователя, бот `/bar`    |
-| **img**               | 3     | Image proxy and resizing via Sharp                                      |
+| **img**               | 3     | Image proxy and resizing via `Bun.Image`                                |
 | **kick**              | 1     | Kick API client for user metadata                                       |
 | **like**              | 4     | Лайки советов, каскадное удаление по пользователю                       |
 | **limit**             | 4     | Suggestion quantity constraints                                         |
@@ -45,7 +45,7 @@ Nest здесь больше нет: модуль — это папка с се�
 | **user**              | 6     | User CRUD, profile management, косметика, склейка, update-users events  |
 | **weather**           | 9     | Open-Meteo (виджет + геокодинг), праздники и ежедневные Telegram-сводки |
 | **websocket**         | 1     | Типы WS-событий (транспорт — `gateway/ws.ts`)                           |
-| **wordle**            | 16    | Слово дня, тренировка, лидерборды, статистика, Mini App и уведомления   |
+| **wordle**            | 17    | Слово дня, тренировка, лидерборды, статистика, Mini App и уведомления   |
 
 ## MODULE INTERACTIONS
 

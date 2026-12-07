@@ -1,22 +1,21 @@
 import process from 'node:process'
-import { drizzle } from 'drizzle-orm/node-postgres'
-import { createPool } from '../lib/connection'
+import { drizzle } from 'drizzle-orm/bun-sql'
+import { createSqlClient } from '../lib/connection'
 import { cocktailIngredients, cocktailRecipeItems, cocktails } from '../schema'
 import { CATALOG } from './catalog'
 import { validateCatalog } from './validate'
 import { seedWordle } from './wordle/seed-wordle'
-import type { Pool } from 'pg'
+import type { SQL } from 'bun'
 
-async function seedCocktails(pool: Pool): Promise<boolean> {
-  const existing = await pool.query<{ ingredients: number; cocktails: number }>(
-    `select
-       (select count(*)::int from cocktail_ingredients) as ingredients,
-       (select count(*)::int from cocktails) as cocktails`,
-  )
+async function seedCocktails(sql: SQL): Promise<boolean> {
+  const [counts] = await sql<{ ingredients: number; cocktails: number }[]>`
+    select
+      (select count(*)::int from cocktail_ingredients) as ingredients,
+      (select count(*)::int from cocktails) as cocktails
+  `
 
   // Проверяем обе таблицы: непустые коктейли при пустых ингредиентах — это
   // тоже «каталог уже есть», и вставка упала бы на unique violation.
-  const counts = existing.rows[0]
   if ((counts?.ingredients ?? 0) > 0 || (counts?.cocktails ?? 0) > 0) {
     console.log('Каталог уже наполнен, бутстрап пропущен')
     return true
@@ -32,7 +31,7 @@ async function seedCocktails(pool: Pool): Promise<boolean> {
     return false
   }
 
-  const db = drizzle(pool)
+  const db = drizzle(sql)
 
   await db.transaction(async (tx) => {
     await tx.insert(cocktailIngredients).values(
@@ -88,13 +87,13 @@ async function seedCocktails(pool: Pool): Promise<boolean> {
  * таблицы, а на непустых молча выходит с кодом 0.
  */
 async function main() {
-  const pool = createPool()
+  const sql = createSqlClient()
 
-  if (!pool) return
+  if (!sql) return
 
   try {
-    const cocktailsOk = await seedCocktails(pool)
-    const wordleOk = await seedWordle(pool)
+    const cocktailsOk = await seedCocktails(sql)
+    const wordleOk = await seedWordle(sql)
 
     if (!cocktailsOk || !wordleOk) {
       process.exitCode = 1
@@ -103,7 +102,7 @@ async function main() {
     console.error('❌ Бутстрап справочников не удался:', error)
     process.exitCode = 1
   } finally {
-    await pool.end()
+    await sql.close()
   }
 }
 

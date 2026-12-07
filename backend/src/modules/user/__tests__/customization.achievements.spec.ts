@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test'
+import { AVATAR_FRAME_RULES } from '@gmdb/contract'
 import { UserRole } from '@backend/enums'
 import {
   earnedAvatarFrames,
   mergeUnlockedFrames,
 } from '@backend/modules/user/customization.achievements'
-import { AVATAR_FRAME_RULES } from '@gmdb/contract'
 
 const NO_STATS = { role: UserRole.USER, ratingsCount: 0, maxWordleStreak: 0 }
 

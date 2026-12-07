@@ -44,6 +44,7 @@ describe('storage keys', () => {
       viewedSuggestions: 'viewed-suggestions',
       suggestionSortBy: 'suggestion-sort-by',
       cocktailBar: 'cocktails:guest-bar',
+      chunkReloadPath: 'chunk-reload-path',
     })
   })
 

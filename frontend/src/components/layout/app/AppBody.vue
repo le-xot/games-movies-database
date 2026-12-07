@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppNavigation } from '@/components/layout/app/use-app-navigation'
-import { Toaster } from '@/components/ui/sonner'
 import { provideScrollContainer } from '@/composables/use-scroll-container'
 
 const route = useRoute()
@@ -32,7 +31,6 @@ watch(
 <template>
   <main ref="bodyRef" class="app-body">
     <div class="app-body-content relative" :class="contentWidthClass">
-      <Toaster />
       <RouterView v-slot="{ Component, route: currentRoute }">
         <Transition name="page" mode="out-in">
           <!-- pageKey держит один компонент при переключении жанров внутри MediaPage. -->

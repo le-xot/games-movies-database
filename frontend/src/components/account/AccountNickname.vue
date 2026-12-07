@@ -85,7 +85,7 @@ async function saveNickname() {
           class="h-8 flex-1 border-white/[0.12] bg-white/[0.03] text-sm min-[420px]:w-44"
           maxlength="32"
           @keydown.enter="saveNickname"
-          @keydown.escape="cancelEdit"
+          @keydown.escape.stop="cancelEdit"
         />
         <Button
           variant="ghost"

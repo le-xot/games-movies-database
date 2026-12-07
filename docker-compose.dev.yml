@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: abc
       POSTGRES_DB: lists
     ports:
-      - 5432:5432
+      - 127.0.0.1:5432:5432
     volumes:
       - pgdata:/var/lib/postgresql/data
   rustfs:
@@ -20,11 +20,11 @@ services:
     environment:
       RUSTFS_ACCESS_KEY: rustfsadmin
       RUSTFS_SECRET_KEY: rustfsadmin
-      RUSTFS_CONSOLE_ENABLE: 'true'
+      RUSTFS_CONSOLE_ENABLE: 'false'
   redis:
     image: redis:7-alpine
     ports:
-      - 6379:6379
+      - 127.0.0.1:6379:6379
   dbx:
     image: t8y2/dbx:0.6.45
     depends_on:

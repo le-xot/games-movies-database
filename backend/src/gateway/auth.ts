@@ -1,6 +1,6 @@
-import { ForbiddenError, UnauthorizedError } from '@backend/utils/errors'
 import { UserRole } from '@gmdb/contract'
 import { t } from 'elysia'
+import { ForbiddenError, UnauthorizedError } from '@backend/utils/errors'
 
 /**
  * Схемы пользователя. Имена (`UserEntity`, `UserRole`) и набор полей повторяют

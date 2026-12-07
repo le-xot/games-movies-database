@@ -1,3 +1,5 @@
+import { UserRole, type RecordGenre } from '@gmdb/contract'
+import { Elysia, t } from 'elysia'
 import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
 import { likeModels } from '@backend/gateway/likes'
@@ -5,8 +7,6 @@ import { recordEnumModels } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { recordModels, type GatewayRecord } from '@backend/gateway/records'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { UserRole, type RecordGenre } from '@gmdb/contract'
-import { Elysia, t } from 'elysia'
 
 const { RecordGenre: recordGenreSchema } = recordEnumModels
 const { RecordEntity } = recordModels
@@ -90,7 +90,7 @@ export function suggestionRoutes({ suggestions, auth, rateLimit }: SuggestionRou
     .delete(
       '/suggestions/:id',
       async (ctx) => {
-        await limit(ctx, RATE_LIMITS.public)
+        await limit(ctx, RATE_LIMITS.write)
         const user = await requireAuthenticated(auth, ctx.request)
 
         await suggestions.remove(ctx.params.id, user.id)

@@ -1,11 +1,11 @@
+import { UserRole } from '@gmdb/contract'
+import { Elysia, t } from 'elysia'
 import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
 import { apiErrorModels, standardErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { UnauthorizedError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 import { secretsMatch } from '@backend/utils/secrets'
-import { UserRole } from '@gmdb/contract'
-import { Elysia, t } from 'elysia'
 
 export const telegramWebhookModels = {
   TelegramWebhookAck: t.Object({ ok: t.Literal(true) }),
@@ -90,7 +90,7 @@ export function telegramWebhookRoutes({
     .delete(
       '/telegram/notifications',
       async (ctx) => {
-        await limit(ctx, RATE_LIMITS.public)
+        await limit(ctx, RATE_LIMITS.write)
         const user = await requireAuthenticated(auth, ctx.request, USER_ROLES)
 
         await telegramNotifications.disconnect(user.id)

@@ -1,25 +1,24 @@
-import { Logger } from '@backend/utils/logger'
 import * as schema from '@gmd/database/schema'
-import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
-import { Pool } from 'pg'
+import { SQL } from 'bun'
+import { drizzle, type BunSQLDatabase } from 'drizzle-orm/bun-sql'
+import { Logger } from '@backend/utils/logger'
 
 const PING_WARNING_INTERVAL_MS = 10_000
 
 export class DrizzleService {
   private readonly logger = new Logger(DrizzleService.name)
   private lastPingWarning = 0
-  readonly pool: Pool
-  readonly db: NodePgDatabase<typeof schema>
+  readonly client: SQL
+  readonly db: BunSQLDatabase<typeof schema>
 
   constructor(connectionString: string) {
-    this.pool = new Pool({ connectionString })
-    this.pool.on('error', (error) => this.logger.error('Database pool error', error))
-    this.db = drizzle(this.pool, { schema })
+    this.client = new SQL(connectionString)
+    this.db = drizzle(this.client, { schema })
   }
 
   async onModuleInit() {
     this.logger.log('🔌 Connecting to database')
-    await this.pool.query('select 1')
+    await this.client`select 1`
     this.logger.log('✅ Connected to database')
   }
 
@@ -29,7 +28,7 @@ export class DrizzleService {
 
     try {
       await Promise.race([
-        this.pool.query('select 1'),
+        this.client`select 1`,
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error('Database ping timeout')), timeoutMs)
         }),
@@ -51,6 +50,6 @@ export class DrizzleService {
 
   async onModuleDestroy() {
     this.logger.log('Closing database pool')
-    await this.pool.end()
+    await this.client.close()
   }
 }

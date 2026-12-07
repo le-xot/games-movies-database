@@ -1,6 +1,5 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useRecordMutations } from '@/composables/factories/record-mutations'
 import { RECORDS_PAGE_SIZE, useRecordsList } from '@/composables/factories/records-list'
 import { USER_RATINGS_QUERY_KEY } from '@/composables/query-keys'
 import { unwrap } from '@/lib/api'
@@ -41,15 +40,6 @@ export function useUserRatings() {
     },
   }))
 
-  const mutations = useRecordMutations({
-    onChanged: () => list.retry(),
-    messages: {
-      update: 'Не удалось обновить запись',
-      poster: 'Не удалось обновить постер',
-      delete: 'Не удалось удалить запись',
-    },
-  })
-
   watch(profileUserId, () => {
     gradeFilter.value = null
   })
@@ -88,7 +78,6 @@ export function useUserRatings() {
     error: list.error,
     profileLogin,
     setGradeFilter,
-    ...mutations,
     refetch: () => list.retry(),
   }
 }

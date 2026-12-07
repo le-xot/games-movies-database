@@ -1,9 +1,9 @@
+import { recordRatings, wordleGames } from '@gmd/database/schema'
+import { and, count, eq, ne } from 'drizzle-orm'
 import { DrizzleService } from '@backend/database/drizzle.service'
 import { WordleGameStatus } from '@backend/enums'
 import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { computeWordleStats } from '@backend/modules/wordle/wordle.stats'
-import { recordRatings, wordleGames } from '@gmd/database/schema'
-import { and, count, eq, ne } from 'drizzle-orm'
 
 /**
  * Данные для чекпоинтов косметики: сколько оценок поставил пользователь и

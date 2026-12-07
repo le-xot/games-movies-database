@@ -1,3 +1,4 @@
+import { Elysia } from 'elysia'
 import { oauthRoutes, type OAuthConfig, type OAuthPort } from '@backend/gateway/auth-oauth'
 import { authSessionRoutes, type AuthSessionPort } from '@backend/gateway/auth-session'
 import { cocktailRoutes, type CocktailsPort } from '@backend/gateway/cocktails'
@@ -32,7 +33,6 @@ import {
 } from '@backend/gateway/wordle'
 import { HttpError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
-import { Elysia } from 'elysia'
 import type { Authenticator } from '@backend/gateway/auth'
 import type { RateLimiter } from '@backend/gateway/rate-limit'
 
@@ -144,7 +144,7 @@ export function createGateway(deps: GatewayDeps) {
       return errorBody(500, 'Internal server error')
     })
     .use(meRoutes(deps))
-    .use(authSessionRoutes(deps))
+    .use(authSessionRoutes({ ...deps, production: deps.oauthConfig.production }))
     .use(oauthRoutes({ ...deps, config: deps.oauthConfig }))
     .use(weatherRoutes(deps))
     .use(statsRoutes(deps))

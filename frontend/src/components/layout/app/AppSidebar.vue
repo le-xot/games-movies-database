@@ -6,7 +6,7 @@ import AppNavItem from '@/components/layout/app/AppNavItem.vue'
 import { useAppNavigation } from '@/components/layout/app/use-app-navigation'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
 import type { NavSectionEntry } from '@/lib/workspaces'
 
@@ -75,25 +75,23 @@ watch(
       </nav>
 
       <div class="border-t border-border p-3">
-        <TooltipProvider :delay-duration="100">
-          <Tooltip :disabled="!collapsed">
-            <TooltipTrigger as-child>
-              <Button
-                variant="ghost"
-                size="sm"
-                class="h-8 w-full text-xs text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
-                :class="collapsed ? 'justify-center px-0' : 'justify-start gap-2 px-2.5'"
-                :aria-label="collapsed ? 'Развернуть меню' : 'Свернуть меню'"
-                @click="collapsed = !collapsed"
-              >
-                <PanelLeftOpen v-if="collapsed" class="size-4 shrink-0" />
-                <PanelLeftClose v-else class="size-4 shrink-0" />
-                <span v-if="!collapsed" class="truncate">Свернуть</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right">Развернуть</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <Tooltip :disabled="!collapsed" :delay-duration="100">
+          <TooltipTrigger as-child>
+            <Button
+              variant="ghost"
+              size="sm"
+              class="h-8 w-full text-xs text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+              :class="collapsed ? 'justify-center px-0' : 'justify-start gap-2 px-2.5'"
+              :aria-label="collapsed ? 'Развернуть меню' : 'Свернуть меню'"
+              @click="collapsed = !collapsed"
+            >
+              <PanelLeftOpen v-if="collapsed" class="size-4 shrink-0" />
+              <PanelLeftClose v-else class="size-4 shrink-0" />
+              <span v-if="!collapsed" class="truncate">Свернуть</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right">Развернуть</TooltipContent>
+        </Tooltip>
       </div>
     </div>
   </aside>

@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
+import { limits, records } from '@gmd/database/schema'
 import { DrizzleLikeRepository } from '@backend/modules/like/repositories/drizzle-like.repository'
 import { DrizzleLimitRepository } from '@backend/modules/limit/repositories/drizzle-limit.repository'
-import { limits, records } from '@gmd/database/schema'
 import { seedRecord, seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
 import type { DrizzleService } from '@backend/database/drizzle.service'

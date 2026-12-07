@@ -6,7 +6,7 @@ import MediaGradePill from '@/components/media/MediaGradePill.vue'
 import MediaPoster from '@/components/media/MediaPoster.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import { RecordStatus } from '@/lib/api'
 import { STATUS_VOCABULARY } from '@/lib/record-vocabulary'
@@ -137,27 +137,25 @@ function getInitials(title: string): string {
       <div class="flex min-w-0 flex-1 flex-col gap-2.5 p-3">
         <div class="flex flex-col gap-1">
           <CardHeader class="p-0">
-            <TooltipProvider :delay-duration="300">
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <CardTitle
-                    class="line-clamp-2 overflow-hidden text-[0.9375rem] font-semibold leading-snug tracking-[-0.01em] text-foreground"
+            <Tooltip :delay-duration="300">
+              <TooltipTrigger as-child>
+                <CardTitle
+                  class="line-clamp-2 overflow-hidden text-[0.9375rem] font-semibold leading-snug tracking-[-0.01em] text-foreground"
+                >
+                  <a
+                    :href="generateWatchLink(item.link) || item.link"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="transition-colors hover:text-white hover:underline underline-offset-4"
                   >
-                    <a
-                      :href="generateWatchLink(item.link) || item.link"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="transition-colors hover:text-white hover:underline underline-offset-4"
-                    >
-                      {{ item.title }}
-                    </a>
-                  </CardTitle>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="max-w-[18.75rem]">
-                  <p>{{ item.title }}</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+                    {{ item.title }}
+                  </a>
+                </CardTitle>
+              </TooltipTrigger>
+              <TooltipContent side="top" class="max-w-[18.75rem]">
+                <p>{{ item.title }}</p>
+              </TooltipContent>
+            </Tooltip>
           </CardHeader>
 
           <div

@@ -229,7 +229,6 @@ export function useStudioRecords() {
       }
       page.value = 1
       syncUrl()
-      await refetch()
       return created
     } finally {
       isCreating.value = false
@@ -240,10 +239,6 @@ export function useStudioRecords() {
     await mutations.updateRecord(id, payload, optimisticBase)
   }
 
-  async function updatePoster(id: number, url: string) {
-    await mutations.updatePoster(id, url)
-  }
-
   async function deleteRecord(id: number) {
     await mutations.deleteRecord(id)
   }
@@ -252,11 +247,13 @@ export function useStudioRecords() {
     search,
     (value) => {
       if (syncingFromRoute) return
-      if (value.trim().length > 0 && preset.value === 'active') {
+      const trimmed = value.trim()
+      if (trimmed === debouncedSearch.value) return
+      if (trimmed.length > 0 && preset.value === 'active') {
         statusesFilter.value = null
       }
       page.value = 1
-      debouncedSearch.value = value.trim()
+      debouncedSearch.value = trimmed
       syncUrl()
     },
     { debounce: 250 },
@@ -351,7 +348,6 @@ export function useStudioRecords() {
     resetFilters,
     createFromLink,
     updateRecord,
-    updatePoster,
     deleteRecord,
   }
 }

@@ -128,7 +128,7 @@ export class RecordsProvidersService {
       hosts: ['igdb.com'],
       routes: [
         {
-          pattern: /^\/games\/([^/]+)\/?$/,
+          pattern: /^\/games\/([a-zA-Z0-9-]+)\/?$/,
           fetch: (match) => this.fetchIGDB(this.matchGroup(match, 1)),
         },
       ],
@@ -239,6 +239,7 @@ export class RecordsProvidersService {
 
     const response = await fetch(`https://shikimori.one/api/animes/${id}`, {
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
     })
     if (!response.ok) {
       this.logger.warn(`Shikimori API error status=${response.status} id=${id}`)
@@ -286,6 +287,7 @@ export class RecordsProvidersService {
         accept: 'application/json',
         'X-API-KEY': apiKey,
       },
+      signal: AbortSignal.timeout(10_000),
     })
     if (!response.ok) {
       this.logger.warn(`Kinopoisk API error status=${response.status} path=${path}`)
@@ -350,6 +352,7 @@ export class RecordsProvidersService {
         Authorization: `Bearer ${accessToken}`,
       },
       body: `fields name,cover.url,slug; where ${where};`,
+      signal: AbortSignal.timeout(10_000),
     })
     if (!response.ok) {
       this.logger.warn(`IGDB API error status=${response.status} where=${where}`)
@@ -393,6 +396,7 @@ export class RecordsProvidersService {
         'Content-Type': 'text/plain; charset=UTF-8',
       },
       body,
+      signal: AbortSignal.timeout(10_000),
     })
     if (!externalResp.ok) {
       this.logger.warn(`IGDB external_games API error status=${externalResp.status} appId=${appId}`)

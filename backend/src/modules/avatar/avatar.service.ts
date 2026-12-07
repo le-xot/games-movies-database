@@ -114,6 +114,13 @@ export class AvatarService {
     }
   }
 
+  async deleteUserAvatars(userId: string): Promise<void> {
+    await Promise.all([
+      this.removeStaleVariant(`${userId}.webp`),
+      this.removeStaleVariant(`${userId}.svg`),
+    ])
+  }
+
   async generateAndStoreDefaultAvatar(userId: string, login: string): Promise<string> {
     const svg = buildDefaultAvatarSvg(userId, login)
     const key = `${userId}.svg`

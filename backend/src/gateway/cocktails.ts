@@ -1,9 +1,9 @@
+import { CocktailMethod, CocktailTier, IngredientCategory } from '@gmdb/contract'
+import { Elysia, t } from 'elysia'
 import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
 import { apiErrorModels, publicErrors, standardErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { CocktailMethod, CocktailTier, IngredientCategory } from '@gmdb/contract'
-import { Elysia, t } from 'elysia'
 import type { CocktailCatalog, MatchedCocktail } from '@backend/modules/cocktail/cocktail.types'
 
 /**
@@ -55,7 +55,7 @@ export const cocktailModels = {
     maxMissing: t.Integer({ minimum: 0, maximum: 50 }),
   }),
   CocktailBarDTO: t.Object({
-    ingredientIds: t.Array(t.String()),
+    ingredientIds: t.Array(t.String(), { maxItems: 300 }),
   }),
 }
 

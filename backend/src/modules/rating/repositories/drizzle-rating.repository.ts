@@ -1,8 +1,8 @@
 import crypto from 'node:crypto'
-import { DrizzleService } from '@backend/database/drizzle.service'
-import { RecordGrade } from '@backend/enums'
 import { recordRatings, records, users } from '@gmd/database/schema'
 import { and, count, desc, eq, inArray } from 'drizzle-orm'
+import { DrizzleService } from '@backend/database/drizzle.service'
+import { RecordGrade } from '@backend/enums'
 import {
   FriendsAggregate,
   FriendsCounts,
@@ -65,10 +65,11 @@ export class DrizzleRatingRepository {
   }
 
   async deleteByUserAndRecord(userId: string, recordId: number): Promise<number> {
-    const result = await this.drizzle.db
+    const deleted = await this.drizzle.db
       .delete(recordRatings)
       .where(and(eq(recordRatings.userId, userId), eq(recordRatings.recordId, recordId)))
-    return result.rowCount ?? 0
+      .returning({ id: recordRatings.id })
+    return deleted.length
   }
 
   async aggregateByRecords(recordIds: number[]): Promise<Map<number, FriendsAggregate>> {

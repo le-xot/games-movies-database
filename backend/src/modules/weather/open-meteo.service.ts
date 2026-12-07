@@ -237,6 +237,29 @@ interface CacheEntry<T> {
   expiresAt: number
 }
 
+const MAX_FORECAST_CACHE_ENTRIES = 500
+const MAX_CITY_CACHE_ENTRIES = 1000
+
+function setBoundedCache<K, V>(
+  cache: Map<K, CacheEntry<V>>,
+  key: K,
+  entry: CacheEntry<V>,
+  maxSize: number,
+  now: number,
+): void {
+  if (cache.size >= maxSize) {
+    for (const [k, existing] of cache) {
+      if (existing.expiresAt <= now) cache.delete(k)
+    }
+    while (cache.size >= maxSize) {
+      const oldest = cache.keys().next().value
+      if (oldest === undefined) break
+      cache.delete(oldest)
+    }
+  }
+  cache.set(key, entry)
+}
+
 export class OpenMeteoService {
   private readonly logger = new Logger(OpenMeteoService.name)
   private readonly fetchImpl: typeof fetch
@@ -276,7 +299,13 @@ export class OpenMeteoService {
         const city = parseCity(item)
         if (!city) continue
         cities.push(city)
-        this.cityCache.set(city.id, { value: city, expiresAt: now + CITY_CACHE_TTL_MS })
+        setBoundedCache(
+          this.cityCache,
+          city.id,
+          { value: city, expiresAt: now + CITY_CACHE_TTL_MS },
+          MAX_CITY_CACHE_ENTRIES,
+          now,
+        )
       }
       return cities
     } catch (error) {
@@ -311,7 +340,14 @@ export class OpenMeteoService {
       const city = parseCity(data)
       if (!city) return null
 
-      this.cityCache.set(city.id, { value: city, expiresAt: Date.now() + CITY_CACHE_TTL_MS })
+      const now = Date.now()
+      setBoundedCache(
+        this.cityCache,
+        city.id,
+        { value: city, expiresAt: now + CITY_CACHE_TTL_MS },
+        MAX_CITY_CACHE_ENTRIES,
+        now,
+      )
       return city
     } catch (error) {
       this.logger.warn(`Open-Meteo geocoding get(${cityId}) error: ${String(error)}`)
@@ -382,10 +418,17 @@ export class OpenMeteoService {
         return null
       }
 
-      this.forecastCache.set(cacheKey, {
-        value: forecast,
-        expiresAt: Date.now() + FORECAST_CACHE_TTL_MS,
-      })
+      const now = Date.now()
+      setBoundedCache(
+        this.forecastCache,
+        cacheKey,
+        {
+          value: forecast,
+          expiresAt: now + FORECAST_CACHE_TTL_MS,
+        },
+        MAX_FORECAST_CACHE_ENTRIES,
+        now,
+      )
       return forecast
     } catch (error) {
       this.logger.warn(`Open-Meteo forecast error: ${String(error)}`)

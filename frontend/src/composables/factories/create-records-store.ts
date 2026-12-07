@@ -1,6 +1,5 @@
 import { defineQuery } from '@pinia/colada'
 import { reactive } from 'vue'
-import { useRecordMutations } from '@/composables/factories/record-mutations'
 import { RECORDS_PAGE_SIZE, useRecordsList } from '@/composables/factories/records-list'
 import { unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
@@ -51,10 +50,6 @@ export function createRecordsStore(config: RecordsStoreConfig) {
       },
     }))
 
-    const mutations = useRecordMutations({
-      onChanged: () => list.retry(),
-    })
-
     return reactive({
       items: list.items,
       total: list.total,
@@ -64,7 +59,6 @@ export function createRecordsStore(config: RecordsStoreConfig) {
       isLoadingNext: list.isLoadingNext,
       loadNextPage: list.loadNextPage,
       retry: () => list.retry(),
-      ...mutations,
     })
   })
 }

@@ -28,14 +28,17 @@ describe('buildSecurityHeaders (frontend)', () => {
     expect(buildSecurityHeaders(false)['Content-Security-Policy']).toBeUndefined()
   })
 
-  it('adds a CSP in production allowing fonts and same-origin connections', () => {
-    const csp = buildSecurityHeaders(true)['Content-Security-Policy']
+  it('adds a CSP and HSTS in production allowing self-hosted fonts and same-origin connections', () => {
+    const headers = buildSecurityHeaders(true)
+    const csp = headers['Content-Security-Policy']
 
     expect(csp).toContain("default-src 'self'")
-    expect(csp).toContain('https://fonts.googleapis.com')
-    expect(csp).toContain('https://fonts.gstatic.com')
+    expect(csp).toContain("font-src 'self'")
+    expect(csp).not.toContain('fonts.googleapis.com')
+    expect(csp).not.toContain('fonts.gstatic.com')
     expect(csp).toContain("connect-src 'self'")
     expect(csp).toContain("frame-ancestors 'none'")
+    expect(headers['Strict-Transport-Security']).toBe('max-age=31536000; includeSubDomains')
   })
 
   it('allows Telegram to frame the Mini App page', () => {

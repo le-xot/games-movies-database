@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { DrizzleCocktailRepository } from '@backend/modules/cocktail/repositories/drizzle-cocktail.repository'
 import { cocktailIngredients, cocktailRecipeItems, cocktails } from '@gmd/database/schema'
+import { DrizzleCocktailRepository } from '@backend/modules/cocktail/repositories/drizzle-cocktail.repository'
 import { seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
 import type { DrizzleService } from '@backend/database/drizzle.service'

@@ -1,6 +1,6 @@
+import { limits } from '@gmd/database/schema'
 import { DrizzleService } from '@backend/database/drizzle.service'
 import { LimitType } from '@backend/enums'
-import { limits } from '@gmd/database/schema'
 import { LimitDomain } from '../entities/limit.entity'
 
 export class DrizzleLimitRepository {

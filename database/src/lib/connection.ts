@@ -1,10 +1,10 @@
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { Pool } from 'pg'
+import { SQL } from 'bun'
 
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../migrations', import.meta.url))
 
-export function createPool(): Pool | null {
+export function createSqlClient(): SQL | null {
   const connectionString = process.env.DATASOURCE_URL
 
   if (!connectionString) {
@@ -13,5 +13,5 @@ export function createPool(): Pool | null {
     return null
   }
 
-  return new Pool({ connectionString })
+  return new SQL(connectionString)
 }

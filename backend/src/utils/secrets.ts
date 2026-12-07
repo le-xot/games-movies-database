@@ -6,9 +6,15 @@ import { timingSafeEqual } from 'node:crypto'
  * обе точки — единственная защита внешнего входа.
  */
 export function secretsMatch(provided: unknown, expected: string | null | undefined): boolean {
-  if (!expected || typeof provided !== 'string' || provided.length !== expected.length) {
+  if (!expected || typeof provided !== 'string') {
     return false
   }
 
-  return timingSafeEqual(Buffer.from(provided), Buffer.from(expected))
+  const providedBuf = Buffer.from(provided, 'utf8')
+  const expectedBuf = Buffer.from(expected, 'utf8')
+  if (providedBuf.byteLength !== expectedBuf.byteLength) {
+    return false
+  }
+
+  return timingSafeEqual(providedBuf, expectedBuf)
 }

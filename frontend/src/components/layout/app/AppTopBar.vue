@@ -9,7 +9,7 @@ import { PALETTE_SHORTCUT_HINT } from '@/components/palette/constants/palette-co
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { WORKSPACE_REGISTRY } from '@/lib/workspaces'
 import { prefetchMediaRecords } from '@/pages/media/media-prefetch'
 import { prefetchRouteChunks } from '@/router/router'
@@ -84,27 +84,25 @@ function prefetchWorkspace(path: string) {
           </SheetContent>
         </Sheet>
 
-        <TooltipProvider :delay-duration="200">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <RouterLink
-                :to="ROUTER_PATHS.home"
-                aria-label="На главную"
-                class="flex shrink-0 items-center gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-white/[0.08]"
-              >
-                <img
-                  src="/images/lexot.webp"
-                  alt=""
-                  width="24"
-                  height="24"
-                  class="size-6 rounded-md object-cover ring-1 ring-white/15"
-                />
-                <span class="hidden text-sm font-semibold tracking-tight sm:inline">Лешот</span>
-              </RouterLink>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">На главную</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <RouterLink
+              :to="ROUTER_PATHS.home"
+              aria-label="На главную"
+              class="flex shrink-0 items-center gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-white/[0.08]"
+            >
+              <img
+                src="/images/lexot.webp"
+                alt=""
+                width="24"
+                height="24"
+                class="size-6 rounded-md object-cover ring-1 ring-white/15"
+              />
+              <span class="hidden text-sm font-semibold tracking-tight sm:inline">Лешот</span>
+            </RouterLink>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">На главную</TooltipContent>
+        </Tooltip>
 
         <span class="select-none text-muted-foreground/40" aria-hidden="true">/</span>
 

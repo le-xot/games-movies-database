@@ -28,6 +28,12 @@ describe('isBlockedAddress', () => {
     'fd00::1',
     '::ffff:127.0.0.1',
     '::ffff:7f00:1',
+    '::127.0.0.1',
+    '::7f00:1',
+    '::ffff:0:127.0.0.1',
+    '100::1',
+    '2001::1',
+    '0064:ff9b::127.0.0.1',
   ])('blocks %s', (address) => {
     expect(isBlockedAddress(address)).toBe(true)
   })

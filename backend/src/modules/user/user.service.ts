@@ -71,7 +71,7 @@ export class UserService {
     const foundUser = await this.userRepository.findByPlatformId(platform, platformId)
 
     if (foundUser) {
-      if (foundUser.hasCustomAvatar) {
+      if (foundUser.hasCustomAvatar || foundUser.profileImageUrl) {
         const updatedUser = await this.userRepository.update(foundUser.id, {
           role: data.role,
           color: data.color,
@@ -82,7 +82,7 @@ export class UserService {
 
       const profileImageUrl = await this.safeGenerateDefaultAvatar(
         foundUser.id,
-        data.login,
+        foundUser.login,
         foundUser.profileImageUrl,
       )
       const updatedUser = await this.userRepository.update(foundUser.id, {
@@ -145,6 +145,7 @@ export class UserService {
     }
 
     await this.userRepository.deleteWithCascade(id)
+    await this.avatarService.deleteUserAvatars?.(id)
 
     this.emitUserUpdate(id, 'deleted')
     this.logger.log(`User deleted userId=${id}`)
@@ -164,6 +165,7 @@ export class UserService {
     }
 
     const result = await this.userRepository.mergeUsers(targetId, sourceId)
+    await this.avatarService.deleteUserAvatars?.(sourceId)
 
     this.emitUserUpdate(targetId, 'updated')
     this.emitUserUpdate(sourceId, 'deleted')
@@ -173,7 +175,8 @@ export class UserService {
   }
 
   async updateLogin(userId: string, login: string): Promise<UserDomain> {
-    const existing = await this.userRepository.findByLogin(login)
+    const trimmed = login.trim()
+    const existing = await this.userRepository.findByLogin(trimmed)
     if (existing && existing.id !== userId) {
       throw new ConflictError('Логин уже занят')
     }
@@ -183,7 +186,7 @@ export class UserService {
       throw new NotFoundError('User not found')
     }
 
-    const user = await this.userRepository.update(userId, { login })
+    const user = await this.userRepository.update(userId, { login: trimmed })
     this.emitUserUpdate(userId, 'updated')
     return user
   }

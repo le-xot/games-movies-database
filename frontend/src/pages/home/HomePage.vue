@@ -1,15 +1,23 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import TimeBadge from '@/pages/home/components/TimeBadge.vue'
 import WeatherBadge from '@/pages/home/components/WeatherBadge.vue'
 import { HOME_GRID_ITEMS } from '@/pages/home/constants/home-items'
 import { prefetchMediaRecords } from '@/pages/media/media-prefetch'
 import { prefetchRouteChunks } from '@/router/router'
+import { isImageReady } from '@/utils/image'
 
 const weatherExpanded = ref(false)
 const heroLoaded = ref(false)
 const heroError = ref(false)
+const heroImage = ref<HTMLImageElement | null>(null)
+
+onMounted(() => {
+  if (isImageReady(heroImage.value)) {
+    heroLoaded.value = true
+  }
+})
 
 function prefetch(path: string, external?: boolean) {
   if (external) return
@@ -32,6 +40,7 @@ function prefetch(path: string, external?: boolean) {
           <div class="absolute inset-0 bg-gradient-to-br from-zinc-800 to-zinc-900" />
           <img
             v-if="!heroError"
+            ref="heroImage"
             data-hero
             class="relative aspect-square w-full object-cover transition-opacity duration-300 ease-out lg:aspect-auto lg:h-full motion-reduce:transition-none"
             :class="heroLoaded ? 'opacity-100' : 'opacity-0'"

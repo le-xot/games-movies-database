@@ -1,12 +1,12 @@
 import crypto from 'node:crypto'
-import { UserRole } from '@backend/enums'
 import { likes, users } from '@gmd/database/schema'
+import { UserRole } from '@backend/enums'
 import type { CreateRecordData } from '@backend/modules/record/entities/record-domain.entity'
 import type { InsertRow } from '@gmd/database'
 import type * as schema from '@gmd/database/schema'
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
+import type { BunSQLDatabase } from 'drizzle-orm/bun-sql'
 
-export type TestDb = NodePgDatabase<typeof schema>
+export type TestDb = BunSQLDatabase<typeof schema>
 
 export async function seedUser(db: TestDb, login: string, role: UserRole = UserRole.USER) {
   const [user] = await db

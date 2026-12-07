@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { matchCocktails } from '@backend/modules/cocktail/cocktail.match'
 import { CocktailMethod, CocktailTier, IngredientCategory } from '@gmdb/contract'
+import { matchCocktails } from '@backend/modules/cocktail/cocktail.match'
 import type { CatalogCocktail, CatalogIngredient } from '@backend/modules/cocktail/cocktail.types'
 
 const { CORE, EXTRA, FREE } = CocktailTier

@@ -113,6 +113,13 @@
       "when": 1796564476235,
       "tag": "0015_add_wordle_words_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796603822513,
+      "tag": "0016_add_query_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -73,4 +73,26 @@ describe('setAssetCacheHeaders', () => {
 
     expect(res.setHeader).not.toHaveBeenCalled()
   })
+
+  it('caches self-hosted fonts, icons, and favicons', () => {
+    const fontRes = makeRes()
+    setAssetCacheHeaders(fontRes, '/app/frontend/dist/fonts/inter.woff2')
+    expect(fontRes.setHeader).toHaveBeenCalledWith('Cache-Control', 'public, max-age=604800')
+
+    const iconRes = makeRes()
+    setAssetCacheHeaders(iconRes, '/app/frontend/dist/icons/services/twitch.svg')
+    expect(iconRes.setHeader).toHaveBeenCalledWith('Cache-Control', 'public, max-age=86400')
+
+    const favRes = makeRes()
+    setAssetCacheHeaders(favRes, '/app/frontend/dist/favicon.ico')
+    expect(favRes.setHeader).toHaveBeenCalledWith('Cache-Control', 'public, max-age=86400')
+  })
+
+  it('supports custom static root directory names when root is provided', () => {
+    const res = makeRes()
+
+    setAssetCacheHeaders(res, '/srv/public/fonts/inter.woff2', '/srv/public')
+
+    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'public, max-age=604800')
+  })
 })

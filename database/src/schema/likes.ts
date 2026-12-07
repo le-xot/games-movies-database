@@ -1,4 +1,4 @@
-import { foreignKey, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { foreignKey, index, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core'
 import { currentTimestamp } from './defaults'
 import { records } from './records'
 import { isoTimestamp } from './timestamp'
@@ -14,6 +14,7 @@ export const likes = pgTable(
   },
   (table) => [
     uniqueIndex('likes_userId_recordId_key').on(table.userId, table.recordId),
+    index('likes_recordId_idx').on(table.recordId),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [users.id],

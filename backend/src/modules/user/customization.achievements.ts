@@ -1,5 +1,5 @@
-import { UserRole } from '@backend/enums'
 import { AVATAR_FRAMES, AVATAR_FRAME_RULES, isAvatarFrameId } from '@gmdb/contract'
+import { UserRole } from '@backend/enums'
 import type { AvatarFrameId } from '@gmdb/contract'
 
 /**

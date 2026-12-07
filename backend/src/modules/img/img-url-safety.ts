@@ -44,43 +44,103 @@ function intToIpv4(value: number): string {
   return `${(value >>> 24) & 0xff}.${(value >>> 16) & 0xff}.${(value >>> 8) & 0xff}.${value & 0xff}`
 }
 
-function extractEmbeddedIpv4(address: string): string | null {
-  if (address.startsWith('::ffff:')) {
-    const tail = address.slice('::ffff:'.length)
-    if (isIP(tail) === 4) return tail
-    const [hi, lo] = tail.split(':')
-    if (hi && lo) return intToIpv4((parseInt(hi, 16) << 16) + parseInt(lo, 16))
-    return null
+function parseIpv6(raw: string): bigint | null {
+  // Strip optional zone ID (e.g. fe80::1%eth0)
+  const address = raw.split('%')[0] ?? raw
+  const doubleColonParts = address.split('::')
+  if (doubleColonParts.length > 2) return null
+
+  const parseSide = (side: string): number[] | null => {
+    if (!side) return []
+    const tokens = side.split(':')
+    const hextets: number[] = []
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i]
+      if (!token) return null
+      if (token.includes('.')) {
+        if (i !== tokens.length - 1 || isIP(token) !== 4) return null
+        const v4 = ipv4ToInt(token)
+        hextets.push((v4 >>> 16) & 0xffff, v4 & 0xffff)
+      } else {
+        if (!/^[0-9a-f]{1,4}$/i.test(token)) return null
+        hextets.push(parseInt(token, 16))
+      }
+    }
+    return hextets
   }
 
-  const groups = address.split(':')
+  const head = parseSide(doubleColonParts[0] ?? '')
+  const tail = doubleColonParts.length === 2 ? parseSide(doubleColonParts[1] ?? '') : []
+  if (!head || !tail) return null
+
+  const missing = 8 - (head.length + tail.length)
+  if (doubleColonParts.length === 1 && missing !== 0) return null
+  if (doubleColonParts.length === 2 && missing < 1) return null
+
+  const groups = [...head, ...Array<number>(missing).fill(0), ...tail]
   if (groups.length !== 8) return null
-  const mapped = groups.slice(0, 5).every((group) => parseInt(group, 16) === 0)
-  if (!mapped || groups[5] !== 'ffff') return null
-  const hi = groups[6]
-  const lo = groups[7]
-  if (hi === undefined || lo === undefined) return null
-  return intToIpv4((parseInt(hi, 16) << 16) + parseInt(lo, 16))
+
+  let result = 0n
+  for (const group of groups) {
+    result = (result << 16n) | BigInt(group)
+  }
+  return result
 }
 
+function inIpv6Cidr(value: bigint, networkHex: bigint, prefixBits: number): boolean {
+  const shift = BigInt(128 - prefixBits)
+  return value >> shift === networkHex >> shift
+}
+
+const BLOCKED_IPV6_CIDRS: Array<[bigint, number]> = [
+  // Unspecified ::/128 and Loopback ::1/128
+  [0n, 128],
+  [1n, 128],
+  // Discard-only 100::/64
+  [0x0100_0000_0000_0000_0000_0000_0000_0000n, 64],
+  // Teredo 2001::/32
+  [0x2001_0000_0000_0000_0000_0000_0000_0000n, 32],
+  // Documentation 2001:db8::/32
+  [0x2001_0db8_0000_0000_0000_0000_0000_0000n, 32],
+  // 6to4 2002::/16
+  [0x2002_0000_0000_0000_0000_0000_0000_0000n, 16],
+  // NAT64 local-use 64:ff9b:1::/48
+  [0x0064_ff9b_0001_0000_0000_0000_0000_0000n, 48],
+  // NAT64 well-known 64:ff9b::/96
+  [0x0064_ff9b_0000_0000_0000_0000_0000_0000n, 96],
+  // Unique Local fc00::/7
+  [0xfc00_0000_0000_0000_0000_0000_0000_0000n, 7],
+  // Link-Local fe80::/10
+  [0xfe80_0000_0000_0000_0000_0000_0000_0000n, 10],
+  // Multicast ff00::/8
+  [0xff00_0000_0000_0000_0000_0000_0000_0000n, 8],
+]
+
+const IPV4_EMBEDDED_PREFIXES: Array<[bigint, number]> = [
+  // IPv4-compatible ::/96 (deprecated, e.g. ::127.0.0.1 / ::7f00:1)
+  [0x0000_0000_0000_0000_0000_0000_0000_0000n, 96],
+  // IPv4-mapped ::ffff:0:0/96
+  [0x0000_0000_0000_0000_0000_ffff_0000_0000n, 96],
+  // IPv4-translated ::ffff:0:0:0/96
+  [0x0000_0000_0000_0000_ffff_0000_0000_0000n, 96],
+]
+
 function isBlockedIpv6(address: string): boolean {
-  if (address === '::' || address === '::1') return true
+  const value = parseIpv6(address)
+  if (value === null) return true
 
-  const embedded = extractEmbeddedIpv4(address)
-  if (embedded) return isBlockedIpv4(embedded)
+  if (BLOCKED_IPV6_CIDRS.some(([network, prefix]) => inIpv6Cidr(value, network, prefix))) {
+    return true
+  }
 
-  return (
-    address.startsWith('fe8') ||
-    address.startsWith('fe9') ||
-    address.startsWith('fea') ||
-    address.startsWith('feb') ||
-    address.startsWith('fc') ||
-    address.startsWith('fd') ||
-    address.startsWith('ff') ||
-    address.startsWith('2001:db8') ||
-    address.startsWith('2002') ||
-    address.startsWith('64:ff9b')
-  )
+  for (const [network, prefix] of IPV4_EMBEDDED_PREFIXES) {
+    if (inIpv6Cidr(value, network, prefix)) {
+      const embeddedIpv4 = intToIpv4(Number(value & 0xffff_ffffn))
+      return isBlockedIpv4(embeddedIpv4)
+    }
+  }
+
+  return false
 }
 
 export function isBlockedAddress(address: string): boolean {

@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
-import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
 import { UserRole } from '@gmdb/contract'
+import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
 
 const USER = {
   id: 'user-1',

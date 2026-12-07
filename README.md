@@ -16,11 +16,11 @@
 
 ## Стек технологий
 
-| Слой           | Технологии                                                                                                      |
-| -------------- | --------------------------------------------------------------------------------------------------------------- |
-| Frontend       | Vue 3, Vite, TypeScript, Tailwind CSS 4, shadcn-vue, Pinia, Eden Treaty (`@elysia/eden`), @tanstack/vue-virtual |
-| Backend        | Elysia (Bun), TypeBox, Drizzle ORM, PostgreSQL 17, Redis, нативный WebSocket (Bun), Sharp, JWT                  |
-| Инфраструктура | Docker, Bun, RustFS (S3), Traefik, GitHub Actions                                                               |
+| Слой           | Технологии                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Frontend       | Vue 3, Vite, TypeScript, Tailwind CSS 4, shadcn-vue, Pinia, Eden Treaty (`@elysia/eden`), @tanstack/vue-virtual  |
+| Backend        | Elysia (Bun), TypeBox, Drizzle ORM (`Bun.sql`), PostgreSQL 17, Redis, нативный WebSocket (Bun), `Bun.Image`, JWT |
+| Инфраструктура | Docker, Bun, RustFS (S3), Traefik, GitHub Actions                                                                |
 
 ## Структура репозитория
 

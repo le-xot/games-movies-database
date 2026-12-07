@@ -63,19 +63,24 @@ describe('Lifecycle', () => {
     expect(String(log.mock.calls[0]?.[0])).toContain('onModuleInit')
   })
 
-  it('closes services that declare onModuleDestroy', async () => {
+  it('closes services in reverse registration order', async () => {
     const calls: string[] = []
     const lifecycle = new Lifecycle()
+    lifecycle.add({
+      onModuleDestroy() {
+        calls.push('first')
+      },
+    })
     lifecycle.add({})
     lifecycle.add({
       onModuleDestroy() {
-        calls.push('closed')
+        calls.push('second')
       },
     })
 
     await lifecycle.close()
 
-    expect(calls).toEqual(['closed'])
+    expect(calls).toEqual(['second', 'first'])
   })
 
   it('keeps closing after a failing destroy hook', async () => {

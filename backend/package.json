@@ -18,14 +18,11 @@
     "@grammyjs/commands": "1.4.0",
     "drizzle-orm": "0.45.4",
     "elysia": "1.4.32",
-    "envalid": "9.0.0",
     "grammy": "1.48.0",
-    "jose": "6.2.19",
-    "pg": "8.23.1"
+    "jose": "6.2.19"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
-    "@types/pg": "8.23.1",
     "typescript": "7.0.2"
   }
 }

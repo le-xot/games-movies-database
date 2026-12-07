@@ -21,6 +21,42 @@ if (storedVersion !== APP_VERSION) {
   localStorage.setItem(STORAGE_KEYS.appVersion, APP_VERSION)
 }
 
+function tryReloadOnceForStaleChunk(targetPath: string) {
+  try {
+    if (sessionStorage.getItem(STORAGE_KEYS.chunkReloadPath) === targetPath) return
+    sessionStorage.setItem(STORAGE_KEYS.chunkReloadPath, targetPath)
+  } catch {
+    return
+  }
+  window.location.assign(targetPath)
+}
+
+function isChunkLoadError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  return /Failed to fetch dynamically imported module|Importing a module script failed|Unable to preload CSS|error loading dynamically imported module/i.test(
+    error.message,
+  )
+}
+
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault()
+  tryReloadOnceForStaleChunk(window.location.pathname + window.location.search)
+})
+
+router.onError((error, to) => {
+  if (isChunkLoadError(error)) {
+    tryReloadOnceForStaleChunk(to.fullPath)
+  }
+})
+
+router.afterEach(() => {
+  try {
+    sessionStorage.removeItem(STORAGE_KEYS.chunkReloadPath)
+  } catch {
+    // ignore storage restrictions
+  }
+})
+
 async function bootstrap() {
   const app = createApp(App)
   const pinia = createPinia()

@@ -144,7 +144,11 @@ jobs:
           cd database
           bunx drizzle-kit generate --name ci-drift-check
           cd ..
-          git diff --exit-code -- database/migrations
+          if [ -n "$(git status --porcelain -- database/migrations)" ]; then
+            git status --short -- database/migrations >&2
+            git diff -- database/migrations >&2
+            exit 1
+          fi
 
   test-backend:
     needs: detect
@@ -183,7 +187,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: frontend/node_modules/.cache/tsc
-          key: frontend-tsc-${{ runner.os }}-${{ hashFiles('frontend/tsconfig.json', 'frontend/tsconfig.node.json', 'frontend/src/**', 'frontend/server/**', 'backend/src/**', 'contract/src/**', 'bun.lock') }}
+          key: frontend-tsc-${{ runner.os }}-${{ hashFiles('frontend/tsconfig.json', 'frontend/tsconfig.node.json', 'frontend/src/**', 'frontend/server/**', 'backend/src/**', 'database/src/**', 'contract/src/**', 'bun.lock') }}
           restore-keys: |
             frontend-tsc-${{ runner.os }}-
 
@@ -373,6 +377,7 @@ jobs:
           context: .
           file: ./database/Dockerfile
           push: ${{ github.event_name != 'pull_request' && needs.detect.outputs.deploy_migrations == 'true' }}
+          provenance: false
           tags: |
             ghcr.io/le-xot/games-movies-database-migrations:latest
             ghcr.io/le-xot/games-movies-database-migrations:sha-${{ needs.detect.outputs.sha }}
@@ -433,20 +438,31 @@ jobs:
       - name: Configure SSH key
         env:
           SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_HOST_KEY: ${{ secrets.SERVER_HOST_KEY }}
         run: |
           mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
           printf '%s\n' "$SERVER_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          if [ -n "$SERVER_HOST_KEY" ]; then
+            printf '%s\n' "$SERVER_HOST_KEY" > ~/.ssh/known_hosts
+            chmod 644 ~/.ssh/known_hosts
+            echo "SSH_HOST_CHECK=yes" >> "$GITHUB_ENV"
+          else
+            echo "::warning::SERVER_HOST_KEY secret is not set; falling back to StrictHostKeyChecking=accept-new"
+            echo "SSH_HOST_CHECK=accept-new" >> "$GITHUB_ENV"
+          fi
 
       - name: Upload compose files and deploy scripts
         run: |
-          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
-            docker-compose.infra.yml docker-compose.yml secrets/prod.enc.env scripts/render-env.sh scripts/rollback.sh scripts/cleanup-server.sh \
+          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking="$SSH_HOST_CHECK" \
+            docker-compose.infra.yml docker-compose.yml secrets/prod.enc.env scripts/render-env.sh scripts/rollback.sh scripts/cleanup-server.sh scripts/backup-db.sh \
             "$SERVER_USER@$SERVER_HOST:$DEPLOY_DIR/"
 
       - name: Deploy
+        id: deploy
         run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "$SERVER_USER@$SERVER_HOST" \
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking="$SSH_HOST_CHECK" "$SERVER_USER@$SERVER_HOST" \
             "DEPLOY_DIR='$DEPLOY_DIR' DOCKER_ROLLOUT_VERSION='$DOCKER_ROLLOUT_VERSION' DOCKER_ROLLOUT_SHA256='$DOCKER_ROLLOUT_SHA256' DEPLOY_INFRA='$DEPLOY_INFRA' DEPLOY_MIGRATIONS='$DEPLOY_MIGRATIONS' DEPLOY_BACKEND='$DEPLOY_BACKEND' DEPLOY_FRONTEND='$DEPLOY_FRONTEND' bash -se" <<'EOF'
           set -euo pipefail
 
@@ -523,8 +539,9 @@ jobs:
           EOF
 
       - name: Health check
+        if: steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure'
         run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "$SERVER_USER@$SERVER_HOST" \
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking="$SSH_HOST_CHECK" "$SERVER_USER@$SERVER_HOST" \
             "DEPLOY_DIR='$DEPLOY_DIR' DEPLOY_BACKEND='$DEPLOY_BACKEND' DEPLOY_FRONTEND='$DEPLOY_FRONTEND' bash -se" <<'EOF'
           set -euo pipefail
           cd "$DEPLOY_DIR"

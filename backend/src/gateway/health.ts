@@ -1,8 +1,8 @@
+import { Elysia, t } from 'elysia'
 import { apiErrorModels, publicErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { ServiceUnavailableError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import { Elysia, t } from 'elysia'
 
 export interface HealthPort {
   isReady(): Promise<boolean>

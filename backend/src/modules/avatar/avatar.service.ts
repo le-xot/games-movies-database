@@ -2,13 +2,17 @@ import crypto from 'node:crypto'
 import { S3Service } from '@backend/modules/s3/s3.service'
 import { env } from '@backend/utils/enviroments'
 import { BadRequestError } from '@backend/utils/errors'
-import { assertPixelLimit, MAX_IMAGE_PIXELS } from '@backend/utils/image-limits'
+import { assertPixelLimit, getImageErrorCode, MAX_IMAGE_PIXELS } from '@backend/utils/image-limits'
 import { Logger } from '@backend/utils/logger'
-import sharp from 'sharp'
 
 const AVATAR_SIZE = 256
 const AVATAR_QUALITY = 80
-const ALLOWED_AVATAR_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif', 'svg'])
+const ALLOWED_AVATAR_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif'])
+
+export interface AvatarAsset {
+  buffer: Buffer
+  contentType: 'image/webp' | 'image/svg+xml'
+}
 
 export const AVATAR_PALETTE = [
   '#5865F2',
@@ -40,12 +44,23 @@ export function buildDefaultAvatarSvg(userId: string, login: string): Buffer {
     .replaceAll("'", '&apos;')
 
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${AVATAR_SIZE}" height="${AVATAR_SIZE}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${AVATAR_SIZE}" height="${AVATAR_SIZE}" viewBox="0 0 ${AVATAR_SIZE} ${AVATAR_SIZE}">` +
     `<rect width="${AVATAR_SIZE}" height="${AVATAR_SIZE}" fill="${pickAvatarColor(userId)}"/>` +
-    `<text x="50%" y="50%" dy="0.35em" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="${AVATAR_SIZE / 2}" font-weight="bold" fill="#ffffff">${escapedLetter}</text>` +
+    `<text x="50%" y="50%" dy="0.35em" text-anchor="middle" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="${AVATAR_SIZE / 2}" font-weight="bold" fill="#ffffff">${escapedLetter}</text>` +
     `</svg>`
 
   return Buffer.from(svg)
+}
+
+function mapImageError(error: unknown): BadRequestError {
+  const code = getImageErrorCode(error)
+  if (code === 'ERR_IMAGE_TOO_MANY_PIXELS') {
+    return new BadRequestError('Image is too large')
+  }
+  if (code === 'ERR_IMAGE_FORMAT_UNSUPPORTED') {
+    return new BadRequestError('Unsupported image format')
+  }
+  return new BadRequestError('Invalid image file')
 }
 
 export class AvatarService {
@@ -58,15 +73,13 @@ export class AvatarService {
     if (!metadata.format || !ALLOWED_AVATAR_FORMATS.has(metadata.format)) {
       throw new BadRequestError('Unsupported image format')
     }
-    assertPixelLimit(metadata.width ?? 0, metadata.height ?? 0)
+    assertPixelLimit(metadata.width, metadata.height)
 
-    const processed = await sharp(imageBuffer, { limitInputPixels: MAX_IMAGE_PIXELS })
-      .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: 'cover', position: 'center' })
-      .webp({ quality: AVATAR_QUALITY })
-      .toBuffer()
+    const processed = await this.encodeAvatar(imageBuffer)
 
     const key = `${userId}.webp`
     await this.s3Service.uploadFile(key, processed, env.S3_BUCKET_AVATARS, 'image/webp')
+    await this.removeStaleVariant(`${userId}.svg`)
     this.logger.debug(`Avatar stored: ${key}`)
 
     return `/api/avatar/${userId}?t=${Date.now()}`
@@ -74,25 +87,61 @@ export class AvatarService {
 
   private async readMetadata(imageBuffer: Buffer) {
     try {
-      return await sharp(imageBuffer, { limitInputPixels: MAX_IMAGE_PIXELS }).metadata()
-    } catch {
-      throw new BadRequestError('Invalid image file')
+      return await new Bun.Image(imageBuffer, { maxPixels: MAX_IMAGE_PIXELS }).metadata()
+    } catch (error) {
+      throw mapImageError(error)
+    }
+  }
+
+  private async encodeAvatar(imageBuffer: Buffer): Promise<Buffer> {
+    try {
+      return await new Bun.Image(imageBuffer, { maxPixels: MAX_IMAGE_PIXELS })
+        .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: AVATAR_QUALITY })
+        .buffer()
+    } catch (error) {
+      throw mapImageError(error)
+    }
+  }
+
+  private async removeStaleVariant(key: string): Promise<void> {
+    try {
+      if (await this.s3Service.fileExists(key, env.S3_BUCKET_AVATARS)) {
+        await this.s3Service.deleteFile(key, env.S3_BUCKET_AVATARS)
+      }
+    } catch (error) {
+      this.logger.warn(`Failed to delete stale avatar variant: ${key}`, error)
     }
   }
 
   async generateAndStoreDefaultAvatar(userId: string, login: string): Promise<string> {
-    return await this.processAndStoreAvatar(userId, buildDefaultAvatarSvg(userId, login))
+    const svg = buildDefaultAvatarSvg(userId, login)
+    const key = `${userId}.svg`
+    await this.s3Service.uploadFile(key, svg, env.S3_BUCKET_AVATARS, 'image/svg+xml')
+    await this.removeStaleVariant(`${userId}.webp`)
+    this.logger.debug(`Default avatar stored: ${key}`)
+
+    return `/api/avatar/${userId}?t=${Date.now()}`
   }
 
-  async getAvatarBuffer(userId: string): Promise<Buffer | null> {
-    const key = `${userId}.webp`
-    try {
-      const exists = await this.s3Service.fileExists(key, env.S3_BUCKET_AVATARS)
-      if (!exists) return null
-      return await this.s3Service.getFileBytes(key, env.S3_BUCKET_AVATARS)
-    } catch (error) {
-      this.logger.error(`Failed to read avatar from S3: ${key}`, error)
-      return null
+  async getAvatar(userId: string): Promise<AvatarAsset | null> {
+    const candidates: Array<{ key: string; contentType: AvatarAsset['contentType'] }> = [
+      { key: `${userId}.webp`, contentType: 'image/webp' },
+      { key: `${userId}.svg`, contentType: 'image/svg+xml' },
+    ]
+
+    for (const candidate of candidates) {
+      try {
+        const exists = await this.s3Service.fileExists(candidate.key, env.S3_BUCKET_AVATARS)
+        if (!exists) continue
+        const buffer = await this.s3Service.getFileBytes(candidate.key, env.S3_BUCKET_AVATARS)
+        return { buffer, contentType: candidate.contentType }
+      } catch (error) {
+        this.logger.error(`Failed to read avatar from S3: ${candidate.key}`, error)
+        return null
+      }
     }
+
+    return null
   }
 }

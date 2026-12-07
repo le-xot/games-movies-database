@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Camera } from '@lucide/vue'
+import { Camera, Loader2, Trash2 } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import UserAvatar from '@/components/user/UserAvatar.vue'
@@ -7,6 +7,7 @@ import { UserRole, assertOk, unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import { useUser } from '@/stores/use-user'
 import { parseApiError } from '@/utils/api-error'
+import { cropAvatarToSquare } from '@/utils/crop-avatar'
 import type { UserEntity } from '@/lib/api'
 
 const props = defineProps<{
@@ -38,7 +39,8 @@ async function onFileChange(event: Event) {
   avatarError.value = ''
 
   try {
-    await unwrap(api.auth.me.avatar.post({ file }))
+    const prepared = await cropAvatarToSquare(file)
+    await unwrap(api.auth.me.avatar.post({ file: prepared }))
     await userStore.refetchUser()
   } catch (error) {
     avatarError.value = await parseApiError(error, 'Ошибка при загрузке аватарки')
@@ -55,9 +57,9 @@ async function resetAvatar() {
   try {
     await assertOk(api.auth.me.avatar.delete())
     await userStore.refetchUser()
-    toast.success('Аватар сброшен')
+    toast.success('Аватар удалён')
   } catch {
-    toast.error('Не удалось сбросить аватар')
+    toast.error('Не удалось удалить аватар')
   } finally {
     isResetting.value = false
     isConfirmingReset.value = false
@@ -67,30 +69,29 @@ async function resetAvatar() {
 
 <template>
   <div class="flex flex-col gap-2">
-    <div class="flex items-center gap-4 min-w-0">
-      <div class="relative shrink-0">
-        <UserAvatar
-          data-testid="account-avatar"
-          :profile-image-url="user.profileImageUrl"
-          :login="user.login"
-          :frame-id="user.avatarFrameId"
-          size="size-16"
-        />
-        <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFileChange" />
-        <button
-          type="button"
-          :disabled="isUploading || isResetting"
-          :aria-label="user.hasCustomAvatar ? 'Заменить аватар' : 'Загрузить аватар'"
-          class="absolute -right-1 -bottom-1 flex size-7 cursor-pointer items-center justify-center rounded-full border border-background bg-black text-foreground ring-1 ring-white/15 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
-          @click="triggerFileInput"
-        >
-          <Camera class="size-3.5" aria-hidden="true" />
-        </button>
-      </div>
+    <div
+      class="flex flex-col gap-3 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between"
+    >
+      <div class="flex min-w-0 items-center gap-3.5">
+        <div class="shrink-0">
+          <UserAvatar
+            data-testid="account-avatar"
+            :profile-image-url="user.profileImageUrl"
+            :login="user.login"
+            :frame-id="user.avatarFrameId"
+            size="size-14"
+          />
+          <input
+            ref="fileInput"
+            type="file"
+            accept="image/*"
+            class="hidden"
+            @change="onFileChange"
+          />
+        </div>
 
-      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <div class="truncate text-base font-semibold tracking-tight text-foreground">
+        <div class="flex min-w-0 flex-col items-start gap-1">
+          <div class="max-w-full truncate text-base font-semibold tracking-tight text-foreground">
             {{ user.login }}
           </div>
           <span
@@ -102,52 +103,59 @@ async function resetAvatar() {
             {{ roleLabel }}
           </span>
         </div>
+      </div>
 
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <div class="flex min-h-8 shrink-0 items-center gap-1.5 text-xs">
+        <template v-if="!isConfirmingReset">
           <button
             type="button"
             :disabled="isUploading || isResetting"
-            class="cursor-pointer text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
+            class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 font-medium text-foreground/85 transition-colors hover:border-white/[0.16] hover:bg-white/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
             @click="triggerFileInput"
           >
-            {{
-              isUploading ? 'Загружаем…' : user.hasCustomAvatar ? 'Заменить фото' : 'Загрузить фото'
-            }}
+            <Loader2 v-if="isUploading" class="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
+            <Camera v-else class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span>
+              {{
+                isUploading ? 'Загружаем…' : user.hasCustomAvatar ? 'Заменить' : 'Загрузить фото'
+              }}
+            </span>
           </button>
 
-          <template v-if="user.hasCustomAvatar">
-            <span class="select-none text-white/20" aria-hidden="true">·</span>
+          <button
+            v-if="user.hasCustomAvatar"
+            type="button"
+            title="Удалить аватар"
+            aria-label="Удалить аватар"
+            :disabled="isUploading || isResetting"
+            class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03] text-muted-foreground transition-colors hover:border-red-500/25 hover:bg-red-500/[0.08] hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
+            @click="isConfirmingReset = true"
+          >
+            <Trash2 class="size-3.5" aria-hidden="true" />
+          </button>
+        </template>
 
-            <button
-              v-if="!isConfirmingReset"
-              type="button"
-              :disabled="isUploading || isResetting"
-              class="cursor-pointer text-muted-foreground transition-colors hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
-              @click="isConfirmingReset = true"
-            >
-              Сбросить аватар
-            </button>
-
-            <span v-else class="inline-flex items-center gap-2">
-              <span class="text-muted-foreground">Сбросить?</span>
-              <button
-                type="button"
-                :disabled="isResetting"
-                class="cursor-pointer font-medium text-red-400 transition-colors hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                @click="resetAvatar"
-              >
-                Да
-              </button>
-              <button
-                type="button"
-                :disabled="isResetting"
-                class="cursor-pointer text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                @click="isConfirmingReset = false"
-              >
-                Отмена
-              </button>
-            </span>
-          </template>
+        <div
+          v-else
+          class="inline-flex h-8 items-center gap-2 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5"
+        >
+          <span class="text-muted-foreground">Удалить аватар?</span>
+          <button
+            type="button"
+            :disabled="isResetting"
+            class="cursor-pointer font-medium text-red-400 transition-colors hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            @click="resetAvatar"
+          >
+            Да
+          </button>
+          <button
+            type="button"
+            :disabled="isResetting"
+            class="cursor-pointer text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            @click="isConfirmingReset = false"
+          >
+            Нет
+          </button>
         </div>
       </div>
     </div>

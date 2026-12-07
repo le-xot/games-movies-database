@@ -12,8 +12,6 @@ FROM oven/bun:1.4.5-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 
-RUN apk add --no-cache fontconfig font-dejavu
-
 COPY package.json ./
 COPY --from=runtime-deps /app/node_modules ./node_modules
 COPY --from=runtime-deps /app/backend/node_modules ./backend/node_modules

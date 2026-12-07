@@ -2,6 +2,14 @@ import { BadRequestError } from '@backend/utils/errors'
 
 export const MAX_IMAGE_PIXELS = 25_000_000
 
+export function getImageErrorCode(error: unknown): string | undefined {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code?: unknown }).code
+    return typeof code === 'string' ? code : undefined
+  }
+  return undefined
+}
+
 export function assertPixelLimit(
   width: number,
   height: number,

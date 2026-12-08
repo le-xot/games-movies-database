@@ -32,10 +32,10 @@ const DEATH_FORMS = ['смерть', 'смерти', 'смертей'] as const
       <table class="w-full border-collapse text-xs">
         <thead class="sticky top-0 bg-background">
           <tr class="border-b border-border text-xs text-muted-foreground">
-            <th class="w-10 pb-2 text-left font-medium">#</th>
+            <th class="w-8 pb-2 text-left font-medium">#</th>
             <th class="pb-2 text-left font-medium">Локация</th>
-            <th class="pb-2 text-right font-medium">Уровень</th>
-            <th class="pb-2 pl-3 text-right font-medium">Время</th>
+            <th class="w-16 pb-2 text-right font-medium">Уровень</th>
+            <th class="w-28 pb-2 pl-3 text-right font-medium">Время</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-border/50">
@@ -43,16 +43,18 @@ const DEATH_FORMS = ['смерть', 'смерти', 'смертей'] as const
             <td class="py-2 pr-2 font-mono text-muted-foreground tabular-nums">
               {{ deathCount - index }}
             </td>
-            <td class="max-w-0 truncate py-2 pr-3">
-              <span class="font-medium text-foreground">
-                {{ death.zoneName || 'Неизвестная локация' }}
-              </span>
-              <span
-                v-if="death.areaLevel"
-                class="ml-1.5 font-mono text-muted-foreground tabular-nums"
-              >
-                ур. {{ death.areaLevel }}
-              </span>
+            <td class="py-2 pr-3">
+              <div class="flex min-w-0 items-baseline gap-1.5">
+                <span class="truncate font-medium text-foreground">
+                  {{ death.zoneName || 'Неизвестная локация' }}
+                </span>
+                <span
+                  v-if="death.areaLevel"
+                  class="shrink-0 font-mono text-muted-foreground tabular-nums"
+                >
+                  ур. {{ death.areaLevel }}
+                </span>
+              </div>
             </td>
             <td
               class="py-2 text-right font-mono whitespace-nowrap text-muted-foreground tabular-nums"

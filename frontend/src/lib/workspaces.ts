@@ -200,7 +200,7 @@ export const WORKSPACE_REGISTRY = {
   poe2: {
     id: 'poe2',
     label: 'PoE 2',
-    description: 'Залёт в 1.0: герой, хроника и смерти',
+    description: 'Персонаж, акты, прокачка и смерти',
     icon: Swords,
     pathPrefix: ROUTER_PATHS.poe2,
     entryPath: ROUTER_PATHS.poe2,

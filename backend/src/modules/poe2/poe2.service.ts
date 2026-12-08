@@ -1,4 +1,10 @@
-import { Poe2EventType, WsEvents, detectPoe2Act, isPoe2EndgameZone } from '@gmdb/contract'
+import {
+  Poe2EventType,
+  WsEvents,
+  detectPoe2Act,
+  isPoe2EndgameZone,
+  normalizePoe2ClassKey,
+} from '@gmdb/contract'
 import { emitWs } from '@backend/modules/websocket/websocket.events'
 import { DomainEvents } from '@backend/utils/domain-events'
 import { BadRequestError } from '@backend/utils/errors'
@@ -21,8 +27,10 @@ export const DEFAULT_POE2_PROFILE_ID = 'default'
 export const DEFAULT_POE2_LEAGUE = 'Conquerors of Wraeclast (1.0)'
 export const DEFAULT_POE2_RELEASE_AT = '2026-12-11T19:00:00.000Z'
 
-/** Считаем игрока «в Рэкласте», если последнее событие из `Client.txt` было не позже 20 минут назад. */
+/** Считаем игрока «в игре», если последнее событие из `Client.txt` было не позже 20 минут назад. */
 const LIVE_WINDOW_MS = 20 * 60 * 1000
+/** Пауза больше 30 минут без единого события — перерыв между сессиями (в игровое время не идёт). */
+const SESSION_GAP_MS = 30 * 60 * 1000
 const MAX_DEATHS_RETURNED = 200
 const MAX_RECENT_EVENTS = 30
 
@@ -143,23 +151,33 @@ export class Poe2Service {
 
     // `allEvents` приходит отсортированным по возрастанию `occurredAt, id`.
     const firstEventAt = allEvents[0]?.occurredAt ?? null
-    const firstEventMs = firstEventAt ? Date.parse(firstEventAt) : null
 
     const actMap = new Map<number, Poe2ActSplit>()
     let endgameSplit: Poe2EndgameSplit | null = null
     const levelMap = new Map<number, Poe2LevelPoint>()
     const deathsAsc: Poe2DeathEntry[] = []
-    const deathsByZone = new Map<string, number>()
+    const deathsByZone = new Map<
+      string,
+      { zoneId: string | null; zoneName: string; count: number }
+    >()
 
     let zonesVisited = 0
     let mapsVisited = 0
     let highestLevel = base.currentLevel
     let highestAreaLevel: number | null = base.currentAreaLevel
+    let activePlayMs = 0
+    let prevEventMs: number | null = null
 
     for (const event of allEvents) {
       const eventMs = Date.parse(event.occurredAt)
-      const elapsedSeconds =
-        firstEventMs !== null ? Math.max(0, Math.round((eventMs - firstEventMs) / 1000)) : 0
+      if (prevEventMs !== null) {
+        const gapMs = eventMs - prevEventMs
+        if (gapMs > 0 && gapMs <= SESSION_GAP_MS) {
+          activePlayMs += gapMs
+        }
+      }
+      prevEventMs = eventMs
+      const elapsedSeconds = Math.round(activePlayMs / 1000)
 
       if (event.level !== null && event.level > highestLevel) {
         highestLevel = event.level
@@ -180,6 +198,7 @@ export class Poe2Service {
             reachedAt: event.occurredAt,
             elapsedSeconds,
             level: event.level,
+            zoneId: event.zoneId,
             zoneName: event.zoneName,
           })
         }
@@ -191,6 +210,7 @@ export class Poe2Service {
               reachedAt: event.occurredAt,
               elapsedSeconds,
               level: event.level,
+              zoneId: event.zoneId,
               zoneName: event.zoneName,
               areaLevel: event.areaLevel,
             }
@@ -201,6 +221,7 @@ export class Poe2Service {
           levelMap.set(event.level, {
             level: event.level,
             occurredAt: event.occurredAt,
+            zoneId: event.zoneId,
             zoneName: event.zoneName,
           })
         }
@@ -209,20 +230,31 @@ export class Poe2Service {
           id: event.id,
           occurredAt: event.occurredAt,
           level: event.level,
+          zoneId: event.zoneId,
           zoneName: event.zoneName,
           areaLevel: event.areaLevel,
           characterName: event.characterName,
         })
-        if (event.zoneName) {
-          deathsByZone.set(event.zoneName, (deathsByZone.get(event.zoneName) ?? 0) + 1)
+        const zoneKey = event.zoneId
+          ? `id:${event.zoneId.toLowerCase()}`
+          : event.zoneName
+            ? `name:${event.zoneName.toLowerCase()}`
+            : null
+        if (zoneKey) {
+          const prev = deathsByZone.get(zoneKey)
+          deathsByZone.set(zoneKey, {
+            zoneId: event.zoneId ?? prev?.zoneId ?? null,
+            zoneName: event.zoneName ?? prev?.zoneName ?? event.zoneId ?? '',
+            count: (prev?.count ?? 0) + 1,
+          })
         }
       }
     }
 
-    let deadliestZone: { zoneName: string; count: number } | null = null
-    for (const [zoneName, count] of deathsByZone) {
-      if (!deadliestZone || count > deadliestZone.count) {
-        deadliestZone = { zoneName, count }
+    let deadliestZone: { zoneId: string | null; zoneName: string; count: number } | null = null
+    for (const entry of deathsByZone.values()) {
+      if (!deadliestZone || entry.count > deadliestZone.count) {
+        deadliestZone = entry
       }
     }
 
@@ -238,6 +270,7 @@ export class Poe2Service {
         occurredAt: event.occurredAt,
         characterName: event.characterName,
         level: event.level,
+        zoneId: event.zoneId,
         zoneName: event.zoneName,
         areaLevel: event.areaLevel,
         act: event.act,
@@ -275,11 +308,14 @@ export class Poe2Service {
         const act =
           detectedAct !== null && detectedAct >= 1 && detectedAct <= 6 ? detectedAct : null
 
+        const rawClass = normalizeOptionalString(event.characterClass)
+        const canonicalClass = normalizePoe2ClassKey(rawClass) ?? rawClass
+
         return {
           type: event.type,
           occurredAt,
           characterName: normalizeOptionalString(event.characterName),
-          characterClass: normalizeOptionalString(event.characterClass),
+          characterClass: canonicalClass,
           level: event.level ?? null,
           zoneName: normalizeOptionalString(event.zoneName),
           zoneId,
@@ -307,8 +343,14 @@ export class Poe2Service {
       if (event.characterName) {
         existing.characterName = event.characterName
       }
-      if (event.characterClass && !existing.characterClass) {
-        existing.characterClass = event.characterClass
+      if (event.characterClass) {
+        const canonical = normalizePoe2ClassKey(event.characterClass)
+        if (
+          !existing.characterClass ||
+          (canonical && !normalizePoe2ClassKey(existing.characterClass))
+        ) {
+          existing.characterClass = canonical ?? event.characterClass
+        }
       }
 
       if (event.type === Poe2EventType.ZONE_ENTER) {
@@ -346,8 +388,14 @@ export class Poe2Service {
       next.releaseAt = parseIsoOrThrow(patch.releaseAt, 'releaseAt')
     }
     if (patch.characterName !== undefined) next.characterName = patch.characterName.trim()
-    if (patch.characterClass !== undefined) next.characterClass = patch.characterClass.trim()
-    if (patch.ascendancy !== undefined) next.ascendancy = patch.ascendancy.trim()
+    if (patch.characterClass !== undefined) {
+      const trimmed = patch.characterClass.trim()
+      next.characterClass = normalizePoe2ClassKey(trimmed) ?? trimmed
+    }
+    if (patch.ascendancy !== undefined) {
+      const trimmed = patch.ascendancy.trim()
+      next.ascendancy = normalizePoe2ClassKey(trimmed) ?? trimmed
+    }
     if (patch.buildName !== undefined) next.buildName = patch.buildName.trim()
     if (patch.buildUrl !== undefined) next.buildUrl = normalizeOptionalString(patch.buildUrl)
     if (patch.poeNinjaUrl !== undefined) {

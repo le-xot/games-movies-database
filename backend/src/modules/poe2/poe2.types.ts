@@ -82,6 +82,7 @@ export interface Poe2ActSplit {
   reachedAt: string
   elapsedSeconds: number
   level: number | null
+  zoneId: string | null
   zoneName: string
 }
 
@@ -89,6 +90,7 @@ export interface Poe2EndgameSplit {
   reachedAt: string
   elapsedSeconds: number
   level: number | null
+  zoneId: string | null
   zoneName: string
   areaLevel: number | null
 }
@@ -96,6 +98,7 @@ export interface Poe2EndgameSplit {
 export interface Poe2LevelPoint {
   level: number
   occurredAt: string
+  zoneId: string | null
   zoneName: string | null
 }
 
@@ -103,6 +106,7 @@ export interface Poe2DeathEntry {
   id: number
   occurredAt: string
   level: number | null
+  zoneId: string | null
   zoneName: string | null
   areaLevel: number | null
   characterName: string | null
@@ -114,12 +118,14 @@ export interface Poe2RecentEvent {
   occurredAt: string
   characterName: string | null
   level: number | null
+  zoneId: string | null
   zoneName: string | null
   areaLevel: number | null
   act: number | null
 }
 
 export interface Poe2DeadliestZone {
+  zoneId: string | null
   zoneName: string
   count: number
 }

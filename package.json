@@ -32,6 +32,7 @@
     "typecheck": "bun run --filter '*' --parallel --elide-lines=0 typecheck",
     "test:scripts": "bash scripts/__tests__/render-env.test.sh && bash scripts/__tests__/rollback.test.sh && bash scripts/__tests__/detect-changes.test.sh && bash scripts/__tests__/cleanup-server.test.sh && bash scripts/__tests__/cleanup-ghcr.test.sh",
     "hooks:install": "git config core.hooksPath .githooks",
+    "poe2:watch": "bun scripts/poe2-watcher.ts",
     "infra:start": "docker compose -f docker-compose.dev.yml up -d",
     "infra:stop": "docker compose -f docker-compose.dev.yml down"
   },

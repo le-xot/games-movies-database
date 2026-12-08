@@ -1,5 +1,6 @@
 export * from './customization'
 export * from './enums'
+export * from './poe2-log-parser'
 export * from './ratings'
 export * from './ws'
 export * from './ws-message'

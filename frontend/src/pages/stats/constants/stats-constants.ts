@@ -14,16 +14,20 @@ export const GENRE_LABELS: Record<RecordGenre, string> = Object.fromEntries(
   GENRES.map((entry) => [entry.genre, entry.label]),
 ) as Record<RecordGenre, string>
 
-// Цвета согласованы с палитрой бейджей (use-badge-select)
-export const GENRE_COLORS: Record<RecordGenre, string> = {
-  [RecordGenre.GAME]: '#2b593f',
-  [RecordGenre.MOVIE]: '#28456c',
-  [RecordGenre.ANIME]: '#89632a',
-  [RecordGenre.CARTOON]: '#6e3630',
-  [RecordGenre.SERIES]: '#4a3b6b',
-}
-
 export const STATUS_ORDER: readonly RecordStatus[] = STATUS_REPORT_ORDER
+
+/** Завершённые/итоговые статусы архива (основная пропорциональная полоса). */
+export const ARCHIVE_STATUS_ORDER: readonly RecordStatus[] = [
+  RecordStatus.DONE,
+  RecordStatus.UNFINISHED,
+  RecordStatus.DROP,
+]
+
+/** Текущие активные статусы — выносятся отдельно, чтобы не терялись при малой доле. */
+export const ACTIVE_STATUS_ORDER: readonly RecordStatus[] = [
+  RecordStatus.PROGRESS,
+  RecordStatus.QUEUE,
+]
 
 export const STATUS_COLORS: Record<RecordStatus, string> = Object.fromEntries(
   Object.entries(STATUS_VOCABULARY).map(([status, entry]) => [status, entry.tone]),
@@ -40,16 +44,31 @@ export function toPercent(count: number, total: number): string {
   return `${((count / total) * 100).toFixed(1)}%`
 }
 
-export interface StackedSegment {
-  key: string
+export function toWholePercent(count: number, total: number): string {
+  if (total <= 0) return '0%'
+  return `${Math.round((count / total) * 100)}%`
+}
+
+export interface StatusSegment {
+  status: RecordStatus
   label: string
   color: string
   count: number
 }
 
+export interface GradeComparisonRow {
+  grade: RecordGrade
+  emoji: string
+  label: string
+  color: string
+  myCount: number
+  friendsCount: number
+}
+
 export interface BreakdownCategory {
   key: string
   label: string
+  emoji?: string
   color: string
 }
 

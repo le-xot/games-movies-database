@@ -39,7 +39,7 @@ const note = ref('')
 const confirmReset = ref(false)
 const copied = ref(false)
 
-const WATCHER_CMD = 'POE2_INGEST_KEY=<ключ> bun run poe2:watch'
+const WATCHER_CMD = 'systemctl --user enable --now poe2-watcher.service'
 
 watch(
   () => props.open,
@@ -92,8 +92,7 @@ async function copyWatcherCommand() {
       <DialogHeader>
         <DialogTitle>Настройки PoE 2</DialogTitle>
         <DialogDescription>
-          Ник, уровень, локация и смерти подхватываются из Client.txt сами. Здесь — ссылки на билд и
-          сброс тестовых событий.
+          Персонаж, уровень, локация и смерти обновляются автоматически из Client.txt.
         </DialogDescription>
       </DialogHeader>
 
@@ -109,11 +108,7 @@ async function copyWatcherCommand() {
           </div>
           <div class="flex flex-col gap-1.5">
             <Label for="poe2-character">Персонаж</Label>
-            <Input
-              id="poe2-character"
-              v-model="characterName"
-              placeholder="Подставится сам из лога"
-            />
+            <Input id="poe2-character" v-model="characterName" placeholder="Имя персонажа" />
           </div>
         </div>
 
@@ -159,13 +154,13 @@ async function copyWatcherCommand() {
         </div>
 
         <div class="flex flex-col gap-1.5">
-          <Label for="poe2-note">Короткая заметка</Label>
-          <Input id="poe2-note" v-model="note" placeholder="Стартую на русском, потом на EN" />
+          <Label for="poe2-note">Заметка</Label>
+          <Input id="poe2-note" v-model="note" placeholder="Короткая заметка о билде или лиге" />
         </div>
 
-        <div class="rounded-lg border border-border bg-black/50 p-3">
+        <div class="rounded-md border border-border bg-secondary/40 p-3">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-muted-foreground">Команда вотчера (Linux)</span>
+            <span class="text-xs font-medium text-muted-foreground">Запуск вотчера</span>
             <Button
               type="button"
               variant="ghost"
@@ -173,12 +168,12 @@ async function copyWatcherCommand() {
               class="h-6 gap-1 px-2 text-xs"
               @click="copyWatcherCommand"
             >
-              <Check v-if="copied" class="size-3 text-emerald-400" />
+              <Check v-if="copied" class="size-3 text-foreground" />
               <Copy v-else class="size-3" />
               {{ copied ? 'Скопировано' : 'Копировать' }}
             </Button>
           </div>
-          <code class="mt-1.5 block break-all font-mono text-[0.75rem] text-orange-300">
+          <code class="mt-1.5 block break-all font-mono text-xs text-foreground">
             {{ WATCHER_CMD }}
           </code>
         </div>
@@ -208,7 +203,7 @@ async function copyWatcherCommand() {
                 :disabled="isResetting"
                 @click="emit('reset')"
               >
-                {{ isResetting ? 'Сбрасываем…' : 'Точно сбросить' }}
+                {{ isResetting ? 'Сбрасываем…' : 'Подтвердить сброс' }}
               </Button>
               <Button
                 type="button"

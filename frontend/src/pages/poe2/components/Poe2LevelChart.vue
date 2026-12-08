@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { TrendingUp } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { formatEventTime } from '@/pages/poe2/utils/format-poe2'
 import type { Poe2OverviewDTO } from '@/lib/api'
 
@@ -8,20 +7,21 @@ const props = defineProps<{
   levelHistory: Poe2OverviewDTO['levelHistory']
 }>()
 
-const WIDTH = 640
-const HEIGHT = 180
-const PAD_LEFT = 34
-const PAD_RIGHT = 14
-const PAD_TOP = 14
-const PAD_BOTTOM = 24
+const VIEW_W = 1000
+const VIEW_H = 160
+const PAD_Y = 10
 
 interface ChartPoint {
+  xPct: number
+  yPct: number
   x: number
   y: number
   level: number
   occurredAt: string
   zoneName: string | null
 }
+
+const hoveredLevel = ref<number | null>(null)
 
 const chart = computed(() => {
   const history = props.levelHistory
@@ -35,17 +35,19 @@ const chart = computed(() => {
   const maxLevel = Math.max(10, ...history.map((item) => item.level))
   const minLevel = Math.min(1, ...history.map((item) => item.level))
   const levelSpan = Math.max(maxLevel - minLevel, 1)
-
-  const plotW = WIDTH - PAD_LEFT - PAD_RIGHT
-  const plotH = HEIGHT - PAD_TOP - PAD_BOTTOM
+  const plotH = VIEW_H - PAD_Y * 2
 
   const points: ChartPoint[] = history.map((item, idx) => {
     const t = times[idx] ?? minTime
-    const x = PAD_LEFT + ((t - minTime) / timeSpan) * plotW
-    const y = PAD_TOP + plotH - ((item.level - minLevel) / levelSpan) * plotH
+    const ratioX = (t - minTime) / timeSpan
+    const ratioY = (item.level - minLevel) / levelSpan
+    const x = Math.round(ratioX * VIEW_W * 10) / 10
+    const y = Math.round((PAD_Y + plotH - ratioY * plotH) * 10) / 10
     return {
-      x: Math.round(x * 10) / 10,
-      y: Math.round(y * 10) / 10,
+      xPct: ratioX * 100,
+      yPct: ((PAD_Y + plotH - ratioY * plotH) / VIEW_H) * 100,
+      x,
+      y,
       level: item.level,
       occurredAt: item.occurredAt,
       zoneName: item.zoneName,
@@ -56,126 +58,137 @@ const chart = computed(() => {
     .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`)
     .join(' ')
 
-  const baselineY = PAD_TOP + plotH
-  const firstX = points[0]?.x ?? PAD_LEFT
-  const lastX = points[points.length - 1]?.x ?? PAD_LEFT
-  const areaPath = `${linePath} L ${lastX} ${baselineY} L ${firstX} ${baselineY} Z`
-
   const midLevel = Math.round((minLevel + maxLevel) / 2)
-  const yTicks = [
-    { label: String(maxLevel), y: PAD_TOP },
-    { label: String(midLevel), y: PAD_TOP + plotH / 2 },
-    { label: String(minLevel), y: baselineY },
-  ]
 
   return {
     points,
     linePath,
-    areaPath,
-    yTicks,
+    maxLevel,
+    midLevel,
+    minLevel,
+    firstLevel: history[0]?.level ?? 1,
+    lastLevel: history[history.length - 1]?.level ?? 1,
     startLabel: formatEventTime(history[0]?.occurredAt ?? ''),
     endLabel: formatEventTime(history[history.length - 1]?.occurredAt ?? ''),
   }
 })
+
+const activePoint = computed(() =>
+  hoveredLevel.value !== null
+    ? (chart.value?.points.find((point) => point.level === hoveredLevel.value) ?? null)
+    : null,
+)
 </script>
 
 <template>
-  <section class="flex flex-col gap-3 rounded-xl border border-border bg-white/[0.02] p-4 sm:p-5">
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <TrendingUp class="size-4 text-orange-400" />
-        <h2 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          График прокачки
-        </h2>
-      </div>
-      <span v-if="levelHistory.length > 0" class="text-xs text-muted-foreground">
-        {{ levelHistory.length }} апов
+  <section class="flex flex-col gap-3 border-b border-border pb-6">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <h2 class="text-[15px] font-semibold tracking-tight text-foreground">Прокачка</h2>
+
+      <span v-if="activePoint" class="font-mono text-xs text-foreground tabular-nums">
+        Ур. {{ activePoint.level }} · {{ formatEventTime(activePoint.occurredAt)
+        }}<template v-if="activePoint.zoneName"> · {{ activePoint.zoneName }}</template>
+      </span>
+      <span v-else-if="chart" class="font-mono text-xs text-muted-foreground tabular-nums">
+        {{ chart.firstLevel }} → {{ chart.lastLevel }} ур.
       </span>
     </div>
 
-    <div v-if="chart" class="w-full overflow-hidden">
-      <svg
-        :viewBox="`0 0 ${WIDTH} ${HEIGHT}`"
-        class="h-44 w-full select-none"
-        role="img"
-        aria-label="График уровня персонажа по времени"
-      >
-        <defs>
-          <linearGradient id="poe2-level-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="rgb(251 146 60)" stop-opacity="0.32" />
-            <stop offset="100%" stop-color="rgb(251 146 60)" stop-opacity="0.02" />
-          </linearGradient>
-        </defs>
+    <div v-if="chart" class="flex flex-col gap-1.5">
+      <div class="grid grid-cols-[2rem_1fr] items-stretch gap-2.5">
+        <div
+          class="flex flex-col justify-between py-1 text-right font-mono text-xs leading-none text-muted-foreground tabular-nums"
+          aria-hidden="true"
+        >
+          <span>{{ chart.maxLevel }}</span>
+          <span>{{ chart.midLevel }}</span>
+          <span>{{ chart.minLevel }}</span>
+        </div>
 
-        <g v-for="tick in chart.yTicks" :key="tick.label">
-          <line
-            :x1="PAD_LEFT"
-            :x2="WIDTH - PAD_RIGHT"
-            :y1="tick.y"
-            :y2="tick.y"
-            stroke="currentColor"
-            stroke-opacity="0.08"
-            stroke-dasharray="3 4"
-          />
-          <text
-            :x="PAD_LEFT - 8"
-            :y="tick.y + 4"
-            text-anchor="end"
-            class="fill-muted-foreground font-mono text-[10px]"
+        <div class="relative h-36 w-full sm:h-44" @mouseleave="hoveredLevel = null">
+          <svg
+            :viewBox="`0 0 ${VIEW_W} ${VIEW_H}`"
+            preserveAspectRatio="none"
+            class="block size-full select-none"
+            role="img"
+            aria-label="График уровня персонажа по времени"
           >
-            {{ tick.label }}
-          </text>
-        </g>
+            <line
+              x1="0"
+              :x2="VIEW_W"
+              :y1="PAD_Y"
+              :y2="PAD_Y"
+              stroke="currentColor"
+              stroke-opacity="0.1"
+              vector-effect="non-scaling-stroke"
+            />
+            <line
+              x1="0"
+              :x2="VIEW_W"
+              :y1="VIEW_H / 2"
+              :y2="VIEW_H / 2"
+              stroke="currentColor"
+              stroke-opacity="0.1"
+              vector-effect="non-scaling-stroke"
+            />
+            <line
+              x1="0"
+              :x2="VIEW_W"
+              :y1="VIEW_H - PAD_Y"
+              :y2="VIEW_H - PAD_Y"
+              stroke="currentColor"
+              stroke-opacity="0.1"
+              vector-effect="non-scaling-stroke"
+            />
+            <line
+              v-if="activePoint"
+              :x1="activePoint.x"
+              :x2="activePoint.x"
+              :y1="PAD_Y"
+              :y2="VIEW_H - PAD_Y"
+              stroke="currentColor"
+              stroke-opacity="0.22"
+              stroke-dasharray="2 3"
+              vector-effect="non-scaling-stroke"
+            />
+            <path
+              :d="chart.linePath"
+              fill="none"
+              stroke="rgb(251 146 60)"
+              stroke-width="2"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+              vector-effect="non-scaling-stroke"
+            />
+          </svg>
 
-        <path :d="chart.areaPath" fill="url(#poe2-level-fill)" />
-        <path
-          :d="chart.linePath"
-          fill="none"
-          stroke="rgb(251 146 60)"
-          stroke-width="2"
-          stroke-linejoin="round"
-          stroke-linecap="round"
-        />
+          <button
+            v-for="point in chart.points"
+            :key="point.level"
+            type="button"
+            class="group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer p-2 focus-visible:outline-none"
+            :style="{ left: `${point.xPct}%`, top: `${point.yPct}%` }"
+            :aria-label="`Уровень ${point.level}, ${formatEventTime(point.occurredAt)}${point.zoneName ? `, ${point.zoneName}` : ''}`"
+            @mouseenter="hoveredLevel = point.level"
+            @focus="hoveredLevel = point.level"
+            @blur="hoveredLevel = null"
+          >
+            <span
+              class="block rounded-full bg-orange-400 ring-2 ring-background transition-transform duration-150 group-focus-visible:ring-ring"
+              :class="hoveredLevel === point.level ? 'size-2.5 scale-110' : 'size-1.5'"
+            />
+          </button>
+        </div>
+      </div>
 
-        <circle
-          v-for="point in chart.points"
-          :key="point.level"
-          :cx="point.x"
-          :cy="point.y"
-          r="3"
-          class="fill-orange-400 stroke-black"
-          stroke-width="1.5"
-        >
-          <title>
-            Ур. {{ point.level }} · {{ formatEventTime(point.occurredAt)
-            }}{{ point.zoneName ? ` · ${point.zoneName}` : '' }}
-          </title>
-        </circle>
-
-        <text
-          :x="PAD_LEFT"
-          :y="HEIGHT - 4"
-          text-anchor="start"
-          class="fill-muted-foreground font-mono text-[10px]"
-        >
-          {{ chart.startLabel }}
-        </text>
-        <text
-          :x="WIDTH - PAD_RIGHT"
-          :y="HEIGHT - 4"
-          text-anchor="end"
-          class="fill-muted-foreground font-mono text-[10px]"
-        >
-          {{ chart.endLabel }}
-        </text>
-      </svg>
+      <div
+        class="flex items-center justify-between pl-[2.625rem] font-mono text-xs text-muted-foreground tabular-nums"
+      >
+        <span>{{ chart.startLabel }}</span>
+        <span>{{ chart.endLabel }}</span>
+      </div>
     </div>
 
-    <div
-      v-else
-      class="flex h-32 items-center justify-center rounded-lg border border-dashed border-border/70 px-4 text-center text-xs text-muted-foreground"
-    >
-      Кривая прокачки появится после пары полученных уровней в игре.
-    </div>
+    <p v-else class="text-sm text-muted-foreground">Пока недостаточно данных для графика.</p>
   </section>
 </template>

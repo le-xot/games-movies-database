@@ -40,13 +40,6 @@ async function handleReset() {
 
 <template>
   <div class="flex flex-col gap-6">
-    <header class="flex flex-col gap-1">
-      <h1 class="text-2xl font-semibold tracking-tight">Path of Exile 2</h1>
-      <p class="text-sm text-muted-foreground">
-        Личный трекер залёта в 1.0: всё подтягивается автоматически из лога игры в реальном времени.
-      </p>
-    </header>
-
     <ErrorRetry
       v-if="error && !overview"
       message="Не удалось загрузить данные PoE 2"
@@ -54,14 +47,24 @@ async function handleReset() {
     />
 
     <div v-else-if="isInitialLoading || !overview" class="flex flex-col gap-6">
-      <Skeleton class="h-56 w-full rounded-xl" aria-hidden="true" />
-      <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
-        <Skeleton v-for="n in 7" :key="n" class="h-24 w-full rounded-lg" aria-hidden="true" />
+      <div class="flex flex-col gap-4 border-b border-border pb-6">
+        <Skeleton class="h-8 w-64" aria-hidden="true" />
+        <Skeleton class="h-12 w-80" aria-hidden="true" />
       </div>
-      <Skeleton class="h-52 w-full rounded-xl" aria-hidden="true" />
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Skeleton class="h-64 w-full rounded-xl" aria-hidden="true" />
-        <Skeleton class="h-64 w-full rounded-xl" aria-hidden="true" />
+      <div class="flex flex-col gap-3 border-b border-border pb-6">
+        <Skeleton class="h-4 w-36" aria-hidden="true" />
+        <Skeleton class="h-2 w-full" aria-hidden="true" />
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
+          <Skeleton v-for="n in 7" :key="n" class="h-9 w-full" aria-hidden="true" />
+        </div>
+      </div>
+      <div class="flex flex-col gap-3 border-b border-border pb-6">
+        <Skeleton class="h-4 w-28" aria-hidden="true" />
+        <Skeleton class="h-40 w-full" aria-hidden="true" />
+      </div>
+      <div class="grid grid-cols-1 gap-8 lg:grid-cols-2">
+        <Skeleton class="h-48 w-full" aria-hidden="true" />
+        <Skeleton class="h-48 w-full" aria-hidden="true" />
       </div>
     </div>
 
@@ -76,7 +79,7 @@ async function handleReset() {
 
       <Poe2LevelChart :level-history="overview.levelHistory" />
 
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-10">
         <Poe2Graveyard
           :deaths="overview.deaths"
           :death-count="overview.stats.deathCount"

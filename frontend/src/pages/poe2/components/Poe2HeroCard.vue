@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Compass, ExternalLink, Flame, MapPin, Settings2, Skull, Swords, Timer } from '@lucide/vue'
+import { ArrowUpRight, Settings2 } from '@lucide/vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import {
@@ -42,255 +42,204 @@ const hasActivity = computed(
 )
 const showCountdown = computed(() => !countdown.value.isPast && !hasActivity.value)
 
-const classLabel = computed(() => {
-  const parts = [profile.value.characterClass, profile.value.ascendancy].filter(Boolean)
+const characterMeta = computed(() => {
+  const parts = [
+    profile.value.characterClass,
+    profile.value.ascendancy,
+    profile.value.buildName,
+  ].filter(Boolean)
   return parts.join(' · ')
 })
 
-const statusLabel = computed(() => {
-  if (profile.value.isLive) return 'В Рэкласте'
-  if (showCountdown.value) return 'До старта 1.0'
+const statusText = computed(() => {
+  if (profile.value.isLive) return 'В игре'
+  if (showCountdown.value) return `Старт ${formatReleaseDate(profile.value.releaseAt)}`
   if (profile.value.lastEventAt) {
     return `Не в сети · ${formatRelativeTime(profile.value.lastEventAt, nowMs.value)}`
   }
-  return 'Ждём первый заход'
+  return 'Не в сети'
 })
 </script>
 
 <template>
-  <section
-    class="relative overflow-hidden rounded-xl border border-border bg-white/[0.025] p-5 sm:p-6"
-  >
-    <div
-      class="pointer-events-none absolute -right-24 -top-24 size-64 rounded-full bg-orange-500/10 blur-3xl"
-      aria-hidden="true"
-    />
-
-    <div class="relative flex flex-col gap-5">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
+  <header class="flex flex-col gap-5 border-b border-border pb-6">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 class="text-2xl font-semibold tracking-tight text-foreground">Path of Exile 2</h1>
+        <span class="text-sm text-muted-foreground">{{ profile.leagueName }}</span>
+        <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <span
-            class="inline-flex items-center gap-1.5 rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 py-1 text-xs font-medium text-orange-300"
-          >
-            <Swords class="size-3.5 shrink-0" />
-            {{ profile.leagueName }}
+            class="size-1.5 shrink-0 rounded-full"
+            :class="profile.isLive ? 'bg-orange-400' : 'bg-muted-foreground/50'"
+            aria-hidden="true"
+          />
+          <span :class="profile.isLive ? 'font-medium text-foreground' : ''">
+            {{ statusText }}
           </span>
-
-          <span
-            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
-            :class="
-              profile.isLive
-                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                : 'border-border bg-white/[0.03] text-muted-foreground'
-            "
-          >
-            <span
-              class="size-1.5 rounded-full"
-              :class="profile.isLive ? 'bg-emerald-400' : 'bg-muted-foreground/60'"
-            />
-            {{ statusLabel }}
-          </span>
-        </div>
-
-        <Button
-          v-if="isAdmin"
-          variant="outline"
-          size="sm"
-          class="h-8 gap-1.5 border-border bg-white/[0.03] text-xs hover:bg-white/[0.08]"
-          @click="emit('edit')"
-        >
-          <Settings2 class="size-3.5" />
-          Настроить
-        </Button>
+        </span>
       </div>
 
-      <div
-        v-if="showCountdown"
-        class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
-      >
-        <div class="flex flex-col gap-1.5">
-          <p
-            class="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground"
-          >
-            <Timer class="size-3.5 text-orange-400" />
-            Старт {{ formatReleaseDate(profile.releaseAt) }}
-          </p>
-          <div class="flex items-baseline gap-3 font-mono">
-            <div class="flex flex-col">
-              <span class="text-3xl font-bold tracking-tight sm:text-4xl">
-                {{ pad2(countdown.days) }}
-              </span>
-              <span class="text-[0.6875rem] uppercase text-muted-foreground">дней</span>
-            </div>
-            <span class="text-2xl text-muted-foreground/40">:</span>
-            <div class="flex flex-col">
-              <span class="text-3xl font-bold tracking-tight sm:text-4xl">
-                {{ pad2(countdown.hours) }}
-              </span>
-              <span class="text-[0.6875rem] uppercase text-muted-foreground">часов</span>
-            </div>
-            <span class="text-2xl text-muted-foreground/40">:</span>
-            <div class="flex flex-col">
-              <span class="text-3xl font-bold tracking-tight sm:text-4xl">
-                {{ pad2(countdown.minutes) }}
-              </span>
-              <span class="text-[0.6875rem] uppercase text-muted-foreground">минут</span>
-            </div>
-            <span class="text-2xl text-muted-foreground/40">:</span>
-            <div class="flex flex-col">
-              <span class="text-3xl font-bold tracking-tight text-orange-400 sm:text-4xl">
-                {{ pad2(countdown.seconds) }}
-              </span>
-              <span class="text-[0.6875rem] uppercase text-muted-foreground">секунд</span>
-            </div>
-          </div>
-        </div>
-
-        <div
-          v-if="profile.buildName || classLabel || profile.note"
-          class="flex flex-col gap-1 sm:items-end sm:text-right"
-        >
-          <p v-if="profile.buildName" class="text-sm font-semibold text-foreground">
-            {{ profile.buildName }}
-          </p>
-          <p v-if="classLabel" class="text-xs text-muted-foreground">{{ classLabel }}</p>
-          <p v-if="profile.note" class="max-w-md text-xs text-muted-foreground">
-            {{ profile.note }}
-          </p>
-        </div>
-      </div>
-
-      <div v-else class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex min-w-0 flex-col gap-1.5">
-          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 class="truncate text-2xl font-bold tracking-tight sm:text-3xl">
-              {{ profile.characterName || 'Персонаж пока не назван' }}
-            </h2>
-            <span
-              v-if="profile.currentLevel > 0"
-              class="inline-flex items-center rounded-md bg-orange-500/15 px-2 py-0.5 font-mono text-sm font-semibold text-orange-300 ring-1 ring-inset ring-orange-500/30"
-            >
-              Ур. {{ profile.currentLevel }}
-            </span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            <span v-if="classLabel">{{ classLabel }}</span>
-            <span v-if="profile.buildName" class="text-foreground/90">{{ profile.buildName }}</span>
-            <span v-if="profile.currentZone" class="inline-flex items-center gap-1 text-foreground">
-              <MapPin class="size-3.5 shrink-0 text-orange-400" />
-              {{ profile.currentZone }}
-              <span v-if="profile.currentAreaLevel" class="text-xs text-muted-foreground">
-                (ур. {{ profile.currentAreaLevel }})
-              </span>
-            </span>
-          </div>
-
-          <p v-if="profile.note" class="max-w-2xl text-xs text-muted-foreground">
-            {{ profile.note }}
-          </p>
-        </div>
-
-        <div
-          v-if="profile.buildUrl || profile.poeNinjaUrl"
-          class="flex shrink-0 flex-wrap items-center gap-2"
-        >
-          <a
-            v-if="profile.buildUrl"
-            :href="profile.buildUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-white/[0.04] px-3 text-xs font-medium text-foreground transition-colors hover:bg-white/[0.09]"
-          >
-            Билд / PoB
-            <ExternalLink class="size-3 text-muted-foreground" />
-          </a>
-          <a
-            v-if="profile.poeNinjaUrl"
-            :href="profile.poeNinjaUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-white/[0.04] px-3 text-xs font-medium text-foreground transition-colors hover:bg-white/[0.09]"
-          >
-            poe.ninja
-            <ExternalLink class="size-3 text-muted-foreground" />
-          </a>
-        </div>
-      </div>
-
-      <div
-        v-if="(profile.buildUrl || profile.poeNinjaUrl) && showCountdown"
-        class="flex flex-wrap items-center gap-2"
-      >
+      <div class="flex flex-wrap items-center gap-3">
         <a
           v-if="profile.buildUrl"
           :href="profile.buildUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-white/[0.04] px-3 text-xs font-medium text-foreground transition-colors hover:bg-white/[0.09]"
+          class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
         >
-          Стартовый билд / PoB
-          <ExternalLink class="size-3 text-muted-foreground" />
+          Билд
+          <ArrowUpRight class="size-3.5" aria-hidden="true" />
         </a>
         <a
           v-if="profile.poeNinjaUrl"
           :href="profile.poeNinjaUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-white/[0.04] px-3 text-xs font-medium text-foreground transition-colors hover:bg-white/[0.09]"
+          class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
         >
           poe.ninja
-          <ExternalLink class="size-3 text-muted-foreground" />
+          <ArrowUpRight class="size-3.5" aria-hidden="true" />
         </a>
+        <Button
+          v-if="isAdmin"
+          variant="outline"
+          size="sm"
+          class="h-8 gap-1.5 text-xs"
+          @click="emit('edit')"
+        >
+          <Settings2 class="size-3.5" aria-hidden="true" />
+          Настроить
+        </Button>
+      </div>
+    </div>
+
+    <div
+      v-if="showCountdown"
+      class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+    >
+      <div class="flex flex-col gap-1.5">
+        <div
+          class="flex items-baseline gap-2.5 font-mono tabular-nums sm:gap-3.5"
+          aria-label="Обратный отсчёт до старта"
+        >
+          <div class="flex items-baseline gap-1">
+            <span class="text-3xl leading-none font-bold tracking-tight sm:text-[2.625rem]">
+              {{ pad2(countdown.days) }}
+            </span>
+            <span class="text-xs text-muted-foreground">д</span>
+          </div>
+          <span class="text-xl text-muted-foreground/35" aria-hidden="true">:</span>
+          <div class="flex items-baseline gap-1">
+            <span class="text-3xl leading-none font-bold tracking-tight sm:text-[2.625rem]">
+              {{ pad2(countdown.hours) }}
+            </span>
+            <span class="text-xs text-muted-foreground">ч</span>
+          </div>
+          <span class="text-xl text-muted-foreground/35" aria-hidden="true">:</span>
+          <div class="flex items-baseline gap-1">
+            <span class="text-3xl leading-none font-bold tracking-tight sm:text-[2.625rem]">
+              {{ pad2(countdown.minutes) }}
+            </span>
+            <span class="text-xs text-muted-foreground">м</span>
+          </div>
+          <span class="text-xl text-muted-foreground/35" aria-hidden="true">:</span>
+          <div class="flex items-baseline gap-1">
+            <span
+              class="text-3xl leading-none font-bold tracking-tight text-orange-400 sm:text-[2.625rem]"
+            >
+              {{ pad2(countdown.seconds) }}
+            </span>
+            <span class="text-xs text-muted-foreground">с</span>
+          </div>
+        </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <div class="rounded-lg border border-border/70 bg-black/40 px-3.5 py-2.5">
-          <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Flame class="size-3.5 text-orange-400" />
-            Уровень
+      <div
+        v-if="characterMeta || profile.note"
+        class="flex flex-col gap-1 border-t border-border/60 pt-3 sm:items-end sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6 sm:text-right"
+      >
+        <p v-if="characterMeta" class="text-sm font-medium text-foreground">{{ characterMeta }}</p>
+        <p v-if="profile.note" class="max-w-md text-xs text-muted-foreground">
+          {{ profile.note }}
+        </p>
+      </div>
+    </div>
+
+    <div v-else class="grid grid-cols-1 items-end gap-5 md:grid-cols-[1fr_auto] md:gap-8">
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+          <span
+            v-if="profile.currentLevel > 0"
+            class="font-mono text-[2.625rem] leading-none font-bold tracking-tight text-orange-400 tabular-nums"
+          >
+            {{ profile.currentLevel }}
+          </span>
+          <div class="flex min-w-0 flex-col gap-0.5">
+            <span
+              class="truncate text-xl leading-tight font-semibold tracking-tight text-foreground sm:text-2xl"
+            >
+              {{ profile.characterName || 'Персонаж ещё не создан' }}
+            </span>
+            <span v-if="characterMeta" class="truncate text-xs text-muted-foreground">
+              {{ characterMeta }}
+            </span>
           </div>
-          <p class="mt-1 font-mono text-xl font-bold">
-            {{ stats.highestLevel > 0 ? stats.highestLevel : '—' }}
-          </p>
         </div>
 
-        <div class="rounded-lg border border-border/70 bg-black/40 px-3.5 py-2.5">
-          <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Skull class="size-3.5 text-rose-400" />
-            Смертей
-          </div>
-          <p class="mt-1 font-mono text-xl font-bold">{{ stats.deathCount }}</p>
+        <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span v-if="profile.currentZone">
+            Локация:
+            <strong class="font-medium text-foreground">{{ profile.currentZone }}</strong>
+            <span v-if="profile.currentAreaLevel" class="ml-1 font-mono tabular-nums">
+              ({{ profile.currentAreaLevel }})
+            </span>
+          </span>
+          <span v-if="stats.firstEventAt">
+            Старт:
+            <span class="font-mono tabular-nums text-foreground/80">
+              {{ formatEventTime(stats.firstEventAt) }}
+            </span>
+          </span>
         </div>
 
-        <div class="rounded-lg border border-border/70 bg-black/40 px-3.5 py-2.5">
-          <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Compass class="size-3.5 text-sky-400" />
-            Переходов
-          </div>
-          <p class="mt-1 font-mono text-xl font-bold">{{ stats.zonesVisited }}</p>
+        <p v-if="profile.note" class="max-w-[65ch] text-xs text-muted-foreground">
+          {{ profile.note }}
+        </p>
+      </div>
+
+      <dl
+        class="grid grid-cols-3 gap-x-6 gap-y-2 border-t border-border/60 pt-4 md:border-t-0 md:border-l md:border-border md:pt-0 md:pl-6"
+      >
+        <div class="flex flex-col gap-0.5">
+          <dt class="text-xs text-muted-foreground">Смертей</dt>
+          <dd
+            class="font-mono text-xl font-semibold tabular-nums"
+            :class="stats.deathCount > 0 ? 'text-rose-400' : 'text-foreground'"
+          >
+            {{ stats.deathCount }}
+          </dd>
         </div>
 
-        <div class="rounded-lg border border-border/70 bg-black/40 px-3.5 py-2.5">
-          <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <MapPin class="size-3.5 text-amber-400" />
-            Карт (эндгейм)
-          </div>
-          <p class="mt-1 font-mono text-xl font-bold">
+        <div class="flex flex-col gap-0.5">
+          <dt class="text-xs text-muted-foreground">Локаций</dt>
+          <dd class="font-mono text-xl font-semibold text-foreground tabular-nums">
+            {{ stats.zonesVisited }}
+          </dd>
+        </div>
+
+        <div class="flex flex-col gap-0.5">
+          <dt class="text-xs text-muted-foreground">Карт</dt>
+          <dd class="font-mono text-xl font-semibold text-foreground tabular-nums">
             {{ stats.mapsVisited }}
             <span
               v-if="stats.highestAreaLevel"
               class="ml-1 text-xs font-normal text-muted-foreground"
             >
-              макс. {{ stats.highestAreaLevel }}
+              до {{ stats.highestAreaLevel }}
             </span>
-          </p>
+          </dd>
         </div>
-      </div>
-
-      <p v-if="stats.firstEventAt" class="text-xs text-muted-foreground">
-        Залёт начался {{ formatEventTime(stats.firstEventAt) }}
-      </p>
+      </dl>
     </div>
-  </section>
+  </header>
 </template>

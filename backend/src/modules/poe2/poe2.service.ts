@@ -21,8 +21,10 @@ export const DEFAULT_POE2_PROFILE_ID = 'default'
 export const DEFAULT_POE2_LEAGUE = 'Conquerors of Wraeclast (1.0)'
 export const DEFAULT_POE2_RELEASE_AT = '2026-12-11T19:00:00.000Z'
 
-/** Считаем игрока «в Рэкласте», если последнее событие из `Client.txt` было не позже 20 минут назад. */
+/** Считаем игрока «в игре», если последнее событие из `Client.txt` было не позже 20 минут назад. */
 const LIVE_WINDOW_MS = 20 * 60 * 1000
+/** Пауза больше 30 минут без единого события — перерыв между сессиями (в игровое время не идёт). */
+const SESSION_GAP_MS = 30 * 60 * 1000
 const MAX_DEATHS_RETURNED = 200
 const MAX_RECENT_EVENTS = 30
 
@@ -143,7 +145,6 @@ export class Poe2Service {
 
     // `allEvents` приходит отсортированным по возрастанию `occurredAt, id`.
     const firstEventAt = allEvents[0]?.occurredAt ?? null
-    const firstEventMs = firstEventAt ? Date.parse(firstEventAt) : null
 
     const actMap = new Map<number, Poe2ActSplit>()
     let endgameSplit: Poe2EndgameSplit | null = null
@@ -155,11 +156,19 @@ export class Poe2Service {
     let mapsVisited = 0
     let highestLevel = base.currentLevel
     let highestAreaLevel: number | null = base.currentAreaLevel
+    let activePlayMs = 0
+    let prevEventMs: number | null = null
 
     for (const event of allEvents) {
       const eventMs = Date.parse(event.occurredAt)
-      const elapsedSeconds =
-        firstEventMs !== null ? Math.max(0, Math.round((eventMs - firstEventMs) / 1000)) : 0
+      if (prevEventMs !== null) {
+        const gapMs = eventMs - prevEventMs
+        if (gapMs > 0 && gapMs <= SESSION_GAP_MS) {
+          activePlayMs += gapMs
+        }
+      }
+      prevEventMs = eventMs
+      const elapsedSeconds = Math.round(activePlayMs / 1000)
 
       if (event.level !== null && event.level > highestLevel) {
         highestLevel = event.level

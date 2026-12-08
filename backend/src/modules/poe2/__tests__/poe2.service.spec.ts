@@ -84,7 +84,7 @@ describe('Poe2Service', () => {
       },
       {
         type: Poe2EventType.LEVEL_UP,
-        occurredAt: '2026-12-11T19:30:00.000Z',
+        occurredAt: '2026-12-11T19:20:00.000Z',
         characterName: 'Lexot',
         characterClass: 'Duelist',
         level: 10,
@@ -109,6 +109,7 @@ describe('Poe2Service', () => {
         areaLevel: 11,
         fingerprint: 'd2',
       },
+      // Пауза > 30 мин (сон/перерыв 1ч 13м) не должна плюсоваться в игровое время.
       {
         type: Poe2EventType.ZONE_ENTER,
         occurredAt: '2026-12-11T21:00:00.000Z',
@@ -138,9 +139,10 @@ describe('Poe2Service', () => {
     expect(overview.stats.deadliestZone).toEqual({ zoneName: 'Гробница', count: 2 })
     expect(overview.actSplits).toHaveLength(1)
     expect(overview.actSplits[0]?.act).toBe(1)
+    // Активное время: 20м + 25м + 2м = 47м (2820с), а пауза 1ч 13м до 21:00 отсечена.
     expect(overview.endgameSplit).toMatchObject({
       zoneName: 'Augury',
-      elapsedSeconds: 7200,
+      elapsedSeconds: 2820,
     })
 
     // Сброс очищает события и live-поля, но сохраняет настройки лиги/билда.

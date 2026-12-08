@@ -43,17 +43,21 @@ const DEATH_FORMS = ['смерть', 'смерти', 'смертей'] as const
             <td class="py-2 pr-2 font-mono text-muted-foreground tabular-nums">
               {{ deathCount - index }}
             </td>
-            <td class="max-w-0 truncate py-2 pr-3 font-medium text-foreground">
-              {{ death.zoneName || 'Неизвестная локация' }}
+            <td class="max-w-0 truncate py-2 pr-3">
+              <span class="font-medium text-foreground">
+                {{ death.zoneName || 'Неизвестная локация' }}
+              </span>
+              <span
+                v-if="death.areaLevel"
+                class="ml-1.5 font-mono text-muted-foreground tabular-nums"
+              >
+                ур. {{ death.areaLevel }}
+              </span>
             </td>
             <td
               class="py-2 text-right font-mono whitespace-nowrap text-muted-foreground tabular-nums"
             >
-              <template v-if="death.level">{{ death.level }}</template>
-              <template v-else>—</template>
-              <span v-if="death.areaLevel" class="text-muted-foreground">
-                / {{ death.areaLevel }}
-              </span>
+              {{ death.level ?? '—' }}
             </td>
             <td
               class="py-2 pl-3 text-right font-mono whitespace-nowrap text-muted-foreground tabular-nums"

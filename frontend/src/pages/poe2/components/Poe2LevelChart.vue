@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolvePoe2ZoneLabel } from '@gmdb/contract'
 import { computed, ref } from 'vue'
 import { formatEventTime } from '@/pages/poe2/utils/format-poe2'
 import type { Poe2OverviewDTO } from '@/lib/api'
@@ -50,7 +51,7 @@ const chart = computed(() => {
       y,
       level: item.level,
       occurredAt: item.occurredAt,
-      zoneName: item.zoneName,
+      zoneName: resolvePoe2ZoneLabel(item.zoneId, item.zoneName) || null,
     }
   })
 

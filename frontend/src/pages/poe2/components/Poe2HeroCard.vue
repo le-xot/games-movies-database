@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolvePoe2ClassLabel, resolvePoe2ZoneLabel } from '@gmdb/contract'
 import { ArrowUpRight, Settings2 } from '@lucide/vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Button } from '@/components/ui/button'
@@ -44,12 +45,16 @@ const showCountdown = computed(() => !countdown.value.isPast && !hasActivity.val
 
 const characterMeta = computed(() => {
   const parts = [
-    profile.value.characterClass,
-    profile.value.ascendancy,
+    resolvePoe2ClassLabel(profile.value.characterClass),
+    resolvePoe2ClassLabel(profile.value.ascendancy),
     profile.value.buildName,
   ].filter(Boolean)
   return parts.join(' · ')
 })
+
+const currentZoneLabel = computed(() =>
+  resolvePoe2ZoneLabel(profile.value.currentZoneId, profile.value.currentZone),
+)
 
 const statusText = computed(() => {
   if (profile.value.isLive) return 'В игре'
@@ -187,9 +192,9 @@ const statusText = computed(() => {
         </div>
 
         <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span v-if="profile.currentZone">
+          <span v-if="currentZoneLabel">
             Локация:
-            <strong class="font-medium text-foreground">{{ profile.currentZone }}</strong>
+            <strong class="font-medium text-foreground">{{ currentZoneLabel }}</strong>
             <span v-if="profile.currentAreaLevel" class="ml-1 font-mono tabular-nums">
               ({{ profile.currentAreaLevel }})
             </span>

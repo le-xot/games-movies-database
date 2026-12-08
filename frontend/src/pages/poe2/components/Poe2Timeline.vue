@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Poe2EventType } from '@gmdb/contract'
+import { Poe2EventType, resolvePoe2ZoneLabel } from '@gmdb/contract'
 import { formatEventTime } from '@/pages/poe2/utils/format-poe2'
 import type { Poe2OverviewDTO } from '@/lib/api'
 
@@ -14,14 +14,15 @@ function typeLabel(type: Poe2EventType): string {
 }
 
 function eventDescription(event: Poe2OverviewDTO['recentEvents'][number]): string {
+  const zoneLabel = resolvePoe2ZoneLabel(event.zoneId, event.zoneName)
   if (event.type === Poe2EventType.LEVEL_UP) {
     const base = `${event.level ?? '?'} уровень`
-    return event.zoneName ? `${base} · ${event.zoneName}` : base
+    return zoneLabel ? `${base} · ${zoneLabel}` : base
   }
   if (event.type === Poe2EventType.DEATH) {
-    return event.zoneName || 'Неизвестная локация'
+    return zoneLabel || 'Неизвестная локация'
   }
-  return event.zoneName || 'Новая локация'
+  return zoneLabel || 'Новая локация'
 }
 
 function eventMeta(event: Poe2OverviewDTO['recentEvents'][number]): string {

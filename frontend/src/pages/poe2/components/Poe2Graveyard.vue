@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolvePoe2ZoneLabel } from '@gmdb/contract'
 import { formatEventTime } from '@/pages/poe2/utils/format-poe2'
 import { pluralRu } from '@/utils/plural-ru'
 import type { Poe2OverviewDTO } from '@/lib/api'
@@ -19,7 +20,9 @@ const DEATH_FORMS = ['смерть', 'смерти', 'смертей'] as const
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
         <span v-if="deadliestZone && deadliestZone.count > 1">
           чаще всего:
-          <strong class="font-medium text-foreground">{{ deadliestZone.zoneName }}</strong>
+          <strong class="font-medium text-foreground">
+            {{ resolvePoe2ZoneLabel(deadliestZone.zoneId, deadliestZone.zoneName) }}
+          </strong>
           <span class="ml-1 font-mono text-rose-400 tabular-nums">×{{ deadliestZone.count }}</span>
         </span>
         <span class="font-mono tabular-nums">
@@ -46,7 +49,7 @@ const DEATH_FORMS = ['смерть', 'смерти', 'смертей'] as const
             <td class="py-2 pr-3">
               <div class="flex min-w-0 items-baseline gap-1.5">
                 <span class="truncate font-medium text-foreground">
-                  {{ death.zoneName || 'Неизвестная локация' }}
+                  {{ resolvePoe2ZoneLabel(death.zoneId, death.zoneName) || 'Неизвестная локация' }}
                 </span>
                 <span
                   v-if="death.areaLevel"

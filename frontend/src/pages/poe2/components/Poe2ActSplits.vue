@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolvePoe2ZoneLabel } from '@gmdb/contract'
 import { computed } from 'vue'
 import { formatElapsed } from '@/pages/poe2/utils/format-poe2'
 import type { Poe2OverviewDTO } from '@/lib/api'
@@ -31,7 +32,7 @@ const stages = computed<StageItem[]>(() => {
       isCurrent: false,
       elapsed: split ? formatElapsed(split.elapsedSeconds) : null,
       level: split?.level ?? null,
-      zoneName: split?.zoneName ?? null,
+      zoneName: split ? resolvePoe2ZoneLabel(split.zoneId, split.zoneName) || null : null,
     })
   }
 
@@ -42,7 +43,9 @@ const stages = computed<StageItem[]>(() => {
     isCurrent: false,
     elapsed: props.endgameSplit ? formatElapsed(props.endgameSplit.elapsedSeconds) : null,
     level: props.endgameSplit?.level ?? null,
-    zoneName: props.endgameSplit?.zoneName ?? null,
+    zoneName: props.endgameSplit
+      ? resolvePoe2ZoneLabel(props.endgameSplit.zoneId, props.endgameSplit.zoneName) || null
+      : null,
   })
 
   for (let i = items.length - 1; i >= 0; i -= 1) {

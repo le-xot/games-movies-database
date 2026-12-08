@@ -1,5 +1,11 @@
 import { describe, expect, it, mock } from 'bun:test'
-import { Poe2EventType, WsEvents } from '@gmdb/contract'
+import {
+  Poe2EventType,
+  WsEvents,
+  normalizePoe2ClassKey,
+  resolvePoe2ClassLabel,
+  resolvePoe2ZoneLabel,
+} from '@gmdb/contract'
 import { DomainEvents } from '@backend/utils/domain-events'
 import {
   DEFAULT_POE2_LEAGUE,
@@ -86,9 +92,10 @@ describe('Poe2Service', () => {
         type: Poe2EventType.LEVEL_UP,
         occurredAt: '2026-12-11T19:20:00.000Z',
         characterName: 'Lexot',
-        characterClass: 'Duelist',
+        characterClass: 'Дуэлянт',
         level: 10,
         zoneName: 'Берег реки',
+        zoneId: 'G1_1',
         fingerprint: 'l10',
       },
       {
@@ -96,7 +103,8 @@ describe('Poe2Service', () => {
         occurredAt: '2026-12-11T19:45:00.000Z',
         characterName: 'Lexot',
         level: 10,
-        zoneName: 'Гробница',
+        zoneName: 'Храм Ваал',
+        zoneId: 'G3_10',
         areaLevel: 11,
         fingerprint: 'd1',
       },
@@ -105,7 +113,8 @@ describe('Poe2Service', () => {
         occurredAt: '2026-12-11T19:47:00.000Z',
         characterName: 'Lexot',
         level: 10,
-        zoneName: 'Гробница',
+        zoneName: 'Vaal Temple',
+        zoneId: 'G3_10',
         areaLevel: 11,
         fingerprint: 'd2',
       },
@@ -132,11 +141,21 @@ describe('Poe2Service', () => {
     const overview = await service.getOverview()
     expect(overview.profile.isLive).toBe(true)
     expect(overview.profile.characterName).toBe('Lexot')
+    expect(overview.profile.characterClass).toBe('duelist')
     expect(overview.profile.currentZone).toBe('Augury')
     expect(overview.profile.currentLevel).toBe(65)
     expect(overview.stats.deathCount).toBe(2)
     expect(overview.stats.mapsVisited).toBe(1)
-    expect(overview.stats.deadliestZone).toEqual({ zoneName: 'Гробница', count: 2 })
+    expect(overview.stats.deadliestZone).toEqual({
+      zoneId: 'G3_10',
+      zoneName: 'Vaal Temple',
+      count: 2,
+    })
+    expect(normalizePoe2ClassKey('Дуэлянт')).toBe('duelist')
+    expect(resolvePoe2ClassLabel('duelist', 'ru')).toBe('Дуэлянт')
+    expect(resolvePoe2ClassLabel('duelist', 'en')).toBe('Duelist')
+    expect(resolvePoe2ZoneLabel('MapAugury', 'Augury', 'ru')).toBe('Предзнаменование')
+    expect(resolvePoe2ZoneLabel('G5_unknown', 'Огненный зал', 'ru')).toBe('Огненный зал')
     expect(overview.actSplits).toHaveLength(1)
     expect(overview.actSplits[0]?.act).toBe(1)
     // Активное время: 20м + 25м + 2м = 47м (2820с), а пауза 1ч 13м до 21:00 отсечена.

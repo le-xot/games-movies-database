@@ -18,6 +18,10 @@ export type {
   UserAccount as UserAccountEntity,
 } from '@backend/gateway/users'
 export type { SteamGame as SteamGameDto } from '@backend/gateway/steam'
+export type {
+  Poe2OverviewResponse as Poe2OverviewDTO,
+  Poe2ProfilePatch as Poe2ProfilePatchDTO,
+} from '@backend/gateway/poe2'
 export type { WeatherCity, WeatherNotificationStatus } from '@backend/gateway/weather'
 export type { FriendMember as FriendsMemberEntity } from '@backend/gateway/ratings'
 export type { RecordUpdateInput as RecordUpdateDTO } from '@backend/gateway/records'

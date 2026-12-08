@@ -1,6 +1,7 @@
 import {
   FRIENDS_QUERY_KEY,
   OWNER_QUERY_KEY,
+  POE2_OVERVIEW_KEY,
   STATS_QUERY_KEY,
   STUDIO_RECORDS_QUERY_KEY,
   SUGGESTION_QUERY_KEY,
@@ -21,6 +22,7 @@ const STATIC_HANDLERS = {
   stats: () => STATS_QUERY_KEY,
   owner: () => OWNER_QUERY_KEY,
   wordle: () => WORDLE_LEADERBOARD_KEY,
+  poe2: () => POE2_OVERVIEW_KEY,
   friends: () => FRIENDS_QUERY_KEY,
   'user-ratings': () => USER_RATINGS_QUERY_KEY,
   'studio-records': () => STUDIO_RECORDS_QUERY_KEY,

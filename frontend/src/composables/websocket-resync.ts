@@ -8,6 +8,7 @@ export type CoalescerKey =
   | 'owner'
   | 'user'
   | 'wordle'
+  | 'poe2'
   | 'friends'
   | 'user-ratings'
   | 'studio-records'
@@ -22,6 +23,7 @@ export const COALESCER_KEYS: CoalescerKey[] = [
   'owner',
   'user',
   'wordle',
+  'poe2',
   'friends',
   'user-ratings',
   'studio-records',
@@ -73,6 +75,8 @@ export function invalidationKeysFor(message: WsMessage): CoalescerKey[] {
       return ['user', 'owner', 'wordle', 'suggestions', 'friends', 'user-ratings']
     case WsEvents.UPDATE_WORDLE:
       return ['wordle']
+    case WsEvents.UPDATE_POE2:
+      return ['poe2']
     default:
       return []
   }

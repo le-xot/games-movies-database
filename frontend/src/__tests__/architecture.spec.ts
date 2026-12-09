@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'bun:test'
+import { readdir, readFile } from 'node:fs/promises'
+import { basename, join, relative, resolve } from 'node:path'
+
+const FRONTEND_ROOT = resolve(import.meta.dir, '../..')
+const SRC_ROOT = join(FRONTEND_ROOT, 'src')
+const SERVER_ROOT = join(FRONTEND_ROOT, 'server')
+
+async function collectFiles(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true })
+  const files: string[] = []
+
+  for (const entry of entries) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      files.push(...(await collectFiles(full)))
+    } else {
+      files.push(full)
+    }
+  }
+
+  return files
+}
+
+describe('архитектура frontend', () => {
+  it('соблюдает нейминг: .vue в PascalCase (кроме app.vue), .ts в kebab-case', async () => {
+    const files = await collectFiles(SRC_ROOT)
+    const offenders: string[] = []
+
+    for (const file of files) {
+      const name = basename(file)
+      const rel = relative(SRC_ROOT, file)
+
+      if (name.endsWith('.vue')) {
+        if (name !== 'app.vue' && !/^[A-Z][A-Za-z0-9]*\.vue$/.test(name)) {
+          offenders.push(`${rel}: переименуй компонент .vue в PascalCase`)
+        }
+      } else if (name.endsWith('.ts') && !name.endsWith('.d.ts')) {
+        if (!/^[a-z0-9][a-z0-9.-]*\.ts$/.test(name)) {
+          offenders.push(`${rel}: переименуй модуль .ts в kebab-case`)
+        }
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('не объявляет Pinia defineStore в корневом src/composables (вне factories/)', async () => {
+    const composablesDir = join(SRC_ROOT, 'composables')
+    const files = (await collectFiles(composablesDir)).filter(
+      (file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'),
+    )
+    const offenders: string[] = []
+
+    for (const file of files) {
+      const rel = relative(SRC_ROOT, file)
+      if (rel.startsWith('composables/factories/')) continue
+
+      const text = await readFile(file, 'utf8')
+      if (/\bdefineStore\s*\(/.test(text)) {
+        offenders.push(
+          `${rel}: Pinia-сторы живут в frontend/src/stores/, не в корневом src/composables/`,
+        )
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('не содержит @ts-ignore, @ts-expect-error и eslint/oxlint-disable в прод-коде', async () => {
+    const files = [...(await collectFiles(SRC_ROOT)), ...(await collectFiles(SERVER_ROOT))].filter(
+      (file) => file.endsWith('.ts') || file.endsWith('.vue'),
+    )
+    const offenders: string[] = []
+    const suppressionPattern = /@(?:ts-ignore|ts-expect-error)\b|\b(?:eslint|oxlint)-disable\b/
+
+    for (const file of files) {
+      const rel = relative(FRONTEND_ROOT, file)
+      if (rel.endsWith('.spec.ts') || rel.endsWith('.check.ts') || rel.includes('__tests__/')) {
+        continue
+      }
+
+      const text = await readFile(file, 'utf8')
+      if (suppressionPattern.test(text)) {
+        offenders.push(`${rel}: убери подавление и исправь тип или правило по первопричине`)
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+})

@@ -189,6 +189,11 @@ function safeDecode(value: string): string {
   }
 }
 
+export function hasExplicitPageMeta(pathname: string): boolean {
+  const path = normalizePath(pathname)
+  return Boolean(PAGES[path]) || PRIVATE_PATHS.some((re) => re.test(path))
+}
+
 export function resolvePageMeta(pathname: string): ResolvedPageMeta {
   const path = normalizePath(pathname)
   const page = PAGES[path]

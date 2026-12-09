@@ -132,6 +132,9 @@ jobs:
       - name: Format check
         run: bun format:check
 
+      - name: Doc-drift check
+        run: bun test scripts/__tests__/doc-drift.spec.ts
+
       - name: Script tests
         if: needs.detect.outputs.scripts == 'true'
         run: bun run test:scripts
@@ -166,6 +169,9 @@ jobs:
 
       - name: Prepare test env
         run: cp backend/.env.example backend/.env
+
+      - name: Test database architecture
+        run: bun --filter=./database run test
 
       - name: Test backend
         env:

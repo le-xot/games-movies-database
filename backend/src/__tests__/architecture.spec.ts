@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
+import { createGateway, type GatewayDeps } from '@backend/gateway/index'
+import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
 /**
  * Файлы, которые не импортируются, но живут намеренно:
@@ -177,5 +179,85 @@ describe('архитектура backend', () => {
     }
 
     expect(offenders.sort()).toEqual([])
+  })
+
+  /**
+   * `t.Unsafe` отключает рантайм-валидацию TypeBox: вместо него описываем
+   * форму через `t.Object` / `t.Enum` / `t.Union`.
+   */
+  it('не использует t.Unsafe в схемах гейтвея', async () => {
+    const gatewayFiles = (await collectTypeScriptFiles(join(SOURCE_ROOT, 'gateway'))).filter(
+      (file) => !file.endsWith('.spec.ts'),
+    )
+    const offenders: string[] = []
+
+    for (const file of gatewayFiles) {
+      const text = await readFile(file, 'utf8')
+      if (/\bt\.Unsafe\b/.test(text)) {
+        offenders.push(`${relative(SOURCE_ROOT, file)}: замени t.Unsafe на явную схему TypeBox`)
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  /**
+   * Подавления компилятора и линтера скрывают реальные баги. В прод-коде
+   * держим их на нуле (разрешены только в `*.check.ts` для негативных type-тестов).
+   */
+  it('не содержит @ts-ignore, @ts-expect-error и eslint/oxlint-disable в прод-коде', async () => {
+    const files = await collectTypeScriptFiles(SOURCE_ROOT)
+    const offenders: string[] = []
+    const suppressionPattern = /@(?:ts-ignore|ts-expect-error)\b|\b(?:eslint|oxlint)-disable\b/
+
+    for (const file of files) {
+      const rel = relative(SOURCE_ROOT, file)
+      if (
+        rel.endsWith('.spec.ts') ||
+        rel.endsWith('.check.ts') ||
+        /(^|\/)(__tests__|__integration__|__e2e__)\//.test(rel)
+      ) {
+        continue
+      }
+
+      const text = await readFile(file, 'utf8')
+      if (suppressionPattern.test(text)) {
+        offenders.push(`${rel}: убери подавление и исправь тип или правило по первопричине`)
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  /**
+   * Ловушка на doc-drift: все прод-роуты гейтвея и пресеты RATE_LIMITS
+   * должны быть отражены в `docs/api.md`, а удалённые — вычищены.
+   */
+  it('держит docs/api.md в паритете с маршрутами гейтвея и RATE_LIMITS', async () => {
+    const repoRoot = resolve(SOURCE_ROOT, '../..')
+    const apiDoc = await readFile(join(repoRoot, 'docs/api.md'), 'utf8')
+
+    const devOnlyRoutes = new Set(['POST /auth/dev'])
+    const app = createGateway({ oauthConfig: { production: true } } as GatewayDeps)
+    const gatewayRoutes = app.routes
+      .map((route) => `${route.method} ${route.path}`)
+      .filter((route) => !devOnlyRoutes.has(route))
+      .sort()
+
+    const docRoutes = [...apiDoc.matchAll(/\|\s*`(GET|POST|PUT|PATCH|DELETE)`\s*\|\s*`([^?`]+)/g)]
+      .map((match) => `${match[1]} ${match[2]}`)
+      .sort()
+
+    const missingInDoc = gatewayRoutes.filter((route) => !docRoutes.includes(route))
+    const staleInDoc = docRoutes.filter((route) => !gatewayRoutes.includes(route))
+
+    expect({ missingInDoc, staleInDoc }).toEqual({ missingInDoc: [], staleInDoc: [] })
+
+    const documentedPresets = new Set(
+      [...apiDoc.matchAll(/\|\s*`([a-zA-Z0-9]+)`\s*\|\s*\d+\s*\|/g)].map((match) => match[1]),
+    )
+    const missingPresets = Object.keys(RATE_LIMITS).filter((key) => !documentedPresets.has(key))
+
+    expect(missingPresets).toEqual([])
   })
 })

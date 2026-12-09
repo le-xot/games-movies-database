@@ -506,7 +506,7 @@ export function runDbDriftCheck(spec: CheckSpec, options: DbDriftOptions): Check
         'export default {',
         "  dialect: 'postgresql',",
         `  schema: ${JSON.stringify(schemaPath)},`,
-        `  out: ${JSON.stringify(tempMigrationsDir)},`,
+        "  out: './migrations',",
         "  dbCredentials: { url: 'postgresql://user:password@localhost:5432/db' },",
         '}',
         '',
@@ -520,7 +520,7 @@ export function runDbDriftCheck(spec: CheckSpec, options: DbDriftOptions): Check
 
     const cmd = [drizzleBin, 'generate', '--config', tempConfigPath, '--name', 'verify-drift-check']
     const res = runner(cmd, {
-      cwd: resolve(rootDir, 'database'),
+      cwd: tempDir,
       env: {
         ...process.env,
         DATASOURCE_URL: 'postgresql://user:password@localhost:5432/db',
@@ -534,8 +534,10 @@ export function runDbDriftCheck(spec: CheckSpec, options: DbDriftOptions): Check
     const journalChanged = beforeJournal !== null && afterJournal !== beforeJournal
 
     const durationMs = Math.round(performance.now() - start)
-    const toolFailed = res.exitCode !== 0
     const hasDrift = createdFiles.length > 0 || journalChanged
+    // drizzle-kit 0.31.x может выйти с кодом 0 после ENOENT, не создав файлов —
+    // требуем явное подтверждение "No schema changes" в stdout.
+    const toolFailed = res.exitCode !== 0 || (!hasDrift && !/No schema changes/i.test(res.stdout))
     const ok = !toolFailed && !hasDrift
 
     const summary = toolFailed

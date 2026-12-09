@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
@@ -198,11 +206,8 @@ SINGLE='value'
           rootDir: REPO_ROOT,
           migrationsDir: realMigrations,
           drizzleBin: 'fake-drizzle-kit',
-          runner: (cmd) => {
-            const configPath = cmd[cmd.indexOf('--config') + 1]!
-            const configText = readFileSync(configPath, 'utf8')
-            const outMatch = configText.match(/out:\s*"([^"]+)"/)
-            const tempOut = outMatch?.[1]!
+          runner: (_cmd, opts) => {
+            const tempOut = join(opts.cwd, 'migrations')
             writeFileSync(join(tempOut, '0001_verify-drift-check.sql'), 'ALTER TABLE x ADD y int;')
             writeFileSync(join(tempOut, 'meta/_journal.json'), '{"entries":[{"idx":1}]}\n')
             return { exitCode: 0, stdout: '1 migration generated', stderr: '' }
@@ -216,6 +221,61 @@ SINGLE='value'
         expect(readFileSync(join(realMigrations, 'meta/_journal.json'), 'utf8')).toBe(
           originalJournal,
         )
+      } finally {
+        rmSync(fixtureDir, { recursive: true, force: true })
+      }
+    })
+
+    it('fails when drizzle-kit exits 0 without confirming No schema changes', () => {
+      const fixtureDir = mkdtempSync(join(tmpdir(), 'verify-drift-silent-err-'))
+      try {
+        const realMigrations = join(fixtureDir, 'migrations')
+        mkdirSync(join(realMigrations, 'meta'), { recursive: true })
+        writeFileSync(join(realMigrations, 'meta/_journal.json'), '{"entries":[]}\n')
+
+        const result = runDbDriftCheck(driftSpec, {
+          rootDir: REPO_ROOT,
+          migrationsDir: realMigrations,
+          drizzleBin: 'fake-drizzle-kit',
+          runner: () => ({
+            exitCode: 0,
+            stdout: 'ENOENT: no such file or directory\n}',
+            stderr: '',
+          }),
+        })
+
+        expect(result.ok).toBe(false)
+        expect(result.hint).toContain('drizzle-kit failed')
+      } finally {
+        rmSync(fixtureDir, { recursive: true, force: true })
+      }
+    })
+
+    it('detects real schema drift with workspace drizzle-kit when the latest migration is missing', () => {
+      const fixtureDir = mkdtempSync(join(tmpdir(), 'verify-drift-real-'))
+      try {
+        const tempMigrations = join(fixtureDir, 'migrations')
+        cpSync(resolve(REPO_ROOT, 'database/migrations'), tempMigrations, { recursive: true })
+
+        const journalPath = join(tempMigrations, 'meta/_journal.json')
+        const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
+          entries: { idx: number; tag: string }[]
+        }
+        const removed = journal.entries.pop()
+        expect(removed).toBeDefined()
+        writeFileSync(journalPath, `${JSON.stringify(journal, null, 2)}\n`)
+        rmSync(join(tempMigrations, `${removed!.tag}.sql`), { force: true })
+        const snapshotIdx = String(removed!.idx).padStart(4, '0')
+        rmSync(join(tempMigrations, 'meta', `${snapshotIdx}_snapshot.json`), { force: true })
+
+        const result = runDbDriftCheck(driftSpec, {
+          rootDir: REPO_ROOT,
+          migrationsDir: tempMigrations,
+        })
+
+        expect(result.ok).toBe(false)
+        expect(result.summary).toContain('Detected schema drift')
+        expect(result.hint).toContain('bun db:generate')
       } finally {
         rmSync(fixtureDir, { recursive: true, force: true })
       }

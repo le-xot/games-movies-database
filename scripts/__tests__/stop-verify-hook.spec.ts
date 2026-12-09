@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
   evaluateStopHook,
   MAX_STOP_RETRIES,
   shouldRunStopVerify,
   type StopHookDeps,
 } from '../stop-verify-hook'
+
+const REPO_ROOT = resolve(import.meta.dir, '../..')
 
 function makeDeps(overrides?: Partial<StopHookDeps>): StopHookDeps {
   return {
@@ -113,5 +117,42 @@ describe('scripts/stop-verify-hook', () => {
     )
     expect(out.decision).toBe('continue')
     expect(out.reason).toContain('Invalid --base git ref')
+  })
+
+  it('fails open when verify times out', () => {
+    const deps = makeDeps({
+      runAffectedVerify: () => ({
+        exitCode: 1,
+        stdout: '',
+        stderr: '',
+        timedOut: true,
+      }),
+    })
+
+    expect(
+      evaluateStopHook(
+        { terminationReason: 'NO_TOOL_CALL', fullyIdle: true, executionNum: 0 },
+        deps,
+      ),
+    ).toEqual({})
+  })
+
+  it('executes cleanly when invoked via .agents/hooks.json command from .agents/ cwd', () => {
+    const hooksConfig = JSON.parse(
+      readFileSync(resolve(REPO_ROOT, '.agents/hooks.json'), 'utf8'),
+    ) as { 'verify-on-stop': { Stop: { command: string }[] } }
+    const command = hooksConfig['verify-on-stop'].Stop[0]?.command ?? ''
+    expect(command).toBe('bun ../scripts/stop-verify-hook.ts')
+
+    const res = Bun.spawnSync(['sh', '-c', command], {
+      cwd: resolve(REPO_ROOT, '.agents'),
+      stdin: new TextEncoder().encode(
+        JSON.stringify({ terminationReason: 'USER_CANCELED', fullyIdle: true }),
+      ),
+      stdout: 'pipe',
+      stderr: 'pipe',
+    })
+    expect(res.exitCode).toBe(0)
+    expect(res.stdout.toString('utf8').trim()).toBe('{}')
   })
 })

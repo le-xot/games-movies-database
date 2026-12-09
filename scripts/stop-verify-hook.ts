@@ -31,7 +31,12 @@ export interface VerifyJsonReport {
 export interface StopHookDeps {
   hasDirtyWorktree: (cwd: string) => boolean
   hasInstalledDeps: (cwd: string) => boolean
-  runAffectedVerify: (cwd: string) => { exitCode: number; stdout: string; stderr: string }
+  runAffectedVerify: (cwd: string) => {
+    exitCode: number
+    stdout: string
+    stderr: string
+    timedOut?: boolean
+  }
 }
 
 const DEFAULT_ROOT = resolve(import.meta.dir, '..')
@@ -93,6 +98,10 @@ export function evaluateStopHook(input: StopHookInput, deps: StopHookDeps): Stop
   }
 
   const res = deps.runAffectedVerify(cwd)
+  if (res.timedOut) {
+    return {}
+  }
+
   let parsed: VerifyJsonReport | null = null
   try {
     parsed = JSON.parse(res.stdout) as VerifyJsonReport
@@ -133,6 +142,7 @@ const defaultDeps: StopHookDeps = {
       exitCode: res.exitCode ?? 1,
       stdout: res.stdout.toString('utf8'),
       stderr: res.stderr.toString('utf8'),
+      timedOut: res.exitCode === null || Boolean(res.signalCode),
     }
   },
 }

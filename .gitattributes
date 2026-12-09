@@ -1,0 +1,16 @@
+# Collapse test files by default in GitHub pull request diffs
+*.spec.ts linguist-generated=true
+*.spec.tsx linguist-generated=true
+*.spec.js linguist-generated=true
+*.spec.jsx linguist-generated=true
+*.test.ts linguist-generated=true
+*.test.tsx linguist-generated=true
+*.test.js linguist-generated=true
+*.test.jsx linguist-generated=true
+*.test.sh linguist-generated=true
+*.snap linguist-generated=true
+
+**/__tests__/** linguist-generated=true
+**/__integration__/** linguist-generated=true
+**/__e2e__/** linguist-generated=true
+frontend/e2e/** linguist-generated=true

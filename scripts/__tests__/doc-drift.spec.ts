@@ -146,4 +146,11 @@ describe('doc-drift: AGENTS.md и плейбуки', () => {
 
     expect(missing).toEqual([])
   })
+
+  it('удерживает корневой AGENTS.md компактным (<= 120 строк)', async () => {
+    const content = await readFile(join(REPO_ROOT, 'AGENTS.md'), 'utf8')
+    const lineCount = content.trimEnd().split('\n').length
+
+    expect(lineCount).toBeLessThanOrEqual(120)
+  })
 })

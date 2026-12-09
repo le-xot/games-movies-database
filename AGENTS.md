@@ -5,16 +5,16 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
 
 ## КАРТА РЕПОЗИТОРИЯ
 
-| Область               | Где смотреть                                                                                 |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| Бэкенд (слои и домен) | `backend/src/AGENTS.md`, `backend/src/modules/AGENTS.md`, `backend/src/server/AGENTS.md`     |
-| Фронтенд (SPA + SEO)  | `frontend/src/AGENTS.md`, `frontend/server/page-meta.ts`                                     |
-| Общий контракт        | `contract/src/` (`@gmdb/contract`: enum'ы, WS-события, косметика; **без зависимостей**)      |
-| База и миграции       | `database/src/schema/`, `database/migrations/` (только `bun db:generate`, руками не править) |
-| Архитектура и API     | `docs/architecture.md`, `docs/api.md`                                                        |
-| Старт, env и деплой   | `docs/getting-started.md`, `docs/configuration.md`, `docs/deploy.md`                         |
-| Плейбуки работы       | `docs/playbooks/` (`bugfix.md`, `feature.md`, `interrogate.md`, `deslop.md`, `correct.md`)   |
-| Секреты прода         | `secrets/prod.enc.env` + `.sops.yaml` (SOPS + age; правка `sops secrets/prod.enc.env`)       |
+| Область               | Где смотреть                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| Бэкенд (слои и домен) | `backend/src/AGENTS.md`, `backend/src/modules/AGENTS.md`, `backend/src/server/AGENTS.md`                  |
+| Фронтенд (SPA + SEO)  | `frontend/src/AGENTS.md`, `frontend/server/page-meta.ts`                                                  |
+| Общий контракт        | `contract/src/` (`@gmdb/contract`: enum'ы, WS-события, косметика; **без зависимостей**)                   |
+| База и миграции       | `database/src/schema/`, `database/migrations/` (только `bun db:generate`, руками не править)              |
+| Архитектура и API     | `docs/architecture.md`, `docs/api.md`                                                                     |
+| Старт, env и деплой   | `docs/getting-started.md`, `docs/configuration.md`, `docs/deploy.md`                                      |
+| Плейбуки работы       | `docs/playbooks/` (`bugfix.md`, `feature.md`, `prove-ui.md`, `interrogate.md`, `deslop.md`, `correct.md`) |
+| Секреты прода         | `secrets/prod.enc.env` + `.sops.yaml` (SOPS + age; правка `sops secrets/prod.enc.env`)                    |
 
 ## АРХИТЕКТУРНЫЙ КОНТРАКТ
 
@@ -41,10 +41,10 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
 | orphan `.ts`, `process.env`, границы слоёв, нет class-DTO/`t.Unsafe`/подавлений, паритет `docs/api.md` + лимитов | `backend/src/__tests__/architecture.spec.ts`                                                                                                                 |
 | contract ↔ TypeBox ↔ `pgEnum`; конверт ошибок; rate-limit; lifecycle                                             | `backend/src/gateway/__tests__/*.spec.ts`, `backend/src/server/__tests__/lifecycle.spec.ts`                                                                  |
 | `uniqueIndex()` вместо `.unique()`, нет подавлений, защита новых миграций от разрушительного DDL                 | `database/src/__tests__/schema-architecture.spec.ts`                                                                                                         |
-| нейминг `.vue`/`.ts`, нет `defineStore` в корневом `composables/`, нет подавлений                                | `frontend/src/__tests__/architecture.spec.ts`                                                                                                                |
+| нейминг `.vue`/`.ts`, orphan-файлы `src/`, нет `defineStore` в корневом `composables/`, нет подавлений           | `frontend/src/__tests__/architecture.spec.ts`                                                                                                                |
 | паритет `ROUTER_PATHS` ↔ `page-meta.ts`, маршруты и заголовки, словари, ключи storage, WS-хендлеры               | `frontend/server/__tests__/page-meta.spec.ts`, `frontend/src/router/*.spec.ts`, `frontend/src/lib/*.spec.ts`, `frontend/src/composables/ws-handlers.spec.ts` |
 | граница `@backend/*`, запрет `console.*` на бэкенде, запрет чужих иконочных библиотек                            | `.oxlintrc.json`                                                                                                                                             |
-| существование путей в `AGENTS.md` и плейбуках (doc-drift)                                                        | `scripts/__tests__/doc-drift.spec.ts`                                                                                                                        |
+| существование путей в `AGENTS.md` и плейбуках (doc-drift), размер `AGENTS.md` (<= 120 строк)                     | `scripts/__tests__/doc-drift.spec.ts`                                                                                                                        |
 | актуальность миграций (schema drift)                                                                             | `bun run verify`, `.github/workflows/ci.yaml`                                                                                                                |
 
 Повторяющуюся ошибку агента опускаем вниз по пирамиде (см. `docs/playbooks/correct.md`).
@@ -64,7 +64,7 @@ bun test                       # database + backend + frontend (включая f
 bun run test:integration       # Интеграционные тесты на Postgres (нужен bun infra:start)
 bun run test:e2e               # Playwright E2E (нужны postgres + redis: bun infra:start)
 bun run test:scripts           # Тесты scripts/ + doc-drift
-bun db:generate / bun db:migrate / bun db:baseline
+bun db:generate / bun db:migrate / bun db:baseline / bun run db:cleanup-test-dbs
 bun run hooks:install          # Включить .githooks (pre-commit: bun fmt --staged; pre-push: verify --affected)
 ```
 

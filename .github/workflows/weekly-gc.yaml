@@ -1,0 +1,56 @@
+name: Weekly Hygiene
+
+on:
+  schedule:
+    # Каждый понедельник в 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch: {}
+
+concurrency:
+  group: weekly-hygiene
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun and dependencies
+        uses: ./.github/actions/setup-bun-deps
+
+      - name: Generate hygiene report
+        env:
+          HYGIENE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bun scripts/weekly-hygiene.ts \
+            --markdown-out /tmp/hygiene-report.md \
+            --status-out /tmp/hygiene-status.txt
+
+      - name: Sync pinned hygiene issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          status="$(cat /tmp/hygiene-status.txt)"
+          title="chore: weekly hygiene report"
+          existing="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // ""')"
+
+          if [ "$status" = "clean" ]; then
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "All weekly hygiene checks passed. Closing issue."
+              gh issue close "$existing"
+            fi
+            exit 0
+          fi
+
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body-file /tmp/hygiene-report.md
+          else
+            gh issue create --title "$title" --body-file /tmp/hygiene-report.md
+          fi

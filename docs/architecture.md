@@ -151,14 +151,15 @@
 
 ## Тесты по слоям
 
-| Что                                     | Где                              | Чем поднимается                    |
-| --------------------------------------- | -------------------------------- | ---------------------------------- |
-| Гейтвей: коды, конверты, лимиты, gard'ы | `backend/src/gateway/__tests__/` | `bun test`, моки                   |
-| Домен и утилиты                         | `backend/src/**/__tests__/`      | `bun test`                         |
-| Репозитории на реальном Postgres        | `backend/src/__integration__/`   | `RUN_DB_TESTS=1`, БД `lists_test`  |
-| Фронт                                   | `frontend/src/**/*.spec.ts`      | `bun --filter=./frontend run test` |
-| Пользовательские сценарии               | `frontend/e2e/`                  | Playwright, свои порты 3100/5273   |
-| Скрипты                                 | `scripts/__tests__/`             | `bun run test:scripts`             |
+| Что                                     | Где                                  | Чем поднимается                    |
+| --------------------------------------- | ------------------------------------ | ---------------------------------- |
+| Схема БД и безопасность миграций        | `database/src/__tests__/`            | `bun run test:database`            |
+| Гейтвей: коды, конверты, лимиты, gard'ы | `backend/src/gateway/__tests__/`     | `bun test`, моки                   |
+| Домен, утилиты и архитектурные ловушки  | `backend/src/**/__tests__/`          | `bun test`                         |
+| Репозитории на реальном Postgres        | `backend/src/__integration__/`       | `RUN_DB_TESTS=1`, БД `lists_test`  |
+| Фронт и SEO-сервер                      | `frontend/{src,server}/**/*.spec.ts` | `bun --filter=./frontend run test` |
+| Пользовательские сценарии               | `frontend/e2e/`                      | Playwright, свои порты 3100/5273   |
+| Скрипты, `verify` и doc-drift           | `scripts/__tests__/`                 | `bun run test:scripts`             |
 
 ## Прод
 

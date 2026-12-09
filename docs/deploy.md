@@ -89,8 +89,8 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 
 1. **detect** — вычисляет diff (в PR — от `base.sha`, на `master` — от последнего успешного `push`-прогона) и через `scripts/detect-changes.sh` определяет, какие цели затронуты (`infra`, `migrations`, `backend`, `frontend`, `scripts`, `typecheck_frontend`, `deploy_*`). Документация и `AGENTS.md` сборки и тесты не триггерят. Ручной `workflow_dispatch` позволяет выбрать цели чекбоксами.
 2. **Тесты и проверки (параллельно, только для затронутых частей):**
-   - `lint-format` — `bun lint`, `bun format:check`, а также `bun run test:scripts` (если менялись `scripts/**` или `package.json`) и проверка drift миграций (если менялись `database/**`, `contract/**` или корневые зависимости);
-   - `test-backend` — typecheck (`contract`, `database`, `backend`) и юнит-тесты бэкенда (пропускается, если `backend`/`database`/`contract` не тронуты);
+   - `lint-format` — `bun lint`, `bun format:check`, проверка doc-drift (`scripts/__tests__/doc-drift.spec.ts`), а также `bun run test:scripts` (если менялись `scripts/**` или `package.json`) и проверка drift миграций (если менялись `database/**`, `contract/**` или корневые зависимости);
+   - `test-backend` — typecheck (`contract`, `database`, `backend`), архитектурные тесты `database` и юнит-тесты бэкенда (пропускается, если `backend`/`database`/`contract` не тронуты);
    - `test-frontend` — typecheck фронтенда (запускается и при правках бэкенда из-за Eden-типов) и юнит-тесты фронтенда + статик-сервера (только если тронут фронтенд/контракт);
    - `test-integration` — поднимает `postgres:17` и гоняет интеграционные тесты бэкенда (полностью пропускается на frontend-only и docs-only правках).
 3. **Сборка, smoke-тесты и публикация (`build-backend`, `build-frontend`, `build-migrations`, параллельно после зелёных тестов, только для изменившихся образов):**

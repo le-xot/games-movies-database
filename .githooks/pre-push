@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Прогоняет быстрые проверки только по затронутым пакетам перед push.
+# Включается вместе с pre-commit: bun run hooks:install
+set -euo pipefail
+
+bun run verify --affected

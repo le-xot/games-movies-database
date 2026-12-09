@@ -36,16 +36,16 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
 
 ## ЛОВУШКИ (ENFORCEMENT)
 
-| Инвариант                                                                                                        | Чем держится                                                                                                  |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| orphan `.ts`, `process.env`, границы слоёв, нет class-DTO/`t.Unsafe`/подавлений, паритет `docs/api.md` + лимитов | `backend/src/__tests__/architecture.spec.ts`                                                                  |
-| contract ↔ TypeBox ↔ `pgEnum`; конверт ошибок; rate-limit; lifecycle                                             | `backend/src/gateway/__tests__/*.spec.ts`, `backend/src/server/__tests__/lifecycle.spec.ts`                   |
-| `uniqueIndex()` вместо `.unique()`, нет подавлений, защита новых миграций от разрушительного DDL                 | `database/src/__tests__/schema-architecture.spec.ts`                                                          |
-| нейминг `.vue`/`.ts`, нет `defineStore` в корневом `composables/`, нет подавлений                                | `frontend/src/__tests__/architecture.spec.ts`                                                                 |
-| маршруты и заголовки, словари, ключи storage, WS-хендлеры                                                        | `frontend/src/router/*.spec.ts`, `frontend/src/lib/*.spec.ts`, `frontend/src/composables/ws-handlers.spec.ts` |
-| граница `@backend/*`, запрет `console.*` на бэкенде, запрет чужих иконочных библиотек                            | `.oxlintrc.json`                                                                                              |
-| существование путей в `AGENTS.md` и scoped-доках (doc-drift), паритет `ROUTER_PATHS` ↔ `page-meta.ts`            | `scripts/__tests__/doc-drift.spec.ts`                                                                         |
-| актуальность миграций (schema drift)                                                                             | `bun run verify`, `.github/workflows/ci.yaml`                                                                 |
+| Инвариант                                                                                                        | Чем держится                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| orphan `.ts`, `process.env`, границы слоёв, нет class-DTO/`t.Unsafe`/подавлений, паритет `docs/api.md` + лимитов | `backend/src/__tests__/architecture.spec.ts`                                                                                                                 |
+| contract ↔ TypeBox ↔ `pgEnum`; конверт ошибок; rate-limit; lifecycle                                             | `backend/src/gateway/__tests__/*.spec.ts`, `backend/src/server/__tests__/lifecycle.spec.ts`                                                                  |
+| `uniqueIndex()` вместо `.unique()`, нет подавлений, защита новых миграций от разрушительного DDL                 | `database/src/__tests__/schema-architecture.spec.ts`                                                                                                         |
+| нейминг `.vue`/`.ts`, нет `defineStore` в корневом `composables/`, нет подавлений                                | `frontend/src/__tests__/architecture.spec.ts`                                                                                                                |
+| паритет `ROUTER_PATHS` ↔ `page-meta.ts`, маршруты и заголовки, словари, ключи storage, WS-хендлеры               | `frontend/server/__tests__/page-meta.spec.ts`, `frontend/src/router/*.spec.ts`, `frontend/src/lib/*.spec.ts`, `frontend/src/composables/ws-handlers.spec.ts` |
+| граница `@backend/*`, запрет `console.*` на бэкенде, запрет чужих иконочных библиотек                            | `.oxlintrc.json`                                                                                                                                             |
+| существование путей в `AGENTS.md` и плейбуках (doc-drift)                                                        | `scripts/__tests__/doc-drift.spec.ts`                                                                                                                        |
+| актуальность миграций (schema drift)                                                                             | `bun run verify`, `.github/workflows/ci.yaml`                                                                                                                |
 
 Повторяющуюся ошибку агента опускаем вниз по пирамиде (см. `docs/playbooks/correct.md`).
 
@@ -59,7 +59,7 @@ bun dev                        # Frontend (5173) + Backend (3000); Vite прок
 bun infra:start                # Dev-инфра: postgres + redis + rustfs + dbx (`bun infra:stop` — стоп)
 bun lint / bun lint:fix        # oxlint
 bun format / bun format:check  # bun fmt (читает .oxfmtrc.json)
-bun typecheck                  # bun check -b (backend, database, contract) + tsc --runExternalCode (frontend)
+bun typecheck                  # bun check -b (backend, database, contract, scripts) + tsc --runExternalCode (frontend)
 bun test                       # database + backend + frontend (включая frontend/server)
 bun run test:integration       # Интеграционные тесты на Postgres (нужен bun infra:start)
 bun run test:e2e               # Playwright E2E (нужны postgres + redis: bun infra:start)

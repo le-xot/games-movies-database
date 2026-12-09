@@ -1,19 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
-import { hasExplicitPageMeta } from '../../frontend/server/page-meta'
-import { ROUTER_PATHS } from '../../frontend/src/router/router-paths'
+import { readdir, readFile } from 'node:fs/promises'
+import { dirname, join, relative, resolve } from 'node:path'
 
 const REPO_ROOT = resolve(import.meta.dir, '../..')
-
-const AGENT_DOCS = [
-  'AGENTS.md',
-  'backend/src/AGENTS.md',
-  'backend/src/modules/AGENTS.md',
-  'backend/src/server/AGENTS.md',
-  'frontend/src/AGENTS.md',
-] as const
 
 const ROOT_PREFIXES = [
   'backend/',
@@ -27,9 +17,45 @@ const ROOT_PREFIXES = [
   '.githooks/',
 ]
 
+const ROOT_DOTFILES = new Set([
+  '.oxlintrc.json',
+  '.oxfmtrc.json',
+  '.sops.yaml',
+  '.editorconfig',
+  '.dockerignore',
+  '.gitignore',
+])
+
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', 'test-results'])
+
+async function collectAgentAndPlaybookDocs(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true })
+  const docs: string[] = []
+
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      if (SKIP_DIRS.has(entry.name)) continue
+      docs.push(...(await collectAgentAndPlaybookDocs(join(dir, entry.name))))
+    } else if (entry.name === 'AGENTS.md') {
+      docs.push(relative(REPO_ROOT, join(dir, entry.name)))
+    }
+  }
+
+  return docs
+}
+
+async function collectPlaybookDocs(): Promise<string[]> {
+  const playbooksDir = join(REPO_ROOT, 'docs/playbooks')
+  if (!existsSync(playbooksDir)) return []
+  const entries = await readdir(playbooksDir, { withFileTypes: true })
+  return entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+    .map((entry) => `docs/playbooks/${entry.name}`)
+}
+
 /**
- * Извлекает локальные файловые пути в обратных кавычках (`path/to/file.ts`),
- * пропуская шаблоны с `{placeholder}`, глобы `*`, URL и примеры несуществующих файлов.
+ * Извлекает локальные файловые пути в обратных кавычках, пропуская шаблоны с
+ * `{placeholder}`, глобы `*`, URL и аргументы команд.
  */
 function extractRepoPaths(markdown: string): string[] {
   const withoutFences = markdown.replace(/```[\s\S]*?```/g, '')
@@ -49,15 +75,18 @@ function extractRepoPaths(markdown: string): string[] {
       token.startsWith('/') ||
       token.startsWith('@') ||
       token.startsWith('~') ||
-      token.startsWith('$')
+      token.startsWith('$') ||
+      token.startsWith('--')
     ) {
       continue
     }
 
     const isRootPrefixed = ROOT_PREFIXES.some((prefix) => token.startsWith(prefix))
+    const isRootDotfile = ROOT_DOTFILES.has(token)
     const isScopedFile = token.includes('/') && /\.(?:ts|vue|md|json|sh|ya?ml|sql|css)$/.test(token)
+    const isBarePlaybookDoc = !token.includes('/') && token.endsWith('.md')
 
-    if (isRootPrefixed || isScopedFile) {
+    if (isRootPrefixed || isRootDotfile || isScopedFile || isBarePlaybookDoc) {
       found.add(token.replace(/\/$/, ''))
     }
   }
@@ -66,8 +95,8 @@ function extractRepoPaths(markdown: string): string[] {
 }
 
 /**
- * Файлы, упоминаемые в инструкциях намеренно как локальные/незакоммиченные
- * (секреты из .gitignore или явно запрещённые антипаттерны).
+ * Файлы, упоминаемые в инструкциях намеренно как незакоммиченные секреты
+ * или запрещённые антипаттерны (которых не должно быть в репо).
  */
 const ALLOWED_ABSENT = new Set([
   'backend/.env',
@@ -77,27 +106,37 @@ const ALLOWED_ABSENT = new Set([
   'frontend/dist',
 ])
 
-describe('doc-drift: AGENTS.md и scoped-доки', () => {
+describe('doc-drift: AGENTS.md и плейбуки', () => {
   it('содержат только существующие файлы и директории', async () => {
+    const docFiles = [
+      ...(await collectAgentAndPlaybookDocs(REPO_ROOT)),
+      ...(await collectPlaybookDocs()),
+    ].sort()
+
+    expect(docFiles.length).toBeGreaterThan(0)
     const missing: string[] = []
 
-    for (const docRel of AGENT_DOCS) {
+    for (const docRel of docFiles) {
       const docPath = join(REPO_ROOT, docRel)
-      expect(existsSync(docPath)).toBe(true)
-
       const content = await readFile(docPath, 'utf8')
       const docDir = dirname(docPath)
 
       for (const ref of extractRepoPaths(content)) {
         if (ALLOWED_ABSENT.has(ref)) continue
 
-        const candidates = [
-          resolve(REPO_ROOT, ref),
-          resolve(docDir, ref),
-          resolve(REPO_ROOT, 'frontend', ref),
-          resolve(REPO_ROOT, 'frontend/src', ref),
-          resolve(REPO_ROOT, 'backend/src', ref),
-        ]
+        const candidates = [resolve(REPO_ROOT, ref), resolve(docDir, ref)]
+        if (!ref.includes('/') && ref.endsWith('.md')) {
+          candidates.push(resolve(REPO_ROOT, 'docs', ref))
+          candidates.push(resolve(REPO_ROOT, 'docs/playbooks', ref))
+        }
+        // Scoped docs внутри пакета ссылаются на файлы относительно своего корня (`backend/src` или `frontend[/src]`).
+        if (docRel.startsWith('backend/')) {
+          candidates.push(resolve(REPO_ROOT, 'backend/src', ref))
+        }
+        if (docRel.startsWith('frontend/')) {
+          candidates.push(resolve(REPO_ROOT, 'frontend', ref))
+          candidates.push(resolve(REPO_ROOT, 'frontend/src', ref))
+        }
 
         if (!candidates.some((candidate) => existsSync(candidate))) {
           missing.push(`${docRel} -> \`${ref}\``)
@@ -106,21 +145,5 @@ describe('doc-drift: AGENTS.md и scoped-доки', () => {
     }
 
     expect(missing).toEqual([])
-  })
-
-  it('покрывает каждый маршрут из ROUTER_PATHS в frontend/server/page-meta.ts', () => {
-    const uncovered: string[] = []
-
-    for (const [key, rawPath] of Object.entries(ROUTER_PATHS)) {
-      if (key === 'notFound') continue
-      const samplePath = rawPath.replaceAll(/:[a-zA-Z0-9_]+/g, 'sample')
-      if (!hasExplicitPageMeta(samplePath)) {
-        uncovered.push(
-          `${key} (${rawPath}): добавь запись в frontend/server/page-meta.ts (PAGES или PRIVATE_PATHS)`,
-        )
-      }
-    }
-
-    expect(uncovered).toEqual([])
   })
 })

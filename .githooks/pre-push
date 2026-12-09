@@ -1,6 +1,23 @@
 #!/usr/bin/env bash
 # Прогоняет быстрые проверки только по затронутым пакетам перед push.
+# Пропускает чистые удаления веток (local_sha = 0000...).
 # Включается вместе с pre-commit: bun run hooks:install
 set -euo pipefail
+
+zero_sha="0000000000000000000000000000000000000000"
+has_push_ref=false
+seen_any=false
+
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+  [ -z "${local_sha:-}" ] && continue
+  seen_any=true
+  if [ "$local_sha" != "$zero_sha" ]; then
+    has_push_ref=true
+  fi
+done
+
+if [ "$seen_any" = true ] && [ "$has_push_ref" = false ]; then
+  exit 0
+fi
 
 bun run verify --affected

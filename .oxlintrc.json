@@ -52,14 +52,25 @@
               },
               {
                 "group": [
+                  "lucide",
                   "lucide-vue-next",
-                  "@heroicons/*",
-                  "@iconify/*",
+                  "lucide-vue-next/**",
+                  "@heroicons/**",
+                  "@iconify/**",
                   "phosphor-vue",
-                  "@phosphor-icons/*",
+                  "phosphor-vue/**",
+                  "@phosphor-icons/**",
                   "unplugin-icons",
-                  "@mdi/*",
-                  "@fortawesome/*"
+                  "unplugin-icons/**",
+                  "~icons/**",
+                  "virtual:icons/**",
+                  "@mdi/**",
+                  "@fortawesome/**",
+                  "@tabler/**",
+                  "@radix-icons/**",
+                  "vue-feather",
+                  "vue-feather-icons",
+                  "@vicons/**"
                 ],
                 "message": "Используй только '@lucide/vue' для UI-иконок и 'vue3-simple-icons' для брендов."
               }

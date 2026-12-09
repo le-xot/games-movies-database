@@ -109,7 +109,7 @@ jobs:
             exit 0
           fi
 
-          changed="$(git diff --name-only "$base_sha" HEAD)"
+          changed="$(git -c core.quotePath=false diff --no-renames --name-only "$base_sha" HEAD)"
           echo "Changed files since ${base_sha:0:8}:"
           printf '%s\n' "$changed"
           echo "Detected targets:"
@@ -133,7 +133,14 @@ jobs:
         run: bun format:check
 
       - name: Doc-drift check
-        run: bun test scripts/__tests__/doc-drift.spec.ts
+        run: bun run test:doc-drift
+
+      - name: API doc parity check
+        run: cd backend && bun test src/__tests__/architecture.spec.ts
+
+      - name: Typecheck scripts
+        if: needs.detect.outputs.scripts == 'true'
+        run: bun run typecheck:scripts
 
       - name: Script tests
         if: needs.detect.outputs.scripts == 'true'

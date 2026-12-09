@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'bun:test'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import {
   allTargets,
+  classifyChangedFiles,
   formatHuman,
+  getChangedFiles,
   parseArgs,
   parseDetectOutputs,
   parseDotEnv,
   planChecks,
+  runDbDriftCheck,
+  type CheckSpec,
   type VerifyReport,
 } from '../verify'
+
+const REPO_ROOT = resolve(import.meta.dir, '../..')
 
 describe('scripts/verify', () => {
   describe('parseArgs', () => {
@@ -42,7 +51,7 @@ describe('scripts/verify', () => {
   })
 
   describe('parseDetectOutputs', () => {
-    it('parses detect-changes key=value lines and marks docs changes', () => {
+    it('parses detect-changes key=value lines and marks docs/lint flags', () => {
       const stdout = [
         'infra=false',
         'migrations=false',
@@ -52,7 +61,9 @@ describe('scripts/verify', () => {
         'typecheck_frontend=true',
       ].join('\n')
 
-      expect(parseDetectOutputs(stdout, ['backend/src/main.ts', 'docs/api.md'])).toEqual({
+      expect(
+        parseDetectOutputs(stdout, ['backend/src/main.ts', 'docs/api.md', '.oxlintrc.json']),
+      ).toEqual({
         infra: false,
         migrations: false,
         backend: true,
@@ -60,6 +71,8 @@ describe('scripts/verify', () => {
         scripts: false,
         typecheck_frontend: true,
         docs: true,
+        docsApi: true,
+        lintConfig: true,
       })
     })
   })
@@ -88,9 +101,11 @@ SINGLE='value'
         'format',
         'typecheck:backend',
         'typecheck:frontend',
+        'typecheck:scripts',
         'test:database',
         'test:backend',
         'test:frontend',
+        'test:doc-drift',
         'test:scripts',
         'db:drift',
       ])
@@ -100,37 +115,136 @@ SINGLE='value'
       expect(planChecks(allTargets(), 'affected', false)).toEqual([])
     })
 
-    it('plans only format and script/doc checks for docs-only changes', () => {
-      const targets = parseDetectOutputs('', ['AGENTS.md', 'docs/api.md'])
+    it('plans api-doc parity when only docs/api.md changed', () => {
+      const targets = parseDetectOutputs('', ['docs/api.md'])
       const names = planChecks(targets, 'affected', true).map((c) => c.name)
-      expect(names).toEqual(['format', 'test:scripts'])
+      expect(names).toEqual(['format', 'test:api-doc-parity', 'test:doc-drift'])
     })
 
-    it('plans frontend checks without backend/db checks when only frontend changed', () => {
-      const targets = parseDetectOutputs(
-        'backend=false\nmigrations=false\nfrontend=true\ntypecheck_frontend=true\nscripts=false',
-        ['frontend/src/app.vue'],
-      )
+    it('plans lint and script checks when only .oxlintrc.json changed', () => {
+      const targets = classifyChangedFiles(['.oxlintrc.json'], REPO_ROOT)
+      const names = planChecks(targets, 'affected', true).map((c) => c.name)
+      expect(names).toEqual([
+        'lint',
+        'format',
+        'typecheck:scripts',
+        'test:doc-drift',
+        'test:scripts',
+      ])
+    })
+
+    it('plans frontend checks without bash script tests when only frontend changed', () => {
+      const targets = classifyChangedFiles(['frontend/src/app.vue'], REPO_ROOT)
       const names = planChecks(targets, 'affected', true).map((c) => c.name)
       expect(names).toEqual([
         'lint',
         'format',
         'typecheck:frontend',
         'test:frontend',
-        'test:scripts',
+        'test:doc-drift',
       ])
     })
 
     it('includes db:drift and test:database when database changed', () => {
-      const targets = parseDetectOutputs(
-        'backend=true\nmigrations=true\nfrontend=false\ntypecheck_frontend=true\nscripts=false',
-        ['database/src/schema/records.ts'],
-      )
+      const targets = classifyChangedFiles(['database/src/schema/records.ts'], REPO_ROOT)
       const names = planChecks(targets, 'affected', true).map((c) => c.name)
       expect(names).toContain('test:database')
       expect(names).toContain('db:drift')
       expect(names).toContain('typecheck:frontend')
       expect(names).not.toContain('test:frontend')
+      expect(names).not.toContain('test:scripts')
+    })
+  })
+
+  describe('getChangedFiles & invalid --base', () => {
+    it('reports ok=false on an invalid git ref instead of returning an empty pass', () => {
+      const res = getChangedFiles('definitely-does-not-exist-ref', REPO_ROOT)
+      expect(res.ok).toBe(false)
+      expect(res.files).toEqual([])
+    })
+
+    it('exits with code 2 when CLI is called with an invalid --base', () => {
+      const res = Bun.spawnSync(
+        ['bun', 'scripts/verify.ts', '--affected', '--base', 'definitely-does-not-exist-ref'],
+        {
+          cwd: REPO_ROOT,
+          stdout: 'pipe',
+          stderr: 'pipe',
+        },
+      )
+      expect(res.exitCode).toBe(2)
+      expect(res.stderr.toString('utf8')).toContain('Invalid --base git ref')
+    })
+  })
+
+  describe('runDbDriftCheck', () => {
+    const driftSpec: CheckSpec = {
+      name: 'db:drift',
+      command: ['drizzle-kit', 'generate', '--name', 'verify-drift-check'],
+      hint: 'Run `bun db:generate` and commit the new migration.',
+      kind: 'db-drift',
+    }
+
+    it('runs in an isolated temp copy, detects drift, and leaves real migrations untouched', () => {
+      const fixtureDir = mkdtempSync(join(tmpdir(), 'verify-drift-fixture-'))
+      try {
+        const realMigrations = join(fixtureDir, 'migrations')
+        mkdirSync(join(realMigrations, 'meta'), { recursive: true })
+        const originalJournal = '{"entries":[]}\n'
+        writeFileSync(join(realMigrations, 'meta/_journal.json'), originalJournal)
+        writeFileSync(join(realMigrations, '0000_init.sql'), 'SELECT 1;\n')
+
+        const result = runDbDriftCheck(driftSpec, {
+          rootDir: REPO_ROOT,
+          migrationsDir: realMigrations,
+          drizzleBin: 'fake-drizzle-kit',
+          runner: (cmd) => {
+            const configPath = cmd[cmd.indexOf('--config') + 1]!
+            const configText = readFileSync(configPath, 'utf8')
+            const outMatch = configText.match(/out:\s*"([^"]+)"/)
+            const tempOut = outMatch?.[1]!
+            writeFileSync(join(tempOut, '0001_verify-drift-check.sql'), 'ALTER TABLE x ADD y int;')
+            writeFileSync(join(tempOut, 'meta/_journal.json'), '{"entries":[{"idx":1}]}\n')
+            return { exitCode: 0, stdout: '1 migration generated', stderr: '' }
+          },
+        })
+
+        expect(result.ok).toBe(false)
+        expect(result.summary).toContain('Detected schema drift')
+        expect(result.hint).toContain('bun db:generate')
+        expect(existsSync(join(realMigrations, '0001_verify-drift-check.sql'))).toBe(false)
+        expect(readFileSync(join(realMigrations, 'meta/_journal.json'), 'utf8')).toBe(
+          originalJournal,
+        )
+      } finally {
+        rmSync(fixtureDir, { recursive: true, force: true })
+      }
+    })
+
+    it('reports tool error separately from schema drift when drizzle-kit exits non-zero', () => {
+      const fixtureDir = mkdtempSync(join(tmpdir(), 'verify-drift-err-'))
+      try {
+        const realMigrations = join(fixtureDir, 'migrations')
+        mkdirSync(join(realMigrations, 'meta'), { recursive: true })
+        writeFileSync(join(realMigrations, 'meta/_journal.json'), '{"entries":[]}\n')
+
+        const result = runDbDriftCheck(driftSpec, {
+          rootDir: REPO_ROOT,
+          migrationsDir: realMigrations,
+          drizzleBin: 'fake-drizzle-kit',
+          runner: () => ({
+            exitCode: 1,
+            stdout: '',
+            stderr: 'SyntaxError: Unexpected token in schema.ts',
+          }),
+        })
+
+        expect(result.ok).toBe(false)
+        expect(result.summary).toContain('SyntaxError')
+        expect(result.hint).toContain('drizzle-kit failed')
+      } finally {
+        rmSync(fixtureDir, { recursive: true, force: true })
+      }
     })
   })
 

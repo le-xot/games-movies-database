@@ -1,5 +1,14 @@
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import process from 'node:process'
 
 export interface VerifyOptions {
@@ -17,13 +26,14 @@ export interface DetectedTargets {
   scripts: boolean
   typecheck_frontend: boolean
   docs: boolean
+  docsApi: boolean
+  lintConfig: boolean
 }
 
 export interface CheckSpec {
   name: string
   command: string[]
   cwd?: string
-  env?: Record<string, string>
   hint: string
   kind?: 'command' | 'db-drift'
 }
@@ -46,6 +56,17 @@ export interface VerifyReport {
   totalDurationMs: number
   checks: CheckResult[]
 }
+
+export interface SpawnResult {
+  exitCode: number
+  stdout: string
+  stderr: string
+}
+
+export type CommandRunner = (
+  command: string[],
+  options: { cwd: string; env?: Record<string, string | undefined>; timeout?: number },
+) => SpawnResult
 
 const ROOT_DIR = resolve(import.meta.dir, '..')
 
@@ -114,6 +135,14 @@ export function parseDetectOutputs(
       file.startsWith('docs/') ||
       file.startsWith('README'),
   )
+  const docsApi = changedFiles.includes('docs/api.md')
+  const lintConfig = changedFiles.some(
+    (file) =>
+      file === '.oxlintrc.json' ||
+      file === '.oxfmtrc.json' ||
+      file === '.editorconfig' ||
+      file.startsWith('.githooks/'),
+  )
 
   return {
     infra: map.get('infra') ?? false,
@@ -123,6 +152,8 @@ export function parseDetectOutputs(
     scripts: map.get('scripts') ?? false,
     typecheck_frontend: map.get('typecheck_frontend') ?? false,
     docs,
+    docsApi,
+    lintConfig,
   }
 }
 
@@ -135,6 +166,8 @@ export function allTargets(): DetectedTargets {
     scripts: true,
     typecheck_frontend: true,
     docs: true,
+    docsApi: true,
+    lintConfig: true,
   }
 }
 
@@ -170,15 +203,16 @@ export function planChecks(
   const full = mode === 'full'
   const checks: CheckSpec[] = []
 
-  const needsCodeChecks =
+  const needsLint =
     full ||
     targets.backend ||
     targets.frontend ||
     targets.migrations ||
     targets.scripts ||
-    targets.typecheck_frontend
+    targets.typecheck_frontend ||
+    targets.lintConfig
 
-  if (needsCodeChecks) {
+  if (needsLint) {
     checks.push({
       name: 'lint',
       command: ['bun', 'lint'],
@@ -217,6 +251,14 @@ export function planChecks(
     })
   }
 
+  if (full || targets.scripts) {
+    checks.push({
+      name: 'typecheck:scripts',
+      command: ['bun', 'run', 'typecheck:scripts'],
+      hint: 'Fix TypeScript errors in `scripts/`.',
+    })
+  }
+
   if (full || targets.migrations) {
     checks.push({
       name: 'test:database',
@@ -231,6 +273,12 @@ export function planChecks(
       command: ['bun', 'run', 'test:backend'],
       hint: 'Run `cd backend && bun test` to inspect failing backend tests.',
     })
+  } else if (targets.docsApi) {
+    checks.push({
+      name: 'test:api-doc-parity',
+      command: ['bun', 'test', 'backend/src/__tests__/architecture.spec.ts'],
+      hint: 'Sync `docs/api.md` routes and `RATE_LIMITS` with `backend/src/gateway/`.',
+    })
   }
 
   if (full || targets.frontend) {
@@ -241,18 +289,26 @@ export function planChecks(
     })
   }
 
-  if (full || targets.scripts || targets.docs || targets.backend || targets.frontend) {
+  if (full || targets.docs || targets.scripts || targets.backend || targets.frontend) {
+    checks.push({
+      name: 'test:doc-drift',
+      command: ['bun', 'run', 'test:doc-drift'],
+      hint: 'Fix broken file paths in `AGENTS.md` / `docs/playbooks/`.',
+    })
+  }
+
+  if (full || targets.scripts) {
     checks.push({
       name: 'test:scripts',
       command: ['bun', 'run', 'test:scripts'],
-      hint: 'Run `bun run test:scripts` to inspect failing script or doc-drift tests.',
+      hint: 'Run `bun run test:scripts` to inspect failing script tests.',
     })
   }
 
   if (full || targets.migrations) {
     checks.push({
       name: 'db:drift',
-      command: ['bunx', 'drizzle-kit', 'generate', '--name', 'verify-drift-check'],
+      command: ['drizzle-kit', 'generate', '--name', 'verify-drift-check'],
       cwd: resolve(ROOT_DIR, 'database'),
       hint: 'Schema differs from migrations. Run `bun db:generate` and commit the new migration.',
       kind: 'db-drift',
@@ -260,6 +316,25 @@ export function planChecks(
   }
 
   return checks
+}
+
+function defaultRunner(
+  command: string[],
+  options: { cwd: string; env?: Record<string, string | undefined>; timeout?: number },
+): SpawnResult {
+  const res = Bun.spawnSync(command, {
+    cwd: options.cwd,
+    env: options.env,
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+    ...(options.timeout ? { timeout: options.timeout } : {}),
+  })
+  return {
+    exitCode: res.exitCode ?? 1,
+    stdout: res.stdout.toString('utf8'),
+    stderr: res.stderr.toString('utf8'),
+  }
 }
 
 function summarizeOutput(stdout: string, stderr: string, ok: boolean): string {
@@ -275,35 +350,58 @@ function summarizeOutput(stdout: string, stderr: string, ok: boolean): string {
   return lines.slice(-6).join(' | ').slice(0, 400)
 }
 
-function resolveDefaultBase(cwd: string): string | null {
-  for (const candidate of ['origin/master', 'master', 'HEAD~1']) {
-    const res = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', candidate], {
-      cwd,
-      stdout: 'ignore',
-      stderr: 'ignore',
-    })
-    if (res.exitCode === 0) return candidate
+export function verifyGitRef(ref: string, cwd: string): boolean {
+  const res = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
+    cwd,
+    stdout: 'ignore',
+    stderr: 'ignore',
+  })
+  return res.exitCode === 0
+}
+
+export function resolveDefaultBase(cwd: string): string | null {
+  for (const candidate of ['origin/master', 'master']) {
+    if (verifyGitRef(candidate, cwd)) return candidate
   }
   return null
 }
 
-function getChangedFiles(base: string, cwd: string): string[] {
-  const diffRes = Bun.spawnSync(['git', 'diff', '--name-only', `${base}...HEAD`], {
+export function getChangedFiles(
+  base: string,
+  cwd: string,
+): { ok: boolean; files: string[]; error?: string } {
+  const gitPrefix = ['git', '-c', 'core.quotePath=false']
+  const diffRes = Bun.spawnSync(
+    [...gitPrefix, 'diff', '--no-renames', '--name-only', `${base}...HEAD`],
+    {
+      cwd,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  )
+
+  if (diffRes.exitCode !== 0) {
+    return {
+      ok: false,
+      files: [],
+      error: diffRes.stderr.toString('utf8').trim() || `git diff ${base}...HEAD failed`,
+    }
+  }
+
+  const stagedRes = Bun.spawnSync(
+    [...gitPrefix, 'diff', '--no-renames', '--name-only', '--cached'],
+    {
+      cwd,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  )
+  const unstagedRes = Bun.spawnSync([...gitPrefix, 'diff', '--no-renames', '--name-only'], {
     cwd,
     stdout: 'pipe',
     stderr: 'pipe',
   })
-  const stagedRes = Bun.spawnSync(['git', 'diff', '--name-only', '--cached'], {
-    cwd,
-    stdout: 'pipe',
-    stderr: 'pipe',
-  })
-  const unstagedRes = Bun.spawnSync(['git', 'diff', '--name-only'], {
-    cwd,
-    stdout: 'pipe',
-    stderr: 'pipe',
-  })
-  const untrackedRes = Bun.spawnSync(['git', 'ls-files', '--others', '--exclude-standard'], {
+  const untrackedRes = Bun.spawnSync([...gitPrefix, 'ls-files', '--others', '--exclude-standard'], {
     cwd,
     stdout: 'pipe',
     stderr: 'pipe',
@@ -317,10 +415,13 @@ function getChangedFiles(base: string, cwd: string): string[] {
       if (trimmed) files.add(trimmed)
     }
   }
-  return [...files].sort()
+  return { ok: true, files: [...files].sort() }
 }
 
-function classifyChangedFiles(changedFiles: readonly string[], cwd: string): DetectedTargets {
+export function classifyChangedFiles(
+  changedFiles: readonly string[],
+  cwd: string,
+): DetectedTargets {
   const res = Bun.spawnSync(['bash', 'scripts/detect-changes.sh'], {
     cwd,
     stdin: new TextEncoder().encode(`${changedFiles.join('\n')}\n`),
@@ -365,86 +466,129 @@ function listFilesRecursive(dir: string): Set<string> {
   return files
 }
 
-function runDbDriftCheck(spec: CheckSpec, rootDir: string): CheckResult {
+export interface DbDriftOptions {
+  rootDir: string
+  migrationsDir?: string
+  schemaPath?: string
+  drizzleBin?: string
+  runner?: CommandRunner
+}
+
+export function runDbDriftCheck(spec: CheckSpec, options: DbDriftOptions): CheckResult {
   const start = performance.now()
-  const migrationsDir = resolve(rootDir, 'database/migrations')
-  const journalPath = resolve(migrationsDir, 'meta/_journal.json')
-  const beforeFiles = listFilesRecursive(migrationsDir)
-  const beforeJournal = existsSync(journalPath) ? readFileSync(journalPath, 'utf8') : null
+  const { rootDir } = options
+  const migrationsDir = options.migrationsDir ?? resolve(rootDir, 'database/migrations')
+  const schemaPath = options.schemaPath ?? resolve(rootDir, 'database/src/schema/index.ts')
+  const localDrizzleBin = resolve(rootDir, 'node_modules/.bin/drizzle-kit')
+  const drizzleBin = options.drizzleBin ?? (existsSync(localDrizzleBin) ? localDrizzleBin : '')
+  const runner = options.runner ?? defaultRunner
 
-  const res = Bun.spawnSync(spec.command, {
-    cwd: spec.cwd ?? rootDir,
-    env: {
-      ...process.env,
-      DATASOURCE_URL: 'postgresql://user:password@localhost:5432/db',
-    },
-    stdout: 'pipe',
-    stderr: 'pipe',
-  })
-
-  const afterFiles = listFilesRecursive(migrationsDir)
-  const createdFiles = [...afterFiles].filter((file) => !beforeFiles.has(file))
-  const afterJournal = existsSync(journalPath) ? readFileSync(journalPath, 'utf8') : null
-  const journalChanged = beforeJournal !== null && afterJournal !== beforeJournal
-
-  // Keep verify idempotent: remove generated drift artifacts after inspecting them.
-  for (const created of createdFiles) {
-    rmSync(created, { force: true })
-  }
-  if (journalChanged && beforeJournal !== null) {
-    writeFileSync(journalPath, beforeJournal, 'utf8')
+  if (!drizzleBin) {
+    return {
+      name: spec.name,
+      ok: false,
+      durationMs: Math.round(performance.now() - start),
+      command: spec.command.join(' '),
+      summary: 'Local drizzle-kit binary not found in node_modules/.bin/drizzle-kit',
+      hint: 'Run `bun install` first so workspace-pinned drizzle-kit is installed.',
+    }
   }
 
-  const durationMs = Math.round(performance.now() - start)
-  const stdout = res.stdout.toString('utf8')
-  const stderr = res.stderr.toString('utf8')
-  const hasDrift = createdFiles.length > 0 || journalChanged
-  const ok = res.exitCode === 0 && !hasDrift
+  const tempDir = mkdtempSync(join(tmpdir(), 'gmd-db-drift-'))
+  try {
+    const tempMigrationsDir = join(tempDir, 'migrations')
+    cpSync(migrationsDir, tempMigrationsDir, { recursive: true })
 
-  const summary = hasDrift
-    ? `Detected schema drift (${createdFiles.length} pending migration file(s))`
-    : summarizeOutput(stdout, stderr, ok)
+    const tempConfigPath = join(tempDir, 'drizzle.drift.config.ts')
+    writeFileSync(
+      tempConfigPath,
+      [
+        'export default {',
+        "  dialect: 'postgresql',",
+        `  schema: ${JSON.stringify(schemaPath)},`,
+        `  out: ${JSON.stringify(tempMigrationsDir)},`,
+        "  dbCredentials: { url: 'postgresql://user:password@localhost:5432/db' },",
+        '}',
+        '',
+      ].join('\n'),
+      'utf8',
+    )
 
-  return {
-    name: spec.name,
-    ok,
-    durationMs,
-    command: spec.command.join(' '),
-    summary,
-    ...(ok ? {} : { hint: spec.hint }),
+    const journalPath = join(tempMigrationsDir, 'meta/_journal.json')
+    const beforeFiles = listFilesRecursive(tempMigrationsDir)
+    const beforeJournal = existsSync(journalPath) ? readFileSync(journalPath, 'utf8') : null
+
+    const cmd = [drizzleBin, 'generate', '--config', tempConfigPath, '--name', 'verify-drift-check']
+    const res = runner(cmd, {
+      cwd: resolve(rootDir, 'database'),
+      env: {
+        ...process.env,
+        DATASOURCE_URL: 'postgresql://user:password@localhost:5432/db',
+      },
+      timeout: 30_000,
+    })
+
+    const afterFiles = listFilesRecursive(tempMigrationsDir)
+    const createdFiles = [...afterFiles].filter((file) => !beforeFiles.has(file))
+    const afterJournal = existsSync(journalPath) ? readFileSync(journalPath, 'utf8') : null
+    const journalChanged = beforeJournal !== null && afterJournal !== beforeJournal
+
+    const durationMs = Math.round(performance.now() - start)
+    const toolFailed = res.exitCode !== 0
+    const hasDrift = createdFiles.length > 0 || journalChanged
+    const ok = !toolFailed && !hasDrift
+
+    const summary = toolFailed
+      ? summarizeOutput(res.stdout, res.stderr, false)
+      : hasDrift
+        ? `Detected schema drift (${createdFiles.length} pending migration file(s))`
+        : summarizeOutput(res.stdout, res.stderr, true)
+
+    const hint = toolFailed
+      ? 'drizzle-kit failed — inspect stderr and verify database/src/schema compiles cleanly.'
+      : spec.hint
+
+    return {
+      name: spec.name,
+      ok,
+      durationMs,
+      command: cmd.join(' '),
+      summary,
+      ...(ok ? {} : { hint }),
+    }
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true })
   }
 }
 
 function runCheck(spec: CheckSpec, rootDir: string): CheckResult {
   if (spec.kind === 'db-drift') {
-    return runDbDriftCheck(spec, rootDir)
+    return runDbDriftCheck(spec, { rootDir })
   }
 
   const start = performance.now()
-  const extraEnv = spec.name === 'test:backend' ? loadBackendFallbackEnv(rootDir) : {}
+  const extraEnv =
+    spec.name === 'test:backend' || spec.name === 'test:api-doc-parity'
+      ? loadBackendFallbackEnv(rootDir)
+      : {}
 
-  const res = Bun.spawnSync(spec.command, {
+  const res = defaultRunner(spec.command, {
     cwd: spec.cwd ?? rootDir,
     env: {
       ...process.env,
       ...extraEnv,
-      ...spec.env,
     },
-    stdout: 'pipe',
-    stderr: 'pipe',
   })
 
   const durationMs = Math.round(performance.now() - start)
   const ok = res.exitCode === 0
-  const stdout = res.stdout.toString('utf8')
-  const stderr = res.stderr.toString('utf8')
 
   return {
     name: spec.name,
     ok,
     durationMs,
     command: spec.command.join(' '),
-    summary: summarizeOutput(stdout, stderr, ok),
+    summary: summarizeOutput(res.stdout, res.stderr, ok),
     ...(ok ? {} : { hint: spec.hint }),
   }
 }
@@ -481,33 +625,57 @@ function main(): void {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     process.stderr.write(`${message}\n\n${USAGE}`)
-    process.exit(2)
+    process.exitCode = 2
+    return
   }
 
   if (options.help) {
     process.stdout.write(USAGE)
-    process.exit(0)
+    return
   }
 
   const totalStart = performance.now()
-  const mode: 'full' | 'affected' = options.affected ? 'affected' : 'full'
+  let mode: 'full' | 'affected' = options.affected ? 'affected' : 'full'
   let base: string | null = null
   let changedFiles: string[] = []
   let targets: DetectedTargets
 
   if (mode === 'affected') {
-    base = options.base ?? resolveDefaultBase(ROOT_DIR)
-    if (base) {
-      changedFiles = getChangedFiles(base, ROOT_DIR)
-      targets = classifyChangedFiles(changedFiles, ROOT_DIR)
+    if (options.base) {
+      if (!verifyGitRef(options.base, ROOT_DIR)) {
+        process.stderr.write(`Invalid --base git ref: ${options.base}\n`)
+        process.exitCode = 2
+        return
+      }
+      base = options.base
     } else {
+      base = resolveDefaultBase(ROOT_DIR)
+    }
+
+    if (base) {
+      const diff = getChangedFiles(base, ROOT_DIR)
+      if (!diff.ok) {
+        if (!options.json) {
+          process.stderr.write(
+            `Warning: unable to compute diff against ${base} (${diff.error}); falling back to full verify.\n`,
+          )
+        }
+        mode = 'full'
+        base = null
+        targets = allTargets()
+      } else {
+        changedFiles = diff.files
+        targets = classifyChangedFiles(changedFiles, ROOT_DIR)
+      }
+    } else {
+      mode = 'full'
       targets = allTargets()
     }
   } else {
     targets = allTargets()
   }
 
-  const planned = planChecks(targets, mode, base === null || changedFiles.length > 0)
+  const planned = planChecks(targets, mode, mode === 'full' || changedFiles.length > 0)
   const checks: CheckResult[] = []
 
   for (const spec of planned) {
@@ -530,7 +698,7 @@ function main(): void {
     process.stdout.write(formatHuman(report))
   }
 
-  process.exit(report.ok ? 0 : 1)
+  process.exitCode = report.ok ? 0 : 1
 }
 
 if (import.meta.main) {

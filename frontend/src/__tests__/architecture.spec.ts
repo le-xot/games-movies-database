@@ -24,12 +24,12 @@ async function collectFiles(dir: string): Promise<string[]> {
 
 describe('архитектура frontend', () => {
   it('соблюдает нейминг: .vue в PascalCase (кроме app.vue), .ts в kebab-case', async () => {
-    const files = await collectFiles(SRC_ROOT)
+    const files = [...(await collectFiles(SRC_ROOT)), ...(await collectFiles(SERVER_ROOT))]
     const offenders: string[] = []
 
     for (const file of files) {
       const name = basename(file)
-      const rel = relative(SRC_ROOT, file)
+      const rel = relative(FRONTEND_ROOT, file)
 
       if (name.endsWith('.vue')) {
         if (name !== 'app.vue' && !/^[A-Z][A-Za-z0-9]*\.vue$/.test(name)) {
@@ -57,7 +57,7 @@ describe('архитектура frontend', () => {
       if (rel.startsWith('composables/factories/')) continue
 
       const text = await readFile(file, 'utf8')
-      if (/\bdefineStore\s*\(/.test(text)) {
+      if (/\bdefineStore\b/.test(text)) {
         offenders.push(
           `${rel}: Pinia-сторы живут в frontend/src/stores/, не в корневом src/composables/`,
         )
@@ -67,12 +67,13 @@ describe('архитектура frontend', () => {
     expect(offenders.sort()).toEqual([])
   })
 
-  it('не содержит @ts-ignore, @ts-expect-error и eslint/oxlint-disable в прод-коде', async () => {
+  it('не содержит @ts-ignore, @ts-expect-error, @ts-nocheck и eslint/oxlint-disable в прод-коде', async () => {
     const files = [...(await collectFiles(SRC_ROOT)), ...(await collectFiles(SERVER_ROOT))].filter(
       (file) => file.endsWith('.ts') || file.endsWith('.vue'),
     )
     const offenders: string[] = []
-    const suppressionPattern = /@(?:ts-ignore|ts-expect-error)\b|\b(?:eslint|oxlint)-disable\b/
+    const suppressionPattern =
+      /@(?:ts-ignore|ts-expect-error|ts-nocheck)\b|\b(?:eslint|oxlint)-disable\b/
 
     for (const file of files) {
       const rel = relative(FRONTEND_ROOT, file)

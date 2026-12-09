@@ -12,7 +12,7 @@
    - `database/src/schema/` — таблицы, `uniqueIndex()` (не `.unique()`), затем `bun db:generate`.
    - `backend/src/modules/<домен>/` — доменный сервис (без прямого доступа к БД) + репозиторий через `DrizzleService`.
    - `backend/src/gateway/<домен>.ts` — порт, TypeBox-схемы (`t.Enum`, без `t.Unsafe`), порядок `rateLimitGuard → auth → роли`.
-   - `backend/src/server/wiring/` + `container.ts` + `gateway/index.ts` — связывание через `lifecycle.add(...)`.
+   - `backend/src/server/wiring/` + `backend/src/server/container.ts` + `backend/src/gateway/index.ts` — связывание через `lifecycle.add(...)`.
    - `frontend/src/` — через Eden (`@/lib/api`), без кодогена; новый маршрут добавить в `router-paths.ts`, `router.ts` и `frontend/server/page-meta.ts`.
    - `docs/api.md` — обновить таблицу маршрутов и лимитов (проверяется тестом паритета).
 3. **Тесты поведения, не реализации.**

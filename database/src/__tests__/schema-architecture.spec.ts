@@ -12,6 +12,8 @@ const MIGRATIONS_DIR = join(DB_ROOT, 'migrations')
  */
 const LEGACY_MIGRATION_CUTOFF = 17
 
+const ALLOW_DESTRUCTIVE_MARKER = /--\s*allow-destructive-migration:\s*\S+/
+
 async function collectFiles(dir: string, extension: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true })
   const files: string[] = []
@@ -28,16 +30,74 @@ async function collectFiles(dir: string, extension: string): Promise<string[]> {
   return files
 }
 
+function stripTsComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+}
+
+function stripSqlComments(statement: string): string {
+  return statement.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '')
+}
+
+/**
+ * Проверяет SQL-миграцию построчно по каждому стейтменту.
+ * Комментарий `-- allow-destructive-migration: <причина>` разрешает только
+ * непосредственно следующий стейтмент, а не весь файл.
+ */
+export function findDestructiveStatements(sql: string): string[] {
+  const issues: string[] = []
+
+  for (const rawStmt of sql.split(';')) {
+    const cleaned = stripSqlComments(rawStmt).trim()
+    if (!cleaned) continue
+    if (ALLOW_DESTRUCTIVE_MARKER.test(rawStmt)) continue
+
+    const reasons: string[] = []
+    if (/\bDROP\s+TABLE\b/i.test(cleaned)) reasons.push('DROP TABLE')
+    if (/\bDROP\s+COLUMN\b/i.test(cleaned)) reasons.push('DROP COLUMN')
+    if (/\bDROP\s+INDEX\b/i.test(cleaned)) reasons.push('DROP INDEX')
+    if (/\bDROP\s+CONSTRAINT\b/i.test(cleaned)) reasons.push('DROP CONSTRAINT')
+    if (/\bDROP\s+TYPE\b/i.test(cleaned)) reasons.push('DROP TYPE')
+    if (/\bDROP\s+SCHEMA\b/i.test(cleaned)) reasons.push('DROP SCHEMA')
+    if (/\bTRUNCATE\b/i.test(cleaned)) reasons.push('TRUNCATE')
+    if (/\bRENAME\s+(?:COLUMN|TO)\b/i.test(cleaned)) reasons.push('RENAME COLUMN/TO')
+    if (/\bALTER\s+TYPE\b[\s\S]*\bRENAME\s+VALUE\b/i.test(cleaned)) {
+      reasons.push('ALTER TYPE RENAME VALUE')
+    }
+    if (
+      /\bADD\s+COLUMN\b/i.test(cleaned) &&
+      /\bNOT\s+NULL\b/i.test(cleaned) &&
+      !/\bDEFAULT\b/i.test(cleaned)
+    ) {
+      reasons.push('ADD COLUMN ... NOT NULL без DEFAULT')
+    }
+    if (/\bALTER\s+COLUMN\b[\s\S]*\bSET\s+NOT\s+NULL\b/i.test(cleaned)) {
+      reasons.push('ALTER COLUMN SET NOT NULL')
+    }
+    if (/\bALTER\s+COLUMN\b[\s\S]*\b(?:SET\s+DATA\s+)?TYPE\b/i.test(cleaned)) {
+      reasons.push('ALTER COLUMN TYPE')
+    }
+    if (/^\s*DELETE\s+FROM\b/i.test(cleaned)) {
+      reasons.push('DELETE FROM')
+    }
+
+    if (reasons.length > 0) {
+      issues.push(reasons.join(', '))
+    }
+  }
+
+  return issues
+}
+
 describe('архитектура database', () => {
-  it('не использует .unique() в schema — только uniqueIndex()', async () => {
+  it('не использует .unique() и unique() constraint в schema — только uniqueIndex()', async () => {
     const files = await collectFiles(SCHEMA_DIR, '.ts')
     const offenders: string[] = []
 
     for (const file of files) {
-      const text = await readFile(file, 'utf8')
-      if (/\.unique\s*\(/.test(text)) {
+      const code = stripTsComments(await readFile(file, 'utf8'))
+      if (/\bunique\s*\(/.test(code)) {
         offenders.push(
-          `${relative(DB_ROOT, file)}: замени .unique() на uniqueIndex() в 3-м аргументе pgTable`,
+          `${relative(DB_ROOT, file)}: замени .unique()/unique() на uniqueIndex() в 3-м аргументе pgTable`,
         )
       }
     }
@@ -45,10 +105,11 @@ describe('архитектура database', () => {
     expect(offenders.sort()).toEqual([])
   })
 
-  it('не содержит подавлений компилятора и линтера в прод-коде', async () => {
+  it('не содержит @ts-ignore, @ts-expect-error, @ts-nocheck и eslint/oxlint-disable в прод-коде', async () => {
     const files = await collectFiles(join(DB_ROOT, 'src'), '.ts')
     const offenders: string[] = []
-    const suppressionPattern = /@(?:ts-ignore|ts-expect-error)\b|\b(?:eslint|oxlint)-disable\b/
+    const suppressionPattern =
+      /@(?:ts-ignore|ts-expect-error|ts-nocheck)\b|\b(?:eslint|oxlint)-disable\b/
 
     for (const file of files) {
       const rel = relative(DB_ROOT, file)
@@ -74,31 +135,38 @@ describe('архитектура database', () => {
       if (!Number.isFinite(prefix) || prefix <= LEGACY_MIGRATION_CUTOFF) continue
 
       const sql = await readFile(join(MIGRATIONS_DIR, name), 'utf8')
-      if (/--\s*allow-destructive-migration:\s*\S+/.test(sql)) continue
-
-      const reasons: string[] = []
-      if (/\bDROP\s+TABLE\b/i.test(sql)) reasons.push('DROP TABLE')
-      if (/\bDROP\s+COLUMN\b/i.test(sql)) reasons.push('DROP COLUMN')
-      if (/\bTRUNCATE\b/i.test(sql)) reasons.push('TRUNCATE')
-
-      for (const stmt of sql.split(';')) {
-        if (
-          /\bADD\s+COLUMN\b/i.test(stmt) &&
-          /\bNOT\s+NULL\b/i.test(stmt) &&
-          !/\bDEFAULT\b/i.test(stmt)
-        ) {
-          reasons.push('ADD COLUMN ... NOT NULL без DEFAULT')
-          break
-        }
-      }
+      const reasons = findDestructiveStatements(sql)
 
       if (reasons.length > 0) {
         offenders.push(
-          `${name}: обнаружено [${reasons.join(', ')}] — добавь безопасный DEFAULT или комментарий \`-- allow-destructive-migration: <причина>\``,
+          `${name}: обнаружено [${reasons.join('; ')}] — добавь безопасный DEFAULT или комментарий \`-- allow-destructive-migration: <причина>\` перед конкретным стейтментом`,
         )
       }
     }
 
     expect(offenders).toEqual([])
+  })
+
+  it('findDestructiveStatements игнорирует комментарии и разрешает маркер только на один стейтмент', () => {
+    expect(
+      findDestructiveStatements('-- DROP TABLE old_table;\nCREATE INDEX idx_a ON t (a);'),
+    ).toEqual([])
+
+    expect(
+      findDestructiveStatements(`
+        ALTER TABLE "User" RENAME COLUMN "a" TO "b";
+        ALTER TABLE "User" ALTER COLUMN "c" SET NOT NULL;
+        ALTER TABLE "User" ALTER COLUMN "d" SET DATA TYPE text;
+        DROP INDEX "idx_old";
+      `),
+    ).toEqual(['RENAME COLUMN/TO', 'ALTER COLUMN SET NOT NULL', 'ALTER COLUMN TYPE', 'DROP INDEX'])
+
+    expect(
+      findDestructiveStatements(`
+        -- allow-destructive-migration: cleanup unused legacy table
+        DROP TABLE "legacy";
+        DROP COLUMN "still_caught";
+      `),
+    ).toEqual(['DROP COLUMN'])
   })
 })

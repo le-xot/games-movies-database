@@ -182,19 +182,19 @@ describe('архитектура backend', () => {
   })
 
   /**
-   * `t.Unsafe` отключает рантайм-валидацию TypeBox: вместо него описываем
-   * форму через `t.Object` / `t.Enum` / `t.Union`.
+   * `t.Unsafe` / `Type.Unsafe` отключает рантайм-валидацию TypeBox: вместо него
+   * описываем форму через `t.Object` / `t.Enum` / `t.Union`.
    */
-  it('не использует t.Unsafe в схемах гейтвея', async () => {
-    const gatewayFiles = (await collectTypeScriptFiles(join(SOURCE_ROOT, 'gateway'))).filter(
+  it('не использует t.Unsafe / Type.Unsafe в схемах', async () => {
+    const files = (await collectTypeScriptFiles(SOURCE_ROOT)).filter(
       (file) => !file.endsWith('.spec.ts'),
     )
     const offenders: string[] = []
 
-    for (const file of gatewayFiles) {
+    for (const file of files) {
       const text = await readFile(file, 'utf8')
-      if (/\bt\.Unsafe\b/.test(text)) {
-        offenders.push(`${relative(SOURCE_ROOT, file)}: замени t.Unsafe на явную схему TypeBox`)
+      if (/\b(?:t|Type)\.Unsafe\b/.test(text)) {
+        offenders.push(`${relative(SOURCE_ROOT, file)}: замени Unsafe на явную схему TypeBox`)
       }
     }
 
@@ -205,10 +205,11 @@ describe('архитектура backend', () => {
    * Подавления компилятора и линтера скрывают реальные баги. В прод-коде
    * держим их на нуле (разрешены только в `*.check.ts` для негативных type-тестов).
    */
-  it('не содержит @ts-ignore, @ts-expect-error и eslint/oxlint-disable в прод-коде', async () => {
+  it('не содержит @ts-ignore, @ts-expect-error, @ts-nocheck и eslint/oxlint-disable в прод-коде', async () => {
     const files = await collectTypeScriptFiles(SOURCE_ROOT)
     const offenders: string[] = []
-    const suppressionPattern = /@(?:ts-ignore|ts-expect-error)\b|\b(?:eslint|oxlint)-disable\b/
+    const suppressionPattern =
+      /@(?:ts-ignore|ts-expect-error|ts-nocheck)\b|\b(?:eslint|oxlint)-disable\b/
 
     for (const file of files) {
       const rel = relative(SOURCE_ROOT, file)
@@ -253,11 +254,29 @@ describe('архитектура backend', () => {
 
     expect({ missingInDoc, staleInDoc }).toEqual({ missingInDoc: [], staleInDoc: [] })
 
-    const documentedPresets = new Set(
-      [...apiDoc.matchAll(/\|\s*`([a-zA-Z0-9]+)`\s*\|\s*\d+\s*\|/g)].map((match) => match[1]),
-    )
-    const missingPresets = Object.keys(RATE_LIMITS).filter((key) => !documentedPresets.has(key))
+    const documentedPresets = new Map<string, number>()
+    for (const match of apiDoc.matchAll(/\|\s*`([a-zA-Z0-9_-]+)`\s*\|\s*(\d+)\s*\|/g)) {
+      const name = match[1]
+      const limit = Number.parseInt(match[2] ?? '', 10)
+      if (name && Number.isFinite(limit)) {
+        documentedPresets.set(name, limit)
+      }
+    }
 
-    expect(missingPresets).toEqual([])
+    const codePresetKeys = Object.keys(RATE_LIMITS) as (keyof typeof RATE_LIMITS)[]
+    const missingPresets = codePresetKeys.filter((key) => !documentedPresets.has(key))
+    const stalePresets = [...documentedPresets.keys()].filter((key) => !(key in RATE_LIMITS))
+    const mismatchedLimits = codePresetKeys
+      .filter(
+        (key) =>
+          documentedPresets.has(key) && documentedPresets.get(key) !== RATE_LIMITS[key].limit,
+      )
+      .map((key) => `${key}: doc=${documentedPresets.get(key)} vs code=${RATE_LIMITS[key].limit}`)
+
+    expect({ missingPresets, stalePresets, mismatchedLimits }).toEqual({
+      missingPresets: [],
+      stalePresets: [],
+      mismatchedLimits: [],
+    })
   })
 })

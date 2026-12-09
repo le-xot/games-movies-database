@@ -20,4 +20,5 @@
    - Убедись, что тест упадёт, если ключевая функция вернёт `undefined` / пустой результат.
 4. **Финальный гейт.**
    - `bun run verify --affected` (или полный `bun run verify` при правках контракта/схемы).
+   - Если пользователь просит проверить UI в браузере — пройди `docs/playbooks/prove-ui.md`.
    - Для нетривиальных фич — `docs/playbooks/interrogate.md` и `docs/playbooks/deslop.md` до PR.

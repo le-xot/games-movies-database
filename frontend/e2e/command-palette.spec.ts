@@ -106,3 +106,49 @@ test.describe('on the wordle page', () => {
     await expect(input).toHaveValue('тес')
   })
 })
+
+test('saves recent searches, allows quick rerun, single removal, and clearing', async ({
+  page,
+}) => {
+  await page.goto('/db/games')
+
+  await page.keyboard.press('Control+k')
+  const input = page.getByTestId('palette-input')
+  await input.fill('Статистика')
+  await expect(page.getByTestId('palette-command')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/db\/stats$/)
+
+  await page.keyboard.press('Control+k')
+  const searchResponse = page.waitForResponse(
+    (response) => response.url().includes('/api/records') && response.url().includes('search=E2E'),
+  )
+  await input.fill('E2E')
+  await searchResponse
+  await expect(page.getByTestId('palette-record')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(input).toBeHidden()
+
+  await page.reload()
+  await page.keyboard.press('Control+k')
+
+  const recentItems = page.getByTestId('palette-recent-search')
+  await expect(recentItems).toHaveCount(2)
+  await expect(recentItems.nth(0)).toContainText('E2E')
+  await expect(recentItems.nth(1)).toContainText('Статистика')
+
+  await recentItems.nth(0).locator('button').first().click()
+  await expect(input).toHaveValue('E2E')
+  await expect(recentItems).toHaveCount(0)
+  await expect(page.getByTestId('palette-record')).toHaveCount(1)
+
+  await input.fill('')
+  await expect(recentItems).toHaveCount(2)
+
+  await recentItems.nth(1).getByTestId('palette-recent-remove').click()
+  await expect(recentItems).toHaveCount(1)
+  await expect(recentItems.nth(0)).toContainText('E2E')
+
+  await page.getByTestId('palette-recent-clear').click()
+  await expect(recentItems).toHaveCount(0)
+})

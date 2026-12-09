@@ -66,7 +66,7 @@ else
         backend=true
         frontend=true
         ;;
-      scripts/* | .oxlintrc.json | .oxfmtrc.json | .editorconfig | .githooks/*)
+      scripts/* | .oxlintrc.json | .oxfmtrc.json | .editorconfig | .githooks/* | .agents/*)
         scripts=true
         ;;
       package.json)

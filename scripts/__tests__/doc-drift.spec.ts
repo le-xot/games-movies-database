@@ -15,6 +15,7 @@ const ROOT_PREFIXES = [
   'secrets/',
   '.github/',
   '.githooks/',
+  '.agents/',
 ]
 
 const ROOT_DOTFILES = new Set([

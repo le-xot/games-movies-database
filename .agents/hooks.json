@@ -1,0 +1,11 @@
+{
+  "verify-on-stop": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bun scripts/stop-verify-hook.ts",
+        "timeout": 45
+      }
+    ]
+  }
+}

@@ -32,6 +32,7 @@ jobs:
           bun scripts/weekly-hygiene.ts \
             --markdown-out /tmp/hygiene-report.md \
             --status-out /tmp/hygiene-status.txt
+          cat /tmp/hygiene-report.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Sync pinned hygiene issue
         env:
@@ -39,7 +40,11 @@ jobs:
         run: |
           status="$(cat /tmp/hygiene-status.txt)"
           title="chore: weekly hygiene report"
-          existing="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // ""')"
+          label="weekly-hygiene"
+          gh label create "$label" --color "0e8a16" --description "Automated weekly repo hygiene report" --force >/dev/null 2>&1 || true
+
+          existing="$(gh issue list --label "$label" --state open --json number,title \
+            --jq '.[] | select(.title == "chore: weekly hygiene report") | .number' | head -n1)"
 
           if [ "$status" = "clean" ]; then
             if [ -n "$existing" ]; then
@@ -52,5 +57,6 @@ jobs:
           if [ -n "$existing" ]; then
             gh issue edit "$existing" --body-file /tmp/hygiene-report.md
           else
-            gh issue create --title "$title" --body-file /tmp/hygiene-report.md
+            url="$(gh issue create --title "$title" --label "$label" --body-file /tmp/hygiene-report.md)"
+            gh issue pin "$url" >/dev/null 2>&1 || true
           fi

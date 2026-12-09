@@ -26,6 +26,7 @@
     "test:backend": "bun --filter=./backend run test",
     "test:frontend": "bun --filter=./frontend run test",
     "test:integration": "bun scripts/worktree-env.ts --run bun --filter=./backend run test:integration",
+    "test:integration:reset": "bun scripts/worktree-env.ts --run bun --filter=./backend run test:integration:reset",
     "test:e2e": "bun --filter=./frontend run test:e2e",
     "lint": "oxlint .",
     "lint:fix": "oxlint --fix .",

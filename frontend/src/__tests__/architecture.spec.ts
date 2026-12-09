@@ -123,6 +123,7 @@ describe('архитектура frontend', () => {
     const imported = new Set<string>()
 
     for (const file of files) {
+      if (file.endsWith('.spec.ts') || file.endsWith('.check.ts')) continue
       const code = stripComments(await readFile(file, 'utf8'))
       for (const match of code.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
         const target = resolveFrontendSpecifier(file, match[1] ?? '', knownFiles)

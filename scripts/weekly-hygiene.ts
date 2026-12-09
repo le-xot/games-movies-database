@@ -8,6 +8,7 @@ export interface OutdatedPackage {
   pkg: string
   current: string
   latest: string
+  workspace?: string
 }
 
 export interface HygieneSummaryInput {
@@ -16,11 +17,11 @@ export interface HygieneSummaryInput {
   agentsLines: number
   agentsMaxLines: number
   outdated: readonly OutdatedPackage[]
+  outdatedError?: string
   runUrl?: string
 }
 
 const ROOT_DIR = resolve(import.meta.dir, '..')
-
 const ANSI_ESCAPE_RE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g')
 
 function stripAnsi(text: string): string {
@@ -28,7 +29,7 @@ function stripAnsi(text: string): string {
 }
 
 /**
- * Разбирает табличный вывод `bun outdated` (`| pkg | current | update | latest | ...`).
+ * Разбирает табличный вывод `bun outdated -r` (`| pkg | current | update | latest | workspace |`).
  */
 export function parseOutdatedTable(stdout: string): OutdatedPackage[] {
   const clean = stripAnsi(stdout)
@@ -43,12 +44,12 @@ export function parseOutdatedTable(stdout: string): OutdatedPackage[] {
       .filter(Boolean)
 
     if (cells.length < 4) continue
-    const [pkg, current, , latest] = cells
+    const [pkg, current, , latest, workspace] = cells
     if (!pkg || !current || !latest) continue
     if (pkg === 'Package' || /^-+$/.test(pkg)) continue
     if (!/^\d/.test(current) && !/^[\^~]\d/.test(current)) continue
 
-    items.push({ pkg, current, latest })
+    items.push({ pkg, current, latest, ...(workspace ? { workspace } : {}) })
   }
 
   return items
@@ -59,14 +60,20 @@ export function buildHygieneReport(input: HygieneSummaryInput): {
   markdown: string
 } {
   const agentsOverLimit = input.agentsLines > input.agentsMaxLines
-  const clean = input.verifyOk && !agentsOverLimit && input.outdated.length === 0
+  const hasOutdatedError = Boolean(input.outdatedError)
+  // Устаревшие пакеты — информационная сводка; Issue держим открытым только при реальных сбоях.
+  const clean = input.verifyOk && !agentsOverLimit && !hasOutdatedError
+
+  const outdatedLine = hasOutdatedError
+    ? `ERROR (${input.outdatedError})`
+    : `${input.outdated.length} (informational)`
 
   const lines: string[] = [
     '## Weekly Hygiene Report',
     '',
     `- **\`bun run verify\`:** ${input.verifyOk ? 'PASS' : `FAIL (${input.failedChecks.join(', ')})`}`,
     `- **Root \`AGENTS.md\` size:** ${input.agentsLines} / ${input.agentsMaxLines} lines${agentsOverLimit ? ' (over budget)' : ''}`,
-    `- **Outdated packages:** ${input.outdated.length}`,
+    `- **Outdated packages:** ${outdatedLine}`,
   ]
 
   if (input.runUrl) {
@@ -78,11 +85,13 @@ export function buildHygieneReport(input: HygieneSummaryInput): {
       '',
       '### Outdated dependencies',
       '',
-      '| Package | Current | Latest |',
-      '| --- | --- | --- |',
+      '| Package | Workspace | Current | Latest |',
+      '| --- | --- | --- | --- |',
     )
     for (const item of input.outdated.slice(0, 30)) {
-      lines.push(`| \`${item.pkg}\` | \`${item.current}\` | \`${item.latest}\` |`)
+      lines.push(
+        `| \`${item.pkg}\` | \`${item.workspace ?? '-'}\` | \`${item.current}\` | \`${item.latest}\` |`,
+      )
     }
     if (input.outdated.length > 30) {
       lines.push('', `_...and ${input.outdated.length - 30} more packages._`)
@@ -133,12 +142,17 @@ function main(): void {
     if (!verifyOk) failedChecks = ['verify-json-parse']
   }
 
-  const outdatedRes = Bun.spawnSync(['bun', 'outdated'], {
+  const outdatedRes = Bun.spawnSync(['bun', 'outdated', '-r'], {
     cwd: ROOT_DIR,
     stdout: 'pipe',
     stderr: 'pipe',
   })
-  const outdated = parseOutdatedTable(outdatedRes.stdout.toString('utf8'))
+  const outdatedError =
+    outdatedRes.exitCode !== 0
+      ? outdatedRes.stderr.toString('utf8').trim() ||
+        `bun outdated -r exited ${outdatedRes.exitCode}`
+      : undefined
+  const outdated = outdatedError ? [] : parseOutdatedTable(outdatedRes.stdout.toString('utf8'))
 
   const agentsContent = readFileSync(resolve(ROOT_DIR, 'AGENTS.md'), 'utf8')
   const agentsLines = agentsContent.trimEnd().split('\n').length
@@ -149,6 +163,7 @@ function main(): void {
     agentsLines,
     agentsMaxLines: AGENTS_MAX_LINES,
     outdated,
+    outdatedError,
     runUrl: process.env.HYGIENE_RUN_URL,
   })
 

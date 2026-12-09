@@ -119,7 +119,7 @@ bun run test:integration
 - Осиротевшие БД от удалённых worktree подчищаются командой `bun run db:cleanup-test-dbs`.
 
 - Рабочие данные (`lists`) не затрагиваются: guard разрешает только URL с суффиксом `_test`, между тестами таблицы очищаются (`TRUNCATE ... RESTART IDENTITY CASCADE`).
-- Схема тестовой БД обновляется миграциями автоматически; при структурном рассинхроне поможет `bun --filter=./backend run test:integration:reset` (пересоздаёт `lists_test`).
+- Схема тестовой БД обновляется миграциями автоматически; при структурном рассинхроне поможет `bun run test:integration:reset` (пересоздаёт тестовую БД текущего worktree).
 - Без `RUN_DB_TESTS=1` интеграционные спеки скипаются, поэтому обычный `bun test` не требует БД.
 
 ### E2E (Playwright)

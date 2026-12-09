@@ -67,6 +67,11 @@ async function main(): Promise<void> {
     const rows = (await admin`select datname from pg_database where datistemplate = false`) as {
       datname: string
     }[]
+    const activeRows =
+      (await admin`select distinct datname from pg_stat_activity where datname is not null`) as {
+        datname: string
+      }[]
+    const activeDbs = new Set(activeRows.map((row) => row.datname))
     const existingDbs = rows.map((row) => row.datname)
     const orphans = findOrphanTestDbs(existingDbs, activeWorktrees)
 
@@ -77,11 +82,20 @@ async function main(): Promise<void> {
 
     for (const dbName of orphans) {
       if (!WORKTREE_DB_PATTERN.test(dbName)) continue
+      if (activeDbs.has(dbName)) {
+        process.stdout.write(`Skipping database with active connections: ${dbName}\n`)
+        continue
+      }
       if (options.dryRun) {
         process.stdout.write(`[dry-run] would drop ${dbName}\n`)
       } else {
-        await admin.unsafe(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`)
-        process.stdout.write(`Dropped orphan test database: ${dbName}\n`)
+        try {
+          await admin.unsafe(`DROP DATABASE IF EXISTS "${dbName}"`)
+          process.stdout.write(`Dropped orphan test database: ${dbName}\n`)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          process.stderr.write(`Skipped ${dbName}: ${message}\n`)
+        }
       }
     }
   } finally {

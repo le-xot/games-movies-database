@@ -52,7 +52,7 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
 ## WORKFLOW
 
 1. **После любых правок** перед ответом «готово» и перед коммитом прогони `bun run verify --affected` (макс. 2–3 попытки ремонта; в Antigravity дополнительно страхует `Stop`-хук `.agents/hooks.json`).
-2. **Перед пушем/PR на нетривиальную задачу** (новая фича/домен, правки `auth`/`rate-limit`/миграций/`.github/`/`scripts/`, или > 3 изменённых файлов) прогони `docs/playbooks/deslop.md` и 1-модельное кросс-ревью по `docs/playbooks/interrogate.md` (`delegate_task`, read-only; только Google `gemini-*` + `opencode-go/*` для экономии подписок), затем пофикси `Act On`. На мелких правках (1–2 файла, опечатка, стиль) ревью пропускается.
+2. **Перед пушем/PR на нетривиальную задачу** (новая фича/домен, правки `auth`/`rate-limit`/миграций/`.github/`/`scripts/`, или > 3 изменённых файлов) прогони `docs/playbooks/deslop.md` и 1-модельное кросс-ревью по `docs/playbooks/interrogate.md` (`delegate_task`, read-only; дефолт для `gemini-*` — `opencode-go/deepseek-v4.1-flash`, для сложных PR — `opencode-go/glm-5.3`), затем пофикси `Act On`. На мелких правках (1–2 файла, опечатка, стиль) ревью пропускается.
 
 ## КОМАНДЫ
 

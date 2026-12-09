@@ -15,7 +15,11 @@
    - `git diff origin/master...HEAD` + список затронутых файлов.
 3. **Запусти независимого ревьюера на другой модели.**
    - В T3 Code используй `delegate_task` с другой моделью и режимом только чтения (без авто-правок).
-   - **Бюджет подписок:** для кросс-ревью выбирай только **Google-модели (`antigravity`: `gemini-*`)** и модели из подписки **OpenCode Go (`opencode`: `opencode-go/*`, например `opencode-go/deepseek-v4-pro`, `opencode-go/deepseek-v4.1-flash`, `opencode-go/glm-5.4`)** — чтобы подписок хватало на месяц. Если основной агент — `gemini-*`, ревьюер берётся из `opencode-go/*`; если основной агент — `opencode-go/*`, ревьюер — `gemini-*`. Дорогие Claude-модели без явного запроса пользователя не использовать.
+   - **Бюджет подписок (Google + OpenCode Go):**
+     - Если основной агент — Google (`antigravity`: `gemini-*`), дефолтный ревьюер — **`opencode-go/deepseek-v4.1-flash`** (`variant: "high"`, пул `$100/$200`, ~0.01–0.02% месячной квоты Go за ревью; пик `2x` в будни `01–04` и `06–10 UTC`).
+     - Для сложных PR (`auth`, миграции, крупная архитектура) — **`opencode-go/glm-5.3`** (`variant: "high"`, пул `$200/$400`, ~0.06% месячной квоты Go за ревью, без пикового множителя).
+     - Если основной агент — из `opencode-go/*`, ревьюер — Google (`antigravity`: `gemini-4-carbon` / `gemini-4-neon`).
+     - **Не использовать для рутины** модели с малым пулом `$15` и дорогими токенами (`opencode-go/glm-5.4`, `opencode-go/deepseek-v4-pro`, `opencode-go/grok-4.7`, `opencode-go/kimi-k3`, `opencode-go/qwen4-max`, `opencode-go/gemini-4-argon`), а также Claude Opus/Sonnet без явного запроса пользователя.
    - Передай: `Intent`, `diff` и единую рубрику:
      - корректность, гонки, edge-кейсы, ошибки обработки `null`/таймаутов;
      - безопасность: порядок `rateLimit → auth → роли`, утечка секретов/PII, валидация входных данных;

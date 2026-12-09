@@ -103,6 +103,11 @@ assert_outputs "scripts/render-env.sh triggers scripts tests only" \
   infra=false migrations=false backend=false frontend=false scripts=true \
   typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
 
+assert_outputs "root lint/format configs and githooks trigger scripts checks" \
+  $'.oxlintrc.json\n.oxfmtrc.json\n.editorconfig\n.githooks/pre-push' \
+  infra=false migrations=false backend=false frontend=false scripts=true \
+  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
+
 assert_outputs "scripts/smoke-test.sh triggers image builds without deploy" \
   $'scripts/smoke-test.sh' \
   infra=false migrations=false backend=true frontend=true scripts=true \

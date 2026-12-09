@@ -20,13 +20,13 @@ Elysia через Eden (`import type { App }`). Этот файл — справ
 
 ### Доступ
 
-| Метка     | Что значит                                                                                                             |
-| --------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `public`  | без авторизации; если cookie есть, ответ может быть персонализирован                                                   |
-| `user`    | нужен валидный JWT (`requireUser` + роль из `USER_ROLES` / `RATER_ROLES`)                                              |
-| `admin`   | нужен JWT с ролью `ADMIN`                                                                                              |
-| `api-key` | заголовок `x-api-key` со значением `TWIR_API` (сравнение в постоянном времени)                                         |
-| `secret`  | заголовок `x-telegram-bot-api-secret-token` со значением `TELEGRAM_BOT_WEBHOOK_SECRET`, сравнение в постоянном времени |
+| Метка     | Что значит                                                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `public`  | без авторизации; если cookie есть, ответ может быть персонализирован                                                             |
+| `user`    | нужен валидный JWT (`requireUser` + роль из `USER_ROLES` / `RATER_ROLES`)                                                        |
+| `admin`   | нужен JWT с ролью `ADMIN`                                                                                                        |
+| `api-key` | заголовок `x-api-key` со значением `TWIR_API` (`/twir/*`) или `POE2_INGEST_KEY` (`/poe2/ingest`), сравнение в постоянном времени |
+| `secret`  | заголовок `x-telegram-bot-api-secret-token` со значением `TELEGRAM_BOT_WEBHOOK_SECRET`, сравнение в постоянном времени           |
 
 Нарушение доступа: `401` без cookie, `403` при недостаточной роли.
 
@@ -44,6 +44,7 @@ Elysia через Eden (`import type { App }`). Этот файл — справ
 | `suggestion`     | 20                | создание предложки                         |
 | `img`            | 3000              | `/api/img`                                 |
 | `twir`           | 120               | TWIR-вебхуки                               |
+| `poe2Ingest`     | 120               | приём событий Path of Exile 2              |
 | `wordlePractice` | 120               | тренировка Wordle                          |
 | `telegramWebApp` | 20                | вход из Telegram Mini App                  |
 | `weatherTest`    | 5                 | тестовая отправка сводки погоды в Telegram |
@@ -240,6 +241,15 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 | `GET`  | `/avatar/:userId`   | public  | public | аватар пользователя (бинарный ответ)                      |
 | `POST` | `/twir/suggestion`  | api-key | twir   | вебхук внешнего бота                                      |
 | `POST` | `/telegram/webhook` | secret  | public | апдейты Telegram-бота (`x-telegram-bot-api-secret-token`) |
+
+## Path of Exile 2
+
+| Метод    | Путь             | Доступ  | Лимит      | Описание                                                    |
+| -------- | ---------------- | ------- | ---------- | ----------------------------------------------------------- |
+| `GET`    | `/poe2/overview` | public  | public     | профиль, статистика, сплиты актов, уровни, смерти и события |
+| `POST`   | `/poe2/ingest`   | api-key | poe2Ingest | пакетный приём событий от `poe2-watcher` (`x-api-key`)      |
+| `PATCH`  | `/poe2/profile`  | admin   | write      | обновить лигу, персонажа, билд и заметку                    |
+| `DELETE` | `/poe2/events`   | admin   | write      | сбросить накопленные события текущей лиги                   |
 
 ## WebSocket
 

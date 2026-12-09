@@ -189,6 +189,19 @@ function safeDecode(value: string): string {
   }
 }
 
+/** Адреса без редиректов, описанные в `PAGES` (для сверки паритета с `ROUTER_PATHS`). */
+export function getCanonicalPagePaths(): string[] {
+  return Object.entries(PAGES)
+    .filter(([, meta]) => !meta.canonicalPath)
+    .map(([path]) => path)
+    .sort()
+}
+
+export function hasExplicitPageMeta(pathname: string): boolean {
+  const path = normalizePath(pathname)
+  return Boolean(PAGES[path]) || PRIVATE_PATHS.some((re) => re.test(path))
+}
+
 export function resolvePageMeta(pathname: string): ResolvedPageMeta {
   const path = normalizePath(pathname)
   const page = PAGES[path]

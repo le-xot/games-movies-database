@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'bun:test'
-import { buildSitemap, injectPageMeta, normalizePath, resolvePageMeta } from '../page-meta'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import {
+  buildSitemap,
+  getCanonicalPagePaths,
+  hasExplicitPageMeta,
+  injectPageMeta,
+  normalizePath,
+  resolvePageMeta,
+} from '../page-meta'
 
 const SITE = 'https://le-xot.dev'
 
@@ -94,5 +103,33 @@ describe('page meta', () => {
     expect(xml).not.toContain('<loc>https://le-xot.dev/db/cocktails</loc>')
     expect(xml).not.toContain('<loc>https://le-xot.dev/cocktails</loc>')
     expect(xml).not.toContain('/admin')
+  })
+
+  it('keeps bidirectional parity between ROUTER_PATHS and page-meta.ts', () => {
+    const routerPathsFile = resolve(import.meta.dir, '../../src/router/router-paths.ts')
+    const source = readFileSync(routerPathsFile, 'utf8')
+    const block = source.match(/export const ROUTER_PATHS = \{([\s\S]*?)\} as const/)?.[1] ?? ''
+    const routerEntries = [...block.matchAll(/(\w+):\s*'([^']+)'/g)].map((match) => ({
+      key: match[1]!,
+      path: match[2]!,
+    }))
+    expect(routerEntries.length).toBeGreaterThan(0)
+
+    const uncovered: string[] = []
+    const routerStaticPaths = new Set<string>()
+    for (const { key, path } of routerEntries) {
+      if (key === 'notFound') continue
+      routerStaticPaths.add(path)
+      const samplePath = path.replaceAll(/:[a-zA-Z0-9_]+/g, 'sample')
+      if (!hasExplicitPageMeta(samplePath)) {
+        uncovered.push(
+          `${key} (${path}): добавь запись в frontend/server/page-meta.ts (PAGES или PRIVATE_PATHS)`,
+        )
+      }
+    }
+
+    const staleInPageMeta = getCanonicalPagePaths().filter((path) => !routerStaticPaths.has(path))
+
+    expect({ uncovered, staleInPageMeta }).toEqual({ uncovered: [], staleInPageMeta: [] })
   })
 })

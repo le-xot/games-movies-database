@@ -49,6 +49,30 @@
               {
                 "group": ["@backend", "@backend/**", "**/backend/src", "**/backend/src/**"],
                 "message": "Импортируй API-типы через '@/lib/api', а рантайм-значения — через '@gmdb/contract'."
+              },
+              {
+                "group": [
+                  "lucide",
+                  "lucide-vue-next",
+                  "lucide-vue-next/**",
+                  "@heroicons/**",
+                  "@iconify/**",
+                  "phosphor-vue",
+                  "phosphor-vue/**",
+                  "@phosphor-icons/**",
+                  "unplugin-icons",
+                  "unplugin-icons/**",
+                  "~icons/**",
+                  "virtual:icons/**",
+                  "@mdi/**",
+                  "@fortawesome/**",
+                  "@tabler/**",
+                  "@radix-icons/**",
+                  "vue-feather",
+                  "vue-feather-icons",
+                  "@vicons/**"
+                ],
+                "message": "Используй только '@lucide/vue' для UI-иконок и 'vue3-simple-icons' для брендов."
               }
             ]
           }

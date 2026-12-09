@@ -15,6 +15,7 @@
     "migrate-and-seed": "bun run src/migrate.ts && bun run src/seed/seed.ts",
     "seed": "bun run src/seed/seed.ts",
     "baseline": "bun run src/baseline.ts",
+    "test": "bun test",
     "typecheck": "bun check -b"
   },
   "dependencies": {

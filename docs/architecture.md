@@ -56,7 +56,8 @@
 2. Запрос попадает в `/api` → роут гейтвея
 3. `rateLimitGuard(rateLimit)` в каждом роут-плагине — фикс-окно в Redis по ключу
    `rl:{METHOD} {path}:{ip}` (путь из `ctx.route`, не из URL — параметры в ключ не попадают;
-   IP — из `X-Real-Ip` или последнего хопа `X-Forwarded-For`)
+   IP — из `X-Real-Ip` или последнего хопа `X-Forwarded-For`; при недоступном Redis работает
+   fail-open с таймаутом 250 мс)
 4. Аутентификация: `resolveUser` читает JWT из cookie `token`; `requireUser` / `requireRole`
    бросают 401/403
 5. Порт из `wiring/` превращает query/body в аргументы сервиса
@@ -146,19 +147,21 @@
 
 - Postgres 17, Drizzle ORM, схема в `database/src/schema/`, SQL-миграции в `database/migrations/`
 - Миграции генерируются только `bun db:generate`; CI падает на drift
+- Таблица `_prisma_migrations` намеренно сохраняется после `bun db:baseline` на случай отката — не удалять
 - В проде миграции применяет one-shot сервис `migrations` до старта `backend`
 - Enum'ы — `pgEnum`; в бэкенде они реэкспортируются из `@gmd/database` через `backend/src/enums/`
 
 ## Тесты по слоям
 
-| Что                                     | Где                              | Чем поднимается                    |
-| --------------------------------------- | -------------------------------- | ---------------------------------- |
-| Гейтвей: коды, конверты, лимиты, gard'ы | `backend/src/gateway/__tests__/` | `bun test`, моки                   |
-| Домен и утилиты                         | `backend/src/**/__tests__/`      | `bun test`                         |
-| Репозитории на реальном Postgres        | `backend/src/__integration__/`   | `RUN_DB_TESTS=1`, БД `lists_test`  |
-| Фронт                                   | `frontend/src/**/*.spec.ts`      | `bun --filter=./frontend run test` |
-| Пользовательские сценарии               | `frontend/e2e/`                  | Playwright, свои порты 3100/5273   |
-| Скрипты                                 | `scripts/__tests__/`             | `bun run test:scripts`             |
+| Что                                     | Где                                  | Чем поднимается                    |
+| --------------------------------------- | ------------------------------------ | ---------------------------------- |
+| Схема БД и безопасность миграций        | `database/src/__tests__/`            | `bun run test:database`            |
+| Гейтвей: коды, конверты, лимиты, gard'ы | `backend/src/gateway/__tests__/`     | `bun test`, моки                   |
+| Домен, утилиты и архитектурные ловушки  | `backend/src/**/__tests__/`          | `bun test`                         |
+| Репозитории на реальном Postgres        | `backend/src/__integration__/`       | `RUN_DB_TESTS=1`, БД `lists_test`  |
+| Фронт и SEO-сервер                      | `frontend/{src,server}/**/*.spec.ts` | `bun --filter=./frontend run test` |
+| Пользовательские сценарии               | `frontend/e2e/`                      | Playwright, свои порты 3100/5273   |
+| Скрипты, `verify` и doc-drift           | `scripts/__tests__/`                 | `bun run test:scripts`             |
 
 ## Прод
 

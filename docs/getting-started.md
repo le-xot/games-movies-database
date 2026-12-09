@@ -67,29 +67,30 @@ bun dev
 
 ## Доступные скрипты
 
-| Команда                 | Описание                                                                                                             |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `bun dev`               | Запуск frontend и backend в режиме разработки                                                                        |
-| `bun dev:frontend`      | Только frontend (порт 5173; бэкенд не обязателен — типы идут из Eden)                                                |
-| `bun dev:backend`       | Только backend (порт 3000)                                                                                           |
-| `bun build`             | Сборка frontend (Vite) + проверка типов backend/database/contract                                                    |
-| `bun build:frontend`    | Сборка только frontend                                                                                               |
-| `bun build:backend`     | Проверка типов backend (отдельного артефакта нет: Bun запускает TS напрямую)                                         |
-| `bun start:backend`     | Запуск backend в продакшене                                                                                          |
-| `bun infra:start`       | Запуск dev-инфраструктуры (postgres, redis, rustfs, dbx)                                                             |
-| `bun infra:stop`        | Остановка dev-инфраструктуры                                                                                         |
-| `bun db:generate`       | Генерация SQL-миграции из изменений схемы                                                                            |
-| `bun db:migrate`        | Применение миграций к базе данных                                                                                    |
-| `bun db:baseline`       | Однократный baseline существующей Prisma-базы                                                                        |
-| `bun db:seed`           | Одноразовый бутстрап каталога коктейлей (наполняет только пустую базу)                                               |
-| `bun lint`              | Проверка кода `oxlint`                                                                                               |
-| `bun lint:fix`          | Автоисправление `oxlint`                                                                                             |
-| `bun format`            | Форматирование (`bun fmt`)                                                                                           |
-| `bun format:check`      | Проверка форматирования без изменений                                                                                |
-| `bun typecheck`         | Проверка типов: `bun check -b` (`backend`, `database`, `contract`, `scripts`) + `tsc --runExternalCode` (`frontend`) |
-| `bun run verify`        | Единый локальный гейт: `lint`, `format`, `typecheck`, unit-тесты, `doc-drift` и `db:drift` (`--affected`, `--json`)  |
-| `bun run hooks:install` | Включить git-хуки `.githooks/pre-commit` (`bun fmt --staged`) и `.githooks/pre-push` (`bun run verify --affected`)   |
-| `bun run test:scripts`  | Тесты `scripts/verify.ts` и скриптов деплоя/CI (`render-env`, `rollback`, `detect-changes`, `cleanup-*`)             |
+| Команда                       | Описание                                                                                                             |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `bun dev`                     | Запуск frontend и backend в режиме разработки                                                                        |
+| `bun dev:frontend`            | Только frontend (порт 5173; бэкенд не обязателен — типы идут из Eden)                                                |
+| `bun dev:backend`             | Только backend (порт 3000)                                                                                           |
+| `bun build`                   | Сборка frontend (Vite) + проверка типов backend/database/contract                                                    |
+| `bun build:frontend`          | Сборка только frontend                                                                                               |
+| `bun build:backend`           | Проверка типов backend (отдельного артефакта нет: Bun запускает TS напрямую)                                         |
+| `bun start:backend`           | Запуск backend в продакшене                                                                                          |
+| `bun infra:start`             | Запуск dev-инфраструктуры (postgres, redis, rustfs, dbx)                                                             |
+| `bun infra:stop`              | Остановка dev-инфраструктуры                                                                                         |
+| `bun db:generate`             | Генерация SQL-миграции из изменений схемы                                                                            |
+| `bun db:migrate`              | Применение миграций к базе данных                                                                                    |
+| `bun db:baseline`             | Однократный baseline существующей Prisma-базы                                                                        |
+| `bun db:seed`                 | Одноразовый бутстрап каталога коктейлей (наполняет только пустую базу)                                               |
+| `bun run db:cleanup-test-dbs` | Удалить осиротевшие тестовые БД `lists_*_test` от удалённых worktree (`--dry-run` для предпросмотра)                 |
+| `bun lint`                    | Проверка кода `oxlint`                                                                                               |
+| `bun lint:fix`                | Автоисправление `oxlint`                                                                                             |
+| `bun format`                  | Форматирование (`bun fmt`)                                                                                           |
+| `bun format:check`            | Проверка форматирования без изменений                                                                                |
+| `bun typecheck`               | Проверка типов: `bun check -b` (`backend`, `database`, `contract`, `scripts`) + `tsc --runExternalCode` (`frontend`) |
+| `bun run verify`              | Единый локальный гейт: `lint`, `format`, `typecheck`, unit-тесты, `doc-drift` и `db:drift` (`--affected`, `--json`)  |
+| `bun run hooks:install`       | Включить git-хуки `.githooks/pre-commit` (`bun fmt --staged`) и `.githooks/pre-push` (`bun run verify --affected`)   |
+| `bun run test:scripts`        | Тесты `scripts/verify.ts` и скриптов деплоя/CI (`render-env`, `rollback`, `detect-changes`, `cleanup-*`)             |
 
 ## Тестирование
 
@@ -107,13 +108,15 @@ bun dev
 
 ### Интеграционные тесты
 
-Используют отдельную БД `lists_test` в dev-контейнере postgres и включаются только явным флагом `RUN_DB_TESTS=1`:
+Используют изолированную БД в dev-контейнере postgres (`lists_test` в основном checkout или `lists_<hash>_test` в git worktree — подставляется автоматически через `scripts/worktree-env.ts`):
 
 ```bash
 bun infra:start
-RUN_DB_TESTS=1 TEST_DATASOURCE_URL=postgresql://le_xot:abc@127.0.0.1:5432/lists_test \
-  bun --filter=./backend run test:integration
+bun run test:integration
 ```
+
+- При необходимости DSN можно задать явно через `TEST_DATASOURCE_URL` (как в CI).
+- Осиротевшие БД от удалённых worktree подчищаются командой `bun run db:cleanup-test-dbs`.
 
 - Рабочие данные (`lists`) не затрагиваются: guard разрешает только URL с суффиксом `_test`, между тестами таблицы очищаются (`TRUNCATE ... RESTART IDENTITY CASCADE`).
 - Схема тестовой БД обновляется миграциями автоматически; при структурном рассинхроне поможет `bun --filter=./backend run test:integration:reset` (пересоздаёт `lists_test`).

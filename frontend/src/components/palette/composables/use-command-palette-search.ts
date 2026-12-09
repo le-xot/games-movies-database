@@ -1,5 +1,4 @@
-import { refDebounced } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { RecordDirection, RecordOrderBy, RecordType, unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import type { RecordEntity } from '@/lib/api'
@@ -45,26 +44,14 @@ const SEARCH_DEBOUNCE_MS = 300
 export function useCommandPaletteSearch(options: {
   isOpen: Ref<boolean>
   commands: Ref<NavItemEntry[]>
+  debounceMs?: number
+  fetchRecords?: (search: string) => Promise<RecordEntity[]>
 }) {
-  const api = useApi()
-
-  const query = ref('')
-  const debouncedQuery = refDebounced(query, SEARCH_DEBOUNCE_MS)
-  const records = ref<RecordEntity[]>([])
-  const isLoading = ref(false)
-
-  const guard = createLatestGuard()
-  let lastRequestedQuery: string | null = null
-
-  const isSearching = computed(() => query.value.trim().length > 0)
-  const commandResults = computed(() => filterCommands(options.commands.value, query.value))
-
-  async function loadRecords(search: string) {
-    lastRequestedQuery = search
-    const token = guard.next()
-    isLoading.value = true
-
-    try {
+  const debounceMs = options.debounceMs ?? SEARCH_DEBOUNCE_MS
+  const fetchRecords =
+    options.fetchRecords ??
+    (async (search: string) => {
+      const api = useApi()
       const data = await unwrap(
         api.records.get({
           query: {
@@ -76,25 +63,80 @@ export function useCommandPaletteSearch(options: {
           },
         }),
       )
+      return data.records ?? []
+    })
+
+  const query = ref('')
+  const records = ref<RecordEntity[]>([])
+  const isLoading = ref(false)
+
+  const guard = createLatestGuard()
+  let lastRequestedQuery: string | null = null
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null
+
+  const isSearching = computed(() => query.value.trim().length > 0)
+  const commandResults = computed(() => filterCommands(options.commands.value, query.value))
+
+  function clearDebounce() {
+    if (debounceTimer === null) return
+    clearTimeout(debounceTimer)
+    debounceTimer = null
+  }
+
+  async function loadRecords(search: string) {
+    const normalized = search.trim()
+    lastRequestedQuery = normalized
+    const token = guard.next()
+    isLoading.value = true
+
+    try {
+      const nextRecords = await fetchRecords(normalized)
 
       if (!guard.isLatest(token)) return
-      records.value = data.records ?? []
+      records.value = nextRecords
     } catch {
-      if (guard.isLatest(token)) records.value = []
+      if (guard.isLatest(token)) {
+        records.value = []
+        lastRequestedQuery = null
+      }
     } finally {
       if (guard.isLatest(token)) isLoading.value = false
     }
   }
 
-  watch(debouncedQuery, (value) => {
+  function applySearch(search: string) {
+    const normalized = search.trim()
+    clearDebounce()
+    query.value = normalized
     if (!options.isOpen.value) return
-    if (value === lastRequestedQuery) return
-    void loadRecords(value)
+    if (normalized === lastRequestedQuery) return
+    void loadRecords(normalized)
+  }
+
+  function hasExecutedSearch(search: string): boolean {
+    const normalized = search.trim()
+    return normalized.length > 0 && lastRequestedQuery === normalized
+  }
+
+  watch(query, (value) => {
+    if (!options.isOpen.value) return
+    clearDebounce()
+
+    const normalized = value.trim()
+    if (normalized === lastRequestedQuery) return
+
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null
+      if (!options.isOpen.value) return
+      if (normalized === lastRequestedQuery) return
+      void loadRecords(normalized)
+    }, debounceMs)
   })
 
   watch(
     options.isOpen,
     (open) => {
+      clearDebounce()
       if (!open) return
       query.value = ''
       void loadRecords('')
@@ -102,5 +144,15 @@ export function useCommandPaletteSearch(options: {
     { immediate: true },
   )
 
-  return { query, commandResults, records, isLoading, isSearching }
+  onScopeDispose(clearDebounce)
+
+  return {
+    query,
+    commandResults,
+    records,
+    isLoading,
+    isSearching,
+    applySearch,
+    hasExecutedSearch,
+  }
 }

@@ -12,6 +12,7 @@ export const STORAGE_KEYS = {
   suggestionSortBy: 'suggestion-sort-by',
   cocktailBar: 'cocktails:guest-bar',
   chunkReloadPath: 'chunk-reload-path',
+  paletteRecentSearches: 'palette-recent-searches',
 } as const
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS]

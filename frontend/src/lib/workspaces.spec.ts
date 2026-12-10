@@ -51,6 +51,7 @@ describe('workspaces registry', () => {
       ROUTER_PATHS.studioUsers,
       ROUTER_PATHS.studioMerge,
       ROUTER_PATHS.studioSteam,
+      ROUTER_PATHS.studioArtifacts,
     ])
   })
 
@@ -62,6 +63,7 @@ describe('workspaces registry', () => {
     expect(resolveWorkspace('/poe2').id).toBe('poe2')
     expect(resolveWorkspace('/studio/records').id).toBe('studio')
     expect(resolveWorkspace('/studio/steam').id).toBe('studio')
+    expect(resolveWorkspace('/studio/artifacts').id).toBe('studio')
   })
 
   it('скрывает Студию от гостей и обычных пользователей', () => {

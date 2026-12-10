@@ -2,6 +2,7 @@ import {
   ChartPie,
   Cpu,
   Database,
+  FileCode2,
   Gamepad2,
   HandPlatter,
   HouseIcon,
@@ -150,6 +151,13 @@ export const STUDIO_NAV_SECTIONS: NavSectionEntry[] = [
         workspaceLabel: 'Студия',
         requiresAdmin: true,
       },
+      {
+        name: 'Артефакты',
+        icon: FileCode2,
+        path: ROUTER_PATHS.studioArtifacts,
+        workspaceLabel: 'Студия',
+        requiresAdmin: true,
+      },
     ],
   },
 ]
@@ -212,7 +220,7 @@ export const WORKSPACE_REGISTRY = {
   studio: {
     id: 'studio',
     label: 'Студия',
-    description: 'Записи, разбор советов, пользователи и Steam',
+    description: 'Записи, разбор советов, пользователи, Steam и артефакты',
     icon: LayoutDashboard,
     pathPrefix: ROUTER_PATHS.studio,
     entryPath: ROUTER_PATHS.studioRecords,

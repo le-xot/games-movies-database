@@ -18,6 +18,7 @@ export type {
   UserAccount as UserAccountEntity,
 } from '@backend/gateway/users'
 export type { SteamGame as SteamGameDto } from '@backend/gateway/steam'
+export type { ArtifactItem as ArtifactItemDto } from '@backend/gateway/artifacts'
 export type {
   Poe2OverviewResponse as Poe2OverviewDTO,
   Poe2ProfilePatch as Poe2ProfilePatchDTO,

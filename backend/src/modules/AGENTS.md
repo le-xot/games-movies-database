@@ -23,6 +23,7 @@ Nest здесь больше нет: модуль — это папка с се�
 
 | Module                | Files | Purpose                                                                 |
 | :-------------------- | :---- | :---------------------------------------------------------------------- |
+| **artifacts**         | 2     | Cloudflare Worker management API client for admin artifacts viewer      |
 | **auth**              | 2     | Выпуск JWT, OAuth-state/PKCE (роуты OAuth — в гейтвее)                  |
 | **avatar**            | 1     | Avatar upload/delete via S3, `Bun.Image` processing + SVG defaults      |
 | **cocktail**          | 7     | Каталог ингредиентов, подбор коктейлей, бар пользователя, бот `/bar`    |
@@ -62,6 +63,7 @@ Nest здесь больше нет: модуль — это папка с се�
   - `LikeService` -> `DrizzleLikeRepository`, events
   - `SuggestionService` -> `RecordsProviders`, `DrizzleSuggestionRepository`, `DrizzleRecordRepository`, events
   - `SteamService` -> `RecordsProviders`, `DrizzleRecordRepository`, events
+  - `ArtifactsService` -> `artifacts.le-xot.dev` (Cloudflare Worker API, outbound)
   - `TwirService` -> `UserService`, `SuggestionService`
   - `AvatarService` -> `S3Service`; `UserService` -> `AvatarService`
   - `ImgService` -> `S3Service`

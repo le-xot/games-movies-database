@@ -43,6 +43,7 @@ describe('page meta', () => {
       '/studio/users',
       '/studio/merge',
       '/studio/steam',
+      '/studio/artifacts',
       '/admin',
       '/admin/users',
       '/db/admin',

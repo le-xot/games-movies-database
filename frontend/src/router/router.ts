@@ -158,6 +158,12 @@ const ROUTES: RouteRecordRaw[] = [
             meta: { requiresAdmin: true, title: 'Steam Sync · Студия' },
             component: () => import('@/pages/admin/AdminSteamPage.vue'),
           },
+          {
+            path: ROUTER_PATHS.studioArtifacts,
+            name: 'studio-artifacts',
+            meta: { requiresAdmin: true, title: 'Артефакты · Студия' },
+            component: () => import('@/pages/admin/AdminArtifactsPage.vue'),
+          },
         ],
       },
     ],
@@ -171,6 +177,7 @@ const ROUTES: RouteRecordRaw[] = [
   { path: '/admin/users', redirect: ROUTER_PATHS.studioUsers },
   { path: '/admin/merge', redirect: ROUTER_PATHS.studioMerge },
   { path: '/admin/steam', redirect: ROUTER_PATHS.studioSteam },
+  { path: '/admin/artifacts', redirect: ROUTER_PATHS.studioArtifacts },
   {
     // Telegram Mini App: своя оболочка без сайтовой, вход по initData.
     path: ROUTER_PATHS.wordleMiniApp,
@@ -278,6 +285,7 @@ export const ROUTE_NAMES_USED = [
   'studio-users',
   'studio-merge',
   'studio-steam',
+  'studio-artifacts',
   'suggestion',
   'stats',
   'friends',

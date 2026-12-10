@@ -21,6 +21,7 @@ function buildCsp(telegramMiniApp: boolean): string {
     "font-src 'self'",
     "img-src 'self' data: blob:",
     "connect-src 'self'",
+    'frame-src https://artifacts.le-xot.dev',
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

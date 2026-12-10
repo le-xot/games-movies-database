@@ -114,6 +114,10 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       getGames: async () => ({ games: [], existingAppIds: [] }),
       importGames: async () => ({ created: [], failed: [] }),
     },
+    artifacts: {
+      list: async () => ({ artifacts: [], cursor: null, listComplete: true }),
+      remove: async (id) => ({ deleted: true, id }),
+    },
     oauth: {
       exchangeTwitch: async () => {
         throw new Error('exchangeTwitch не заглушен')

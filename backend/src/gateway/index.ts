@@ -1,4 +1,5 @@
 import { Elysia } from 'elysia'
+import { artifactRoutes, type ArtifactsPort } from '@backend/gateway/artifacts'
 import { oauthRoutes, type OAuthConfig, type OAuthPort } from '@backend/gateway/auth-oauth'
 import { authSessionRoutes, type AuthSessionPort } from '@backend/gateway/auth-session'
 import { cocktailRoutes, type CocktailsPort } from '@backend/gateway/cocktails'
@@ -61,6 +62,7 @@ export interface GatewayDeps {
   images: ImageReader
   avatars: AvatarReader
   steam: SteamPort
+  artifacts: ArtifactsPort
   wordle: WordleServicePort
   wordleNotifications: WordleNotificationsPort
   cocktails: CocktailsPort
@@ -173,6 +175,7 @@ export function createGateway(deps: GatewayDeps) {
     .use(poe2Routes(deps))
     .use(mediaRoutes(deps))
     .use(steamRoutes(deps))
+    .use(artifactRoutes(deps))
 }
 
 export type Gateway = ReturnType<typeof createGateway>

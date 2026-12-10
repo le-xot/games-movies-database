@@ -37,6 +37,7 @@ describe('buildSecurityHeaders (frontend)', () => {
     expect(csp).not.toContain('fonts.googleapis.com')
     expect(csp).not.toContain('fonts.gstatic.com')
     expect(csp).toContain("connect-src 'self'")
+    expect(csp).toContain('frame-src https://artifacts.le-xot.dev')
     expect(csp).toContain("frame-ancestors 'none'")
     expect(headers['Strict-Transport-Security']).toBe('max-age=31536000; includeSubDomains')
   })

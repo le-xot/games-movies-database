@@ -134,7 +134,6 @@ export interface Poe2Stats {
   deathCount: number
   zonesVisited: number
   mapsVisited: number
-  highestLevel: number
   highestAreaLevel: number | null
   firstEventAt: string | null
   deadliestZone: Poe2DeadliestZone | null

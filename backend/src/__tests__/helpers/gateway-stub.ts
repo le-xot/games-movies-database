@@ -230,7 +230,6 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
           deathCount: 0,
           zonesVisited: 0,
           mapsVisited: 0,
-          highestLevel: 0,
           highestAreaLevel: null,
           firstEventAt: null,
           deadliestZone: null,

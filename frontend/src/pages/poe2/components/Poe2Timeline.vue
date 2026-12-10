@@ -8,9 +8,18 @@ defineProps<{
 }>()
 
 function typeLabel(type: Poe2EventType): string {
-  if (type === Poe2EventType.DEATH) return 'Смерть'
-  if (type === Poe2EventType.LEVEL_UP) return 'Уровень'
-  return 'Локация'
+  switch (type) {
+    case Poe2EventType.DEATH:
+      return 'Смерть'
+    case Poe2EventType.LEVEL_UP:
+      return 'Уровень'
+    case Poe2EventType.ZONE_ENTER:
+      return 'Локация'
+    default: {
+      const unreachable: never = type
+      return unreachable
+    }
+  }
 }
 
 function eventDescription(event: Poe2OverviewDTO['recentEvents'][number]): string {
@@ -44,7 +53,7 @@ function eventMeta(event: Poe2OverviewDTO['recentEvents'][number]): string {
     <div class="flex items-baseline justify-between gap-4">
       <h2 class="text-[15px] font-semibold tracking-tight text-foreground">Последние события</h2>
       <span v-if="events.length > 0" class="font-mono text-xs text-muted-foreground tabular-nums">
-        {{ events.length }}
+        {{ events.length >= 30 ? `последние ${events.length}` : events.length }}
       </span>
     </div>
 

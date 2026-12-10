@@ -1,8 +1,13 @@
 import {
+  POE2_CLOCK_SKEW_MS,
   Poe2EventType,
   WsEvents,
   detectPoe2Act,
   isPoe2EndgameZone,
+  isPoe2HideoutZone,
+  isPoe2Live,
+  normalizePoe2AscendancyKey,
+  normalizePoe2BaseClassKey,
   normalizePoe2ClassKey,
 } from '@gmdb/contract'
 import { emitWs } from '@backend/modules/websocket/websocket.events'
@@ -27,10 +32,9 @@ export const DEFAULT_POE2_PROFILE_ID = 'default'
 export const DEFAULT_POE2_LEAGUE = 'Conquerors of Wraeclast (1.0)'
 export const DEFAULT_POE2_RELEASE_AT = '2026-12-11T19:00:00.000Z'
 
-/** Считаем игрока «в игре», если последнее событие из `Client.txt` было не позже 20 минут назад. */
-const LIVE_WINDOW_MS = 20 * 60 * 1000
 /** Пауза больше 30 минут без единого события — перерыв между сессиями (в игровое время не идёт). */
 const SESSION_GAP_MS = 30 * 60 * 1000
+const OVERVIEW_CACHE_TTL_MS = 60_000
 const MAX_DEATHS_RETURNED = 200
 const MAX_RECENT_EVENTS = 30
 
@@ -51,6 +55,29 @@ export interface Poe2ProfileUpsert {
   lastEventAt: string | null
 }
 
+export interface Poe2ProfileSettingsPatch {
+  leagueName?: string
+  releaseAt?: string
+  characterName?: string
+  characterClass?: string
+  ascendancy?: string
+  buildName?: string
+  buildUrl?: string | null
+  poeNinjaUrl?: string | null
+  note?: string | null
+}
+
+export interface Poe2ProfileTelemetryPatch {
+  characterName?: string
+  characterClass?: string
+  ascendancy?: string
+  currentLevel?: number
+  currentZone?: string | null
+  currentZoneId?: string | null
+  currentAreaLevel?: number | null
+  lastEventAt?: string | null
+}
+
 export interface Poe2EventInsert {
   type: Poe2EventType
   occurredAt: string
@@ -66,13 +93,14 @@ export interface Poe2EventInsert {
 
 export interface Poe2Repository {
   findProfile(): Promise<Poe2ProfileRecord | null>
-  upsertProfile(data: Poe2ProfileUpsert): Promise<Poe2ProfileRecord>
+  patchProfileSettings(patch: Poe2ProfileSettingsPatch): Promise<Poe2ProfileRecord>
+  patchProfileTelemetry(patch: Poe2ProfileTelemetryPatch): Promise<Poe2ProfileRecord>
   findAllEvents(): Promise<Poe2EventRecord[]>
-  insertEvents(events: Poe2EventInsert[]): Promise<number>
-  clearEvents(): Promise<void>
+  insertEvents(events: Poe2EventInsert[]): Promise<Poe2EventRecord[]>
+  resetEventsAndTelemetry(): Promise<void>
 }
 
-function defaultProfileData(): Poe2ProfileUpsert {
+export function defaultPoe2ProfileData(): Poe2ProfileUpsert {
   return {
     leagueName: DEFAULT_POE2_LEAGUE,
     releaseAt: DEFAULT_POE2_RELEASE_AT,
@@ -92,7 +120,7 @@ function defaultProfileData(): Poe2ProfileUpsert {
 }
 
 function toProfileUpsert(record: Poe2ProfileRecord | null): Poe2ProfileUpsert {
-  if (!record) return defaultProfileData()
+  if (!record) return defaultPoe2ProfileData()
 
   return {
     leagueName: record.leagueName,
@@ -126,31 +154,102 @@ function parseIsoOrThrow(raw: string, field: string): string {
   return new Date(ms).toISOString()
 }
 
+function isForeignCharacter(eventCharName: string | null, trackedCharName: string): boolean {
+  if (!trackedCharName || !eventCharName) return false
+  return eventCharName.trim().toLowerCase() !== trackedCharName.trim().toLowerCase()
+}
+
+interface CachedOverviewSnapshot {
+  profileBase: Poe2ProfileUpsert
+  stats: Poe2Overview['stats']
+  actSplits: Poe2ActSplit[]
+  endgameSplit: Poe2EndgameSplit | null
+  levelHistory: Poe2LevelPoint[]
+  deaths: Poe2DeathEntry[]
+  recentEvents: Poe2RecentEvent[]
+}
+
 export class Poe2Service {
+  private cachedSnapshot: CachedOverviewSnapshot | null = null
+  private cacheExpiresAt = 0
+  private inflightSnapshot: Promise<CachedOverviewSnapshot> | null = null
+  private cacheGeneration = 0
+
   constructor(
     private readonly repo: Poe2Repository,
     private readonly events: DomainEvents,
     private readonly now: () => number = () => Date.now(),
   ) {}
 
+  private invalidateCache(): void {
+    this.cachedSnapshot = null
+    this.cacheExpiresAt = 0
+    this.cacheGeneration += 1
+    this.inflightSnapshot = null
+  }
+
+  private getSnapshot(nowMs: number): Promise<CachedOverviewSnapshot> {
+    if (this.cachedSnapshot && nowMs < this.cacheExpiresAt) {
+      return Promise.resolve(this.cachedSnapshot)
+    }
+    if (this.inflightSnapshot) {
+      return this.inflightSnapshot
+    }
+
+    const generation = this.cacheGeneration
+    const pending = this.buildOverviewSnapshot()
+      .then((snapshot) => {
+        if (generation === this.cacheGeneration) {
+          this.cachedSnapshot = snapshot
+          this.cacheExpiresAt = nowMs + OVERVIEW_CACHE_TTL_MS
+        }
+        return snapshot
+      })
+      .finally(() => {
+        if (this.inflightSnapshot === pending) {
+          this.inflightSnapshot = null
+        }
+      })
+
+    this.inflightSnapshot = pending
+    return pending
+  }
+
   async getOverview(): Promise<Poe2Overview> {
+    const nowMs = this.now()
+    const snapshot = await this.getSnapshot(nowMs)
+
+    return {
+      profile: {
+        ...snapshot.profileBase,
+        isLive: isPoe2Live(snapshot.profileBase.lastEventAt, nowMs),
+      },
+      stats: snapshot.stats,
+      actSplits: snapshot.actSplits,
+      endgameSplit: snapshot.endgameSplit,
+      levelHistory: snapshot.levelHistory,
+      deaths: snapshot.deaths,
+      recentEvents: snapshot.recentEvents,
+    }
+  }
+
+  private async buildOverviewSnapshot(): Promise<CachedOverviewSnapshot> {
     const [profileRow, allEvents] = await Promise.all([
       this.repo.findProfile(),
       this.repo.findAllEvents(),
     ])
 
     const base = toProfileUpsert(profileRow)
-    const nowMs = this.now()
-    const isLive =
-      base.lastEventAt !== null && nowMs - Date.parse(base.lastEventAt) <= LIVE_WINDOW_MS
-
-    const profile: Poe2ProfileView = {
-      ...base,
-      isLive,
-    }
+    const trackedCharName = base.characterName
 
     // `allEvents` приходит отсортированным по возрастанию `occurredAt, id`.
-    const firstEventAt = allEvents[0]?.occurredAt ?? null
+    const relevantEvents = allEvents.filter(
+      (event) =>
+        event.type === Poe2EventType.ZONE_ENTER ||
+        !isForeignCharacter(event.characterName, trackedCharName),
+    )
+
+    const firstEventAt = relevantEvents[0]?.occurredAt ?? null
 
     const actMap = new Map<number, Poe2ActSplit>()
     let endgameSplit: Poe2EndgameSplit | null = null
@@ -161,14 +260,13 @@ export class Poe2Service {
       { zoneId: string | null; zoneName: string; count: number }
     >()
 
-    let zonesVisited = 0
+    const visitedZones = new Set<string>()
     let mapsVisited = 0
-    let highestLevel = base.currentLevel
     let highestAreaLevel: number | null = base.currentAreaLevel
     let activePlayMs = 0
     let prevEventMs: number | null = null
 
-    for (const event of allEvents) {
+    for (const event of relevantEvents) {
       const eventMs = Date.parse(event.occurredAt)
       if (prevEventMs !== null) {
         const gapMs = eventMs - prevEventMs
@@ -179,9 +277,6 @@ export class Poe2Service {
       prevEventMs = eventMs
       const elapsedSeconds = Math.round(activePlayMs / 1000)
 
-      if (event.level !== null && event.level > highestLevel) {
-        highestLevel = event.level
-      }
       if (
         event.areaLevel !== null &&
         (highestAreaLevel === null || event.areaLevel > highestAreaLevel)
@@ -190,7 +285,14 @@ export class Poe2Service {
       }
 
       if (event.type === Poe2EventType.ZONE_ENTER) {
-        zonesVisited += 1
+        if (!isPoe2HideoutZone(event.zoneId, event.zoneName)) {
+          const visitKey = event.zoneId
+            ? `id:${event.zoneId.toLowerCase()}`
+            : event.zoneName
+              ? `name:${event.zoneName.toLowerCase()}`
+              : null
+          if (visitKey) visitedZones.add(visitKey)
+        }
         const act = event.act ?? detectPoe2Act(event.zoneId) ?? null
         if (act !== null && act >= 1 && act <= 6 && !actMap.has(act) && event.zoneName) {
           actMap.set(act, {
@@ -259,9 +361,11 @@ export class Poe2Service {
     }
 
     const actSplits = [...actMap.values()].sort((a, b) => a.act - b.act)
-    const levelHistory = [...levelMap.values()].sort((a, b) => a.level - b.level)
+    const levelHistory = [...levelMap.values()].sort(
+      (a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.level - b.level,
+    )
     const deaths = deathsAsc.slice(-MAX_DEATHS_RETURNED).reverse()
-    const recentEvents: Poe2RecentEvent[] = allEvents
+    const recentEvents: Poe2RecentEvent[] = relevantEvents
       .slice(-MAX_RECENT_EVENTS)
       .reverse()
       .map((event) => ({
@@ -277,12 +381,11 @@ export class Poe2Service {
       }))
 
     return {
-      profile,
+      profileBase: base,
       stats: {
         deathCount: deathsAsc.length,
-        zonesVisited,
+        zonesVisited: visitedZones.size,
         mapsVisited,
-        highestLevel,
         highestAreaLevel,
         firstEventAt,
         deadliestZone,
@@ -303,13 +406,19 @@ export class Poe2Service {
     const normalized: Poe2EventInsert[] = rawEvents
       .map((event) => {
         const occurredAt = parseIsoOrThrow(event.occurredAt, 'occurredAt')
+        const fingerprint = event.fingerprint.trim()
+        if (!fingerprint) {
+          throw new BadRequestError('Event fingerprint must not be empty')
+        }
+
         const zoneId = normalizeOptionalString(event.zoneId)
         const detectedAct = event.act ?? detectPoe2Act(zoneId) ?? null
         const act =
           detectedAct !== null && detectedAct >= 1 && detectedAct <= 6 ? detectedAct : null
 
         const rawClass = normalizeOptionalString(event.characterClass)
-        const canonicalClass = normalizePoe2ClassKey(rawClass) ?? rawClass
+        const canonicalClass =
+          normalizePoe2BaseClassKey(rawClass) ?? normalizePoe2AscendancyKey(rawClass) ?? rawClass
 
         return {
           type: event.type,
@@ -321,107 +430,143 @@ export class Poe2Service {
           zoneId,
           areaLevel: event.areaLevel ?? null,
           act,
-          fingerprint: event.fingerprint.trim(),
+          fingerprint,
         }
       })
       .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt))
 
-    const inserted = await this.repo.insertEvents(normalized)
+    const insertedEvents = await this.repo.insertEvents(normalized)
+    if (insertedEvents.length === 0) {
+      return { received: normalized.length, inserted: 0 }
+    }
 
     const existing = toProfileUpsert(await this.repo.findProfile())
+    const nowMs = this.now()
+    const maxAllowedMs = nowMs + POE2_CLOCK_SKEW_MS
     let lastEventMs = existing.lastEventAt ? Date.parse(existing.lastEventAt) : -Infinity
-    let profileChanged = false
+    let trackedCharName = existing.characterName
+    let currentClass = existing.characterClass
+    let currentAscendancy = existing.ascendancy
+    let currentLevel = existing.currentLevel
+    const telemetryPatch: Poe2ProfileTelemetryPatch = {}
 
-    for (const event of normalized) {
+    const sortedInserted = [...insertedEvents].sort(
+      (a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.id - b.id,
+    )
+
+    for (const event of sortedInserted) {
       const eventMs = Date.parse(event.occurredAt)
-      if (eventMs < lastEventMs) continue
+      const isForeign =
+        event.type !== Poe2EventType.ZONE_ENTER &&
+        isForeignCharacter(event.characterName, trackedCharName)
 
-      lastEventMs = eventMs
-      existing.lastEventAt = event.occurredAt
-      profileChanged = true
+      if (isForeign) continue
 
-      if (event.characterName) {
-        existing.characterName = event.characterName
+      const isForwardEvent = eventMs >= lastEventMs && eventMs <= maxAllowedMs
+
+      // Авто-определяем владельца только из LEVEL_UP (не из чужой DEATH в убежище/пати).
+      if (event.type === Poe2EventType.LEVEL_UP && event.characterName && !trackedCharName) {
+        trackedCharName = event.characterName
+        telemetryPatch.characterName = trackedCharName
       }
+
       if (event.characterClass) {
-        const canonical = normalizePoe2ClassKey(event.characterClass)
-        if (
-          !existing.characterClass ||
-          (canonical && !normalizePoe2ClassKey(existing.characterClass))
-        ) {
-          existing.characterClass = canonical ?? event.characterClass
+        const baseKey = normalizePoe2BaseClassKey(event.characterClass)
+        const ascendancyKey = normalizePoe2AscendancyKey(event.characterClass)
+
+        if (baseKey) {
+          if ((isForwardEvent || !currentClass) && baseKey !== currentClass) {
+            currentClass = baseKey
+            telemetryPatch.characterClass = baseKey
+          }
+        } else if (ascendancyKey) {
+          if ((isForwardEvent || !currentAscendancy) && ascendancyKey !== currentAscendancy) {
+            currentAscendancy = ascendancyKey
+            telemetryPatch.ascendancy = ascendancyKey
+          }
+        } else if (!currentClass) {
+          currentClass = event.characterClass
+          telemetryPatch.characterClass = event.characterClass
         }
       }
 
-      if (event.type === Poe2EventType.ZONE_ENTER) {
-        if (event.zoneName) existing.currentZone = event.zoneName
-        existing.currentZoneId = event.zoneId
-        existing.currentAreaLevel = event.areaLevel
+      if (isForwardEvent) {
+        lastEventMs = eventMs
+        telemetryPatch.lastEventAt = event.occurredAt
+
+        if (event.type === Poe2EventType.ZONE_ENTER && (event.zoneName || event.zoneId)) {
+          telemetryPatch.currentZone = event.zoneName
+          telemetryPatch.currentZoneId = event.zoneId
+          telemetryPatch.currentAreaLevel = event.areaLevel
+        }
       }
 
-      if (event.level !== null && event.level > 0) {
-        if (event.type === Poe2EventType.LEVEL_UP || event.level > existing.currentLevel) {
-          existing.currentLevel = event.level
+      if (event.type === Poe2EventType.LEVEL_UP && event.level !== null && event.level > 0) {
+        if (event.level > currentLevel || isForwardEvent) {
+          currentLevel = event.level
+          telemetryPatch.currentLevel = event.level
         }
       }
     }
 
-    if (profileChanged) {
-      await this.repo.upsertProfile(existing)
+    if (Object.keys(telemetryPatch).length > 0) {
+      await this.repo.patchProfileTelemetry(telemetryPatch)
     }
 
-    if (inserted > 0 || profileChanged) {
-      emitWs(this.events, WsEvents.UPDATE_POE2, { action: 'event' })
-    }
+    this.invalidateCache()
+    emitWs(this.events, WsEvents.UPDATE_POE2, { action: 'event' })
 
-    return { received: normalized.length, inserted }
+    return { received: normalized.length, inserted: insertedEvents.length }
   }
 
   async updateProfile(patch: Poe2ProfilePatchInput): Promise<Poe2ProfileView> {
-    const next = toProfileUpsert(await this.repo.findProfile())
+    const settingsPatch: Poe2ProfileSettingsPatch = {}
 
     if (patch.leagueName !== undefined) {
       const trimmed = patch.leagueName.trim()
-      if (trimmed) next.leagueName = trimmed
+      if (trimmed) settingsPatch.leagueName = trimmed
     }
     if (patch.releaseAt !== undefined) {
-      next.releaseAt = parseIsoOrThrow(patch.releaseAt, 'releaseAt')
+      settingsPatch.releaseAt = parseIsoOrThrow(patch.releaseAt, 'releaseAt')
     }
-    if (patch.characterName !== undefined) next.characterName = patch.characterName.trim()
+    if (patch.characterName !== undefined) {
+      settingsPatch.characterName = patch.characterName.trim()
+    }
     if (patch.characterClass !== undefined) {
       const trimmed = patch.characterClass.trim()
-      next.characterClass = normalizePoe2ClassKey(trimmed) ?? trimmed
+      settingsPatch.characterClass =
+        normalizePoe2BaseClassKey(trimmed) ?? normalizePoe2ClassKey(trimmed) ?? trimmed
     }
     if (patch.ascendancy !== undefined) {
       const trimmed = patch.ascendancy.trim()
-      next.ascendancy = normalizePoe2ClassKey(trimmed) ?? trimmed
+      settingsPatch.ascendancy = normalizePoe2AscendancyKey(trimmed) ?? trimmed
     }
-    if (patch.buildName !== undefined) next.buildName = patch.buildName.trim()
-    if (patch.buildUrl !== undefined) next.buildUrl = normalizeOptionalString(patch.buildUrl)
+    if (patch.buildName !== undefined) {
+      settingsPatch.buildName = patch.buildName.trim()
+    }
+    if (patch.buildUrl !== undefined) {
+      settingsPatch.buildUrl = normalizeOptionalString(patch.buildUrl)
+    }
     if (patch.poeNinjaUrl !== undefined) {
-      next.poeNinjaUrl = normalizeOptionalString(patch.poeNinjaUrl)
+      settingsPatch.poeNinjaUrl = normalizeOptionalString(patch.poeNinjaUrl)
     }
-    if (patch.note !== undefined) next.note = normalizeOptionalString(patch.note)
+    if (patch.note !== undefined) {
+      settingsPatch.note = normalizeOptionalString(patch.note)
+    }
 
-    const saved = await this.repo.upsertProfile(next)
+    const saved = await this.repo.patchProfileSettings(settingsPatch)
+    this.invalidateCache()
     emitWs(this.events, WsEvents.UPDATE_POE2, { action: 'profile' })
 
-    const isLive =
-      saved.lastEventAt !== null && this.now() - Date.parse(saved.lastEventAt) <= LIVE_WINDOW_MS
-
-    return { ...toProfileUpsert(saved), isLive }
+    return {
+      ...toProfileUpsert(saved),
+      isLive: isPoe2Live(saved.lastEventAt, this.now()),
+    }
   }
 
   async resetEvents(): Promise<void> {
-    await this.repo.clearEvents()
-    const next = toProfileUpsert(await this.repo.findProfile())
-    next.currentLevel = 0
-    next.currentZone = null
-    next.currentZoneId = null
-    next.currentAreaLevel = null
-    next.lastEventAt = null
-    await this.repo.upsertProfile(next)
-
+    await this.repo.resetEventsAndTelemetry()
+    this.invalidateCache()
     emitWs(this.events, WsEvents.UPDATE_POE2, { action: 'reset' })
   }
 }

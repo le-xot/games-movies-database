@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { resolvePoe2AscendancyLabel, resolvePoe2ClassLabel } from '@gmdb/contract'
 import { Check, Copy, Trash2 } from '@lucide/vue'
-import { ref, watch } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,6 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { datetimeLocalToIso, isoToDatetimeLocal } from '@/pages/poe2/utils/format-poe2'
 import type { Poe2OverviewDTO, Poe2ProfilePatchDTO } from '@/lib/api'
 
 const props = defineProps<{
@@ -29,6 +31,8 @@ const emit = defineEmits<{
 }>()
 
 const leagueName = ref('')
+const releaseAtLocal = ref('')
+const initialReleaseAtLocal = ref('')
 const characterName = ref('')
 const characterClass = ref('')
 const ascendancy = ref('')
@@ -38,6 +42,11 @@ const poeNinjaUrl = ref('')
 const note = ref('')
 const confirmReset = ref(false)
 const copied = ref(false)
+let copyTimerId: ReturnType<typeof setTimeout> | null = null
+
+onUnmounted(() => {
+  if (copyTimerId !== null) clearTimeout(copyTimerId)
+})
 
 const WATCHER_CMD = 'systemctl --user enable --now poe2-watcher.service'
 
@@ -49,9 +58,12 @@ watch(
       return
     }
     leagueName.value = props.profile.leagueName
+    const formattedRelease = isoToDatetimeLocal(props.profile.releaseAt)
+    releaseAtLocal.value = formattedRelease
+    initialReleaseAtLocal.value = formattedRelease
     characterName.value = props.profile.characterName
-    characterClass.value = props.profile.characterClass
-    ascendancy.value = props.profile.ascendancy
+    characterClass.value = resolvePoe2ClassLabel(props.profile.characterClass)
+    ascendancy.value = resolvePoe2AscendancyLabel(props.profile.ascendancy)
     buildName.value = props.profile.buildName
     buildUrl.value = props.profile.buildUrl ?? ''
     poeNinjaUrl.value = props.profile.poeNinjaUrl ?? ''
@@ -61,8 +73,11 @@ watch(
 )
 
 function submit() {
+  const releaseAtChanged = releaseAtLocal.value !== initialReleaseAtLocal.value
+  const releaseAtIso = releaseAtChanged ? datetimeLocalToIso(releaseAtLocal.value) : null
   emit('save', {
     leagueName: leagueName.value.trim() || props.profile.leagueName,
+    ...(releaseAtIso ? { releaseAt: releaseAtIso } : {}),
     characterName: characterName.value.trim(),
     characterClass: characterClass.value.trim(),
     ascendancy: ascendancy.value.trim(),
@@ -77,8 +92,10 @@ async function copyWatcherCommand() {
   try {
     await navigator.clipboard.writeText(WATCHER_CMD)
     copied.value = true
-    setTimeout(() => {
+    if (copyTimerId !== null) clearTimeout(copyTimerId)
+    copyTimerId = setTimeout(() => {
       copied.value = false
+      copyTimerId = null
     }, 1500)
   } catch {
     // Буфер обмена может быть недоступен в небезопасном контексте.
@@ -107,9 +124,14 @@ async function copyWatcherCommand() {
             />
           </div>
           <div class="flex flex-col gap-1.5">
-            <Label for="poe2-character">Персонаж</Label>
-            <Input id="poe2-character" v-model="characterName" placeholder="Имя персонажа" />
+            <Label for="poe2-release-at">Старт лиги</Label>
+            <Input id="poe2-release-at" v-model="releaseAtLocal" type="datetime-local" />
           </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <Label for="poe2-character">Персонаж</Label>
+          <Input id="poe2-character" v-model="characterName" placeholder="Имя персонажа" />
         </div>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -188,7 +210,7 @@ async function copyWatcherCommand() {
               variant="outline"
               size="sm"
               class="gap-1.5 border-rose-500/30 text-xs text-rose-300 hover:bg-rose-500/10"
-              :disabled="isResetting"
+              :disabled="isResetting || isSaving"
               @click="confirmReset = true"
             >
               <Trash2 class="size-3.5" />
@@ -200,7 +222,7 @@ async function copyWatcherCommand() {
                 variant="destructive"
                 size="sm"
                 class="text-xs"
-                :disabled="isResetting"
+                :disabled="isResetting || isSaving"
                 @click="emit('reset')"
               >
                 {{ isResetting ? 'Сбрасываем…' : 'Подтвердить сброс' }}
@@ -221,7 +243,7 @@ async function copyWatcherCommand() {
             <Button type="button" variant="ghost" size="sm" @click="emit('update:open', false)">
               Закрыть
             </Button>
-            <Button type="submit" size="sm" :disabled="isSaving">
+            <Button type="submit" size="sm" :disabled="isSaving || isResetting">
               {{ isSaving ? 'Сохраняем…' : 'Сохранить' }}
             </Button>
           </div>

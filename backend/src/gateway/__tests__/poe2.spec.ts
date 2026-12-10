@@ -80,16 +80,68 @@ describe('poe2 gateway', () => {
     expect(unauth.status).toBe(401)
     expect(ingestEvents).not.toHaveBeenCalled()
 
+    const whitespaceFp = await gateway.handle(
+      jsonRequest(
+        '/poe2/ingest',
+        'POST',
+        { events: [{ ...payload.events[0], fingerprint: '   ' }] },
+        { 'x-api-key': 'secret-key' },
+      ),
+    )
+    expect(whitespaceFp.status).toBe(400)
+    expect(ingestEvents).not.toHaveBeenCalled()
+
     const ok = await gateway.handle(
       jsonRequest('/poe2/ingest', 'POST', payload, { 'x-api-key': 'secret-key' }),
     )
     expect(ok.status).toBe(200)
     expect(await ok.json()).toEqual({ received: 1, inserted: 1 })
     expect(ingestEvents).toHaveBeenCalledTimes(1)
+
+    const disabledGateway = createTestGateway({ poe2IngestKey: undefined })
+    const closed = await disabledGateway.handle(
+      jsonRequest('/poe2/ingest', 'POST', payload, { 'x-api-key': '' }),
+    )
+    expect(closed.status).toBe(401)
   })
 
-  it('restricts profile patch and events reset to admins', async () => {
+  it('restricts profile patch and events reset to admins and validates profile URLs', async () => {
     const resetEvents = mock(async () => {})
+    const profileView = {
+      leagueName: 'Conquerors of Wraeclast (1.0)',
+      releaseAt: '2026-12-11T19:00:00.000Z',
+      characterName: 'Lexot',
+      characterClass: 'duelist',
+      ascendancy: 'slayer',
+      buildName: 'Bleed Cyclone',
+      buildUrl: 'https://pobb.in/abc',
+      poeNinjaUrl: null,
+      note: null,
+      currentLevel: 0,
+      currentZone: null,
+      currentZoneId: null,
+      currentAreaLevel: null,
+      lastEventAt: null,
+      isLive: false,
+    }
+    const updateProfile = mock(async () => profileView)
+
+    const anonGateway = createTestGateway({
+      auth: { resolve: async () => null },
+      poe2: {
+        getOverview: async () => {
+          throw new Error('unused')
+        },
+        ingestEvents: async () => ({ received: 0, inserted: 0 }),
+        updateProfile,
+        resetEvents,
+      },
+    })
+    const anonPatch = await anonGateway.handle(
+      jsonRequest('/poe2/profile', 'PATCH', { buildName: 'Test' }),
+    )
+    expect(anonPatch.status).toBe(401)
+
     const userGateway = createTestGateway({
       auth: { resolve: async () => USER },
       poe2: {
@@ -97,17 +149,21 @@ describe('poe2 gateway', () => {
           throw new Error('unused')
         },
         ingestEvents: async () => ({ received: 0, inserted: 0 }),
-        updateProfile: async () => {
-          throw new Error('unused')
-        },
+        updateProfile,
         resetEvents,
       },
     })
 
-    const forbidden = await userGateway.handle(
+    const forbiddenPatch = await userGateway.handle(
+      jsonRequest('/poe2/profile', 'PATCH', { buildName: 'Test' }, { cookie: 'token=jwt' }),
+    )
+    expect(forbiddenPatch.status).toBe(403)
+
+    const forbiddenDelete = await userGateway.handle(
       jsonRequest('/poe2/events', 'DELETE', undefined, { cookie: 'token=jwt' }),
     )
-    expect(forbidden.status).toBe(403)
+    expect(forbiddenDelete.status).toBe(403)
+    expect(updateProfile).not.toHaveBeenCalled()
     expect(resetEvents).not.toHaveBeenCalled()
 
     const adminGateway = createTestGateway({
@@ -117,18 +173,39 @@ describe('poe2 gateway', () => {
           throw new Error('unused')
         },
         ingestEvents: async () => ({ received: 0, inserted: 0 }),
-        updateProfile: async () => {
-          throw new Error('unused')
-        },
+        updateProfile,
         resetEvents,
       },
     })
 
-    const ok = await adminGateway.handle(
+    const badUrl = await adminGateway.handle(
+      jsonRequest(
+        '/poe2/profile',
+        'PATCH',
+        { buildUrl: 'javascript:alert(1)' },
+        { cookie: 'token=jwt' },
+      ),
+    )
+    expect(badUrl.status).toBe(400)
+    expect(updateProfile).not.toHaveBeenCalled()
+
+    const okPatch = await adminGateway.handle(
+      jsonRequest(
+        '/poe2/profile',
+        'PATCH',
+        { buildName: 'Bleed Cyclone', buildUrl: 'https://pobb.in/abc' },
+        { cookie: 'token=jwt' },
+      ),
+    )
+    expect(okPatch.status).toBe(200)
+    expect(await okPatch.json()).toEqual(profileView)
+    expect(updateProfile).toHaveBeenCalledTimes(1)
+
+    const okDelete = await adminGateway.handle(
       jsonRequest('/poe2/events', 'DELETE', undefined, { cookie: 'token=jwt' }),
     )
-    expect(ok.status).toBe(200)
-    expect(await ok.json()).toEqual({ success: true })
+    expect(okDelete.status).toBe(200)
+    expect(await okDelete.json()).toEqual({ success: true })
     expect(resetEvents).toHaveBeenCalledTimes(1)
   })
 })

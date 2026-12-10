@@ -48,7 +48,6 @@ export const poe2Models = {
     deathCount: t.Integer(),
     zonesVisited: t.Integer(),
     mapsVisited: t.Integer(),
-    highestLevel: t.Integer(),
     highestAreaLevel: t.Nullable(t.Integer()),
     firstEventAt: t.Nullable(t.String()),
     deadliestZone: t.Nullable(t.Ref('Poe2DeadliestZoneDTO')),
@@ -114,7 +113,7 @@ export const poe2Models = {
     zoneId: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
     areaLevel: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: 120 }))),
     act: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: 6 }))),
-    fingerprint: t.String({ minLength: 1, maxLength: 512 }),
+    fingerprint: t.String({ minLength: 1, maxLength: 512, pattern: '\\S' }),
   }),
   Poe2IngestBatchDTO: t.Object({
     events: t.Array(t.Ref('Poe2IngestEventDTO'), { minItems: 1, maxItems: 100 }),

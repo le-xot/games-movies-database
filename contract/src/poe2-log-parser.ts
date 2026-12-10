@@ -41,6 +41,8 @@ export interface Poe2LogParserOptions {
     minute: number,
     second: number,
   ) => Date
+  /** Если задано, игнорирует `LEVEL_UP` и `DEATH` других персонажей до мутации `state.currentLevel`. */
+  characterName?: string | null
 }
 
 export function createPoe2LogParserState(): Poe2LogParserState {
@@ -71,7 +73,7 @@ const SYSTEM_MESSAGE_RE = /^:\s+(.+)$/
 
 const ZONE_ENTER_PATTERNS: readonly RegExp[] = [
   /^You have entered (.+?)\.?$/i,
-  /^Вы вошли в (?:область|локацию) (.+?)\.?$/i,
+  /^Вы вошли в (?:(?:область|локацию)\s+)?(.+?)\.?$/i,
 ]
 
 const LEVEL_UP_PATTERNS: readonly RegExp[] = [
@@ -86,11 +88,24 @@ const LEVEL_UP_PATTERNS: readonly RegExp[] = [
 ]
 
 const DEATH_PATTERNS: readonly RegExp[] = [
-  /^(.+?)\s+has been slain\.?$/i,
-  /^(.+?)\s+(?:погиб(?:ла)?|пал(?:а)?(?:\s+в\s+бою)?|был(?:а)?\s+убит(?:а)?)\.?$/i,
+  /^(.+?)\s+(?:has been slain|has committed suicide)\.?$/i,
+  /^(.+?)\s+(?:погиб(?:ла)?|пал(?:а)?(?:\s+в\s+бою)?|(?:был(?:а)?\s+)?убит(?:а)?|совершил(?:а)?\s+самоубийство)\.?$/i,
 ]
 
-const PENDING_AREA_TTL_MS = 30_000
+const PENDING_AREA_TTL_MS = 5 * 60_000
+
+/** Считаем игрока «в игре», если последнее событие было не позже 20 минут назад. */
+export const POE2_LIVE_WINDOW_MS = 20 * 60 * 1000
+/** Допустимый сдвиг часов клиента/сервера при проверке `isLive`. */
+export const POE2_CLOCK_SKEW_MS = 5 * 60 * 1000
+
+export function isPoe2Live(lastEventAt: string | null | undefined, nowMs: number): boolean {
+  if (!lastEventAt) return false
+  const lastMs = Date.parse(lastEventAt)
+  if (Number.isNaN(lastMs)) return false
+  const diff = nowMs - lastMs
+  return diff >= -POE2_CLOCK_SKEW_MS && diff <= POE2_LIVE_WINDOW_MS
+}
 
 /**
  * Определяет номер акта кампании (1..6) по техническому ID области PoE 2.
@@ -113,12 +128,14 @@ export function isPoe2EndgameZone(
   zoneName?: string | null,
 ): boolean {
   if (isPoe2HideoutZone(zoneId, zoneName)) return false
+  if (zoneId && /(?:^|_)town$/i.test(zoneId)) return false
   if (zoneId && /^(?:Map|Endgame|Atlas|Pinnacle|Tower)/i.test(zoneId)) return true
   if (detectPoe2Act(zoneId) !== undefined) return false
   return typeof areaLevel === 'number' && areaLevel >= 65
 }
 
 export function isPoe2HideoutZone(zoneId?: string | null, zoneName?: string | null): boolean {
+  if (zoneId && /(?:^|_)town$/i.test(zoneId)) return false
   if (zoneId && /hideout/i.test(zoneId)) return true
   if (zoneName && /(?:hideout|убежище)/i.test(zoneName)) return true
   return false
@@ -226,6 +243,8 @@ export function parsePoe2LogLine(
     }
   }
 
+  const normalizedFilter = options.characterName?.trim().toLowerCase() || null
+
   // 2b. Получение уровня (RU / EN).
   for (const pattern of LEVEL_UP_PATTERNS) {
     const match = pattern.exec(message)
@@ -237,6 +256,7 @@ export function parsePoe2LogLine(
     const level = Number(hasClass ? match[3] : match[2])
 
     if (!characterName || !Number.isInteger(level) || level < 1 || level > 100) continue
+    if (normalizedFilter && characterName.toLowerCase() !== normalizedFilter) return null
 
     state.currentLevel = level
 
@@ -261,6 +281,7 @@ export function parsePoe2LogLine(
 
     const characterName = match[1].trim()
     if (!characterName) continue
+    if (normalizedFilter && characterName.toLowerCase() !== normalizedFilter) return null
 
     return {
       type: Poe2EventType.DEATH,
@@ -271,12 +292,7 @@ export function parsePoe2LogLine(
       zoneId: state.currentZoneId ?? undefined,
       areaLevel: state.currentAreaLevel ?? undefined,
       act: state.currentAct,
-      fingerprint: makeFingerprint([
-        Poe2EventType.DEATH,
-        occurredAt,
-        characterName,
-        state.currentZoneName,
-      ]),
+      fingerprint: makeFingerprint([Poe2EventType.DEATH, occurredAt, characterName]),
     }
   }
 

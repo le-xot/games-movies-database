@@ -51,6 +51,10 @@ export function usePoe2Overview() {
     }
   }
 
+  function clearActionError() {
+    actionError.value = null
+  }
+
   return {
     overview: data,
     isLoading,
@@ -60,6 +64,7 @@ export function usePoe2Overview() {
     isSaving,
     isResetting,
     actionError,
+    clearActionError,
     saveProfile,
     resetEvents,
   }

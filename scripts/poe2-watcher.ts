@@ -7,6 +7,7 @@
  *
  * Использование:
  *   POE2_INGEST_KEY=<ключ> bun scripts/poe2-watcher.ts
+ *   POE2_INGEST_KEY=<ключ> POE2_CHARACTER=<имя> bun scripts/poe2-watcher.ts
  *   POE2_INGEST_KEY=<ключ> POE2_API_URL=https://le-xot.dev bun scripts/poe2-watcher.ts
  *   bun scripts/poe2-watcher.ts --file /path/to/Client.txt --dry-run
  *   POE2_INGEST_KEY=<ключ> bun scripts/poe2-watcher.ts --backfill --since 2026-12-11T19:00:00Z
@@ -17,9 +18,11 @@ import { open, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
+import { StringDecoder } from 'node:string_decoder'
 import {
   createPoe2LogParserState,
   parsePoe2LogLine,
+  type Poe2LogParserOptions,
   type Poe2ParsedEvent,
 } from '../contract/src/poe2-log-parser'
 
@@ -35,20 +38,47 @@ const POLL_INTERVAL_MS = 1000
 const DISCOVERY_INTERVAL_MS = 5000
 const FLUSH_DEBOUNCE_MS = 400
 const MAX_BATCH_SIZE = 50
+const DEFAULT_CHUNK_SIZE = 256 * 1024
 
-interface CliOptions {
+export interface CliOptions {
   filePath: string | null
   apiUrl: string
   apiKey: string
+  characterName: string | null
   dryRun: boolean
   backfill: boolean
   sinceMs: number | null
 }
 
-function parseCli(argv: string[]): CliOptions {
-  let filePath = process.env.POE2_LOG_PATH?.trim() || null
-  let apiUrl = (process.env.POE2_API_URL ?? 'https://le-xot.dev').trim().replace(/\/+$/, '')
-  let apiKey = (process.env.POE2_INGEST_KEY ?? '').trim()
+export class HttpStatusError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'HttpStatusError'
+  }
+}
+
+export function isNonRetriableError(error: unknown): boolean {
+  return (
+    error instanceof HttpStatusError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.status !== 408 &&
+    error.status !== 425 &&
+    error.status !== 429
+  )
+}
+
+export function parseCli(
+  argv: string[],
+  env: Record<string, string | undefined> = process.env,
+): CliOptions {
+  let filePath = env.POE2_LOG_PATH?.trim() || null
+  let apiUrl = (env.POE2_API_URL ?? 'https://le-xot.dev').trim().replace(/\/+$/, '')
+  let apiKey = (env.POE2_INGEST_KEY ?? '').trim()
+  let characterName = env.POE2_CHARACTER?.trim() || null
   let dryRun = false
   let backfill = false
   let sinceMs: number | null = null
@@ -61,6 +91,8 @@ function parseCli(argv: string[]): CliOptions {
       apiUrl = (argv[++i] ?? apiUrl).trim().replace(/\/+$/, '')
     } else if (arg === '--key' && argv[i + 1]) {
       apiKey = (argv[++i] ?? '').trim()
+    } else if (arg === '--character' && argv[i + 1]) {
+      characterName = (argv[++i] ?? '').trim() || null
     } else if (arg === '--dry-run') {
       dryRun = true
     } else if (arg === '--backfill') {
@@ -79,19 +111,20 @@ function parseCli(argv: string[]): CliOptions {
           'Использование: POE2_INGEST_KEY=<ключ> bun scripts/poe2-watcher.ts [опции]',
           '',
           'Опции:',
-          '  --file <путь>      Путь к Client.txt (иначе автопоиск по Steam-библиотекам)',
-          '  --url <url>        Адрес сайта (по умолчанию https://le-xot.dev)',
-          '  --key <ключ>       Ключ POE2_INGEST_KEY (или через переменную окружения)',
-          '  --backfill         Прочитать весь файл с начала, а не с конца',
-          '  --since <ISO>      Прочитать события начиная с указанной даты (включает --backfill)',
-          '  --dry-run          Не отправлять на сервер, только печатать события в консоль',
+          '  --file <путь>       Путь к Client.txt (иначе автопоиск по Steam-библиотекам)',
+          '  --url <url>         Адрес сайта (по умолчанию https://le-xot.dev)',
+          '  --key <ключ>        Ключ POE2_INGEST_KEY (или через переменную окружения)',
+          '  --character <имя>   Фильтровать смерти/уровни только по имени своего персонажа',
+          '  --backfill          Прочитать весь файл с начала, а не с конца',
+          '  --since <ISO>       Прочитать события начиная с указанной даты (включает --backfill)',
+          '  --dry-run           Не отправлять на сервер, только печатать события в консоль',
         ].join('\n'),
       )
       process.exit(0)
     }
   }
 
-  return { filePath, apiUrl, apiKey, dryRun, backfill, sinceMs }
+  return { filePath, apiUrl, apiKey, characterName, dryRun, backfill, sinceMs }
 }
 
 /** Вытаскивает пути дополнительных Steam-библиотек из `libraryfolders.vdf`. */
@@ -155,18 +188,7 @@ async function waitForLogPath(explicitPath: string | null): Promise<string> {
   }
 }
 
-async function readChunk(filePath: string, offset: number, length: number): Promise<string> {
-  const handle = await open(filePath, 'r')
-  try {
-    const buffer = Buffer.alloc(length)
-    const { bytesRead } = await handle.read(buffer, 0, length, offset)
-    return buffer.subarray(0, bytesRead).toString('utf8')
-  } finally {
-    await handle.close()
-  }
-}
-
-async function sendBatch(
+export async function sendBatch(
   apiUrl: string,
   apiKey: string,
   events: Poe2ParsedEvent[],
@@ -183,14 +205,13 @@ async function sendBatch(
 
   if (!response.ok) {
     const body = await response.text().catch(() => '')
-    throw new Error(`HTTP ${response.status}: ${body.slice(0, 200)}`)
+    throw new HttpStatusError(response.status, `HTTP ${response.status}: ${body.slice(0, 200)}`)
   }
 
   return (await response.json()) as { received: number; inserted: number }
 }
 
 async function loadFallbackEnv(): Promise<void> {
-  if (process.env.POE2_INGEST_KEY) return
   if (!existsSync(DEFAULT_ENV_FILE)) return
 
   try {
@@ -214,6 +235,203 @@ async function loadFallbackEnv(): Promise<void> {
   }
 }
 
+export interface Poe2WatcherDeps {
+  logPath: string
+  initialOffset: number
+  sinceMs: number | null
+  characterName: string | null
+  dryRun: boolean
+  chunkSize?: number
+  maxBatchSize?: number
+  flushDebounceMs?: number
+  initialRetryDelayMs?: number
+  parserOptions?: Poe2LogParserOptions
+  send: (events: Poe2ParsedEvent[]) => Promise<{ received: number; inserted: number }>
+  log?: (message: string) => void
+  logError?: (message: string) => void
+}
+
+export interface Poe2WatcherController {
+  poll: () => Promise<void>
+  flush: () => Promise<void>
+  shutdown: () => Promise<void>
+  getQueueLength: () => number
+  getOffset: () => number
+}
+
+export function createPoe2Watcher(deps: Poe2WatcherDeps): Poe2WatcherController {
+  const chunkSize = deps.chunkSize ?? DEFAULT_CHUNK_SIZE
+  const maxBatchSize = deps.maxBatchSize ?? MAX_BATCH_SIZE
+  const flushDebounceMs = deps.flushDebounceMs ?? FLUSH_DEBOUNCE_MS
+  const initialRetryDelayMs = deps.initialRetryDelayMs ?? 2000
+  const log = deps.log ?? ((msg: string) => console.log(msg))
+  const logError = deps.logError ?? ((msg: string) => console.error(msg))
+  const parserOptions: Poe2LogParserOptions = {
+    ...deps.parserOptions,
+    characterName: deps.characterName,
+  }
+
+  const parserState = createPoe2LogParserState()
+  const queue: Poe2ParsedEvent[] = []
+  let decoder = new StringDecoder('utf8')
+  let remainder = ''
+  let offset = deps.initialOffset
+  let retryDelayMs = initialRetryDelayMs
+  let polling = false
+  let shuttingDown = false
+  let flushPromise: Promise<void> | null = null
+  let flushTimer: ReturnType<typeof setTimeout> | null = null
+  let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+  const scheduleRetry = () => {
+    if (shuttingDown || retryTimer !== null) return
+    const delay = retryDelayMs
+    retryDelayMs = Math.min(retryDelayMs * 2, 30_000)
+    retryTimer = setTimeout(() => {
+      retryTimer = null
+      void flush()
+    }, delay)
+  }
+
+  const flush = (): Promise<void> => {
+    if (flushPromise) return flushPromise
+    if (queue.length === 0) return Promise.resolve()
+
+    const run = (async () => {
+      try {
+        while (queue.length > 0) {
+          const batch = queue.slice(0, maxBatchSize)
+
+          if (deps.dryRun) {
+            for (const event of batch) {
+              log(`[dry-run] ${JSON.stringify(event)}`)
+            }
+            queue.splice(0, batch.length)
+            continue
+          }
+
+          try {
+            const result = await deps.send(batch)
+            queue.splice(0, batch.length)
+            retryDelayMs = initialRetryDelayMs
+            log(`[poe2-watcher] Отправлено ${result.received}, новых в БД: ${result.inserted}`)
+          } catch (error) {
+            if (isNonRetriableError(error)) {
+              queue.splice(0, batch.length)
+              retryDelayMs = initialRetryDelayMs
+              logError(
+                `[poe2-watcher] Невосстановимая ошибка ${String(error)} — батч (${batch.length}) пропущен`,
+              )
+              continue
+            }
+
+            logError(
+              `[poe2-watcher] Ошибка отправки (повтор через ${Math.round(retryDelayMs / 1000)}с): ${String(error)}`,
+            )
+            scheduleRetry()
+            break
+          }
+        }
+      } finally {
+        flushPromise = null
+      }
+    })()
+
+    flushPromise = run
+    return run
+  }
+
+  const scheduleFlush = () => {
+    if (shuttingDown || flushTimer !== null || retryTimer !== null) return
+    flushTimer = setTimeout(() => {
+      flushTimer = null
+      void flush()
+    }, flushDebounceMs)
+  }
+
+  const processBuffer = (buf: Buffer) => {
+    const chunk = decoder.write(buf)
+    if (!chunk) return
+
+    const combined = remainder + chunk
+    const lines = combined.split(/\r?\n/)
+    remainder = lines.pop() ?? ''
+
+    for (const line of lines) {
+      const event = parsePoe2LogLine(line, parserState, parserOptions)
+      if (!event) continue
+      if (deps.sinceMs !== null && Date.parse(event.occurredAt) < deps.sinceMs) continue
+      queue.push(event)
+    }
+
+    if (queue.length > 0) {
+      scheduleFlush()
+    }
+  }
+
+  const poll = async () => {
+    if (polling || shuttingDown) return
+    polling = true
+
+    try {
+      const info = await stat(deps.logPath)
+      if (info.size < offset) {
+        // Лог был очищен или пересоздан.
+        offset = 0
+        remainder = ''
+        decoder = new StringDecoder('utf8')
+      }
+      if (info.size === offset) return
+
+      const handle = await open(deps.logPath, 'r')
+      try {
+        const targetSize = info.size
+        const buffer = Buffer.allocUnsafe(Math.min(chunkSize, targetSize - offset))
+
+        while (offset < targetSize) {
+          const toRead = Math.min(buffer.length, targetSize - offset)
+          const { bytesRead } = await handle.read(buffer, 0, toRead, offset)
+          if (bytesRead <= 0) break
+          offset += bytesRead
+          processBuffer(buffer.subarray(0, bytesRead))
+        }
+      } finally {
+        await handle.close()
+      }
+    } catch {
+      // Файл может быть временно недоступен при обновлении игры.
+    } finally {
+      polling = false
+    }
+  }
+
+  const shutdown = async () => {
+    shuttingDown = true
+    if (flushTimer) {
+      clearTimeout(flushTimer)
+      flushTimer = null
+    }
+    if (retryTimer) {
+      clearTimeout(retryTimer)
+      retryTimer = null
+    }
+    if (flushPromise) {
+      await flushPromise
+    }
+    if (queue.length > 0) {
+      await flush()
+    }
+  }
+
+  return {
+    poll,
+    flush,
+    shutdown,
+    getQueueLength: () => queue.length,
+    getOffset: () => offset,
+  }
+}
+
 async function main() {
   await loadFallbackEnv()
   const options = parseCli(process.argv.slice(2))
@@ -233,114 +451,39 @@ async function main() {
       : `[poe2-watcher] Отправка в ${options.apiUrl}/api/poe2/ingest`,
   )
 
-  const parserState = createPoe2LogParserState()
-  const queue: Poe2ParsedEvent[] = []
-  let remainder = ''
-  let offset = 0
-  let retryDelayMs = 2000
-  let flushing = false
-  let flushTimer: ReturnType<typeof setTimeout> | null = null
-
+  let initialOffset = 0
   if (!options.backfill) {
     const info = await stat(logPath)
-    offset = info.size
-    console.log(`[poe2-watcher] Читаю новые строки с конца файла (offset=${offset})`)
+    initialOffset = info.size
+    console.log(`[poe2-watcher] Читаю новые строки с конца файла (offset=${initialOffset})`)
   } else {
     console.log('[poe2-watcher] Режим --backfill: читаю файл с начала')
   }
 
-  const flush = async () => {
-    if (flushing || queue.length === 0) return
-    flushing = true
+  const watcher = createPoe2Watcher({
+    logPath,
+    initialOffset,
+    sinceMs: options.sinceMs,
+    characterName: options.characterName,
+    dryRun: options.dryRun,
+    send: (batch) => sendBatch(options.apiUrl, options.apiKey, batch),
+  })
 
-    try {
-      while (queue.length > 0) {
-        const batch = queue.slice(0, MAX_BATCH_SIZE)
-
-        if (options.dryRun) {
-          for (const event of batch) {
-            console.log('[dry-run]', JSON.stringify(event))
-          }
-          queue.splice(0, batch.length)
-          continue
-        }
-
-        const result = await sendBatch(options.apiUrl, options.apiKey, batch)
-        queue.splice(0, batch.length)
-        retryDelayMs = 2000
-        console.log(`[poe2-watcher] Отправлено ${result.received}, новых в БД: ${result.inserted}`)
-      }
-    } catch (error) {
-      console.error(
-        `[poe2-watcher] Ошибка отправки (повтор через ${Math.round(retryDelayMs / 1000)}с): ${String(error)}`,
-      )
-      setTimeout(() => {
-        void flush()
-      }, retryDelayMs)
-      retryDelayMs = Math.min(retryDelayMs * 2, 30_000)
-    } finally {
-      flushing = false
-    }
-  }
-
-  const scheduleFlush = () => {
-    if (flushTimer) return
-    flushTimer = setTimeout(() => {
-      flushTimer = null
-      void flush()
-    }, FLUSH_DEBOUNCE_MS)
-  }
-
-  const processText = (chunk: string) => {
-    const combined = remainder + chunk
-    const lines = combined.split(/\r?\n/)
-    remainder = lines.pop() ?? ''
-
-    for (const line of lines) {
-      const event = parsePoe2LogLine(line, parserState)
-      if (!event) continue
-      if (options.sinceMs !== null && Date.parse(event.occurredAt) < options.sinceMs) continue
-      queue.push(event)
-    }
-
-    if (queue.length > 0) {
-      scheduleFlush()
-    }
-  }
-
-  const poll = async () => {
-    try {
-      const info = await stat(logPath)
-      if (info.size < offset) {
-        // Лог был очищен или пересоздан.
-        offset = 0
-        remainder = ''
-      }
-      if (info.size === offset) return
-
-      const delta = info.size - offset
-      const text = await readChunk(logPath, offset, delta)
-      offset = info.size
-      processText(text)
-    } catch {
-      // Файл может быть временно недоступен при обновлении игры.
-    }
-  }
-
-  await poll()
+  await watcher.poll()
   const timer = setInterval(() => {
-    void poll()
+    void watcher.poll()
   }, POLL_INTERVAL_MS)
 
-  const shutdown = async () => {
+  const handleSignal = async () => {
     clearInterval(timer)
-    if (flushTimer) clearTimeout(flushTimer)
-    await flush()
+    await watcher.shutdown()
     process.exit(0)
   }
 
-  process.on('SIGINT', () => void shutdown())
-  process.on('SIGTERM', () => void shutdown())
+  process.on('SIGINT', () => void handleSignal())
+  process.on('SIGTERM', () => void handleSignal())
 }
 
-void main()
+if (import.meta.main) {
+  void main()
+}

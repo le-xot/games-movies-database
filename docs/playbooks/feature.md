@@ -21,4 +21,4 @@
 4. **Финальный гейт.**
    - `bun run verify --affected` (или полный `bun run verify` при правках контракта/схемы).
    - Если пользователь просит проверить UI в браузере — пройди `docs/playbooks/prove-ui.md`.
-   - Для нетривиальных фич — `docs/playbooks/interrogate.md` и `docs/playbooks/deslop.md` до PR.
+   - По завершении работы — `docs/playbooks/deslop.md` и обязательное ревью новыми инстансами Carbon + Neon по `docs/playbooks/interrogate.md` (контролируется `.agents/hooks.json`).

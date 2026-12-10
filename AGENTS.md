@@ -46,13 +46,14 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
 | граница `@backend/*`, запрет `console.*` на бэкенде, запрет чужих иконочных библиотек                            | `.oxlintrc.json`                                                                                                                                             |
 | существование путей в `AGENTS.md` и плейбуках (doc-drift), размер `AGENTS.md` (<= 120 строк)                     | `scripts/__tests__/doc-drift.spec.ts`                                                                                                                        |
 | актуальность миграций (schema drift)                                                                             | `bun run verify`, `.github/workflows/ci.yaml`                                                                                                                |
+| финальный verify и обязательное ревью Carbon + Neon при завершении работы                                        | `.agents/hooks.json`, `scripts/stop-verify-hook.ts`, `scripts/__tests__/stop-verify-hook.spec.ts`                                                            |
 
 Повторяющуюся ошибку агента опускаем вниз по пирамиде (см. `docs/playbooks/correct.md`).
 
 ## WORKFLOW
 
-1. **После любых правок** перед ответом «готово» и перед коммитом прогони `bun run verify --affected` (макс. 2–3 попытки ремонта; в Antigravity дополнительно страхует `Stop`-хук `.agents/hooks.json`).
-2. **Перед пушем/PR на нетривиальную задачу** (новая фича/домен, правки `auth`/`rate-limit`/миграций/`.github/`/`scripts/`, или > 3 изменённых файлов) прогони `docs/playbooks/deslop.md` и 1-модельное кросс-ревью по `docs/playbooks/interrogate.md` (`delegate_task`, read-only; дефолт для `gemini-*` — `opencode-go/deepseek-v4.1-flash`, для сложных PR — `opencode-go/glm-5.3`), затем пофикси `Act On`. На мелких правках (1–2 файла, опечатка, стиль) ревью пропускается.
+1. **После любых правок** перед ответом «готово» и перед коммитом прогони `bun run verify --affected` (макс. 2–3 попытки ремонта) и `docs/playbooks/deslop.md`.
+2. **Обязательное ревью при завершении любой работы с изменениями** (код, конфиги, скрипты, миграции, документация — без исключений по числу файлов): запусти параллельно **два новых независимых инстанса** через `delegate_task` (`role: "review"`, `mode: "async"`, read-only, `target.providerInstanceId: "antigravity"`) — **`gemini-4-carbon`** и **`gemini-4-neon`** по `docs/playbooks/interrogate.md`, синтезируй находки и пофикси все `Act On` до финала. В Antigravity оба шага (verify + ревью Carbon и Neon) автоматически контролирует `Stop`-хук `.agents/hooks.json`.
 
 ## КОМАНДЫ
 

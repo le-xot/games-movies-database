@@ -23,9 +23,15 @@ const {
   isSaving,
   isResetting,
   actionError,
+  clearActionError,
   saveProfile,
   resetEvents,
 } = usePoe2Overview()
+
+function handleDialogOpenChange(open: boolean) {
+  isEditOpen.value = open
+  clearActionError()
+}
 
 async function handleSave(patch: Poe2ProfilePatchDTO) {
   const ok = await saveProfile(patch)
@@ -41,7 +47,7 @@ async function handleReset() {
 <template>
   <div class="flex flex-col gap-6">
     <ErrorRetry
-      v-if="error && !overview"
+      v-if="error && !overview && !isInitialLoading"
       message="Не удалось загрузить данные PoE 2"
       @retry="refetch"
     />
@@ -72,7 +78,7 @@ async function handleReset() {
       <Poe2HeroCard
         :overview="overview"
         :is-admin="userStore.isRealAdmin"
-        @edit="isEditOpen = true"
+        @edit="handleDialogOpenChange(true)"
       />
 
       <Poe2ActSplits :act-splits="overview.actSplits" :endgame-split="overview.endgameSplit" />
@@ -90,11 +96,12 @@ async function handleReset() {
 
       <Poe2EditDialog
         v-if="userStore.isRealAdmin"
-        v-model:open="isEditOpen"
+        :open="isEditOpen"
         :profile="overview.profile"
         :is-saving="isSaving"
         :is-resetting="isResetting"
         :error="actionError"
+        @update:open="handleDialogOpenChange"
         @save="handleSave"
         @reset="handleReset"
       />

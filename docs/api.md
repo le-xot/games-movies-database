@@ -275,6 +275,7 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 | `update-ratings`     | `{ recordId, userId, grade, action }`                         |
 | `update-users`       | `{ userId, action }`                                          |
 | `update-wordle`      | `{ date, userId, action: 'finished' }`                        |
+| `update-poe2`        | `{ action: 'event' \| 'profile' \| 'reset' }`                 |
 
 Типы и `parseWsMessage` — `contract/src/ws.ts` и `contract/src/ws-message.ts`. После реконнекта
 фронт догоняет состояние запросами, а не рассчитывает на пропущенные кадры.

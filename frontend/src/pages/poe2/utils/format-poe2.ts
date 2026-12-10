@@ -71,6 +71,14 @@ const TIME_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
 })
 
+const TIME_WITH_YEAR_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
 const RELEASE_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
   month: 'long',
@@ -78,14 +86,32 @@ const RELEASE_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
 })
 
-export function formatEventTime(iso: string): string {
+export function formatEventTime(iso: string, currentYear = new Date().getFullYear()): string {
   const ms = Date.parse(iso)
   if (Number.isNaN(ms)) return ''
-  return TIME_FORMATTER.format(new Date(ms))
+  const date = new Date(ms)
+  return date.getFullYear() === currentYear
+    ? TIME_FORMATTER.format(date)
+    : TIME_WITH_YEAR_FORMATTER.format(date)
 }
 
 export function formatReleaseDate(iso: string): string {
   const ms = Date.parse(iso)
   if (Number.isNaN(ms)) return ''
   return RELEASE_FORMATTER.format(new Date(ms))
+}
+
+export function isoToDatetimeLocal(iso: string): string {
+  const ms = Date.parse(iso)
+  if (Number.isNaN(ms)) return ''
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+}
+
+export function datetimeLocalToIso(localValue: string): string | null {
+  const trimmed = localValue.trim()
+  if (!trimmed) return null
+  const ms = Date.parse(trimmed)
+  if (Number.isNaN(ms)) return null
+  return new Date(ms).toISOString()
 }

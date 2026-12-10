@@ -43,6 +43,7 @@
 | `LLM_REASONING_EFFORT`        | Уровень рассуждений LLM: `none`, `low`, `medium`, `high`, `max`                   | Нет                                                           |
 | `PROXY`                       | URL прокси для внешних API                                                        | Нет                                                           |
 | `TWIR_API`                    | API-ключ для TWIR-вебхуков                                                        | Нет                                                           |
+| `POE2_INGEST_KEY`             | API-ключ для `POST /api/poe2/ingest` (`x-api-key`, вотчер `Client.txt`)           | Нет                                                           |
 | `S3_ENDPOINT`                 | Endpoint S3-хранилища (RustFS); для хостового `bun dev` — `http://localhost:9000` | Нет (`http://rustfs:9000`)                                    |
 | `S3_ACCESS_KEY_ID`            | S3 Access Key                                                                     | Нет (`rustfsadmin`)                                           |
 | `S3_SECRET_ACCESS_KEY`        | S3 Secret Key                                                                     | Нет (`rustfsadmin`)                                           |

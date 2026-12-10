@@ -4,7 +4,12 @@ import {
   createPoe2LogParserState,
   detectPoe2Act,
   isPoe2EndgameZone,
+  isPoe2HideoutZone,
+  isPoe2Live,
+  normalizePoe2AscendancyKey,
+  normalizePoe2ClassKey,
   parsePoe2LogLine,
+  resolvePoe2AscendancyLabel,
 } from '@gmdb/contract'
 
 const utcParser = {
@@ -13,7 +18,7 @@ const utcParser = {
 }
 
 describe('poe2 log parser (RU + EN)', () => {
-  it('detects acts 1..6 and endgame maps from technical zoneId', () => {
+  it('detects acts 1..6 and endgame maps from technical zoneId without misclassifying towns', () => {
     expect(detectPoe2Act('G1_town')).toBe(1)
     expect(detectPoe2Act('G5_4')).toBe(5)
     expect(detectPoe2Act('G6_final_boss')).toBe(6)
@@ -23,6 +28,10 @@ describe('poe2 log parser (RU + EN)', () => {
     expect(isPoe2EndgameZone('MapAugury', 65, 'Augury')).toBe(true)
     expect(isPoe2EndgameZone('G5_4', 66, 'Act 5 Zone')).toBe(false)
     expect(isPoe2EndgameZone('HideoutCanal', 68, 'Убежище у канала')).toBe(false)
+    expect(isPoe2EndgameZone('Endgame_Town', 65, 'The Ziggurat Refuge')).toBe(false)
+    expect(isPoe2EndgameZone('Endgame_Town', 65, 'Убежище зиккурата')).toBe(false)
+    expect(isPoe2HideoutZone('Endgame_Town', 'Убежище зиккурата')).toBe(false)
+    expect(isPoe2HideoutZone('Endgame_Town', 'The Ziggurat Refuge')).toBe(false)
   })
 
   it('parses a mixed RU -> EN session seamlessly', () => {
@@ -125,6 +134,88 @@ describe('poe2 log parser (RU + EN)', () => {
       zoneName: 'Augury',
       areaLevel: 79,
     })
+  })
+
+  it('produces identical death fingerprints regardless of parser zone context', () => {
+    const line = '2026/12/11 19:06:12 3000 cff945b9 [INFO Client 1234] : Lexot has been slain.'
+    const coldState = createPoe2LogParserState()
+    const warmState = createPoe2LogParserState()
+    warmState.currentZoneName = 'Augury'
+
+    const cold = parsePoe2LogLine(line, coldState, utcParser)
+    const warm = parsePoe2LogLine(line, warmState, utcParser)
+
+    expect(cold?.fingerprint).toBeTruthy()
+    expect(cold?.fingerprint).toBe(warm?.fingerprint)
+  })
+
+  it('retains pending area metadata across long loading screens (>30s, <=5m)', () => {
+    const state = createPoe2LogParserState()
+    parsePoe2LogLine(
+      '2026/12/11 19:00:00 1000 cff945b9 [INFO Client 1] Generating level 70 area "MapSavannah" with seed 777',
+      state,
+      utcParser,
+    )
+
+    const entered = parsePoe2LogLine(
+      '2026/12/11 19:02:00 1120 cff945b9 [INFO Client 1] : You have entered Savannah.',
+      state,
+      utcParser,
+    )
+    expect(entered).toMatchObject({
+      type: Poe2EventType.ZONE_ENTER,
+      zoneId: 'MapSavannah',
+      areaLevel: 70,
+    })
+  })
+
+  it('parses short RU zone/death forms and suicide messages', () => {
+    const state = createPoe2LogParserState()
+
+    expect(
+      parsePoe2LogLine(
+        '2026/12/11 19:01:00 1 cff [INFO Client 1] : Вы вошли в Берег реки.',
+        state,
+        utcParser,
+      ),
+    ).toMatchObject({ type: Poe2EventType.ZONE_ENTER, zoneName: 'Берег реки' })
+
+    expect(
+      parsePoe2LogLine('2026/12/11 19:02:00 2 cff [INFO Client 1] : Lexot убит.', state, utcParser),
+    ).toMatchObject({ type: Poe2EventType.DEATH, characterName: 'Lexot' })
+
+    expect(
+      parsePoe2LogLine(
+        '2026/12/11 19:03:00 3 cff [INFO Client 1] : Lexot has committed suicide.',
+        state,
+        utcParser,
+      ),
+    ).toMatchObject({ type: Poe2EventType.DEATH, characterName: 'Lexot' })
+
+    expect(
+      parsePoe2LogLine(
+        '2026/12/11 19:04:00 4 cff [INFO Client 1] : Lexot совершил самоубийство.',
+        state,
+        utcParser,
+      ),
+    ).toMatchObject({ type: Poe2EventType.DEATH, characterName: 'Lexot' })
+  })
+
+  it('distinguishes Ranger base class from Pathfinder ascendancy in RU i18n', () => {
+    expect(normalizePoe2ClassKey('Следопыт')).toBe('ranger')
+    expect(normalizePoe2AscendancyKey('Следопыт')).toBe('pathfinder')
+    expect(resolvePoe2AscendancyLabel('pathfinder', 'en')).toBe('Pathfinder')
+    expect(resolvePoe2AscendancyLabel('Следопыт', 'en')).toBe('Pathfinder')
+  })
+
+  it('evaluates live window with clock-skew protection', () => {
+    const now = Date.parse('2026-12-11T20:00:00.000Z')
+    expect(isPoe2Live('2026-12-11T19:45:00.000Z', now)).toBe(true)
+    expect(isPoe2Live('2026-12-11T19:39:59.000Z', now)).toBe(false)
+    expect(isPoe2Live('2026-12-11T20:03:00.000Z', now)).toBe(true)
+    expect(isPoe2Live('2026-12-11T20:30:00.000Z', now)).toBe(false)
+    expect(isPoe2Live(null, now)).toBe(false)
+    expect(isPoe2Live('invalid', now)).toBe(false)
   })
 
   it('ignores player chat messages so chat cannot spoof events', () => {

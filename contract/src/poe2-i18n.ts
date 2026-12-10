@@ -16,8 +16,7 @@ export interface Poe2LocalizedEntry {
   readonly aliases?: readonly string[]
 }
 
-export const POE2_CLASSES = {
-  // Базовые классы
+export const POE2_BASE_CLASSES = {
   warrior: { ru: 'Воин', en: 'Warrior' },
   marauder: { ru: 'Дикарь', en: 'Marauder' },
   ranger: { ru: 'Следопыт', en: 'Ranger' },
@@ -30,8 +29,9 @@ export const POE2_CLASSES = {
   shadow: { ru: 'Тень', en: 'Shadow' },
   druid: { ru: 'Друид', en: 'Druid' },
   templar: { ru: 'Жрец', en: 'Templar' },
+} as const satisfies Record<string, Poe2LocalizedEntry>
 
-  // Восхождения
+export const POE2_ASCENDANCIES = {
   titan: { ru: 'Титан', en: 'Titan' },
   warbringer: { ru: 'Вестник войны', en: 'Warbringer' },
   smith_of_kitava: { ru: 'Кузнец Китавы', en: 'Smith of Kitava' },
@@ -59,6 +59,13 @@ export const POE2_CLASSES = {
   saboteur: { ru: 'Диверсант', en: 'Saboteur' },
 } as const satisfies Record<string, Poe2LocalizedEntry>
 
+export const POE2_CLASSES = {
+  ...POE2_BASE_CLASSES,
+  ...POE2_ASCENDANCIES,
+} as const satisfies Record<string, Poe2LocalizedEntry>
+
+export type Poe2BaseClassKey = keyof typeof POE2_BASE_CLASSES
+export type Poe2AscendancyKey = keyof typeof POE2_ASCENDANCIES
 export type Poe2ClassKey = keyof typeof POE2_CLASSES
 
 export const POE2_ZONES = {
@@ -99,21 +106,27 @@ function norm(value: string): string {
   return value.trim().toLowerCase().replaceAll('ё', 'е')
 }
 
-const CLASS_LOOKUP = new Map<string, Poe2ClassKey>()
-for (const [key, entry] of Object.entries(POE2_CLASSES) as [Poe2ClassKey, Poe2LocalizedEntry][]) {
-  CLASS_LOOKUP.set(norm(key), key)
-  CLASS_LOOKUP.set(norm(entry.en), key)
-  // `Следопыт` совпадает у Ranger и Pathfinder — приоритет у базового класса,
-  // если ключ уже занят.
-  if (!CLASS_LOOKUP.has(norm(entry.ru))) {
-    CLASS_LOOKUP.set(norm(entry.ru), key)
-  }
-  for (const alias of entry.aliases ?? []) {
-    if (!CLASS_LOOKUP.has(norm(alias))) {
-      CLASS_LOOKUP.set(norm(alias), key)
+function buildLookup<K extends string>(entries: Record<K, Poe2LocalizedEntry>): Map<string, K> {
+  const map = new Map<string, K>()
+  for (const [key, entry] of Object.entries(entries) as [K, Poe2LocalizedEntry][]) {
+    map.set(norm(key), key)
+    map.set(norm(entry.en), key)
+    if (!map.has(norm(entry.ru))) {
+      map.set(norm(entry.ru), key)
+    }
+    for (const alias of entry.aliases ?? []) {
+      if (!map.has(norm(alias))) {
+        map.set(norm(alias), key)
+      }
     }
   }
+  return map
 }
+
+const BASE_CLASS_LOOKUP = buildLookup(POE2_BASE_CLASSES)
+const ASCENDANCY_LOOKUP = buildLookup(POE2_ASCENDANCIES)
+// `Следопыт` совпадает у Ranger и Pathfinder — в общем словаре приоритет у базового класса.
+const CLASS_LOOKUP = buildLookup(POE2_CLASSES)
 
 const ZONE_LOOKUP = new Map<string, Poe2ZoneKey>()
 for (const key of Object.keys(POE2_ZONES) as Poe2ZoneKey[]) {
@@ -126,6 +139,20 @@ export function normalizePoe2ClassKey(raw: string | null | undefined): Poe2Class
   return CLASS_LOOKUP.get(norm(raw)) ?? null
 }
 
+/** Приводит базовый класс (RU, EN или ключ) к каноническому ключу. */
+export function normalizePoe2BaseClassKey(raw: string | null | undefined): Poe2BaseClassKey | null {
+  if (!raw) return null
+  return BASE_CLASS_LOOKUP.get(norm(raw)) ?? null
+}
+
+/** Приводит восхождение (RU, EN или ключ) к каноническому ключу (без коллизии с базовыми классами). */
+export function normalizePoe2AscendancyKey(
+  raw: string | null | undefined,
+): Poe2AscendancyKey | null {
+  if (!raw) return null
+  return ASCENDANCY_LOOKUP.get(norm(raw)) ?? null
+}
+
 /** Возвращает локализованное название класса/восхождения по ключу или исходной строке. */
 export function resolvePoe2ClassLabel(
   rawOrKey: string | null | undefined,
@@ -133,6 +160,17 @@ export function resolvePoe2ClassLabel(
 ): string {
   if (!rawOrKey) return ''
   const key = normalizePoe2ClassKey(rawOrKey)
+  if (!key) return rawOrKey.trim()
+  return POE2_CLASSES[key][locale]
+}
+
+/** Возвращает локализованное название восхождения по ключу или исходной строке. */
+export function resolvePoe2AscendancyLabel(
+  rawOrKey: string | null | undefined,
+  locale: Poe2Locale = 'ru',
+): string {
+  if (!rawOrKey) return ''
+  const key = normalizePoe2AscendancyKey(rawOrKey) ?? normalizePoe2ClassKey(rawOrKey)
   if (!key) return rawOrKey.trim()
   return POE2_CLASSES[key][locale]
 }

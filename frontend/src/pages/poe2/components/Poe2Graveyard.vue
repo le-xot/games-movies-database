@@ -26,7 +26,8 @@ const DEATH_FORMS = ['смерть', 'смерти', 'смертей'] as const
           <span class="ml-1 font-mono text-rose-400 tabular-nums">×{{ deadliestZone.count }}</span>
         </span>
         <span class="font-mono tabular-nums">
-          {{ deathCount }} {{ pluralRu(deathCount, DEATH_FORMS) }}
+          {{ deathCount }} {{ pluralRu(deathCount, DEATH_FORMS)
+          }}<template v-if="deathCount > deaths.length"> (последние {{ deaths.length }})</template>
         </span>
       </div>
     </div>
@@ -35,10 +36,10 @@ const DEATH_FORMS = ['смерть', 'смерти', 'смертей'] as const
       <table class="w-full border-collapse text-xs">
         <thead class="sticky top-0 bg-background">
           <tr class="border-b border-border text-xs text-muted-foreground">
-            <th class="w-8 pb-2 text-left font-medium">#</th>
-            <th class="pb-2 text-left font-medium">Локация</th>
-            <th class="w-16 pb-2 text-right font-medium">Уровень</th>
-            <th class="w-28 pb-2 pl-3 text-right font-medium">Время</th>
+            <th scope="col" class="w-8 pb-2 text-left font-medium">#</th>
+            <th scope="col" class="pb-2 text-left font-medium">Локация</th>
+            <th scope="col" class="w-16 pb-2 text-right font-medium">Уровень</th>
+            <th scope="col" class="w-28 pb-2 pl-3 text-right font-medium">Время</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-border/50">

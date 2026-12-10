@@ -30,7 +30,11 @@ const stages = computed<StageItem[]>(() => {
       label: `Акт ${act}`,
       reached: Boolean(split),
       isCurrent: false,
-      elapsed: split ? formatElapsed(split.elapsedSeconds) : null,
+      elapsed: split
+        ? act === 1 && split.elapsedSeconds === 0
+          ? 'старт'
+          : formatElapsed(split.elapsedSeconds)
+        : null,
       level: split?.level ?? null,
       zoneName: split ? resolvePoe2ZoneLabel(split.zoneId, split.zoneName) || null : null,
     })
@@ -108,6 +112,7 @@ const reachedCount = computed(() => stages.value.filter((stage) => stage.reached
           <span
             class="font-mono text-xs tabular-nums"
             :class="stage.reached ? 'font-semibold text-foreground' : 'text-muted-foreground'"
+            :title="stage.reached ? 'Активное игровое время от начала забега' : undefined"
           >
             {{ stage.elapsed ?? '—' }}
           </span>

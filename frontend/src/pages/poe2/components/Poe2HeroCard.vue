@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { resolvePoe2ClassLabel, resolvePoe2ZoneLabel } from '@gmdb/contract'
+import {
+  isPoe2Live,
+  resolvePoe2AscendancyLabel,
+  resolvePoe2ClassLabel,
+  resolvePoe2ZoneLabel,
+} from '@gmdb/contract'
 import { ArrowUpRight, Settings2 } from '@lucide/vue'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import {
   formatEventTime,
@@ -24,29 +29,45 @@ const emit = defineEmits<{
 const nowMs = ref(Date.now())
 let timerId: ReturnType<typeof setInterval> | null = null
 
-onMounted(() => {
-  timerId = setInterval(() => {
-    nowMs.value = Date.now()
-  }, 1000)
+const profile = computed(() => props.overview.profile)
+const stats = computed(() => props.overview.stats)
+
+const countdown = computed(() => getCountdownParts(profile.value.releaseAt, nowMs.value))
+const hasActivity = computed(
+  () =>
+    profile.value.lastEventAt !== null ||
+    stats.value.firstEventAt !== null ||
+    stats.value.zonesVisited > 0,
+)
+const showCountdown = computed(() => !countdown.value.isPast && !hasActivity.value)
+const isLive = computed(() => isPoe2Live(profile.value.lastEventAt, nowMs.value))
+
+watch(
+  showCountdown,
+  (isCountingDown) => {
+    if (timerId !== null) clearInterval(timerId)
+    const intervalMs = isCountingDown ? 1000 : 30_000
+    timerId = setInterval(() => {
+      nowMs.value = Date.now()
+    }, intervalMs)
+  },
+  { immediate: true },
+)
+
+watch([() => profile.value.lastEventAt, () => profile.value.releaseAt], () => {
+  nowMs.value = Date.now()
 })
 
 onUnmounted(() => {
   if (timerId !== null) clearInterval(timerId)
 })
 
-const profile = computed(() => props.overview.profile)
-const stats = computed(() => props.overview.stats)
-
-const countdown = computed(() => getCountdownParts(profile.value.releaseAt, nowMs.value))
-const hasActivity = computed(
-  () => profile.value.lastEventAt !== null || stats.value.zonesVisited > 0,
-)
-const showCountdown = computed(() => !countdown.value.isPast && !hasActivity.value)
-
 const characterMeta = computed(() => {
+  const classLabel = resolvePoe2ClassLabel(profile.value.characterClass)
+  const ascendancyLabel = resolvePoe2AscendancyLabel(profile.value.ascendancy)
   const parts = [
-    resolvePoe2ClassLabel(profile.value.characterClass),
-    resolvePoe2ClassLabel(profile.value.ascendancy),
+    classLabel,
+    ascendancyLabel && ascendancyLabel !== classLabel ? ascendancyLabel : '',
     profile.value.buildName,
   ].filter(Boolean)
   return parts.join(' · ')
@@ -57,7 +78,7 @@ const currentZoneLabel = computed(() =>
 )
 
 const statusText = computed(() => {
-  if (profile.value.isLive) return 'В игре'
+  if (isLive.value) return 'В игре'
   if (showCountdown.value) return `Старт ${formatReleaseDate(profile.value.releaseAt)}`
   if (profile.value.lastEventAt) {
     return `Не в сети · ${formatRelativeTime(profile.value.lastEventAt, nowMs.value)}`
@@ -75,10 +96,10 @@ const statusText = computed(() => {
         <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <span
             class="size-1.5 shrink-0 rounded-full"
-            :class="profile.isLive ? 'bg-orange-400' : 'bg-muted-foreground/50'"
+            :class="isLive ? 'bg-orange-400' : 'bg-muted-foreground/50'"
             aria-hidden="true"
           />
-          <span :class="profile.isLive ? 'font-medium text-foreground' : ''">
+          <span :class="isLive ? 'font-medium text-foreground' : ''">
             {{ statusText }}
           </span>
         </span>
@@ -125,6 +146,7 @@ const statusText = computed(() => {
       <div class="flex flex-col gap-1.5">
         <div
           class="flex items-baseline gap-2.5 font-mono tabular-nums sm:gap-3.5"
+          role="timer"
           aria-label="Обратный отсчёт до старта"
         >
           <div class="flex items-baseline gap-1">

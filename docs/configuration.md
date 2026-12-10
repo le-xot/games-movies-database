@@ -32,6 +32,8 @@
 | `KINOPOISK_API`               | API-ключ Кинопоиска                                                               | Нет                                                           |
 | `STEAM_API_KEY`               | API-ключ Steam                                                                    | Нет                                                           |
 | `STEAM_ID`                    | Steam ID пользователя                                                             | Нет                                                           |
+| `ARTIFACTS_API_URL`           | Базовый URL Cloudflare Worker для артефактов                                      | Нет (`https://artifacts.le-xot.dev`)                          |
+| `ARTIFACTS_API_TOKEN`         | Bearer-токен для management API артефактов (`/studio/artifacts`)                  | Нет                                                           |
 | `WEATHER_LAT`                 | Широта для виджета погоды (Open-Meteo, ключ не нужен)                             | Нет                                                           |
 | `WEATHER_LON`                 | Долгота для виджета погоды                                                        | Нет                                                           |
 | `WEATHER_CITY`                | Название города для виджета погоды на главной                                     | Нет (`Уфа`)                                                   |
@@ -131,6 +133,15 @@ KINOPOISK_API=your_api_key
 ```env
 STEAM_API_KEY=your_api_key
 STEAM_ID=your_steam_id
+```
+
+### Артефакты (Cloudflare Worker)
+
+Просмотр и удаление HTML-артефактов в Студии (`/studio/artifacts`) через management API `artifacts.le-xot.dev`:
+
+```env
+ARTIFACTS_API_URL=https://artifacts.le-xot.dev
+ARTIFACTS_API_TOKEN=your_bearer_token
 ```
 
 ### Open-Meteo (погода)

@@ -52,6 +52,8 @@ export interface AppEnv {
   readonly POE2_INGEST_KEY: string | undefined
   readonly STEAM_API_KEY: string | undefined
   readonly STEAM_ID: string | undefined
+  readonly ARTIFACTS_API_URL: string
+  readonly ARTIFACTS_API_TOKEN: string | undefined
   readonly PROXY: string | undefined
   readonly S3_ENDPOINT: string
   readonly S3_ACCESS_KEY_ID: string
@@ -161,6 +163,9 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
 
     STEAM_API_KEY: optionalStr('STEAM_API_KEY'),
     STEAM_ID: optionalStr('STEAM_ID'),
+
+    ARTIFACTS_API_URL: defaultStr('ARTIFACTS_API_URL', 'https://artifacts.le-xot.dev'),
+    ARTIFACTS_API_TOKEN: optionalStr('ARTIFACTS_API_TOKEN'),
 
     PROXY: optionalStr('PROXY'),
 

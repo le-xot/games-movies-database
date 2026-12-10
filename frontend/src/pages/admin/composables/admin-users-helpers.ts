@@ -1,4 +1,8 @@
 import { AccountPlatform, UserRole } from '@/lib/api'
+import {
+  formatAdminFullDate,
+  formatAdminShortDate,
+} from '@/pages/admin/composables/admin-date-format'
 import type { UserEntity } from '@/lib/api'
 import type { UserAccount } from '@/pages/admin/composables/use-admin-users'
 
@@ -30,20 +34,6 @@ export interface PlatformUserCounts {
   all: number
   byPlatform: Record<AccountPlatform, number>
 }
-
-const shortDateFormatter = new Intl.DateTimeFormat('ru-RU', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
-
-const fullDateFormatter = new Intl.DateTimeFormat('ru-RU', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
 
 export function computePlatformUserCounts(
   users: readonly UserEntity[],
@@ -109,13 +99,9 @@ export function filterAdminUsers(
 }
 
 export function formatUserShortDate(iso: string): string {
-  const timestamp = Date.parse(iso)
-  if (!Number.isFinite(timestamp)) return '—'
-  return shortDateFormatter.format(timestamp).replace(/\s*г\.$/, '')
+  return formatAdminShortDate(iso)
 }
 
 export function formatUserFullDate(iso: string): string {
-  const timestamp = Date.parse(iso)
-  if (!Number.isFinite(timestamp)) return ''
-  return fullDateFormatter.format(timestamp)
+  return formatAdminFullDate(iso)
 }

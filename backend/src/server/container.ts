@@ -2,6 +2,7 @@ import { WsEvents } from '@gmdb/contract'
 import { RedisClient } from 'bun'
 import { DrizzleService } from '@backend/database/drizzle.service'
 import { createJwtAuthenticator } from '@backend/gateway/jwt-authenticator'
+import { ArtifactsService } from '@backend/modules/artifacts/artifacts.service'
 import { AuthService } from '@backend/modules/auth/auth.service'
 import { AvatarService } from '@backend/modules/avatar/avatar.service'
 import { CocktailBotService } from '@backend/modules/cocktail/cocktail-bot.service'
@@ -140,6 +141,12 @@ export function createContainer(): Container {
   )
   const limits = lifecycle.add(new LimitService(new DrizzleLimitRepository(drizzle)))
   const steam = lifecycle.add(new SteamService(providers, recordRepository, events))
+  const artifacts = lifecycle.add(
+    new ArtifactsService({
+      baseUrl: env.ARTIFACTS_API_URL,
+      apiToken: env.ARTIFACTS_API_TOKEN || null,
+    }),
+  )
   const twir = lifecycle.add(new TwirService(users, suggestions))
   const cocktails = lifecycle.add(new CocktailService(new DrizzleCocktailRepository(drizzle)))
   const poe2 = lifecycle.add(new Poe2Service(new DrizzlePoe2Repository(drizzle), events))
@@ -307,6 +314,7 @@ export function createContainer(): Container {
         images: imgService,
         avatars,
         steam,
+        artifacts,
         auth: authService,
         telegram: telegramService,
         telegramBot,

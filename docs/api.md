@@ -158,6 +158,13 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 | `GET`  | `/steam/games`  | admin  | public | библиотека Steam            |
 | `POST` | `/steam/import` | admin  | write  | импорт выбранных игр (IGDB) |
 
+## Артефакты (админ)
+
+| Метод    | Путь             | Доступ | Лимит  | Описание                                                      |
+| -------- | ---------------- | ------ | ------ | ------------------------------------------------------------- |
+| `GET`    | `/artifacts`     | admin  | public | список артефактов на Cloudflare (`limit`, `cursor`)           |
+| `DELETE` | `/artifacts/:id` | admin  | write  | удалить артефакт с Cloudflare Worker (`artifacts.le-xot.dev`) |
+
 ## Wordle
 
 | Метод   | Путь                       | Доступ | Лимит          | Описание                                        |

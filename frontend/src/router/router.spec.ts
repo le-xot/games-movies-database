@@ -64,12 +64,14 @@ describe('router', () => {
     expect(router.resolve('/studio/records').name).toBe('studio-records')
     expect(router.resolve('/studio/suggestions').name).toBe('studio-suggestions')
     expect(router.resolve('/studio/users').name).toBe('studio-users')
+    expect(router.resolve('/studio/artifacts').name).toBe('studio-artifacts')
     expect(router.resolve('/db/wordle').matched.at(-1)?.redirect).toBe('/wordle')
     expect(router.resolve('/db/cocktails').matched.at(-1)?.redirect).toBe('/bar')
     expect(router.resolve('/cocktails').matched.at(-1)?.redirect).toBe('/bar')
     expect(router.resolve('/db/admin').matched.at(-1)?.redirect).toBe('/studio/records')
     expect(router.resolve('/admin').matched.at(-1)?.redirect).toBe('/studio/records')
     expect(router.resolve('/admin/users').matched.at(-1)?.redirect).toBe('/studio/users')
+    expect(router.resolve('/admin/artifacts').matched.at(-1)?.redirect).toBe('/studio/artifacts')
   })
 
   it('держит общую оболочку AppLayout смонтированной между пространствами', () => {

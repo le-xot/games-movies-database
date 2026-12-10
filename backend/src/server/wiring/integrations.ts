@@ -5,6 +5,7 @@ import {
 } from '@backend/modules/telegram/telegram-webapp'
 import { env } from '@backend/utils/enviroments'
 import type { GatewayDeps } from '@backend/gateway'
+import type { ArtifactsService } from '@backend/modules/artifacts/artifacts.service'
 import type { AuthService } from '@backend/modules/auth/auth.service'
 import type { AvatarService } from '@backend/modules/avatar/avatar.service'
 import type { ImgService } from '@backend/modules/img/img.service'
@@ -23,13 +24,14 @@ export interface IntegrationServices {
   images: ImgService
   avatars: AvatarService
   steam: SteamService
+  artifacts: ArtifactsService
   auth: AuthService
   telegram: TelegramService
   telegramBot: TelegramBotService
   telegramLink: TelegramLinkService
 }
 
-/** Внешние интеграции: OAuth, Steam, картинки, лимиты, TWIR. */
+/** Внешние интеграции: OAuth, Steam, артефакты, картинки, лимиты, TWIR. */
 export function integrationPorts({
   limits,
   twir,
@@ -37,6 +39,7 @@ export function integrationPorts({
   images,
   avatars,
   steam,
+  artifacts,
   auth,
   telegram,
   telegramBot,
@@ -49,6 +52,7 @@ export function integrationPorts({
   | 'images'
   | 'avatars'
   | 'steam'
+  | 'artifacts'
   | 'oauth'
   | 'oauthConfig'
   | 'telegramWebhook'
@@ -96,6 +100,10 @@ export function integrationPorts({
           })),
           userId,
         ),
+    },
+    artifacts: {
+      list: (options) => artifacts.list(options),
+      remove: (id) => artifacts.remove(id),
     },
     oauth: {
       exchangeTwitch: (code) => auth.handleTwitchCallback(code),

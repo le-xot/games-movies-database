@@ -485,6 +485,24 @@ function extractDelegatePayloads(
   const name = toolCall.name ?? ''
   const args = toolCall.args ?? {}
 
+  if (name === 'call_mcp_tool') {
+    const serverName = parseToolArgValue(args.ServerName)
+    if (serverName !== 't3-code') return []
+    const toolName = parseToolArgValue(args.ToolName)
+    const mcpArgs = parseJsonObject(args.Arguments)
+    if (!mcpArgs) return []
+    if (toolName === 'delegate_task') {
+      return [mcpArgs]
+    }
+    if (toolName === 'tool_call') {
+      const calledName = parseToolArgValue(mcpArgs.name)
+      if (calledName !== 'delegate_task') return []
+      const parsed = parseJsonObject(mcpArgs.arguments)
+      return parsed ? [parsed] : []
+    }
+    return []
+  }
+
   if (name === 'mcp_t3-code_tool_call') {
     const calledName = parseToolArgValue(args.name)
     if (calledName !== 'delegate_task') return []

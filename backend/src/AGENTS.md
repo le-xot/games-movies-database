@@ -38,7 +38,7 @@ backend/src/
 | Ошибки      | `utils/errors.ts`                          | `HttpError`-подклассы; конверт — `onError` в `gateway/index.ts`   |
 | Auth        | `gateway/auth.ts` + `jwt-authenticator.ts` | cookie `token` → пользователь; `requireUser`/`requireRole`        |
 | Real-time   | `gateway/ws.ts`                            | `/ws`, одна комната, кадры `{ event, payload }`                   |
-| Env         | `utils/enviroments.ts`                     | envalid (в имени файла опечатка — так и надо)                     |
+| Env         | `utils/enviroments.ts`                     | `parseEnv` (в имени файла опечатка — так и надо)                  |
 | Логи        | `utils/logger.ts`                          | `Logger` с уровнями; уровень — `LOG_LEVEL` из env                 |
 | Типы фронта | `api-types.ts`                             | Алиасы доменных типов; сами схемы — в `gateway/*.ts`              |
 

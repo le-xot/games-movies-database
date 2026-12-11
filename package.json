@@ -36,9 +36,8 @@
     "typecheck:scripts": "bun check -p scripts/tsconfig.json",
     "verify": "bun scripts/verify.ts",
     "test:doc-drift": "bun test scripts/__tests__/doc-drift.spec.ts",
-    "test:scripts": "bun test scripts/__tests__/verify.spec.ts scripts/__tests__/worktree-env.spec.ts scripts/__tests__/weekly-hygiene.spec.ts scripts/__tests__/stop-verify-hook.spec.ts scripts/__tests__/poe2-watcher.spec.ts && bash scripts/__tests__/render-env.test.sh && bash scripts/__tests__/rollback.test.sh && bash scripts/__tests__/detect-changes.test.sh && bash scripts/__tests__/cleanup-server.test.sh && bash scripts/__tests__/cleanup-ghcr.test.sh",
+    "test:scripts": "bun test scripts/__tests__/verify.spec.ts scripts/__tests__/worktree-env.spec.ts scripts/__tests__/weekly-hygiene.spec.ts scripts/__tests__/stop-verify-hook.spec.ts && bash scripts/__tests__/render-env.test.sh && bash scripts/__tests__/rollback.test.sh && bash scripts/__tests__/detect-changes.test.sh && bash scripts/__tests__/cleanup-server.test.sh && bash scripts/__tests__/cleanup-ghcr.test.sh",
     "hooks:install": "git config core.hooksPath .githooks",
-    "poe2:watch": "bun scripts/poe2-watcher.ts",
     "infra:start": "docker compose -f docker-compose.dev.yml up -d",
     "infra:stop": "docker compose -f docker-compose.dev.yml down"
   },

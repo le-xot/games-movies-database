@@ -4,7 +4,6 @@ import {
   CocktailTier,
   IngredientCategory,
   LimitType,
-  Poe2EventType,
   RecordGenre,
   RecordGrade,
   RecordStatus,
@@ -20,7 +19,6 @@ export {
   CocktailTier,
   IngredientCategory,
   LimitType,
-  Poe2EventType,
   RecordGenre,
   RecordGrade,
   RecordStatus,
@@ -97,10 +95,4 @@ export const cocktailMethodEnum = pgEnum('cocktail_method', [
   CocktailMethod.STIR,
   CocktailMethod.BUILD,
   CocktailMethod.BLEND,
-])
-
-export const poe2EventTypeEnum = pgEnum('poe2_event_type', [
-  Poe2EventType.ZONE_ENTER,
-  Poe2EventType.LEVEL_UP,
-  Poe2EventType.DEATH,
 ])

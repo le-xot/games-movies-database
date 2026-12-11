@@ -60,7 +60,6 @@ describe('router', () => {
     expect(router.resolve('/').name).toBe('home')
     expect(router.resolve('/bar').name).toBe('bar')
     expect(router.resolve('/wordle').name).toBe('wordle')
-    expect(router.resolve('/poe2').name).toBe('poe2')
     expect(router.resolve('/studio/records').name).toBe('studio-records')
     expect(router.resolve('/studio/suggestions').name).toBe('studio-suggestions')
     expect(router.resolve('/studio/users').name).toBe('studio-users')
@@ -76,7 +75,7 @@ describe('router', () => {
 
   it('держит общую оболочку AppLayout смонтированной между пространствами', () => {
     const router = build()
-    const parents = ['/db/games', '/bar', '/wordle', '/poe2', '/studio/records'].map(
+    const parents = ['/db/games', '/bar', '/wordle', '/studio/records'].map(
       (path) => router.resolve(path).matched[0],
     )
 

@@ -98,7 +98,6 @@ describe('page meta', () => {
     expect(xml).toContain('<loc>https://le-xot.dev/db/suggestion</loc>')
     expect(xml).toContain('<loc>https://le-xot.dev/wordle</loc>')
     expect(xml).toContain('<loc>https://le-xot.dev/bar</loc>')
-    expect(xml).toContain('<loc>https://le-xot.dev/poe2</loc>')
     expect(xml).not.toContain('<loc>https://le-xot.dev/db</loc>')
     expect(xml).not.toContain('<loc>https://le-xot.dev/db/wordle</loc>')
     expect(xml).not.toContain('<loc>https://le-xot.dev/db/cocktails</loc>')

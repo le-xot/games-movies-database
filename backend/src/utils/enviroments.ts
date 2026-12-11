@@ -49,7 +49,6 @@ export interface AppEnv {
   readonly LLM_REASONING_EFFORT: ReasoningEffort
   readonly KINOPOISK_API: string | undefined
   readonly TWIR_API: string | undefined
-  readonly POE2_INGEST_KEY: string | undefined
   readonly STEAM_API_KEY: string | undefined
   readonly STEAM_ID: string | undefined
   readonly ARTIFACTS_API_URL: string
@@ -159,7 +158,6 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
 
     KINOPOISK_API: optionalStr('KINOPOISK_API'),
     TWIR_API: optionalStr('TWIR_API'),
-    POE2_INGEST_KEY: optionalStr('POE2_INGEST_KEY'),
 
     STEAM_API_KEY: optionalStr('STEAM_API_KEY'),
     STEAM_ID: optionalStr('STEAM_ID'),

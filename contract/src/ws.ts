@@ -17,7 +17,6 @@ export const WsEvents = {
   UPDATE_RATINGS: 'update-ratings',
   UPDATE_USERS: 'update-users',
   UPDATE_WORDLE: 'update-wordle',
-  UPDATE_POE2: 'update-poe2',
 } as const
 
 export interface UpdateRecordsPayload {
@@ -60,10 +59,6 @@ export interface UpdateWordlePayload {
   action: 'finished'
 }
 
-export interface UpdatePoe2Payload {
-  action: 'event' | 'profile' | 'reset'
-}
-
 /** События, которые сервер отправляет клиенту. */
 export type ServerToClientEvents = {
   [WsEvents.UPDATE_RECORDS]: (payload: UpdateRecordsPayload) => void
@@ -73,7 +68,6 @@ export type ServerToClientEvents = {
   [WsEvents.UPDATE_RATINGS]: (payload: UpdateRatingsPayload) => void
   [WsEvents.UPDATE_USERS]: (payload: UpdateUsersPayload) => void
   [WsEvents.UPDATE_WORDLE]: (payload: UpdateWordlePayload) => void
-  [WsEvents.UPDATE_POE2]: (payload: UpdatePoe2Payload) => void
 }
 
 /** Клиент ничего на сервер не отправляет. */
@@ -88,5 +82,4 @@ export interface WsEventMap {
   [WsEvents.UPDATE_RATINGS]: UpdateRatingsPayload
   [WsEvents.UPDATE_USERS]: UpdateUsersPayload
   [WsEvents.UPDATE_WORDLE]: UpdateWordlePayload
-  [WsEvents.UPDATE_POE2]: UpdatePoe2Payload
 }

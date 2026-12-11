@@ -5,7 +5,6 @@ import {
   ingredientCategoryEnum,
   limitTypeEnum,
   platformEnum,
-  poe2EventTypeEnum,
   recordGenreEnum,
   recordGradeEnum,
   recordStatusEnum,
@@ -19,7 +18,6 @@ import {
   CocktailTier,
   IngredientCategory,
   LimitType,
-  Poe2EventType,
   RecordGenre,
   RecordGrade,
   RecordStatus,
@@ -39,7 +37,6 @@ import {
   RecordStatus as RecordStatusModel,
   RecordType as RecordTypeModel,
 } from '@backend/gateway/models'
-import { poe2Models } from '@backend/gateway/poe2'
 import { wordleModels } from '@backend/gateway/wordle'
 
 /**
@@ -79,7 +76,6 @@ const modelPairs: [string, Record<string, string>, unknown][] = [
   ['IngredientCategory', IngredientCategory, cocktailModels.IngredientCategory],
   ['CocktailTier', CocktailTier, cocktailModels.CocktailTier],
   ['CocktailMethod', CocktailMethod, cocktailModels.CocktailMethod],
-  ['Poe2EventType', Poe2EventType, poe2Models.Poe2EventType],
 ]
 
 const databasePairs: [string, Record<string, string>, readonly string[]][] = [
@@ -94,7 +90,6 @@ const databasePairs: [string, Record<string, string>, readonly string[]][] = [
   ['IngredientCategory', IngredientCategory, ingredientCategoryEnum.enumValues],
   ['CocktailTier', CocktailTier, cocktailTierEnum.enumValues],
   ['CocktailMethod', CocktailMethod, cocktailMethodEnum.enumValues],
-  ['Poe2EventType', Poe2EventType, poe2EventTypeEnum.enumValues],
 ]
 
 describe('enum sources', () => {

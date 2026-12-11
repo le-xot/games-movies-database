@@ -42,7 +42,6 @@ describe('WEBSOCKET_RESYNC_KEYS', () => {
         'owner',
         'user',
         'wordle',
-        'poe2',
         'friends',
         'user-ratings',
         'studio-records',
@@ -124,15 +123,6 @@ describe('invalidationKeysFor', () => {
         payload: { date: '2026-11-01', userId: 'u1', action: 'finished' },
       }),
     ).toEqual(['wordle'])
-  })
-
-  it('refreshes poe2 overview on a poe2 update', () => {
-    expect(
-      invalidationKeysFor({
-        event: WsEvents.UPDATE_POE2,
-        payload: { action: 'event' },
-      }),
-    ).toEqual(['poe2'])
   })
 })
 

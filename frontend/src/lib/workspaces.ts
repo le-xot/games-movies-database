@@ -13,14 +13,13 @@ import {
   Merge,
   Puzzle,
   Star,
-  Swords,
   Users,
 } from '@lucide/vue'
 import { NAV_GENRES } from '@/lib/genre-registry'
 import { ROUTER_PATHS, type RouterPath } from '@/router/router-paths'
 import type { Component } from 'vue'
 
-export type WorkspaceId = 'db' | 'bar' | 'wordle' | 'poe2' | 'studio'
+export type WorkspaceId = 'db' | 'bar' | 'wordle' | 'studio'
 
 export interface NavItemEntry {
   name: string
@@ -205,18 +204,6 @@ export const WORKSPACE_REGISTRY = {
     contentWidth: 'game',
     sections: [],
   },
-  poe2: {
-    id: 'poe2',
-    label: 'PoE 2',
-    description: 'Персонаж, акты, прокачка и смерти',
-    icon: Swords,
-    pathPrefix: ROUTER_PATHS.poe2,
-    entryPath: ROUTER_PATHS.poe2,
-    accentIconClass: 'text-orange-400',
-    accentActiveClass: 'bg-orange-500/15 text-foreground ring-1 ring-inset ring-orange-500/30',
-    contentWidth: 'focused',
-    sections: [],
-  },
   studio: {
     id: 'studio',
     label: 'Студия',
@@ -236,7 +223,6 @@ export const WORKSPACES: readonly WorkspaceEntry[] = [
   WORKSPACE_REGISTRY.db,
   WORKSPACE_REGISTRY.bar,
   WORKSPACE_REGISTRY.wordle,
-  WORKSPACE_REGISTRY.poe2,
   WORKSPACE_REGISTRY.studio,
 ]
 

@@ -117,12 +117,6 @@ const ROUTES: RouteRecordRaw[] = [
         component: () => import('@/pages/wordle/WordlePage.vue'),
       },
       {
-        path: ROUTER_PATHS.poe2,
-        name: 'poe2',
-        meta: { title: 'PoE 2' },
-        component: () => import('@/pages/poe2/Poe2Page.vue'),
-      },
-      {
         path: ROUTER_PATHS.studio,
         name: 'studio',
         meta: { requiresAdmin: true, title: 'Студия' },
@@ -293,7 +287,6 @@ export const ROUTE_NAMES_USED = [
   'user-ratings',
   'wordle',
   'bar',
-  'poe2',
   'wordle-miniapp',
   'auth-twitch',
   'auth-kick',

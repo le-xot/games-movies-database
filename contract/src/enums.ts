@@ -139,11 +139,3 @@ export const CocktailMethod = {
   BLEND: 'BLEND',
 } as const
 export type CocktailMethod = (typeof CocktailMethod)[keyof typeof CocktailMethod]
-
-/** Тип события из лога `Client.txt` Path of Exile 2. */
-export const Poe2EventType = {
-  ZONE_ENTER: 'ZONE_ENTER',
-  LEVEL_UP: 'LEVEL_UP',
-  DEATH: 'DEATH',
-} as const
-export type Poe2EventType = (typeof Poe2EventType)[keyof typeof Poe2EventType]

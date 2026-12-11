@@ -127,6 +127,13 @@
       "when": 1796739691796,
       "tag": "0017_safe_speed_demon",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797024570766,
+      "tag": "0018_drop_poe2_tables",
+      "breakpoints": true
     }
   ]
 }

@@ -14,7 +14,6 @@ export const COCKTAIL_MATCH_KEY = 'cocktails/match'
 /** Отдельный ключ: выдача поиска запрашивается без порога докупки. */
 export const COCKTAIL_SEARCH_KEY = 'cocktails/search'
 export const COCKTAIL_BAR_KEY = 'cocktails/bar'
-export const POE2_OVERVIEW_KEY = 'poe2/overview'
 
 /** Ключи жанровых списков (реэкспорт листа `genre-keys`). */
 export const RECORDS_QUERY_KEYS = GENRE_QUERY_KEYS

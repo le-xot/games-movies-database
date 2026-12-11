@@ -36,7 +36,7 @@ bun infra:start
 cp backend/.env.example backend/.env
 ```
 
-Для старта обязательны три переменные (иначе `envalid` остановит запуск):
+Для старта обязательны три переменные (иначе `parseEnv` остановит запуск):
 
 - `DATASOURCE_URL`
 - `JWT_SECRET`

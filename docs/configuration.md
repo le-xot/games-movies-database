@@ -2,7 +2,7 @@
 
 ## Переменные окружения
 
-Основной файл приложения — `backend/.env` (шаблон: `backend/.env.example`). Валидация выполняется через `envalid` в `backend/src/utils/enviroments.ts`.
+Основной файл приложения — `backend/.env` (шаблон: `backend/.env.example`). Валидация выполняется через `parseEnv` в `backend/src/utils/enviroments.ts`.
 
 | Переменная                    | Описание                                                                          | Обязательна                                                   |
 | ----------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -50,7 +50,7 @@
 | `S3_BUCKET_IMAGES`            | Bucket для изображений                                                            | Нет (`images`)                                                |
 | `S3_BUCKET_AVATARS`           | Bucket для аватаров                                                               | Нет (`avatars`)                                               |
 
-Отдельные dev-переменные (вне `envalid`):
+Отдельные dev-переменные (вне `parseEnv`):
 
 - `TEST_DATASOURCE_URL` — БД для интеграционных тестов при `RUN_DB_TESTS=1` (по умолчанию `postgresql://.../lists_test`).
 - `VITE_BACKEND_TARGET` — куда Vite проксирует `/api` и `/ws` в dev-режиме (по умолчанию `http://localhost:3000`).

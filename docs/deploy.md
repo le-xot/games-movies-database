@@ -46,15 +46,15 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 
 Эти переменные читают compose-файлы и `scripts/render-env.sh` (все обязательны):
 
-| Переменная                                            | Описание                                                                      |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Креды и имя БД (`POSTGRES_PASSWORD` обязателен)                               |
-| `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`             | Креды RustFS — должны совпадать с `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` |
-| `APP_DOMAIN`                                          | Домен основного приложения                                                    |
-| `DBX_DOMAIN`                                          | Домен веб-интерфейса DBX                                                      |
-| `LOGS_DOMAIN`                                         | Домен веб-просмотра логов (Dozzle)                                            |
-| `DBX_PASSWORD`                                        | Пароль веб-интерфейса DBX                                                     |
-| `ADMIN_ALLOWED_IPS`                                   | IP/CIDR для `ipallowlist` на служебных роутерах (`dbx`, `logs`)               |
+| Переменная                                            | Описание                                                                                 |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Креды и имя БД (`POSTGRES_PASSWORD` обязателен)                                          |
+| `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`             | Креды RustFS (прокидываются в `backend` как `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`) |
+| `APP_DOMAIN`                                          | Домен основного приложения                                                               |
+| `DBX_DOMAIN`                                          | Домен веб-интерфейса DBX                                                                 |
+| `LOGS_DOMAIN`                                         | Домен веб-просмотра логов (Dozzle)                                                       |
+| `DBX_PASSWORD`                                        | Пароль веб-интерфейса DBX                                                                |
+| `ADMIN_ALLOWED_IPS`                                   | IP/CIDR для `ipallowlist` на служебных роутерах (`dbx`, `logs`)                          |
 
 ## Секреты
 

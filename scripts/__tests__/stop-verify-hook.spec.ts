@@ -1061,6 +1061,106 @@ describe('scripts/stop-verify-hook', () => {
     expect([...analysis.reviewedModelsAfterLastMutation]).toEqual([])
   })
 
+  it('recognizes lazy call_mcp_tool delegate_task and tool_call for t3-code reviews', () => {
+    const carbonDirect = {
+      name: 'call_mcp_tool',
+      args: {
+        ServerName: JSON.stringify('t3-code'),
+        ToolName: JSON.stringify('delegate_task'),
+        Arguments: JSON.stringify({
+          role: 'review',
+          mode: 'async',
+          target: { providerInstanceId: 'antigravity', model: 'gemini-4-carbon' },
+          task: 'Read-only review',
+        }),
+      },
+    }
+    const neonViaToolCall = {
+      name: 'call_mcp_tool',
+      args: {
+        ServerName: JSON.stringify('t3-code'),
+        ToolName: JSON.stringify('tool_call'),
+        Arguments: JSON.stringify({
+          name: 'delegate_task',
+          arguments: {
+            role: 'review',
+            mode: 'async',
+            target: { providerInstanceId: 'antigravity', model: 'gemini-4-neon' },
+            task: 'Read-only review',
+          },
+        }),
+      },
+    }
+    const otherServer = {
+      name: 'call_mcp_tool',
+      args: {
+        ServerName: JSON.stringify('other-server'),
+        ToolName: JSON.stringify('delegate_task'),
+        Arguments: JSON.stringify({
+          role: 'review',
+          target: { providerInstanceId: 'antigravity', model: 'gemini-4-carbon' },
+        }),
+      },
+    }
+
+    expect(extractReviewDelegateModel(carbonDirect)).toBe('gemini-4-carbon')
+    expect(extractReviewDelegateModel(neonViaToolCall)).toBe('gemini-4-neon')
+    expect(extractReviewDelegateModel(otherServer)).toBeNull()
+
+    const transcript = jsonl([
+      { step_index: 0, type: 'USER_INPUT', content: wrapT3UserRequest('Update deps') },
+      {
+        step_index: 1,
+        type: 'PLANNER_RESPONSE',
+        tool_calls: [
+          { name: 'edit_file', args: { Path: JSON.stringify(join(REPO_ROOT, 'package.json')) } },
+        ],
+      },
+      { step_index: 2, type: 'GENERIC', status: 'DONE', content: 'Made 1 replacement' },
+      {
+        step_index: 3,
+        type: 'PLANNER_RESPONSE',
+        tool_calls: [carbonDirect, neonViaToolCall],
+      },
+      makeDelegateOkResult(4, 'lazy-carbon-1'),
+      makeDelegateOkResult(5, 'lazy-neon-1'),
+    ])
+
+    const analysis = analyzeTranscript(transcript, REPO_ROOT)
+    expect([...analysis.reviewedModelsAfterLastMutation].sort()).toEqual([
+      'gemini-4-carbon',
+      'gemini-4-neon',
+    ])
+    expect(analysis.reviewRoundsSinceLastUserPrompt).toBe(1)
+
+    const withWriteFollowup = jsonl([
+      ...transcript.split('\n').map((l) => JSON.parse(l) as Record<string, unknown>),
+      {
+        step_index: 6,
+        type: 'PLANNER_RESPONSE',
+        tool_calls: [
+          {
+            name: 'call_mcp_tool',
+            args: {
+              ServerName: JSON.stringify('t3-code'),
+              ToolName: JSON.stringify('delegate_task'),
+              Arguments: JSON.stringify({
+                role: 'implementation',
+                target: { providerInstanceId: 'antigravity', model: 'gemini-4-neon' },
+                task: 'Edit files',
+              }),
+            },
+          },
+        ],
+      },
+      makeDelegateOkResult(7, 'lazy-impl-1'),
+    ])
+
+    expect([
+      ...analyzeTranscript(withWriteFollowup, REPO_ROOT).reviewedModelsAfterLastMutation,
+    ]).toEqual([])
+  })
+
   it('prefers sibling transcript_full.jsonl over truncated transcript.jsonl when present', () => {
     const dir = mkdtempSync(join(tmpdir(), 'stop-hook-transcript-'))
     try {

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy_infra:
-        description: 'Обновить инфру (docker-compose.infra.yml)'
+        description: 'Обновить инфру (docker-compose.infra.yml, с pull образов)'
         type: boolean
         default: false
       deploy_migrations:
@@ -45,6 +45,7 @@ jobs:
       sha: ${{ steps.changes.outputs.sha }}
       run_tests: ${{ steps.changes.outputs.run_tests }}
       infra: ${{ steps.changes.outputs.infra }}
+      pull_infra: ${{ steps.changes.outputs.pull_infra }}
       migrations: ${{ steps.changes.outputs.migrations }}
       backend: ${{ steps.changes.outputs.backend }}
       frontend: ${{ steps.changes.outputs.frontend }}
@@ -82,6 +83,7 @@ jobs:
             {
               echo "run_tests=$INPUT_RUN_TESTS"
               echo "infra=$INPUT_INFRA"
+              echo "pull_infra=$INPUT_INFRA"
               echo "migrations=$INPUT_MIGRATIONS"
               echo "backend=$INPUT_BACKEND"
               echo "frontend=$INPUT_FRONTEND"
@@ -95,6 +97,7 @@ jobs:
           fi
 
           echo "run_tests=true" >> "$GITHUB_OUTPUT"
+          echo "pull_infra=false" >> "$GITHUB_OUTPUT"
 
           if [ "$EVENT_NAME" = "pull_request" ]; then
             base_sha="$PR_BASE_SHA"
@@ -434,6 +437,7 @@ jobs:
       DOCKER_ROLLOUT_VERSION: v0.14
       DOCKER_ROLLOUT_SHA256: cdeaba6ae9eee3b0b606286e585bbda6787283d801a6ad6d9b9d2bc347fda05b
       DEPLOY_INFRA: ${{ needs.detect.outputs.infra }}
+      PULL_INFRA: ${{ needs.detect.outputs.pull_infra }}
       DEPLOY_MIGRATIONS: ${{ needs.detect.outputs.deploy_migrations }}
       DEPLOY_BACKEND: ${{ needs.detect.outputs.deploy_backend }}
       DEPLOY_FRONTEND: ${{ needs.detect.outputs.deploy_frontend }}
@@ -476,7 +480,7 @@ jobs:
         id: deploy
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking="$SSH_HOST_CHECK" "$SERVER_USER@$SERVER_HOST" \
-            "DEPLOY_DIR='$DEPLOY_DIR' DOCKER_ROLLOUT_VERSION='$DOCKER_ROLLOUT_VERSION' DOCKER_ROLLOUT_SHA256='$DOCKER_ROLLOUT_SHA256' DEPLOY_INFRA='$DEPLOY_INFRA' DEPLOY_MIGRATIONS='$DEPLOY_MIGRATIONS' DEPLOY_BACKEND='$DEPLOY_BACKEND' DEPLOY_FRONTEND='$DEPLOY_FRONTEND' bash -se" <<'EOF'
+            "DEPLOY_DIR='$DEPLOY_DIR' DOCKER_ROLLOUT_VERSION='$DOCKER_ROLLOUT_VERSION' DOCKER_ROLLOUT_SHA256='$DOCKER_ROLLOUT_SHA256' DEPLOY_INFRA='$DEPLOY_INFRA' PULL_INFRA='$PULL_INFRA' DEPLOY_MIGRATIONS='$DEPLOY_MIGRATIONS' DEPLOY_BACKEND='$DEPLOY_BACKEND' DEPLOY_FRONTEND='$DEPLOY_FRONTEND' bash -se" <<'EOF'
           set -euo pipefail
 
           # Ставим/обновляем docker-rollout до закреплённой версии с проверкой sha256.
@@ -493,31 +497,44 @@ jobs:
 
           cd "$DEPLOY_DIR"
           bash render-env.sh
+          rm -f .rollout-attempted-backend .rollout-attempted-frontend
+
+          wait_infra_healthy() {
+            local svc="$1"
+            local cid health
+            for _ in $(seq 1 30); do
+              cid="$(docker compose -f docker-compose.infra.yml ps -q "$svc" | head -n 1 || true)"
+              health="$([ -n "$cid" ] && docker inspect --format '{{.State.Health.Status}}' "$cid" 2>/dev/null || true)"
+              if [ "$health" = "healthy" ]; then
+                return 0
+              fi
+              sleep 2
+            done
+            echo "$svc is not healthy" >&2
+            docker compose -f docker-compose.infra.yml logs --tail 50 "$svc" >&2 || true
+            return 1
+          }
 
           # Инфру поднимаем, только если она менялась или ещё не создана общая сеть `gmd-internal`.
+          # Pull делаем только при явном ручном `workflow_dispatch` с `deploy_infra=true`, чтобы
+          # правка `secrets/prod.enc.env` случайно не обновляла и не перезапускала `postgres`/`redis`.
           # `--remove-orphans` откладываем на конец шага, чтобы при разовом переезде со старого
           # монолитного `application` трафик переключился уже после старта `backend` и `frontend`.
           infra_touched=false
           if [ "$DEPLOY_INFRA" = "true" ] || ! docker network inspect gmd-internal >/dev/null 2>&1; then
+            if [ "$PULL_INFRA" = "true" ]; then
+              docker compose -f docker-compose.infra.yml pull
+            fi
             docker compose -f docker-compose.infra.yml up -d
             infra_touched=true
           fi
 
-          if [ "$DEPLOY_MIGRATIONS" = "true" ] || [ "$DEPLOY_BACKEND" = "true" ]; then
-            pg_ready=false
-            for _ in $(seq 1 30); do
-              pg_cid="$(docker compose -f docker-compose.infra.yml ps -q postgres | head -n 1 || true)"
-              pg_health="$(docker inspect --format '{{.State.Health.Status}}' "$pg_cid" 2>/dev/null || true)"
-              if [ "$pg_health" = "healthy" ]; then
-                pg_ready=true
-                break
-              fi
-              sleep 2
-            done
-            if [ "$pg_ready" != "true" ]; then
-              echo "postgres is not healthy" >&2
-              exit 1
-            fi
+          if [ "$infra_touched" = "true" ] || [ "$DEPLOY_MIGRATIONS" = "true" ] || [ "$DEPLOY_BACKEND" = "true" ]; then
+            wait_infra_healthy postgres
+          fi
+
+          if [ "$infra_touched" = "true" ]; then
+            wait_infra_healthy redis
           fi
 
           if [ "$DEPLOY_MIGRATIONS" = "true" ]; then
@@ -533,6 +550,7 @@ jobs:
               docker tag "$rollback_backend" ghcr.io/le-xot/games-movies-database-backend:rollback
             fi
             docker compose pull backend
+            : > .rollout-attempted-backend
             docker rollout -t 60 --wait-after-healthy 5 backend
           fi
 
@@ -543,6 +561,7 @@ jobs:
               docker tag "$rollback_frontend" ghcr.io/le-xot/games-movies-database-frontend:rollback
             fi
             docker compose pull frontend
+            : > .rollout-attempted-frontend
             docker rollout -t 60 --wait-after-healthy 5 frontend
           fi
 
@@ -553,11 +572,14 @@ jobs:
 
       - name: Health check
         if: steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure'
+        env:
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking="$SSH_HOST_CHECK" "$SERVER_USER@$SERVER_HOST" \
-            "DEPLOY_DIR='$DEPLOY_DIR' DEPLOY_BACKEND='$DEPLOY_BACKEND' DEPLOY_FRONTEND='$DEPLOY_FRONTEND' bash -se" <<'EOF'
+            "DEPLOY_DIR='$DEPLOY_DIR' DEPLOY_OUTCOME='$DEPLOY_OUTCOME' DEPLOY_INFRA='$DEPLOY_INFRA' DEPLOY_BACKEND='$DEPLOY_BACKEND' DEPLOY_FRONTEND='$DEPLOY_FRONTEND' bash -se" <<'EOF'
           set -euo pipefail
           cd "$DEPLOY_DIR"
+          trap 'rm -f .rollout-attempted-backend .rollout-attempted-frontend' EXIT
           app_domain="$(sed -nE "s/^APP_DOMAIN=['\"]?([^'\"]+)['\"]?\$/\1/p" .env | head -n 1)"
           if [ -z "$app_domain" ]; then
             echo 'APP_DOMAIN is missing in .env' >&2
@@ -566,7 +588,7 @@ jobs:
 
           failed=0
 
-          if [ "$DEPLOY_BACKEND" = "true" ]; then
+          if [ "$DEPLOY_BACKEND" = "true" ] || { [ "$DEPLOY_INFRA" = "true" ] && [ -n "$(docker compose ps -q backend | head -n 1 || true)" ]; }; then
             backend_url="https://${app_domain}/api/health/ready"
             backend_ok=false
             for _ in $(seq 1 30); do
@@ -577,9 +599,14 @@ jobs:
               sleep 2
             done
             if [ "$backend_ok" != "true" ]; then
-              echo "backend health check failed ($backend_url)"
-              docker compose logs --tail 50 backend || true
-              bash rollback.sh backend || echo 'backend rollback failed — нужен ручной разбор'
+              if [ "$DEPLOY_BACKEND" = "true" ] && [ -f .rollout-attempted-backend ]; then
+                echo "backend health check failed ($backend_url)"
+                docker compose logs --tail 50 backend || true
+                bash rollback.sh backend || echo 'backend rollback failed — нужен ручной разбор'
+              else
+                echo "backend health check failed without backend rollout ($backend_url)"
+                docker compose logs --tail 50 backend || true
+              fi
               failed=1
             fi
           fi
@@ -597,7 +624,9 @@ jobs:
             if [ "$frontend_ok" != "true" ]; then
               echo "frontend health check failed ($frontend_url)"
               docker compose logs --tail 50 frontend || true
-              bash rollback.sh frontend || echo 'frontend rollback failed — нужен ручной разбор'
+              if [ -f .rollout-attempted-frontend ]; then
+                bash rollback.sh frontend || echo 'frontend rollback failed — нужен ручной разбор'
+              fi
               failed=1
             fi
           fi
@@ -606,5 +635,7 @@ jobs:
             exit 1
           fi
 
-          bash cleanup-server.sh || true
+          if [ "$DEPLOY_OUTCOME" = "success" ]; then
+            bash cleanup-server.sh || true
+          fi
           EOF

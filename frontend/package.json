@@ -8,8 +8,7 @@
     "typecheck": "tsc --runExternalCode && bun check -p tsconfig.node.json",
     "test": "bun test src && bun test --root ./server",
     "test:e2e": "playwright test",
-    "build": "bun run --parallel build:types build:ci",
-    "build:types": "tsc --runExternalCode && bun check -p tsconfig.node.json",
+    "build": "bun run --parallel typecheck build:ci",
     "build:ci": "bunx --bun vite build",
     "preview": "bunx --bun vite preview",
     "start": "bun run ./server/main.ts"

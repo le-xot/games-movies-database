@@ -29,7 +29,7 @@
     "test:integration:reset": "bun scripts/worktree-env.ts --run bun --filter=./backend run test:integration:reset",
     "test:e2e": "bun --filter=./frontend run test:e2e",
     "lint": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --type-aware --deny-warnings .",
-    "lint:fix": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --type-aware --fix .",
+    "lint:fix": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --type-aware --deny-warnings --fix .",
     "format": "bun fmt",
     "format:check": "bun fmt --check",
     "typecheck": "bun run --filter '*' --parallel --elide-lines=0 typecheck && bun run typecheck:scripts",

@@ -50,6 +50,7 @@ function rejectCircularChunks(): Plugin {
 
 export default defineConfig(() => {
   return {
+    ...(process.env.VITE_CACHE_DIR ? { cacheDir: process.env.VITE_CACHE_DIR } : {}),
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

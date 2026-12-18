@@ -2,7 +2,8 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { SQL } from 'bun'
 
-export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../migrations', import.meta.url))
+export const MIGRATIONS_FOLDER =
+  process.env.MIGRATIONS_DIR || fileURLToPath(new URL('../../migrations', import.meta.url))
 
 export function createSqlClient(): SQL | null {
   const connectionString = process.env.DATASOURCE_URL

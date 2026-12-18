@@ -1,4 +1,4 @@
-FROM oven/bun:1.5.0-alpine AS deps
+FROM oven/bun:1.5.0-alpine AS builder
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 COPY backend/package.json ./backend/
@@ -6,17 +6,23 @@ COPY frontend/package.json ./frontend/
 COPY database/package.json ./database/
 COPY contract/package.json ./contract/
 RUN --mount=type=cache,target=/root/.bun/install/cache,sharing=locked \
-    bun install --frozen-lockfile --production --filter=./database && \
-    mkdir -p /app/database/node_modules
-
-FROM oven/bun:1.5.0-alpine
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/database/node_modules ./database/node_modules
-COPY package.json ./
+    bun install --frozen-lockfile --filter=./database
 COPY database ./database
-# `node_modules/@gmdb/contract` — симлинк на этот каталог: без него он висит.
 COPY contract ./contract
+RUN cd database && bun compile \
+    --trim \
+    --minify \
+    --keep-names \
+    ./src/migrate-and-seed.ts \
+    --outfile /app/migrate
+
+FROM alpine:3.24
+WORKDIR /app
+ENV NODE_ENV=production
+ENV MIGRATIONS_DIR=/app/migrations
+RUN apk add --no-cache libstdc++ libgcc && \
+    adduser -D -u 1000 bun
+COPY --from=builder /app/migrate /app/migrate
+COPY database/migrations ./migrations
 USER bun
-WORKDIR /app/database
-CMD ["bun", "run", "migrate-and-seed"]
+CMD ["/app/migrate"]

@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { brotliDecompressSync } from 'node:zlib'
+import { parseAcceptedEncodings } from '../compression'
 import { createFrontendHandler } from '../handler'
+import { precompressDirectory } from '../precompress'
 
 /** Как в проде: каталог собранного фронта называется dist — от него зависит логика кеша. */
 let root: string
@@ -23,7 +26,7 @@ async function request(
   return await build(overrides)(new Request(`http://localhost${path}`, init))
 }
 
-beforeAll(() => {
+beforeAll(async () => {
   root = join(mkdtempSync(join(tmpdir(), 'gmd-frontend-')), 'dist')
   mkdirSync(join(root, 'assets'), { recursive: true })
   mkdirSync(join(root, 'images'), { recursive: true })
@@ -31,9 +34,12 @@ beforeAll(() => {
     join(root, 'index.html'),
     '<!doctype html><html><head><!--seo:start--><title>app</title><!--seo:end--></head><body>shell</body></html>',
   )
+  const largeBundle = 'export const items = [' + '"hello-world",'.repeat(80) + '];\n'
   writeFileSync(join(root, 'assets/app-abc123.js'), 'console.log("app")')
+  writeFileSync(join(root, 'assets/bundle-xyz789.js'), largeBundle)
   writeFileSync(join(root, 'images/lexot.webp'), 'binary')
   writeFileSync(join(root, 'robots.txt'), 'User-agent: *\nAllow: /\n')
+  await precompressDirectory(root)
 })
 
 afterAll(() => {
@@ -137,5 +143,72 @@ describe('frontend static server', () => {
     const post = await request('/db/games', { method: 'POST' })
     expect(post.status).toBe(405)
     expect(post.headers.get('allow')).toBe('GET, HEAD')
+  })
+
+  it('serves precompressed Brotli or gzip assets according to Accept-Encoding', async () => {
+    const plainRes = await request('/assets/bundle-xyz789.js')
+    expect(plainRes.status).toBe(200)
+    expect(plainRes.headers.get('content-encoding')).toBeNull()
+    expect(plainRes.headers.get('vary')).toBe('Accept-Encoding')
+    const plainBytes = new Uint8Array(await plainRes.arrayBuffer())
+    expect(Number(plainRes.headers.get('content-length'))).toBe(plainBytes.byteLength)
+
+    const brRes = await request('/assets/bundle-xyz789.js', {
+      headers: { 'accept-encoding': 'gzip, deflate, br' },
+    })
+    expect(brRes.status).toBe(200)
+    expect(brRes.headers.get('content-encoding')).toBe('br')
+    expect(brRes.headers.get('vary')).toBe('Accept-Encoding')
+    expect(brRes.headers.get('content-type')).toBe('text/javascript; charset=utf-8')
+    const brBytes = new Uint8Array(await brRes.arrayBuffer())
+    expect(Number(brRes.headers.get('content-length'))).toBe(brBytes.byteLength)
+    expect(brBytes.byteLength).toBeLessThan(plainBytes.byteLength)
+    expect(brotliDecompressSync(brBytes).toString()).toContain('hello-world')
+
+    const gzRes = await request('/assets/bundle-xyz789.js', {
+      headers: { 'accept-encoding': 'br;q=0, gzip;q=1' },
+    })
+    expect(gzRes.status).toBe(200)
+    expect(gzRes.headers.get('content-encoding')).toBe('gzip')
+    expect(gzRes.headers.get('vary')).toBe('Accept-Encoding')
+    const gzBytes = new Uint8Array(await gzRes.arrayBuffer())
+    expect(Number(gzRes.headers.get('content-length'))).toBe(gzBytes.byteLength)
+    expect(gzBytes.byteLength).toBeLessThan(plainBytes.byteLength)
+    expect(new TextDecoder().decode(Bun.gunzipSync(gzBytes))).toContain('hello-world')
+
+    const headBr = await request('/assets/bundle-xyz789.js', {
+      method: 'HEAD',
+      headers: { 'accept-encoding': 'br' },
+    })
+    expect(headBr.status).toBe(200)
+    expect(headBr.headers.get('content-encoding')).toBe('br')
+    expect(Number(headBr.headers.get('content-length'))).toBe(brBytes.byteLength)
+    expect(await headBr.text()).toBe('')
+
+    const smallRes = await request('/assets/app-abc123.js', {
+      headers: { 'accept-encoding': 'br, gzip' },
+    })
+    expect(smallRes.headers.get('content-encoding')).toBeNull()
+    expect(smallRes.headers.get('vary')).toBe('Accept-Encoding')
+    expect(await smallRes.text()).toBe('console.log("app")')
+
+    const sidecarRes = await request('/assets/bundle-xyz789.js.br')
+    expect(sidecarRes.headers.get('content-type')).toContain('text/html')
+
+    const imageRes = await request('/images/lexot.webp', {
+      headers: { 'accept-encoding': 'br, gzip' },
+    })
+    expect(imageRes.headers.get('content-encoding')).toBeNull()
+    expect(imageRes.headers.get('vary')).toBeNull()
+  })
+
+  it('respects q-weights, wildcards, and ignores invalid qvalues in Accept-Encoding', () => {
+    expect(parseAcceptedEncodings('gzip, deflate, br')).toEqual(['br', 'gzip'])
+    expect(parseAcceptedEncodings('br;q=0.5, gzip;q=0.9')).toEqual(['gzip', 'br'])
+    expect(parseAcceptedEncodings('br;q=0, *;q=0.5')).toEqual(['gzip'])
+    expect(parseAcceptedEncodings('br;q=0, gzip;q=0')).toEqual([])
+    expect(parseAcceptedEncodings('br;q=, *;q=0.5')).toEqual(['br', 'gzip'])
+    expect(parseAcceptedEncodings('br;q=0.5=1, gzip;q=0x1')).toEqual([])
+    expect(parseAcceptedEncodings(null)).toEqual([])
   })
 })

@@ -86,16 +86,20 @@ async function seedCocktails(sql: SQL): Promise<boolean> {
  * Источник правды — прод-база: каждый бутстрап наполняет только пустые
  * таблицы, а на непустых молча выходит с кодом 0.
  */
+export async function runSeed(sql: SQL): Promise<boolean> {
+  const cocktailsOk = await seedCocktails(sql)
+  const wordleOk = await seedWordle(sql)
+  return cocktailsOk && wordleOk
+}
+
 async function main() {
   const sql = createSqlClient()
 
   if (!sql) return
 
   try {
-    const cocktailsOk = await seedCocktails(sql)
-    const wordleOk = await seedWordle(sql)
-
-    if (!cocktailsOk || !wordleOk) {
+    const ok = await runSeed(sql)
+    if (!ok) {
       process.exitCode = 1
     }
   } catch (error) {
@@ -106,4 +110,6 @@ async function main() {
   }
 }
 
-await main()
+if (import.meta.main) {
+  await main()
+}

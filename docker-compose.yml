@@ -46,10 +46,11 @@ services:
           '/dev/null',
           'http://127.0.0.1:3000/api/health/ready',
         ]
-      interval: 5s
+      interval: 30s
       timeout: 3s
       retries: 3
       start_period: 10s
+      start_interval: 2s
     env_file: .env
     environment:
       DATASOURCE_URL: postgresql://${POSTGRES_USER:-le_xot}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-lists}
@@ -93,10 +94,11 @@ services:
       - no-new-privileges:true
     healthcheck:
       test: ['CMD', 'wget', '-q', '-T', '2', '-O', '/dev/null', 'http://127.0.0.1:8080/healthz']
-      interval: 5s
+      interval: 30s
       timeout: 3s
       retries: 3
       start_period: 5s
+      start_interval: 2s
     environment:
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://${APP_DOMAIN:?APP_DOMAIN is required}}
     networks:

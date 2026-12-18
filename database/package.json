@@ -12,7 +12,7 @@
   "scripts": {
     "generate": "drizzle-kit generate",
     "migrate": "bun run src/migrate.ts",
-    "migrate-and-seed": "bun run src/migrate.ts && bun run src/seed/seed.ts",
+    "migrate-and-seed": "bun run src/migrate-and-seed.ts",
     "seed": "bun run src/seed/seed.ts",
     "baseline": "bun run src/baseline.ts",
     "test": "bun test",

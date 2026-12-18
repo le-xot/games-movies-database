@@ -45,6 +45,10 @@ case "$target" in
     curl -fsS --max-time 5 "${base_url}/api/health" | grep -q '"status":"ok"'
     # Проверяем, что неизвестный путь под /api отдаёт JSON-конверт ApiErrorDto.
     curl -sS --max-time 5 "${base_url}/api/nope" | grep -q '"statusCode":404'
+    # Проверяем валидацию `:param`-роута Elysia + auth-гард (401, а не 500), `wget` для healthcheck и CA-бандл для исходящего HTTPS.
+    curl -sS --max-time 5 -X DELETE "${base_url}/api/likes/123" | grep -q '"statusCode":401'
+    docker exec "$container" wget -q -T 2 -O /dev/null http://127.0.0.1:3000/api/health
+    docker exec "$container" test -s /etc/ssl/certs/ca-certificates.crt
     ;;
 
   frontend)
@@ -68,6 +72,7 @@ case "$target" in
     miniapp_headers="$(curl -fsSI --max-time 5 "${base_url}/tg/wordle")"
     printf '%s\n' "$miniapp_headers" | grep -qi 'https://web.telegram.org'
     ! printf '%s\n' "$miniapp_headers" | grep -qi '^x-frame-options:'
+    docker exec "$container" wget -q -T 2 -O /dev/null http://127.0.0.1:8080/healthz
     ;;
 
   *)

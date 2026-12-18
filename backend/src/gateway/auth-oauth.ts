@@ -209,7 +209,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         '/auth/twitch/callback',
         async (ctx) => {
           await limit(ctx)
-          const body = ctx.body as { code: string; state: string }
+          const body = ctx.body
           verifyState(
             ctx,
             ['twitch_state', 'twitch_linking'],
@@ -233,7 +233,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         async (ctx) => {
           await limit(ctx)
           const user = await requireAuthenticated(auth, ctx.request)
-          const body = ctx.body as { code: string; state: string }
+          const body = ctx.body
           verifyState(
             ctx,
             ['twitch_state', 'twitch_linking'],
@@ -299,7 +299,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         '/auth/kick/callback',
         async (ctx) => {
           await limit(ctx)
-          const body = ctx.body as { code: string; state: string }
+          const body = ctx.body
           const cookie = ctx.request.headers.get('cookie')
           const verifier = readCookie(cookie, 'kick_code_verifier')
 
@@ -327,7 +327,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         async (ctx) => {
           await limit(ctx)
           const user = await requireAuthenticated(auth, ctx.request)
-          const body = ctx.body as { code: string; state: string }
+          const body = ctx.body
           const cookie = ctx.request.headers.get('cookie')
           const verifier = readCookie(cookie, 'kick_code_verifier')
 
@@ -379,7 +379,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         '/auth/telegram/oidc/callback',
         async (ctx) => {
           await limit(ctx)
-          const query = ctx.query as { code: string; state: string; error: string }
+          const query = ctx.query
           const cookie = ctx.request.headers.get('cookie')
           const storedState = readCookie(cookie, TELEGRAM_OIDC_STATE_COOKIE)
           const verifier = readCookie(cookie, TELEGRAM_OIDC_VERIFIER_COOKIE)
@@ -436,7 +436,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         async (ctx) => {
           await limit(ctx, RATE_LIMITS.telegramWebApp)
 
-          const profile = oauth.verifyTelegramWebApp((ctx.body as { initData: string }).initData)
+          const profile = oauth.verifyTelegramWebApp(ctx.body.initData)
           if (!profile) throw new UnauthorizedError('Не удалось подтвердить вход через Telegram')
 
           const token = await oauth.loginTelegram(profile)

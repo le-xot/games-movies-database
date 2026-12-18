@@ -224,7 +224,7 @@ export function createAppRouter(history: RouterHistory = defaultHistory()) {
 
     const userStore = useUser()
 
-    if (!to.meta.requiresAdmin && !to.meta.requiresAuth && !to.meta.hideForAdmin) return
+    if (!to.meta.requiresAdmin && !to.meta.requiresAuth && !to.meta.hideForAdmin) return undefined
 
     await userStore.whenQuerySettled()
 
@@ -239,6 +239,8 @@ export function createAppRouter(history: RouterHistory = defaultHistory()) {
     if (to.meta.requiresAdmin && !userStore.isRealAdmin) {
       return { path: ROUTER_PATHS.home }
     }
+
+    return undefined
   })
 
   if (import.meta.env?.DEV) {

@@ -18,6 +18,7 @@
     "eslint/no-alert": "off",
     "typescript/no-explicit-any": "warn",
     "typescript/no-extraneous-class": "warn",
+    "typescript/no-unsafe-type-assertion": "off",
     "import/no-unassigned-import": [
       "warn",
       {
@@ -100,6 +101,12 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": ["**/*.check.ts"],
+      "rules": {
+        "typescript/no-generated-empty-object-type": "off"
       }
     }
   ]

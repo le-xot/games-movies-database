@@ -71,7 +71,7 @@ export type ServerToClientEvents = {
 }
 
 /** Клиент ничего на сервер не отправляет. */
-export type ClientToServerEvents = Record<never, never>
+export type ClientToServerEvents = Record<string, never>
 
 /** Сопоставление имени события и его payload — для проверки `emit`. */
 export interface WsEventMap {

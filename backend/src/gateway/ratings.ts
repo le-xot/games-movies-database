@@ -58,10 +58,6 @@ export const ratingModels = {
   }),
 }
 
-export interface RatingUpsertInput {
-  grade: RecordGrade
-}
-
 export interface RatingsQuery {
   page?: number | undefined
   limit?: number | undefined
@@ -119,11 +115,7 @@ export function ratingRoutes({ ratings, auth, rateLimit }: RatingRouteDeps) {
         await limit(ctx, RATE_LIMITS.like)
         const user = await requireAuthenticated(auth, ctx.request, RATER_ROLES)
 
-        return await ratings.rate(
-          user.id,
-          ctx.params.recordId,
-          (ctx.body as RatingUpsertInput).grade,
-        )
+        return await ratings.rate(user.id, ctx.params.recordId, ctx.body.grade)
       },
       {
         params: t.Object({ recordId: t.Number() }),
@@ -156,7 +148,7 @@ export function ratingRoutes({ ratings, auth, rateLimit }: RatingRouteDeps) {
         await limit(ctx, RATE_LIMITS.public)
         const user = await requireAuthenticated(auth, ctx.request, USER_ROLES)
 
-        return await ratings.getMy(user.id, ctx.query as RatingsQuery)
+        return await ratings.getMy(user.id, ctx.query)
       },
       {
         query: querySchema,
@@ -172,7 +164,7 @@ export function ratingRoutes({ ratings, auth, rateLimit }: RatingRouteDeps) {
         await limit(ctx, RATE_LIMITS.public)
         const viewer = await resolveUser(auth, ctx.request)
 
-        return await ratings.getUser(viewer?.id, ctx.params.id, ctx.query as RatingsQuery)
+        return await ratings.getUser(viewer?.id, ctx.params.id, ctx.query)
       },
       {
         params: t.Object({ id: t.String() }),

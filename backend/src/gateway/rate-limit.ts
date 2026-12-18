@@ -17,7 +17,7 @@ export interface RateLimiter {
  *    первый нельзя, иначе клиент подделывает заголовок и обходит rate limit.
  * 3. Fallback от сокета сервера (dev / прямые запросы).
  */
-export function clientIp(request: Request, fallback?: string | undefined): string {
+export function clientIp(request: Request, fallback?: string): string {
   const realIp = request.headers.get('x-real-ip')?.trim()
   if (realIp) return realIp
 

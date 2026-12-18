@@ -27,7 +27,6 @@
       "package": "@vue/content-mapper",
       "extensions": [".vue"],
       "options": {
-        "fallthroughAttributes": true,
         "dataAttributes": ["data-*"]
       }
     }

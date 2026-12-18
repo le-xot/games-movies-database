@@ -9,7 +9,7 @@ export const MAX_REDIRECTS = 5
 export type LookupHost = (hostname: string) => Promise<{ address: string; family: number }[]>
 
 const defaultLookup: LookupHost = async (hostname) =>
-  (await lookup(hostname, { all: true, verbatim: true })) as { address: string; family: number }[]
+  await lookup(hostname, { all: true, verbatim: true })
 
 const BLOCKED_IPV4_RANGES: Array<[string, number]> = [
   ['0.0.0.0', 8],

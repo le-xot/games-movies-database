@@ -69,19 +69,19 @@ export function useSteamSync() {
     return { existing, hidden, available }
   })
 
-  const filters = computed(() => [
-    { key: 'all' as FilterKind, label: 'Все', count: steamGames.value.length },
+  const filters = computed<{ key: FilterKind; label: string; count: number }[]>(() => [
+    { key: 'all', label: 'Все', count: steamGames.value.length },
     {
-      key: 'existing' as FilterKind,
+      key: 'existing',
       label: 'В базе',
       count: categorizedGames.value.existing.length,
     },
     {
-      key: 'available' as FilterKind,
+      key: 'available',
       label: 'Доступные',
       count: categorizedGames.value.available.length,
     },
-    { key: 'hidden' as FilterKind, label: 'Скрытые', count: categorizedGames.value.hidden.length },
+    { key: 'hidden', label: 'Скрытые', count: categorizedGames.value.hidden.length },
   ])
 
   const filteredGames = computed(() => {

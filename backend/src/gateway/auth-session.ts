@@ -110,7 +110,7 @@ export function authSessionRoutes({
         await limit(ctx, RATE_LIMITS.write)
         const user = await requireSession(ctx.request)
 
-        await authSession.unlinkAccount(user.id, ctx.params.platform as AccountPlatform)
+        await authSession.unlinkAccount(user.id, ctx.params.platform)
 
         return { success: true }
       },
@@ -130,7 +130,7 @@ export function authSessionRoutes({
         await limit(ctx, RATE_LIMITS.write)
         const user = await requireSession(ctx.request)
 
-        return await authSession.updateLogin(user.id, (ctx.body as { login: string }).login)
+        return await authSession.updateLogin(user.id, ctx.body.login)
       },
       {
         body: 'UpdateNicknameDTO' as const,
@@ -221,7 +221,7 @@ export function authSessionRoutes({
 
         // Elysia уже разобрала multipart в `ctx.body`: request.formData() здесь
         // бросает «Body already used».
-        const file = (ctx.body as { file?: File }).file
+        const file = ctx.body.file
         if (!(file instanceof File)) throw new BadRequestError('No file provided')
         if (!file.type.startsWith('image/')) {
           throw new BadRequestError('Only image files are allowed')

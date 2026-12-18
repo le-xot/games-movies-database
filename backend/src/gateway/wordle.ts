@@ -228,10 +228,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.write)
 
-        return await wordle.makeGuess(
-          (await requirePlayer(ctx.request)).id,
-          (ctx.body as { word: string }).word,
-        )
+        return await wordle.makeGuess((await requirePlayer(ctx.request)).id, ctx.body.word)
       },
       {
         body: 'WordleGuessDTO' as const,
@@ -308,10 +305,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         const session = await resolvePracticeSession(ctx.request, false)
         if (!session) throw new BadRequestError('Тренировочная партия не начата')
 
-        return await wordle.makePracticeGuess(
-          session.sessionId,
-          (ctx.body as { word: string }).word,
-        )
+        return await wordle.makePracticeGuess(session.sessionId, ctx.body.word)
       },
       {
         body: 'WordleGuessDTO' as const,
@@ -350,7 +344,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
 
         return await wordleNotifications.updateSettings(
           (await requirePlayer(ctx.request)).id,
-          ctx.body as WordleNotificationUpdate,
+          ctx.body,
         )
       },
       {

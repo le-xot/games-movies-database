@@ -222,7 +222,7 @@ export function weatherRoutes({
 
         return await weatherNotifications.updateSettings(
           (await requireUser(ctx.request)).id,
-          ctx.body as WeatherNotificationUpdate,
+          ctx.body,
         )
       },
       {

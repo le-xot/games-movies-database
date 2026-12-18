@@ -60,6 +60,7 @@ export default defineConfig({
       env: {
         ...(process.env as Record<string, string>),
         VITE_BACKEND_TARGET: `http://localhost:${BACKEND_PORT}`,
+        VITE_CACHE_DIR: 'node_modules/.vite-e2e',
       },
     },
   ],

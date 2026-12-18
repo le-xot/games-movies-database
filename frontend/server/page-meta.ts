@@ -204,7 +204,7 @@ export function resolvePageMeta(pathname: string): ResolvedPageMeta {
   if (!page) {
     return {
       title: SITE_NAME,
-      description: PAGES['/']!.description,
+      description: PAGES['/'].description,
       indexable: false,
       canonicalPath: path,
       structuredData: false,

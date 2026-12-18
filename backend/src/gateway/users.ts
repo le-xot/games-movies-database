@@ -76,9 +76,6 @@ export interface MergeResult {
   wordleGamesMoved: number
   wordleGamesDropped: number
 }
-export interface MergeInput {
-  sourceUserId: string
-}
 
 export type OwnerProfile = typeof OwnerProfileEntitySchema.static
 
@@ -198,7 +195,7 @@ export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
         await requireAuthenticated(auth, ctx.request, ADMIN)
         ctx.set.status = 201
 
-        return await users.merge(ctx.params.id, (ctx.body as MergeInput).sourceUserId)
+        return await users.merge(ctx.params.id, ctx.body.sourceUserId)
       },
       {
         params: t.Object({ id: t.String() }),

@@ -67,30 +67,30 @@ bun dev
 
 ## Доступные скрипты
 
-| Команда                       | Описание                                                                                                             |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `bun dev`                     | Запуск frontend и backend в режиме разработки                                                                        |
-| `bun dev:frontend`            | Только frontend (порт 5173; бэкенд не обязателен — типы идут из Eden)                                                |
-| `bun dev:backend`             | Только backend (порт 3000)                                                                                           |
-| `bun build`                   | Сборка frontend (Vite) + проверка типов backend/database/contract                                                    |
-| `bun build:frontend`          | Сборка только frontend                                                                                               |
-| `bun build:backend`           | Проверка типов backend (отдельного артефакта нет: Bun запускает TS напрямую)                                         |
-| `bun start:backend`           | Запуск backend в продакшене                                                                                          |
-| `bun infra:start`             | Запуск dev-инфраструктуры (postgres, redis, rustfs, dbx)                                                             |
-| `bun infra:stop`              | Остановка dev-инфраструктуры                                                                                         |
-| `bun db:generate`             | Генерация SQL-миграции из изменений схемы                                                                            |
-| `bun db:migrate`              | Применение миграций к базе данных                                                                                    |
-| `bun db:baseline`             | Однократный baseline существующей Prisma-базы                                                                        |
-| `bun db:seed`                 | Одноразовый бутстрап каталога коктейлей (наполняет только пустую базу)                                               |
-| `bun run db:cleanup-test-dbs` | Удалить осиротевшие тестовые БД `lists_*_test` от удалённых worktree (`--dry-run` для предпросмотра)                 |
-| `bun lint`                    | Проверка кода `oxlint`                                                                                               |
-| `bun lint:fix`                | Автоисправление `oxlint`                                                                                             |
-| `bun format`                  | Форматирование (`bun fmt`)                                                                                           |
-| `bun format:check`            | Проверка форматирования без изменений                                                                                |
-| `bun typecheck`               | Проверка типов: `bun check -b` (`backend`, `database`, `contract`, `scripts`) + `tsc --runExternalCode` (`frontend`) |
-| `bun run verify`              | Единый локальный гейт: `lint`, `format`, `typecheck`, unit-тесты, `doc-drift` и `db:drift` (`--affected`, `--json`)  |
-| `bun run hooks:install`       | Включить git-хуки `.githooks/pre-commit` (`bun fmt --staged`) и `.githooks/pre-push` (`bun run verify --affected`)   |
-| `bun run test:scripts`        | Тесты `scripts/verify.ts` и скриптов деплоя/CI (`render-env`, `rollback`, `detect-changes`, `cleanup-*`)             |
+| Команда                       | Описание                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `bun dev`                     | Запуск frontend и backend в режиме разработки                                                                       |
+| `bun dev:frontend`            | Только frontend (порт 5173; бэкенд не обязателен — типы идут из Eden)                                               |
+| `bun dev:backend`             | Только backend (порт 3000)                                                                                          |
+| `bun build`                   | Сборка frontend (Vite) + проверка типов backend/database/contract                                                   |
+| `bun build:frontend`          | Сборка только frontend                                                                                              |
+| `bun build:backend`           | Проверка типов backend (отдельного артефакта нет: Bun запускает TS напрямую)                                        |
+| `bun start:backend`           | Запуск backend в продакшене                                                                                         |
+| `bun infra:start`             | Запуск dev-инфраструктуры (postgres, redis, rustfs, dbx)                                                            |
+| `bun infra:stop`              | Остановка dev-инфраструктуры                                                                                        |
+| `bun db:generate`             | Генерация SQL-миграции из изменений схемы                                                                           |
+| `bun db:migrate`              | Применение миграций к базе данных                                                                                   |
+| `bun db:baseline`             | Однократный baseline существующей Prisma-базы                                                                       |
+| `bun db:seed`                 | Одноразовый бутстрап каталога коктейлей (наполняет только пустую базу)                                              |
+| `bun run db:cleanup-test-dbs` | Удалить осиротевшие тестовые БД `lists_*_test` от удалённых worktree (`--dry-run` для предпросмотра)                |
+| `bun lint`                    | Проверка кода `oxlint`                                                                                              |
+| `bun lint:fix`                | Автоисправление `oxlint`                                                                                            |
+| `bun format`                  | Форматирование (`bun fmt`)                                                                                          |
+| `bun format:check`            | Проверка форматирования без изменений                                                                               |
+| `bun typecheck`               | Проверка типов: `bun check -b` (`backend`, `database`, `contract`, `frontend --runExternalCode`) + `scripts`        |
+| `bun run verify`              | Единый локальный гейт: `lint`, `format`, `typecheck`, unit-тесты, `doc-drift` и `db:drift` (`--affected`, `--json`) |
+| `bun run hooks:install`       | Включить git-хуки `.githooks/pre-commit` (`bun fmt --staged`) и `.githooks/pre-push` (`bun run verify --affected`)  |
+| `bun run test:scripts`        | Тесты `scripts/verify.ts` и скриптов деплоя/CI (`render-env`, `rollback`, `detect-changes`, `cleanup-*`)            |
 
 ## Тестирование
 

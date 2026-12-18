@@ -65,7 +65,7 @@ bun dev                        # Frontend (5173) + Backend (3000); Vite прок
 bun infra:start                # Dev-инфра: postgres + redis + rustfs + dbx (`bun infra:stop` — стоп)
 bun lint / bun lint:fix        # oxlint
 bun format / bun format:check  # bun fmt (читает .oxfmtrc.json)
-bun typecheck                  # bun check -b (backend, database, contract, scripts) + tsc --runExternalCode (frontend)
+bun typecheck                  # bun check -b (все воркспейсы, включая --runExternalCode во frontend) + scripts
 bun test                       # database + backend + frontend (включая frontend/server)
 bun run test:integration       # Интеграционные тесты на Postgres (нужен bun infra:start)
 bun run test:e2e               # Playwright E2E (нужны postgres + redis: bun infra:start)

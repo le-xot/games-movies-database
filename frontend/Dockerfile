@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5-alpine AS deps
+FROM oven/bun:1.5.0-alpine AS deps
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 COPY backend/package.json ./backend/
@@ -9,7 +9,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache,sharing=locked \
     bun install --frozen-lockfile --filter=./frontend && \
     mkdir -p /app/frontend/node_modules
 
-FROM oven/bun:1.4.5-alpine AS builder
+FROM oven/bun:1.5.0-alpine AS builder
 WORKDIR /app
 COPY package.json ./
 COPY --from=deps /app/node_modules ./node_modules
@@ -19,7 +19,7 @@ COPY ./contract ./contract
 
 RUN bun --filter=./frontend run build:ci
 
-FROM oven/bun:1.4.5-alpine
+FROM oven/bun:1.5.0-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080

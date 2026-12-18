@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bunx --bun vite --host",
-    "typecheck": "tsc --runExternalCode && bun check -p tsconfig.node.json",
+    "typecheck": "bun check -b --runExternalCode",
     "test": "bun test src && bun test --root ./server",
     "test:e2e": "playwright test",
     "build": "bun run --parallel typecheck build:ci",

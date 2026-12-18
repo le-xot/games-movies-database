@@ -34,7 +34,7 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
   return (
     new Elysia()
       .onRequest((ctx) => {
-        // В Bun 1.4.5 `request.params` — экземпляр `RequestParams` с `configurable: false`.
+        // В Bun 1.4.5+ `request.params` — экземпляр `RequestParams` с `configurable: false`.
         // Elysia 1.4.32 не клонирует не-plain объекты в `prepareDefaultInput` и падает с
         // TypeError на `Object.defineProperty` при валидации `params` каждого `:param`-роута.
         const mutableCtx = ctx as unknown as { params?: Record<string, string> }

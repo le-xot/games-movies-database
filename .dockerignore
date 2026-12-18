@@ -20,6 +20,7 @@ backend/images
 !**/.env.example
 coverage
 *.log
+**/*.tsbuildinfo
 README*.md
 **/AGENTS.md
 **/__tests__

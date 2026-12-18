@@ -18,9 +18,7 @@
     "types": ["bun"],
     "isolatedModules": true,
     "verbatimModuleSyntax": false,
-    "skipLibCheck": true,
-    "incremental": true,
-    "tsBuildInfoFile": "./node_modules/.cache/tsc/tsconfig.tsbuildinfo"
+    "skipLibCheck": true
   },
   "contentMappers": [
     {

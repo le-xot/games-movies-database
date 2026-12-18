@@ -97,11 +97,11 @@ export interface StudioRecordsFilterState {
 export type PageRangeItem = number | 'ellipsis'
 
 export function getPresetEntry(preset: StudioPresetId): StudioPresetEntry {
-  return STUDIO_PRESETS.find((entry) => entry.id === preset) ?? STUDIO_PRESETS[0]!
+  return STUDIO_PRESETS.find((entry) => entry.id === preset) ?? STUDIO_PRESETS[0]
 }
 
 export function getSortEntry(sort: StudioSortId): StudioSortEntry {
-  return STUDIO_SORT_OPTIONS.find((entry) => entry.id === sort) ?? STUDIO_SORT_OPTIONS[0]!
+  return STUDIO_SORT_OPTIONS.find((entry) => entry.id === sort) ?? STUDIO_SORT_OPTIONS[0]
 }
 
 export function detectPreset(statuses: readonly RecordStatus[] | null): StudioPresetId | 'custom' {

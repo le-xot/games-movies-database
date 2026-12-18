@@ -10,7 +10,7 @@ export function isQueuedRecord(item: RecordEntity): boolean {
 }
 
 /** Ключ группы: `queued` или жанр. */
-type SuggestionGroupKey = 'queued' | `${RecordGenre}`
+type SuggestionGroupKey = 'queued' | RecordGenre
 
 export interface SuggestionGroup {
   key: SuggestionGroupKey

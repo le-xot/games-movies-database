@@ -28,8 +28,8 @@
     "test:integration": "bun scripts/worktree-env.ts --run bun --filter=./backend run test:integration",
     "test:integration:reset": "bun scripts/worktree-env.ts --run bun --filter=./backend run test:integration:reset",
     "test:e2e": "bun --filter=./frontend run test:e2e",
-    "lint": "oxlint .",
-    "lint:fix": "oxlint --fix .",
+    "lint": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --type-aware --deny-warnings .",
+    "lint:fix": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --type-aware --fix .",
     "format": "bun fmt",
     "format:check": "bun fmt --check",
     "typecheck": "bun run --filter '*' --parallel --elide-lines=0 typecheck && bun run typecheck:scripts",
@@ -43,7 +43,8 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
-    "oxlint": "1.97.0",
+    "oxlint": "1.98.0",
+    "tsrs": "7.1.0-rc.5",
     "typescript": "6.0.3"
   },
   "trustedDependencies": [

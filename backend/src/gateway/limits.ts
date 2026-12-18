@@ -63,7 +63,7 @@ export function limitRoutes({ limits, auth, rateLimit }: LimitRouteDeps) {
 
         await requireAuthenticated(auth, ctx.request, ADMIN)
 
-        return await limits.change(ctx.body as ChangeLimitInput)
+        return await limits.change(ctx.body)
       },
       {
         body: 'ChangeLimitDTO' as const,

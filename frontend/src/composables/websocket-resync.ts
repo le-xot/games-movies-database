@@ -25,7 +25,7 @@ export const COALESCER_KEYS: CoalescerKey[] = [
   'friends',
   'user-ratings',
   'studio-records',
-  ...RECORD_GENRES.map((genre) => `records:${genre}` as RecordsCoalescerKey),
+  ...RECORD_GENRES.map((genre): RecordsCoalescerKey => `records:${genre}`),
 ]
 
 /** Query groups invalidated after a socket reconnect to catch up on events missed while offline. */
@@ -35,7 +35,7 @@ export const WEBSOCKET_RESYNC_KEYS: CoalescerKey[] = COALESCER_KEYS
 function recordKeys(genre?: RecordGenre | null): RecordsCoalescerKey[] {
   if (genre) return [`records:${genre}`]
 
-  return RECORD_GENRES.map((item) => `records:${item}` as RecordsCoalescerKey)
+  return RECORD_GENRES.map((item): RecordsCoalescerKey => `records:${item}`)
 }
 
 /**

@@ -35,7 +35,7 @@ export function mediaRoutes({ images, avatars, rateLimit }: MediaRouteDeps) {
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.img)
 
-        const query = ctx.query as { urlEncoded: string; variant?: ImageVariant }
+        const query = ctx.query
         const variant = query.variant ?? 'poster'
         const etag = `"${createHash('sha256').update(`${query.urlEncoded}:${variant}`).digest('hex')}"`
 

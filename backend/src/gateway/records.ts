@@ -101,10 +101,6 @@ export interface RecordUpdateInput {
   type?: RecordType | undefined
 }
 
-export interface RecordUpdatePosterInput {
-  url: string
-}
-
 export interface RecordsQuery {
   page?: number | undefined
   limit?: number | undefined
@@ -164,7 +160,7 @@ export function recordRoutes({ records, auth, rateLimit }: RecordRouteDeps) {
         await requireAuthenticated(auth, ctx.request, ADMIN)
         ctx.set.status = 201
 
-        return await records.createFromLink(ctx.body as RecordCreateInput)
+        return await records.createFromLink(ctx.body)
       },
       {
         body: 'RecordCreateFromLinkDTO' as const,
@@ -225,7 +221,7 @@ export function recordRoutes({ records, auth, rateLimit }: RecordRouteDeps) {
         await limit(ctx, RATE_LIMITS.write)
         await requireAuthenticated(auth, ctx.request, ADMIN)
 
-        return await records.patch(ctx.params.id, ctx.body as RecordUpdateInput)
+        return await records.patch(ctx.params.id, ctx.body)
       },
       {
         params: t.Object({ id: t.Number() }),
@@ -242,7 +238,7 @@ export function recordRoutes({ records, auth, rateLimit }: RecordRouteDeps) {
         await limit(ctx, RATE_LIMITS.write)
         await requireAuthenticated(auth, ctx.request, ADMIN)
 
-        return await records.updatePoster(ctx.params.id, (ctx.body as RecordUpdatePosterInput).url)
+        return await records.updatePoster(ctx.params.id, ctx.body.url)
       },
       {
         params: t.Object({ id: t.Number() }),

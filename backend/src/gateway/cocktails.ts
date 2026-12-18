@@ -101,7 +101,7 @@ export function cocktailRoutes({ cocktails, auth, rateLimit }: CocktailRouteDeps
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.public)
 
-        return await cocktails.match(ctx.body as MatchCocktailsInput)
+        return await cocktails.match(ctx.body)
       },
       {
         body: 'MatchCocktailsDTO' as const,
@@ -129,7 +129,7 @@ export function cocktailRoutes({ cocktails, auth, rateLimit }: CocktailRouteDeps
 
         return await cocktails.setBar(
           (await requireBarOwner(ctx.request)).id,
-          (ctx.body as { ingredientIds: string[] }).ingredientIds,
+          ctx.body.ingredientIds,
         )
       },
       {

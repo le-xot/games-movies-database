@@ -44,5 +44,5 @@ export function buildWsHandlers(deps: WsHandlerDeps): Record<CoalescerKey, () =>
     handlers[`records:${entry.genre}`] = () => deps.invalidate([entry.queryKey])
   }
 
-  return handlers as Record<CoalescerKey, () => void>
+  return handlers
 }

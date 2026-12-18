@@ -17,6 +17,9 @@ export interface DestroyHooks {
 
 import { Logger } from '@backend/utils/logger'
 
+type LifecycleHooks = InitHooks & DestroyHooks
+type HookName = keyof LifecycleHooks
+
 type LogFn = (message: string) => void
 
 export class Lifecycle {
@@ -33,24 +36,23 @@ export class Lifecycle {
 
   async init(): Promise<void> {
     for (const service of this.services) {
-      const hooks = service as InitHooks
-      await this.run(service, 'onModuleInit', hooks.onModuleInit)
-      await this.run(service, 'onApplicationBootstrap', hooks.onApplicationBootstrap)
+      await this.run(service, 'onModuleInit')
+      await this.run(service, 'onApplicationBootstrap')
     }
   }
 
   async close(): Promise<void> {
     for (const service of [...this.services].reverse()) {
-      const hooks = service as DestroyHooks
-      await this.run(service, 'onModuleDestroy', hooks.onModuleDestroy)
+      await this.run(service, 'onModuleDestroy')
     }
   }
 
-  private async run(service: object, hook: string, fn?: () => unknown): Promise<void> {
-    if (!fn) return
+  private async run(service: object, hook: HookName): Promise<void> {
+    const hooks = service as LifecycleHooks
+    if (typeof hooks[hook] !== 'function') return
 
     try {
-      await fn.call(service)
+      await hooks[hook]()
     } catch (error) {
       this.log(`[lifecycle] ${service.constructor.name}.${hook} упал: ${String(error)}`)
     }

@@ -71,8 +71,8 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
       // Неизвестный метод/путь под `/api` не должен отдавать plain-text:
       // контракт обещает `ApiErrorDto`.
       .onError(({ code, request, set }) => {
-        if (code !== 'NOT_FOUND') return
-        if (!isApiPath(new URL(request.url).pathname)) return
+        if (code !== 'NOT_FOUND') return undefined
+        if (!isApiPath(new URL(request.url).pathname)) return undefined
 
         set.status = 404
         set.headers['content-type'] = 'application/json; charset=utf-8'

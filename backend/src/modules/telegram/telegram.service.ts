@@ -10,7 +10,7 @@ import {
   TELEGRAM_OIDC_TOKEN_URL,
 } from './telegram.constants'
 import { buildTelegramAuthorizeUrl, createPkcePair, mapTelegramOidcClaims } from './telegram.utils'
-import type { TelegramOidcClaims, TelegramProfile } from './telegram.types'
+import type { TelegramProfile } from './telegram.types'
 
 export class TelegramService {
   private readonly logger = new Logger(TelegramService.name)
@@ -82,7 +82,7 @@ export class TelegramService {
         issuer: TELEGRAM_OIDC_ISSUER,
         ...(env.TELEGRAM_CLIENT_ID ? { audience: env.TELEGRAM_CLIENT_ID } : {}),
       })
-      return mapTelegramOidcClaims(payload as TelegramOidcClaims)
+      return mapTelegramOidcClaims(payload)
     } catch (error) {
       this.logger.warn(`Telegram id_token verification failed: ${String(error)}`)
       throw new UnauthorizedError('Invalid Telegram id_token')

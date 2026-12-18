@@ -159,7 +159,7 @@ export class SteamService {
 
         created.push(savedRecord)
       } catch (error) {
-        this.logger.error(`Failed to import Steam app ${game.appId}: ${error}`)
+        this.logger.error(`Failed to import Steam app ${game.appId}: ${String(error)}`)
         failed.push({
           appId: game.appId,
           reason: error instanceof Error ? error.message : 'Failed to import game',

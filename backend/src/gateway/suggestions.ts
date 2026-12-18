@@ -75,7 +75,7 @@ export function suggestionRoutes({ suggestions, auth, rateLimit }: SuggestionRou
         const user = await requireAuthenticated(auth, ctx.request, USER_ROLES)
 
         return await suggestions.create({
-          link: (ctx.body as CreateSuggestionInput).link,
+          link: ctx.body.link,
           userId: user.id,
         })
       },

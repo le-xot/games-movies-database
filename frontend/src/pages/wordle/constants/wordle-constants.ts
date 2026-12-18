@@ -212,7 +212,7 @@ const MONTHS_GENITIVE_RU = [
 /** Eden Treaty может оживлять ISO-даты в `Date` — приводим оба варианта к `YYYY-MM-DD`. */
 export function toWordleDateKey(value: string | Date): string {
   if (value instanceof Date) return value.toISOString().slice(0, 10)
-  return String(value).slice(0, 10)
+  return value.slice(0, 10)
 }
 
 export function formatWordleDateShort(dateKey: string | Date): string {

@@ -41,7 +41,7 @@ export function twirRoutes({ twir, rateLimit, apiKey }: TwirRouteDeps) {
           throw new UnauthorizedError()
         }
 
-        return await twir.createSuggestion(ctx.body as TwirInput)
+        return await twir.createSuggestion(ctx.body)
       },
       {
         body: 'SuggestionCreateByTwirDTO' as const,

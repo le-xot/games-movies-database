@@ -446,213 +446,122 @@ jobs:
         needs.detect.outputs.deploy_frontend == 'true'
       )
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    permissions:
+      contents: write
     env:
-      SERVER_HOST: ${{ secrets.SERVER_HOST }}
-      SERVER_USER: ${{ secrets.SERVER_USER }}
-      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
-      DOCKER_ROLLOUT_VERSION: v0.14
-      DOCKER_ROLLOUT_SHA256: cdeaba6ae9eee3b0b606286e585bbda6787283d801a6ad6d9b9d2bc347fda05b
-      DEPLOY_INFRA: ${{ needs.detect.outputs.infra }}
-      PULL_INFRA: ${{ needs.detect.outputs.pull_infra }}
+      IMAGE_TAG: sha-${{ needs.detect.outputs.sha }}
       DEPLOY_MIGRATIONS: ${{ needs.detect.outputs.deploy_migrations }}
       DEPLOY_BACKEND: ${{ needs.detect.outputs.deploy_backend }}
       DEPLOY_FRONTEND: ${{ needs.detect.outputs.deploy_frontend }}
+      ARGOCD_SERVER: https://argocd.twir.app
+      ARGOCD_APP: games-movies-database
     steps:
-      - name: Validate deploy variables
-        run: |
-          if [ -z "$DEPLOY_DIR" ]; then
-            echo "DEPLOY_DIR repository variable is required" >&2
-            exit 1
-          fi
-
-      - name: Checkout
+      - name: Checkout source
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      - name: Configure SSH key
-        env:
-          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
-          SERVER_HOST_KEY: ${{ secrets.SERVER_HOST_KEY }}
+      - name: Update production GitOps branch
+        id: gitops
         run: |
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          printf '%s\n' "$SERVER_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          if [ -n "$SERVER_HOST_KEY" ]; then
-            printf '%s\n' "$SERVER_HOST_KEY" > ~/.ssh/known_hosts
-            chmod 644 ~/.ssh/known_hosts
-            echo "SSH_HOST_CHECK=yes" >> "$GITHUB_ENV"
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Preserve previously pinned image tags from existing production branch (if any)
+          prev_mig=""
+          prev_be=""
+          prev_fe=""
+          if git ls-remote --exit-code --heads origin production >/dev/null 2>&1; then
+            git fetch origin production
+            prev_k="$(git show origin/production:deploy/kubernetes/kustomization.yaml 2>/dev/null || true)"
+            prev_mig="$(printf '%s\n' "$prev_k" | awk '/games-movies-database-migrations/{f=1;next} f && /newTag:/{print $2; exit}')"
+            prev_be="$(printf '%s\n' "$prev_k" | awk '/games-movies-database-backend/{f=1;next} f && /newTag:/{print $2; exit}')"
+            prev_fe="$(printf '%s\n' "$prev_k" | awk '/games-movies-database-frontend/{f=1;next} f && /newTag:/{print $2; exit}')"
+          fi
+
+          mig_tag="${prev_mig:-latest}"
+          be_tag="${prev_be:-latest}"
+          fe_tag="${prev_fe:-latest}"
+          [ "$DEPLOY_MIGRATIONS" = "true" ] && mig_tag="$IMAGE_TAG"
+          [ "$DEPLOY_BACKEND" = "true" ] && be_tag="$IMAGE_TAG"
+          [ "$DEPLOY_FRONTEND" = "true" ] && fe_tag="$IMAGE_TAG"
+
+          # Sync deploy/kubernetes from current commit onto production branch
+          src_tmp="$(mktemp -d)"
+          cp -a deploy/kubernetes "$src_tmp/kubernetes"
+
+          python3 - "$src_tmp/kubernetes/kustomization.yaml" "$mig_tag" "$be_tag" "$fe_tag" <<'PY'
+          import re, sys
+          path, mig, be, fe = sys.argv[1:5]
+          text = open(path).read()
+          for name, tag in [
+              ("games-movies-database-migrations", mig),
+              ("games-movies-database-backend", be),
+              ("games-movies-database-frontend", fe),
+          ]:
+              text = re.sub(
+                  rf"(name:\s*ghcr\.io/le-xot/{re.escape(name)}\n\s*newTag:\s*)\S+",
+                  rf"\g<1>{tag}",
+                  text,
+              )
+          open(path, "w").write(text)
+          PY
+
+          if git ls-remote --exit-code --heads origin production >/dev/null 2>&1; then
+            git checkout -B production origin/production
           else
-            echo "::warning::SERVER_HOST_KEY secret is not set; falling back to StrictHostKeyChecking=accept-new"
-            echo "SSH_HOST_CHECK=accept-new" >> "$GITHUB_ENV"
+            git checkout --orphan production
+            git rm -rf . >/dev/null 2>&1 || true
           fi
 
-      - name: Upload compose files and deploy scripts
-        run: |
-          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking="$SSH_HOST_CHECK" \
-            docker-compose.infra.yml docker-compose.yml secrets/prod.enc.env scripts/render-env.sh scripts/rollback.sh scripts/cleanup-server.sh scripts/backup-db.sh \
-            "$SERVER_USER@$SERVER_HOST:$DEPLOY_DIR/"
+          mkdir -p deploy
+          rm -rf deploy/kubernetes
+          cp -a "$src_tmp/kubernetes" deploy/kubernetes
+          rm -rf "$src_tmp"
 
-      - name: Deploy
-        id: deploy
-        run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking="$SSH_HOST_CHECK" "$SERVER_USER@$SERVER_HOST" \
-            "DEPLOY_DIR='$DEPLOY_DIR' DOCKER_ROLLOUT_VERSION='$DOCKER_ROLLOUT_VERSION' DOCKER_ROLLOUT_SHA256='$DOCKER_ROLLOUT_SHA256' DEPLOY_INFRA='$DEPLOY_INFRA' PULL_INFRA='$PULL_INFRA' DEPLOY_MIGRATIONS='$DEPLOY_MIGRATIONS' DEPLOY_BACKEND='$DEPLOY_BACKEND' DEPLOY_FRONTEND='$DEPLOY_FRONTEND' bash -se" <<'EOF'
-          set -euo pipefail
-
-          # Ставим/обновляем docker-rollout до закреплённой версии с проверкой sha256.
-          if [ "$DEPLOY_BACKEND" = "true" ] || [ "$DEPLOY_FRONTEND" = "true" ]; then
-            if [ "$(docker rollout --version 2>/dev/null || true)" != "docker-rollout version $DOCKER_ROLLOUT_VERSION" ]; then
-              mkdir -p "$HOME/.docker/cli-plugins"
-              tmp="$(mktemp)"
-              curl -fsSL "https://raw.githubusercontent.com/wowu/docker-rollout/$DOCKER_ROLLOUT_VERSION/docker-rollout" -o "$tmp"
-              echo "$DOCKER_ROLLOUT_SHA256  $tmp" | sha256sum -c -
-              chmod +x "$tmp"
-              mv "$tmp" "$HOME/.docker/cli-plugins/docker-rollout"
-            fi
+          git add deploy/kubernetes
+          if git diff --cached --quiet; then
+            echo "No changes to production manifests"
+          else
+            git commit -m "chore(deploy): release ${IMAGE_TAG}"
+            git push origin production
           fi
+          echo "prod_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-          cd "$DEPLOY_DIR"
-          bash render-env.sh
-          rm -f .rollout-attempted-backend .rollout-attempted-frontend
-
-          wait_infra_healthy() {
-            local svc="$1"
-            local cid health
-            for _ in $(seq 1 30); do
-              cid="$(docker compose -f docker-compose.infra.yml ps -q "$svc" | head -n 1 || true)"
-              health="$([ -n "$cid" ] && docker inspect --format '{{.State.Health.Status}}' "$cid" 2>/dev/null || true)"
-              if [ "$health" = "healthy" ]; then
-                return 0
-              fi
-              sleep 2
-            done
-            echo "$svc is not healthy" >&2
-            docker compose -f docker-compose.infra.yml logs --tail 50 "$svc" >&2 || true
-            return 1
-          }
-
-          # Инфру поднимаем, только если она менялась или ещё не создана общая сеть `gmd-internal`.
-          # Pull делаем только при явном ручном `workflow_dispatch` с `deploy_infra=true`, чтобы
-          # правка `secrets/prod.enc.env` случайно не обновляла и не перезапускала `postgres`/`redis`.
-          # `--remove-orphans` откладываем на конец шага, чтобы при разовом переезде со старого
-          # монолитного `application` трафик переключился уже после старта `backend` и `frontend`.
-          infra_touched=false
-          if [ "$DEPLOY_INFRA" = "true" ] || ! docker network inspect gmd-internal >/dev/null 2>&1; then
-            if [ "$PULL_INFRA" = "true" ]; then
-              docker compose -f docker-compose.infra.yml pull
-            fi
-            docker compose -f docker-compose.infra.yml up -d
-            infra_touched=true
-          fi
-
-          if [ "$infra_touched" = "true" ] || [ "$DEPLOY_MIGRATIONS" = "true" ] || [ "$DEPLOY_BACKEND" = "true" ]; then
-            wait_infra_healthy postgres
-          fi
-
-          if [ "$infra_touched" = "true" ]; then
-            wait_infra_healthy redis
-          fi
-
-          if [ "$DEPLOY_MIGRATIONS" = "true" ]; then
-            docker compose pull migrations
-            docker compose up --exit-code-from migrations migrations
-            docker compose rm -f migrations || true
-          fi
-
-          if [ "$DEPLOY_BACKEND" = "true" ]; then
-            rollback_backend="$(docker compose ps -q backend | head -n 1 | xargs -r docker inspect --format '{{.Image}}' || true)"
-            if [ -n "$rollback_backend" ]; then
-              printf '%s\n' "$rollback_backend" > .rollback-image-backend
-              docker tag "$rollback_backend" ghcr.io/le-xot/games-movies-database-backend:rollback
-            fi
-            docker compose pull backend
-            : > .rollout-attempted-backend
-            docker rollout -t 60 --wait-after-healthy 5 backend
-          fi
-
-          if [ "$DEPLOY_FRONTEND" = "true" ]; then
-            rollback_frontend="$(docker compose ps -q frontend | head -n 1 | xargs -r docker inspect --format '{{.Image}}' || true)"
-            if [ -n "$rollback_frontend" ]; then
-              printf '%s\n' "$rollback_frontend" > .rollback-image-frontend
-              docker tag "$rollback_frontend" ghcr.io/le-xot/games-movies-database-frontend:rollback
-            fi
-            docker compose pull frontend
-            : > .rollout-attempted-frontend
-            docker rollout -t 60 --wait-after-healthy 5 frontend
-          fi
-
-          if [ "$infra_touched" = "true" ]; then
-            docker compose -f docker-compose.infra.yml up -d --remove-orphans
-          fi
-          EOF
-
-      - name: Health check
-        if: steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure'
+      - name: Sync Argo CD application and wait for Healthy
         env:
-          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+          ARGOCD_AUTH_TOKEN: ${{ secrets.ARGOCD_AUTH_TOKEN }}
+          PROD_SHA: ${{ steps.gitops.outputs.prod_sha }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking="$SSH_HOST_CHECK" "$SERVER_USER@$SERVER_HOST" \
-            "DEPLOY_DIR='$DEPLOY_DIR' DEPLOY_OUTCOME='$DEPLOY_OUTCOME' DEPLOY_INFRA='$DEPLOY_INFRA' DEPLOY_BACKEND='$DEPLOY_BACKEND' DEPLOY_FRONTEND='$DEPLOY_FRONTEND' bash -se" <<'EOF'
           set -euo pipefail
-          cd "$DEPLOY_DIR"
-          trap 'rm -f .rollout-attempted-backend .rollout-attempted-frontend' EXIT
-          app_domain="$(sed -nE "s/^APP_DOMAIN=['\"]?([^'\"]+)['\"]?\$/\1/p" .env | head -n 1)"
-          if [ -z "$app_domain" ]; then
-            echo 'APP_DOMAIN is missing in .env' >&2
-            exit 1
+          if [ -z "$ARGOCD_AUTH_TOKEN" ]; then
+            echo "::warning::ARGOCD_AUTH_TOKEN is not set — skipping instant sync (Argo CD auto-syncs production branch within 3 minutes)."
+            exit 0
           fi
 
-          failed=0
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${ARGOCD_AUTH_TOKEN}" \
+            -H "Content-Type: application/json" \
+            "${ARGOCD_SERVER}/api/v1/applications/${ARGOCD_APP}/sync" \
+            -d '{"prune":true,"strategy":{"hook":{"force":false}}}' >/dev/null
 
-          if [ "$DEPLOY_BACKEND" = "true" ] || { [ "$DEPLOY_INFRA" = "true" ] && [ -n "$(docker compose ps -q backend | head -n 1 || true)" ]; }; then
-            backend_url="https://${app_domain}/api/health/ready"
-            backend_ok=false
-            for _ in $(seq 1 30); do
-              if curl -fsS --max-time 5 "$backend_url" > /dev/null; then
-                backend_ok=true
-                break
-              fi
-              sleep 2
-            done
-            if [ "$backend_ok" != "true" ]; then
-              if [ "$DEPLOY_BACKEND" = "true" ] && [ -f .rollout-attempted-backend ]; then
-                echo "backend health check failed ($backend_url)"
-                docker compose logs --tail 50 backend || true
-                bash rollback.sh backend || echo 'backend rollback failed — нужен ручной разбор'
-              else
-                echo "backend health check failed without backend rollout ($backend_url)"
-                docker compose logs --tail 50 backend || true
-              fi
-              failed=1
+          for i in $(seq 1 60); do
+            state="$(curl -fsS -H "Authorization: Bearer ${ARGOCD_AUTH_TOKEN}" \
+              "${ARGOCD_SERVER}/api/v1/applications/${ARGOCD_APP}" \
+              | python3 -c 'import json,sys; d=json.load(sys.stdin); s=d.get("status",{}); print(s.get("sync",{}).get("revision",""), s.get("sync",{}).get("status",""), s.get("health",{}).get("status",""), s.get("operationState",{}).get("phase",""))')"
+            read -r rev sync health phase <<<"$state"
+            echo "[$i/60] rev=${rev:0:8} sync=$sync health=$health phase=$phase"
+            if [ "$rev" = "$PROD_SHA" ] && [ "$sync" = "Synced" ] && [ "$health" = "Healthy" ] && [ "$phase" = "Succeeded" ]; then
+              echo "Argo CD sync succeeded and application is Healthy!"
+              exit 0
             fi
-          fi
-
-          if [ "$DEPLOY_FRONTEND" = "true" ]; then
-            frontend_url="https://${app_domain}/healthz"
-            frontend_ok=false
-            for _ in $(seq 1 30); do
-              if curl -fsS --max-time 5 "$frontend_url" | grep -q '"status":"ok"'; then
-                frontend_ok=true
-                break
-              fi
-              sleep 2
-            done
-            if [ "$frontend_ok" != "true" ]; then
-              echo "frontend health check failed ($frontend_url)"
-              docker compose logs --tail 50 frontend || true
-              if [ -f .rollout-attempted-frontend ]; then
-                bash rollback.sh frontend || echo 'frontend rollback failed — нужен ручной разбор'
-              fi
-              failed=1
+            if [ "$phase" = "Failed" ] || [ "$phase" = "Error" ]; then
+              echo "Argo CD sync failed (phase=$phase)" >&2
+              exit 1
             fi
-          fi
-
-          if [ "$failed" -ne 0 ]; then
-            exit 1
-          fi
-
-          if [ "$DEPLOY_OUTCOME" = "success" ]; then
-            bash cleanup-server.sh || true
-          fi
-          EOF
+            sleep 5
+          done
+          echo "Timed out waiting for Argo CD Synced/Healthy" >&2
+          exit 1

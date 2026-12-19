@@ -79,9 +79,14 @@ assert_outputs "docker-compose.yml triggers deploy without image rebuilds" \
   infra=false migrations=false backend=false frontend=false scripts=false \
   typecheck_frontend=false deploy_migrations=false deploy_backend=true deploy_frontend=true
 
-# 7. docker-compose.infra.yml: только infra
+# 7. docker-compose.infra.yml и deploy/kubernetes/*: только infra
 assert_outputs "docker-compose.infra.yml triggers infra only" \
   $'docker-compose.infra.yml' \
+  infra=true migrations=false backend=false frontend=false scripts=false \
+  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
+
+assert_outputs "deploy/kubernetes manifests trigger infra only" \
+  $'deploy/kubernetes/backend.yaml' \
   infra=true migrations=false backend=false frontend=false scripts=false \
   typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
 

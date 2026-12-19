@@ -32,7 +32,7 @@ else
       # и не влияют на сборку или тесты.
       AGENTS.md | */AGENTS.md | README*.md | docs/*)
         ;;
-      docker-compose.infra.yml)
+      docker-compose.infra.yml | deploy/kubernetes/*)
         infra=true
         ;;
       docker-compose.yml)

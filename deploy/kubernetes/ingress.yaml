@@ -1,6 +1,5 @@
 # Public Traefik ingress for `le-xot.dev` (TLS via shared cert-manager letsencrypt-prod ClusterIssuer).
-# Both `web` (:80, used by cloudflared -> http://traefik.traefik.svc:80) and `websecure` (:443)
-# route `/api` + `/ws` to backend and `/` to frontend without an HTTPS redirect loop behind Cloudflare.
+# Note: Traefik v3 assigns higher automatic priority to longer rules, so `/api` + `/ws` matches before `/`.
 # `dbx` is intentionally NOT exposed here — it is served privately through lexot's cloudflared tunnel.
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -20,6 +19,15 @@ metadata:
   name: gmd-compress
 spec:
   compress: {}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: gmd-https-redirect
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
 ---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -61,24 +69,10 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`le-xot.dev`) && PathPrefix(`/api`)
-      kind: Rule
-      middlewares:
-        - name: gmd-compress
-      services:
-        - name: backend
-          port: 3000
-    - match: Host(`le-xot.dev`) && PathPrefix(`/ws`)
-      kind: Rule
-      middlewares:
-        - name: gmd-compress
-      services:
-        - name: backend
-          port: 3000
     - match: Host(`le-xot.dev`)
       kind: Rule
       middlewares:
-        - name: gmd-compress
+        - name: gmd-https-redirect
       services:
         - name: frontend
           port: 8080

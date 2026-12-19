@@ -18,6 +18,9 @@ resources:
   - frontend.yaml
   - ingress.yaml
 
+generators:
+  - secret-generator.yaml
+
 images:
   - name: ghcr.io/le-xot/games-movies-database-migrations
     newTag: latest

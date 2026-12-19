@@ -7,7 +7,7 @@ target="${1:-}"
 image="${2:-}"
 
 if [ -z "$target" ] || [ -z "$image" ]; then
-  echo "Использование: $0 <backend|frontend> <image>" >&2
+  echo "Использование: $0 <backend|frontend|migrations> <image>" >&2
   exit 1
 fi
 

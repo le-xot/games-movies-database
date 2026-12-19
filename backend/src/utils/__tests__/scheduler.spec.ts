@@ -2,15 +2,6 @@ import { afterEach, describe, expect, it, jest, mock, spyOn } from 'bun:test'
 import { Logger } from '@backend/utils/logger'
 import { Scheduler } from '@backend/utils/scheduler'
 
-// В Bun 1.5+ `jest.advanceTimersByTime` больше не прокручивает промисы между таймерами.
-// Цепочка `handleTimer -> tick -> Promise.allSettled -> execute -> finally(scheduleNextTick)`
-// занимает несколько микротасков, поэтому одного `await Promise.resolve()` недостаточно.
-async function flushMicrotasks(): Promise<void> {
-  for (let i = 0; i < 10; i++) {
-    await Promise.resolve()
-  }
-}
-
 describe('Scheduler', () => {
   afterEach(() => {
     jest.useRealTimers()
@@ -114,34 +105,28 @@ describe('Scheduler', () => {
       })
 
     scheduler.onModuleInit()
-    await flushMicrotasks()
+    await jest.advanceTimersByTimeAsync(0)
     expect(startup).toHaveBeenCalledTimes(1)
     expect(everyMinute).toHaveBeenCalledTimes(0)
     expect(everyFive).toHaveBeenCalledTimes(1)
 
     // 19s later: still 10:00:59, not yet the minute boundary
-    jest.advanceTimersByTime(19_000)
-    await flushMicrotasks()
+    await jest.advanceTimersByTimeAsync(19_000)
     expect(everyMinute).toHaveBeenCalledTimes(0)
 
     // +1s -> 10:01:00 exact boundary
-    jest.advanceTimersByTime(1_000)
-    await flushMicrotasks()
+    await jest.advanceTimersByTimeAsync(1_000)
     expect(everyMinute).toHaveBeenCalledTimes(1)
     expect(everyMinute).toHaveBeenLastCalledWith(new Date('2026-09-20T10:01:00.000Z'))
     expect(everyFive).toHaveBeenCalledTimes(1)
 
     // +4 minutes -> 10:05:00
-    for (let i = 0; i < 4; i++) {
-      jest.advanceTimersByTime(60_000)
-      await flushMicrotasks()
-    }
+    await jest.advanceTimersByTimeAsync(240_000)
     expect(everyMinute).toHaveBeenCalledTimes(5)
     expect(everyFive).toHaveBeenCalledTimes(2)
 
     scheduler.onModuleDestroy()
-    jest.advanceTimersByTime(300_000)
-    await flushMicrotasks()
+    await jest.advanceTimersByTimeAsync(300_000)
     expect(everyMinute).toHaveBeenCalledTimes(5)
     expect(everyFive).toHaveBeenCalledTimes(2)
   })

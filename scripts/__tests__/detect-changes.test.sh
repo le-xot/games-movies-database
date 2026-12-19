@@ -90,6 +90,11 @@ assert_outputs "deploy/kubernetes manifests trigger infra only" \
   infra=true migrations=false backend=false frontend=false scripts=false \
   typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
 
+assert_outputs "deploy/kubernetes SOPS secrets trigger infra only" \
+  $'deploy/kubernetes/secrets/gmd-env.sops.yaml' \
+  infra=true migrations=false backend=false frontend=false scripts=false \
+  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
+
 # 7b. secrets/*.enc.env: обновляет infra, backend и frontend без пересборки образов
 assert_outputs "secrets/prod.enc.env triggers infra, backend and frontend deploy without rebuilds" \
   $'secrets/prod.enc.env' \

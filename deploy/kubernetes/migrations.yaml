@@ -1,4 +1,5 @@
-# One-shot Drizzle migrations + idempotent seed executed before backend/frontend rollout.
+# One-shot Drizzle migrations + idempotent seed executed in sync-wave -1
+# (after KSOPS Secrets in wave -2 and before app workloads in wave 0).
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -6,7 +7,8 @@ metadata:
   labels:
     app.kubernetes.io/name: migrations
   annotations:
-    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: '-1'
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
   backoffLimit: 3

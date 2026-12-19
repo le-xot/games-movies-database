@@ -1,5 +1,5 @@
 # lexot's Cloudflare Tunnel connector inside namespace `lexot`.
-# Out-of-band prerequisite Secret: `lexot/gmd-cloudflared` (key: `TUNNEL_TOKEN`).
+# Token is provided via KSOPS-encrypted `deploy/kubernetes/secrets/gmd-cloudflared.sops.yaml`.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

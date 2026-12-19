@@ -40,4 +40,5 @@ Bun-монорепозиторий из четырёх воркспейсов:
 | [docs/deploy.md](docs/deploy.md)                   | Docker, продовый Compose, CI/CD, секреты и откат                                 |
 | [docs/architecture.md](docs/architecture.md)       | Слои, жизненный цикл запроса, как добавить домен                                 |
 | [docs/api.md](docs/api.md)                         | Справочник эндпоинтов, права доступа, лимиты и WS-события                        |
+| [docs/backlog.md](docs/backlog.md)                 | Отложенные технические улучшения и follow-up задачи                              |
 | [AGENTS.md](AGENTS.md)                             | Правила, инварианты и карта репозитория для агентов                              |

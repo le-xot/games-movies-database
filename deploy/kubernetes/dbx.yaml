@@ -1,0 +1,91 @@
+# DBX web client for Postgres (`main-pg-rw.databases.svc:5432`), Redis (`redis:6379`) and RustFS (`http://rustfs:9000`).
+# Not exposed on public Traefik — accessed through lexot's cloudflared tunnel (`http://dbx:4224`).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dbx-data
+  labels:
+    app.kubernetes.io/name: dbx
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dbx
+  labels:
+    app.kubernetes.io/name: dbx
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: dbx
+  ports:
+    - name: http
+      port: 4224
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dbx
+  labels:
+    app.kubernetes.io/name: dbx
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dbx
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dbx
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: dbx
+          image: t8y2/dbx:0.6.45
+          env:
+            - name: DBX_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: DBX_PASSWORD
+          ports:
+            - name: http
+              containerPort: 4224
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: dbx-data

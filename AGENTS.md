@@ -14,6 +14,7 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
 | Архитектура и API     | `docs/architecture.md`, `docs/api.md`                                                                     |
 | Старт, env и деплой   | `docs/getting-started.md`, `docs/configuration.md`, `docs/deploy.md`                                      |
 | Плейбуки работы       | `docs/playbooks/` (`bugfix.md`, `feature.md`, `prove-ui.md`, `interrogate.md`, `deslop.md`, `correct.md`) |
+| Технический бэклог    | `docs/backlog.md` (отложенные апгрейды и follow-up задачи)                                                |
 | Секреты прода         | `secrets/prod.enc.env` + `.sops.yaml` (SOPS + age; правка `sops secrets/prod.enc.env`)                    |
 
 ## АРХИТЕКТУРНЫЙ КОНТРАКТ

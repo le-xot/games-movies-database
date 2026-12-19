@@ -11,6 +11,7 @@ COPY ./frontend ./frontend
 COPY ./contract ./contract
 
 RUN bun --filter=./frontend run build:ci && \
+    bun run ./frontend/server/precompress.ts ./frontend/dist && \
     cd frontend && bun compile \
       --trim \
       --minify \

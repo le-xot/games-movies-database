@@ -1,4 +1,5 @@
 import { normalize, resolve, sep } from 'node:path'
+import { isCompressiblePath, parseAcceptedEncodings } from './compression'
 import { buildSitemap, DEFAULT_SITE_URL, injectPageMeta } from './page-meta'
 import { buildSecurityHeaders } from './security-headers'
 import { setAssetCacheHeaders } from './static-cache-headers'
@@ -123,7 +124,8 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
     const candidate = resolve(resolvedRoot, `.${normalize(requested)}`)
     const insideRoot = candidate === resolvedRoot || candidate.startsWith(rootWithSeparator)
 
-    if (insideRoot && candidate !== resolvedRoot && candidate !== indexFile) {
+    const isSidecar = candidate.endsWith('.br') || candidate.endsWith('.gz')
+    if (insideRoot && candidate !== resolvedRoot && candidate !== indexFile && !isSidecar) {
       const file = Bun.file(candidate)
       if (await file.exists()) {
         const headers = new Headers({ 'content-type': contentTypeFor(candidate) })
@@ -134,7 +136,22 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
           resolvedRoot,
         )
 
-        return new Response(headOnly ? null : file, { status: 200, headers })
+        let bodyFile = file
+        if (isCompressiblePath(candidate)) {
+          headers.set('vary', 'Accept-Encoding')
+          for (const encoding of parseAcceptedEncodings(request.headers.get('accept-encoding'))) {
+            const ext = encoding === 'br' ? '.br' : '.gz'
+            const compressed = Bun.file(`${candidate}${ext}`)
+            if (await compressed.exists()) {
+              bodyFile = compressed
+              headers.set('content-encoding', encoding)
+              break
+            }
+          }
+        }
+
+        headers.set('content-length', String(bodyFile.size))
+        return new Response(headOnly ? null : bodyFile, { status: 200, headers })
       }
     }
 

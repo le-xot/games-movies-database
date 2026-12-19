@@ -188,6 +188,17 @@ jobs:
           NODE_ENV: development
         run: cd backend && bun test
 
+      - name: Test backend (AOT)
+        env:
+          NODE_ENV: development
+        run: >-
+          cd backend && bun test --aot
+          src/server/__tests__/http.spec.ts
+          src/modules/avatar/__tests__/avatar.service.spec.ts
+          src/modules/cocktail/__tests__/cocktail.service.spec.ts
+          src/modules/wordle/__tests__/wordle.stats.spec.ts
+          src/modules/weather/__tests__/weather-notification.schedule.spec.ts
+
   test-frontend:
     needs: detect
     if: needs.detect.outputs.run_tests == 'true' && (needs.detect.outputs.frontend == 'true' || needs.detect.outputs.typecheck_frontend == 'true')
@@ -205,6 +216,10 @@ jobs:
       - name: Test frontend
         if: needs.detect.outputs.frontend == 'true'
         run: cd frontend && bun run test
+
+      - name: Test frontend server (AOT)
+        if: needs.detect.outputs.frontend == 'true'
+        run: cd frontend && bun test --aot --tsconfig-override=./tsconfig.node.json --root ./server
 
   test-integration:
     needs: detect
@@ -371,6 +386,23 @@ jobs:
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Build migrations image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./database/Dockerfile
+          push: false
+          load: true
+          provenance: false
+          tags: |
+            ghcr.io/le-xot/games-movies-database-migrations:latest
+            ghcr.io/le-xot/games-movies-database-migrations:sha-${{ needs.detect.outputs.sha }}
+          cache-from: type=gha,scope=migrations
+          cache-to: type=gha,mode=max,scope=migrations
+
+      - name: Smoke test migrations image
+        run: bash scripts/smoke-test.sh migrations "ghcr.io/le-xot/games-movies-database-migrations:sha-${{ needs.detect.outputs.sha }}"
+
       - name: Log in to GHCR
         if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_migrations == 'true'
         uses: docker/login-action@v3
@@ -379,18 +411,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push migrations image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./database/Dockerfile
-          push: ${{ github.event_name != 'pull_request' && needs.detect.outputs.deploy_migrations == 'true' }}
-          provenance: false
-          tags: |
-            ghcr.io/le-xot/games-movies-database-migrations:latest
-            ghcr.io/le-xot/games-movies-database-migrations:sha-${{ needs.detect.outputs.sha }}
-          cache-from: type=gha,scope=migrations
-          cache-to: type=gha,mode=max,scope=migrations
+      - name: Push migrations image
+        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_migrations == 'true'
+        run: |
+          docker push "ghcr.io/le-xot/games-movies-database-migrations:sha-${{ needs.detect.outputs.sha }}"
+          docker push "ghcr.io/le-xot/games-movies-database-migrations:latest"
 
   deploy:
     needs:

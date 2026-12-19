@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Smoke-тест собранного Docker-образа backend или frontend до публикации в GHCR.
-# Использование: bash scripts/smoke-test.sh <backend|frontend> <image>
+# Smoke-тест собранного Docker-образа backend, frontend или migrations до публикации в GHCR.
+# Использование: bash scripts/smoke-test.sh <backend|frontend|migrations> <image>
 set -euo pipefail
 
 target="${1:-}"
@@ -72,11 +72,31 @@ case "$target" in
     miniapp_headers="$(curl -fsSI --max-time 5 "${base_url}/tg/wordle")"
     printf '%s\n' "$miniapp_headers" | grep -qi 'https://web.telegram.org'
     ! printf '%s\n' "$miniapp_headers" | grep -qi '^x-frame-options:'
+
+    home_html="$(curl -fsS --max-time 5 "${base_url}/")"
+    asset_path="$(printf '%s\n' "$home_html" | grep -oE '/assets/[^"'\'' ]+\.js' | awk 'NR == 1 { print }')"
+    test -n "$asset_path"
+    br_headers="$(curl -fsS --max-time 5 -D - -o /dev/null -H 'Accept-Encoding: br, gzip' "${base_url}${asset_path}")"
+    printf '%s\n' "$br_headers" | grep -qi '^content-encoding: br'
+    printf '%s\n' "$br_headers" | grep -qi '^vary: .*accept-encoding'
+
     docker exec "$container" wget -q -T 2 -O /dev/null http://127.0.0.1:8080/healthz
     ;;
 
+  migrations)
+    # Проверяем запуск AOT-бинаря `/app/migrate` от `USER bun` (линковка musl/libstdc++),
+    # ожидаемый fail-fast без DATASOURCE_URL и читаемость журнала миграций.
+    set +e
+    mig_output="$(docker run --rm "$image" 2>&1)"
+    mig_rc=$?
+    set -e
+    test "$mig_rc" -eq 1
+    printf '%s\n' "$mig_output" | grep -q 'DATASOURCE_URL is not set'
+    docker run --rm --entrypoint /bin/sh "$image" -c 'test -r /app/migrations/meta/_journal.json && test -s /app/migrations/meta/_journal.json'
+    ;;
+
   *)
-    echo "Неизвестная цель smoke-теста: $target (ожидается backend или frontend)" >&2
+    echo "Неизвестная цель smoke-теста: $target (ожидается backend, frontend или migrations)" >&2
     exit 1
     ;;
 esac

@@ -10,21 +10,21 @@ const MINI_APP_PATH_PREFIX = '/tg/'
 const HEALTH_PATH = '/healthz'
 const SITEMAP_PATH = '/sitemap.xml'
 
-const CONTENT_TYPES: Record<string, string> = {
-  html: HTML_CONTENT_TYPE,
-  js: 'text/javascript; charset=utf-8',
-  css: 'text/css; charset=utf-8',
-  json: 'application/json; charset=utf-8',
-  svg: 'image/svg+xml',
-  png: 'image/png',
-  webp: 'image/webp',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  ico: 'image/x-icon',
-  woff2: 'font/woff2',
-  txt: 'text/plain; charset=utf-8',
-  xml: 'application/xml; charset=utf-8',
-}
+const CONTENT_TYPES = new Map<string, string>([
+  ['html', HTML_CONTENT_TYPE],
+  ['js', 'text/javascript; charset=utf-8'],
+  ['css', 'text/css; charset=utf-8'],
+  ['json', 'application/json; charset=utf-8'],
+  ['svg', 'image/svg+xml'],
+  ['png', 'image/png'],
+  ['webp', 'image/webp'],
+  ['jpg', 'image/jpeg'],
+  ['jpeg', 'image/jpeg'],
+  ['ico', 'image/x-icon'],
+  ['woff2', 'font/woff2'],
+  ['txt', 'text/plain; charset=utf-8'],
+  ['xml', 'application/xml; charset=utf-8'],
+])
 
 export interface FrontendHandlerOptions {
   /** Каталог собранного фронта (`frontend/dist`). */
@@ -40,7 +40,7 @@ export interface FrontendHandlerOptions {
 function contentTypeFor(path: string): string {
   const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
 
-  return CONTENT_TYPES[extension] ?? 'application/octet-stream'
+  return CONTENT_TYPES.get(extension) ?? 'application/octet-stream'
 }
 
 function safeDecode(value: string): string {

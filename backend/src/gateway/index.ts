@@ -97,7 +97,11 @@ export function createGateway(deps: GatewayDeps) {
           logger.error(`${req.label} -> ${error.statusCode}: ${error.message}`)
         }
         set.status = error.statusCode
-        if (error.headers) set.headers = { ...set.headers, ...error.headers }
+        if (error.headers) {
+          for (const [key, value] of Object.entries(error.headers)) {
+            set.headers[key] = value
+          }
+        }
 
         return errorBody(error.statusCode, error.message)
       }

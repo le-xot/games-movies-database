@@ -36,88 +36,141 @@ export interface ResolvedPageMeta {
   structuredData: boolean
 }
 
-const PAGES: Record<string, PageMeta> = {
-  '/': {
-    title: 'Лешот — сайт Лешота',
-    description:
-      'Сайт Лешота: база игр и кинолент, сетап компьютера, стримы на Twitch, Telegram, GitHub и YouTube.',
-    keywords: SITE_KEYWORDS,
-    structuredData: true,
-  },
-  '/pc': {
-    title: 'Железяки Лешота — сетап и периферия',
-    description:
-      'Конфигурация компьютера Лешота: процессор, видеокарта, память, накопители и периферия.',
-  },
-  '/db': {
-    title: 'Советы Лешота — что посмотреть и во что поиграть',
-    description: 'Советы Лешота: игры и киноленты, которые он рекомендует.',
-    canonicalPath: '/db/suggestion',
-  },
-  '/db/suggestion': {
-    title: 'Советы Лешота — что посмотреть и во что поиграть',
-    description: 'Советы Лешота: игры и киноленты, которые он рекомендует.',
-  },
-  '/db/games': {
-    title: 'Игры Лешота — оценки и мнения',
-    description: 'База игр Лешота: оценка, статус прохождения и мнение по каждой игре.',
-  },
-  '/db/anime': {
-    title: 'Аниме Лешота — оценки и мнения',
-    description: 'База аниме Лешота: оценка, статус просмотра и мнение по каждому тайтлу.',
-  },
-  '/db/movie': {
-    title: 'Фильмы Лешота — оценки и мнения',
-    description: 'База фильмов Лешота: оценка, статус просмотра и мнение по каждому фильму.',
-  },
-  '/db/series': {
-    title: 'Сериалы Лешота — оценки и мнения',
-    description: 'База сериалов Лешота: оценка, статус просмотра и мнение по каждому сериалу.',
-  },
-  '/db/cartoon': {
-    title: 'Мультфильмы Лешота — оценки и мнения',
-    description:
-      'База мультфильмов Лешота: оценка, статус просмотра и мнение по каждому мультфильму.',
-  },
-  '/db/stats': {
-    title: 'Статистика Лешота — игры и киноленты',
-    description:
-      'Сколько игр, фильмов, сериалов, аниме и мультфильмов в базе Лешота и как они распределены по оценкам.',
-  },
-  '/db/friends': {
-    title: 'Друзья Лешота — их оценки',
-    description: 'Оценки друзей Лешота на игры и киноленты в общей базе.',
-  },
-  '/wordle': {
-    title: 'Вордли Лешота — игра в слова',
-    description: 'Вордли от Лешота: угадайте слово дня и попадите в таблицу лидеров.',
-  },
-  '/bar': {
-    title: 'Бар Лешота — коктейли и рецепты',
-    description: 'Домашний бар Лешота: отметьте ингредиенты на полке и подберите коктейли.',
-  },
-  '/db/wordle': {
-    title: 'Вордли Лешота — игра в слова',
-    description: 'Вордли от Лешота: угадайте слово дня и попадите в таблицу лидеров.',
-    canonicalPath: '/wordle',
-  },
-  '/db/cocktails': {
-    title: 'Бар Лешота — коктейли и рецепты',
-    description: 'Домашний бар Лешота: отметьте ингредиенты на полке и подберите коктейли.',
-    canonicalPath: '/bar',
-  },
-  '/cocktails': {
-    title: 'Бар Лешота — коктейли и рецепты',
-    description: 'Домашний бар Лешота: отметьте ингредиенты на полке и подберите коктейли.',
-    canonicalPath: '/bar',
-  },
+const HOME_DESCRIPTION =
+  'Сайт Лешота: база игр и кинолент, сетап компьютера, стримы на Twitch, Telegram, GitHub и YouTube.'
+
+const PAGES = new Map<string, PageMeta>([
+  [
+    '/',
+    {
+      title: 'Лешот — сайт Лешота',
+      description: HOME_DESCRIPTION,
+      keywords: SITE_KEYWORDS,
+      structuredData: true,
+    },
+  ],
+  [
+    '/pc',
+    {
+      title: 'Железяки Лешота — сетап и периферия',
+      description:
+        'Конфигурация компьютера Лешота: процессор, видеокарта, память, накопители и периферия.',
+    },
+  ],
+  [
+    '/db',
+    {
+      title: 'Советы Лешота — что посмотреть и во что поиграть',
+      description: 'Советы Лешота: игры и киноленты, которые он рекомендует.',
+      canonicalPath: '/db/suggestion',
+    },
+  ],
+  [
+    '/db/suggestion',
+    {
+      title: 'Советы Лешота — что посмотреть и во что поиграть',
+      description: 'Советы Лешота: игры и киноленты, которые он рекомендует.',
+    },
+  ],
+  [
+    '/db/games',
+    {
+      title: 'Игры Лешота — оценки и мнения',
+      description: 'База игр Лешота: оценка, статус прохождения и мнение по каждой игре.',
+    },
+  ],
+  [
+    '/db/anime',
+    {
+      title: 'Аниме Лешота — оценки и мнения',
+      description: 'База аниме Лешота: оценка, статус просмотра и мнение по каждому тайтлу.',
+    },
+  ],
+  [
+    '/db/movie',
+    {
+      title: 'Фильмы Лешота — оценки и мнения',
+      description: 'База фильмов Лешота: оценка, статус просмотра и мнение по каждому фильму.',
+    },
+  ],
+  [
+    '/db/series',
+    {
+      title: 'Сериалы Лешота — оценки и мнения',
+      description: 'База сериалов Лешота: оценка, статус просмотра и мнение по каждому сериалу.',
+    },
+  ],
+  [
+    '/db/cartoon',
+    {
+      title: 'Мультфильмы Лешота — оценки и мнения',
+      description:
+        'База мультфильмов Лешота: оценка, статус просмотра и мнение по каждому мультфильму.',
+    },
+  ],
+  [
+    '/db/stats',
+    {
+      title: 'Статистика Лешота — игры и киноленты',
+      description:
+        'Сколько игр, фильмов, сериалов, аниме и мультфильмов в базе Лешота и как они распределены по оценкам.',
+    },
+  ],
+  [
+    '/db/friends',
+    {
+      title: 'Друзья Лешота — их оценки',
+      description: 'Оценки друзей Лешота на игры и киноленты в общей базе.',
+    },
+  ],
+  [
+    '/wordle',
+    {
+      title: 'Вордли Лешота — игра в слова',
+      description: 'Вордли от Лешота: угадайте слово дня и попадите в таблицу лидеров.',
+    },
+  ],
+  [
+    '/bar',
+    {
+      title: 'Бар Лешота — коктейли и рецепты',
+      description: 'Домашний бар Лешота: отметьте ингредиенты на полке и подберите коктейли.',
+    },
+  ],
+  [
+    '/db/wordle',
+    {
+      title: 'Вордли Лешота — игра в слова',
+      description: 'Вордли от Лешота: угадайте слово дня и попадите в таблицу лидеров.',
+      canonicalPath: '/wordle',
+    },
+  ],
+  [
+    '/db/cocktails',
+    {
+      title: 'Бар Лешота — коктейли и рецепты',
+      description: 'Домашний бар Лешота: отметьте ингредиенты на полке и подберите коктейли.',
+      canonicalPath: '/bar',
+    },
+  ],
+  [
+    '/cocktails',
+    {
+      title: 'Бар Лешота — коктейли и рецепты',
+      description: 'Домашний бар Лешота: отметьте ингредиенты на полке и подберите коктейли.',
+      canonicalPath: '/bar',
+    },
+  ],
   // Оболочка Telegram Mini App: та же игра, но адрес открывают только из бота.
-  '/tg/wordle': {
-    title: 'Вордли — игра в слова',
-    description: 'Вордли от Лешота внутри Telegram.',
-    indexable: false,
-  },
-}
+  [
+    '/tg/wordle',
+    {
+      title: 'Вордли — игра в слова',
+      description: 'Вордли от Лешота внутри Telegram.',
+      indexable: false,
+    },
+  ],
+])
 
 /** Личные и служебные адреса: в индексе им делать нечего. */
 const PRIVATE_PATHS: readonly RegExp[] = [
@@ -130,9 +183,12 @@ const PRIVATE_PATHS: readonly RegExp[] = [
 ]
 
 /** Адреса, которые попадают в `sitemap.xml` (без редиректов и приватных страниц). */
-const SITEMAP_PATHS = Object.keys(PAGES).filter(
-  (path) => !PAGES[path]?.canonicalPath && PAGES[path]?.indexable !== false,
-)
+const SITEMAP_PATHS: string[] = []
+for (const [path, meta] of PAGES) {
+  if (!meta.canonicalPath && meta.indexable !== false) {
+    SITEMAP_PATHS.push(path)
+  }
+}
 
 /** Адрес сайта по умолчанию; в проде приходит из `APP_PUBLIC_URL`. */
 export const DEFAULT_SITE_URL = 'https://le-xot.dev'
@@ -186,25 +242,26 @@ function safeDecode(value: string): string {
 
 /** Адреса без редиректов, описанные в `PAGES` (для сверки паритета с `ROUTER_PATHS`). */
 export function getCanonicalPagePaths(): string[] {
-  return Object.entries(PAGES)
-    .filter(([, meta]) => !meta.canonicalPath)
-    .map(([path]) => path)
-    .sort()
+  const paths: string[] = []
+  for (const [path, meta] of PAGES) {
+    if (!meta.canonicalPath) paths.push(path)
+  }
+  return paths.sort()
 }
 
 export function hasExplicitPageMeta(pathname: string): boolean {
   const path = normalizePath(pathname)
-  return Boolean(PAGES[path]) || PRIVATE_PATHS.some((re) => re.test(path))
+  return PAGES.has(path) || PRIVATE_PATHS.some((re) => re.test(path))
 }
 
 export function resolvePageMeta(pathname: string): ResolvedPageMeta {
   const path = normalizePath(pathname)
-  const page = PAGES[path]
+  const page = PAGES.get(path)
 
   if (!page) {
     return {
       title: SITE_NAME,
-      description: PAGES['/'].description,
+      description: HOME_DESCRIPTION,
       indexable: false,
       canonicalPath: path,
       structuredData: false,
@@ -283,7 +340,7 @@ export function injectPageMeta(html: string, pathname: string, siteUrl: string):
 export function buildSitemap(siteUrl: string): string {
   const base = siteUrl.replace(/\/+$/, '')
   const urls = SITEMAP_PATHS.map((path) => {
-    const canonicalPath = PAGES[path]?.canonicalPath ?? path
+    const canonicalPath = PAGES.get(path)?.canonicalPath ?? path
     return `    <url><loc>${escapeHtml(`${base}${canonicalPath}`)}</loc></url>`
   })
 

@@ -172,10 +172,9 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
       // документирует code/state/error как обязательные, но при отказе
       // пользователя `code` не приходит — подставляем пустые значения.
       .onTransform(({ query }) => {
-        const record = query as Record<string, unknown>
-        for (const key of ['code', 'state', 'error']) {
-          if (record[key] === undefined) record[key] = ''
-        }
+        if (query.code === undefined) query.code = ''
+        if (query.state === undefined) query.state = ''
+        if (query.error === undefined) query.error = ''
       })
       .get(
         '/auth/twitch',

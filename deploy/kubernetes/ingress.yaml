@@ -1,57 +1,12 @@
-# Public Traefik ingress for `le-xot.dev` (TLS via shared cert-manager letsencrypt-prod ClusterIssuer).
-# Both `web` (:80, used by cloudflared -> http://traefik.traefik.svc:80) and `websecure` (:443)
-# route `/api` + `/ws` to backend and `/` to frontend without an HTTPS redirect loop behind Cloudflare.
-# `dbx` is intentionally NOT exposed here — it is served privately through lexot's cloudflared tunnel.
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: le-xot-dev-tls
-spec:
-  secretName: le-xot-dev-tls
-  issuerRef:
-    name: letsencrypt-prod
-    kind: ClusterIssuer
-  dnsNames:
-    - le-xot.dev
----
+# Traefik ingress for `le-xot.dev` behind lexot's Cloudflare Tunnel (`cloudflared -> http://traefik.traefik.svc:80`).
+# TLS is terminated at Cloudflare Edge; no cert-manager Certificate is needed.
+# `dbx` is intentionally NOT exposed here — it is served privately through `cloudflared -> http://dbx:4224`.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: gmd-compress
 spec:
   compress: {}
----
-apiVersion: traefik.io/v1alpha1
-kind: IngressRoute
-metadata:
-  name: gmd-https
-spec:
-  entryPoints:
-    - websecure
-  routes:
-    - match: Host(`le-xot.dev`) && PathPrefix(`/api`)
-      kind: Rule
-      middlewares:
-        - name: gmd-compress
-      services:
-        - name: backend
-          port: 3000
-    - match: Host(`le-xot.dev`) && PathPrefix(`/ws`)
-      kind: Rule
-      middlewares:
-        - name: gmd-compress
-      services:
-        - name: backend
-          port: 3000
-    - match: Host(`le-xot.dev`)
-      kind: Rule
-      middlewares:
-        - name: gmd-compress
-      services:
-        - name: frontend
-          port: 8080
-  tls:
-    secretName: le-xot-dev-tls
 ---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute

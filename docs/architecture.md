@@ -175,8 +175,9 @@
 - Секреты (`deploy/kubernetes/secrets/*.sops.yaml`, SOPS + age) расшифровываются KSOPS на стороне
   Argo CD в `sync-wave: -2` с суффиксом хэша (перекат подов при изменении секретов); контейнер
   `frontend` секретов не получает
-- Деплой: GitOps через ветку `production` (GHCR-образы по `sha-<commit>`, сборка и обновление
-  тегов только для изменившихся целей) → Argo CD sync и ожидание `Synced / Healthy`
+- Деплой: релизы по SemVer-тегам `vX.Y.Z` (`master` гоняет только CI) — сборка и публикация всех
+  3 GHCR-образов с тегом `vX.Y.Z` → GitOps через ветку `production` → Argo CD sync (`Synced /
+  Healthy`) → автогенерация GitHub Release
 
 ## Как добавить домен
 

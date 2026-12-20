@@ -1,9 +1,11 @@
-name: CI & Deploy
+name: CI & Release
 
 on:
   push:
     branches:
       - master
+    tags:
+      - 'v*.*.*'
   pull_request: {}
   workflow_dispatch:
     inputs:
@@ -18,18 +20,26 @@ on:
       deploy_backend:
         description: 'Собрать и выкатить backend'
         type: boolean
-        default: true
+        default: false
       deploy_frontend:
         description: 'Собрать и выкатить frontend'
         type: boolean
-        default: true
+        default: false
       run_tests:
         description: 'Прогнать тесты перед сборкой и деплоем'
         type: boolean
         default: false
 
+env:
+  SEMVER_RE: '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || 'master' }}
+  group: >-
+    ${{
+      github.event_name == 'pull_request' && format('ci-{0}', github.ref) ||
+      (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && 'deploy-production' ||
+      'ci-master'
+    }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -43,6 +53,10 @@ jobs:
       actions: read
     outputs:
       sha: ${{ steps.changes.outputs.sha }}
+      is_release: ${{ steps.changes.outputs.is_release }}
+      release_tag: ${{ steps.changes.outputs.release_tag }}
+      image_tag: ${{ steps.changes.outputs.image_tag }}
+      should_deploy: ${{ steps.changes.outputs.should_deploy }}
       run_tests: ${{ steps.changes.outputs.run_tests }}
       infra: ${{ steps.changes.outputs.infra }}
       migrations: ${{ steps.changes.outputs.migrations }}
@@ -50,9 +64,6 @@ jobs:
       frontend: ${{ steps.changes.outputs.frontend }}
       scripts: ${{ steps.changes.outputs.scripts }}
       typecheck_frontend: ${{ steps.changes.outputs.typecheck_frontend }}
-      deploy_migrations: ${{ steps.changes.outputs.deploy_migrations }}
-      deploy_backend: ${{ steps.changes.outputs.deploy_backend }}
-      deploy_frontend: ${{ steps.changes.outputs.deploy_frontend }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -64,6 +75,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
           HEAD_SHA: ${{ github.sha }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           INPUT_INFRA: ${{ inputs.deploy_infra }}
@@ -72,14 +85,57 @@ jobs:
           INPUT_FRONTEND: ${{ inputs.deploy_frontend }}
           INPUT_RUN_TESTS: ${{ inputs.run_tests }}
         run: |
+          set -euo pipefail
           echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
+          verify_tag_on_master() {
+            git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master
+            if ! git merge-base --is-ancestor "$HEAD_SHA" refs/remotes/origin/master; then
+              echo "::error::Release tag '$REF_NAME' ($HEAD_SHA) is not an ancestor of origin/master."
+              exit 1
+            fi
+          }
+
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
+            if ! [[ "$REF_NAME" =~ $SEMVER_RE ]]; then
+              echo "::error::Invalid release tag '$REF_NAME'. Expected SemVer format vMAJOR.MINOR.PATCH (e.g. v3.0.0)."
+              exit 1
+            fi
+            verify_tag_on_master
+            {
+              echo "is_release=true"
+              echo "release_tag=$REF_NAME"
+              echo "image_tag=$REF_NAME"
+              echo "should_deploy=true"
+              echo "run_tests=true"
+              bash scripts/detect-changes.sh --all
+            } | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$REF_TYPE" = "tag" ]; then
+              if ! [[ "$REF_NAME" =~ $SEMVER_RE ]]; then
+                echo "::error::Manual deploy from tag '$REF_NAME' requires SemVer format vMAJOR.MINOR.PATCH."
+                exit 1
+              fi
+              verify_tag_on_master
+              image_tag="$REF_NAME"
+            elif [ "$REF_NAME" = "master" ]; then
+              image_tag="sha-$HEAD_SHA"
+            else
+              echo "::error::Manual deploy is only allowed from master or a SemVer tag (got ${REF_TYPE} '${REF_NAME}')."
+              exit 1
+            fi
             typecheck_frontend=false
             if [ "$INPUT_FRONTEND" = "true" ] || [ "$INPUT_BACKEND" = "true" ] || [ "$INPUT_MIGRATIONS" = "true" ]; then
               typecheck_frontend=true
             fi
             {
+              echo "is_release=false"
+              echo "release_tag="
+              echo "image_tag=$image_tag"
+              echo "should_deploy=true"
               echo "run_tests=$INPUT_RUN_TESTS"
               echo "infra=$INPUT_INFRA"
               echo "migrations=$INPUT_MIGRATIONS"
@@ -87,14 +143,17 @@ jobs:
               echo "frontend=$INPUT_FRONTEND"
               echo "scripts=false"
               echo "typecheck_frontend=$typecheck_frontend"
-              echo "deploy_migrations=$INPUT_MIGRATIONS"
-              echo "deploy_backend=$INPUT_BACKEND"
-              echo "deploy_frontend=$INPUT_FRONTEND"
             } | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          echo "run_tests=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "is_release=false"
+            echo "release_tag="
+            echo "image_tag=sha-$HEAD_SHA"
+            echo "should_deploy=false"
+            echo "run_tests=true"
+          } >> "$GITHUB_OUTPUT"
 
           if [ "$EVENT_NAME" = "pull_request" ]; then
             base_sha="$PR_BASE_SHA"
@@ -283,6 +342,10 @@ jobs:
           push: false
           load: true
           provenance: false
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.detect.outputs.sha }}
+            org.opencontainers.image.version=${{ needs.detect.outputs.image_tag }}
           tags: |
             ghcr.io/le-xot/games-movies-database-backend:latest
             ghcr.io/le-xot/games-movies-database-backend:sha-${{ needs.detect.outputs.sha }}
@@ -290,10 +353,12 @@ jobs:
           cache-to: type=gha,mode=max,scope=backend
 
       - name: Smoke test backend image
-        run: bash scripts/smoke-test.sh backend "ghcr.io/le-xot/games-movies-database-backend:sha-${{ needs.detect.outputs.sha }}"
+        env:
+          SHA: ${{ needs.detect.outputs.sha }}
+        run: bash scripts/smoke-test.sh backend "ghcr.io/le-xot/games-movies-database-backend:sha-${SHA}"
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_backend == 'true'
+        if: needs.detect.outputs.should_deploy == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -301,10 +366,20 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push backend image
-        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_backend == 'true'
+        if: needs.detect.outputs.should_deploy == 'true'
+        env:
+          SHA: ${{ needs.detect.outputs.sha }}
+          IMAGE_TAG: ${{ needs.detect.outputs.image_tag }}
         run: |
-          docker push "ghcr.io/le-xot/games-movies-database-backend:sha-${{ needs.detect.outputs.sha }}"
-          docker push "ghcr.io/le-xot/games-movies-database-backend:latest"
+          set -euo pipefail
+          img="ghcr.io/le-xot/games-movies-database-backend"
+          sha_tag="sha-${SHA}"
+          docker push "${img}:${sha_tag}"
+          if [ "$IMAGE_TAG" != "$sha_tag" ]; then
+            docker tag "${img}:${sha_tag}" "${img}:${IMAGE_TAG}"
+            docker push "${img}:${IMAGE_TAG}"
+          fi
+          docker push "${img}:latest"
 
   build-frontend:
     needs: [detect, lint-format, test-backend, test-frontend, test-integration]
@@ -337,6 +412,10 @@ jobs:
           push: false
           load: true
           provenance: false
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.detect.outputs.sha }}
+            org.opencontainers.image.version=${{ needs.detect.outputs.image_tag }}
           tags: |
             ghcr.io/le-xot/games-movies-database-frontend:latest
             ghcr.io/le-xot/games-movies-database-frontend:sha-${{ needs.detect.outputs.sha }}
@@ -344,10 +423,12 @@ jobs:
           cache-to: type=gha,mode=max,scope=frontend
 
       - name: Smoke test frontend image
-        run: bash scripts/smoke-test.sh frontend "ghcr.io/le-xot/games-movies-database-frontend:sha-${{ needs.detect.outputs.sha }}"
+        env:
+          SHA: ${{ needs.detect.outputs.sha }}
+        run: bash scripts/smoke-test.sh frontend "ghcr.io/le-xot/games-movies-database-frontend:sha-${SHA}"
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_frontend == 'true'
+        if: needs.detect.outputs.should_deploy == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -355,10 +436,20 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push frontend image
-        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_frontend == 'true'
+        if: needs.detect.outputs.should_deploy == 'true'
+        env:
+          SHA: ${{ needs.detect.outputs.sha }}
+          IMAGE_TAG: ${{ needs.detect.outputs.image_tag }}
         run: |
-          docker push "ghcr.io/le-xot/games-movies-database-frontend:sha-${{ needs.detect.outputs.sha }}"
-          docker push "ghcr.io/le-xot/games-movies-database-frontend:latest"
+          set -euo pipefail
+          img="ghcr.io/le-xot/games-movies-database-frontend"
+          sha_tag="sha-${SHA}"
+          docker push "${img}:${sha_tag}"
+          if [ "$IMAGE_TAG" != "$sha_tag" ]; then
+            docker tag "${img}:${sha_tag}" "${img}:${IMAGE_TAG}"
+            docker push "${img}:${IMAGE_TAG}"
+          fi
+          docker push "${img}:latest"
 
   build-migrations:
     needs: [detect, lint-format, test-backend, test-frontend, test-integration]
@@ -391,6 +482,10 @@ jobs:
           push: false
           load: true
           provenance: false
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.detect.outputs.sha }}
+            org.opencontainers.image.version=${{ needs.detect.outputs.image_tag }}
           tags: |
             ghcr.io/le-xot/games-movies-database-migrations:latest
             ghcr.io/le-xot/games-movies-database-migrations:sha-${{ needs.detect.outputs.sha }}
@@ -398,10 +493,12 @@ jobs:
           cache-to: type=gha,mode=max,scope=migrations
 
       - name: Smoke test migrations image
-        run: bash scripts/smoke-test.sh migrations "ghcr.io/le-xot/games-movies-database-migrations:sha-${{ needs.detect.outputs.sha }}"
+        env:
+          SHA: ${{ needs.detect.outputs.sha }}
+        run: bash scripts/smoke-test.sh migrations "ghcr.io/le-xot/games-movies-database-migrations:sha-${SHA}"
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_migrations == 'true'
+        if: needs.detect.outputs.should_deploy == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -409,10 +506,20 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push migrations image
-        if: github.event_name != 'pull_request' && needs.detect.outputs.deploy_migrations == 'true'
+        if: needs.detect.outputs.should_deploy == 'true'
+        env:
+          SHA: ${{ needs.detect.outputs.sha }}
+          IMAGE_TAG: ${{ needs.detect.outputs.image_tag }}
         run: |
-          docker push "ghcr.io/le-xot/games-movies-database-migrations:sha-${{ needs.detect.outputs.sha }}"
-          docker push "ghcr.io/le-xot/games-movies-database-migrations:latest"
+          set -euo pipefail
+          img="ghcr.io/le-xot/games-movies-database-migrations"
+          sha_tag="sha-${SHA}"
+          docker push "${img}:${sha_tag}"
+          if [ "$IMAGE_TAG" != "$sha_tag" ]; then
+            docker tag "${img}:${sha_tag}" "${img}:${IMAGE_TAG}"
+            docker push "${img}:${IMAGE_TAG}"
+          fi
+          docker push "${img}:latest"
 
   deploy:
     needs:
@@ -427,8 +534,8 @@ jobs:
     if: >-
       always() &&
       !cancelled() &&
-      github.event_name != 'pull_request' &&
       needs.detect.result == 'success' &&
+      needs.detect.outputs.should_deploy == 'true' &&
       !contains(fromJSON('["failure","cancelled"]'), needs.lint-format.result) &&
       !contains(fromJSON('["failure","cancelled"]'), needs.test-backend.result) &&
       !contains(fromJSON('["failure","cancelled"]'), needs.test-frontend.result) &&
@@ -438,19 +545,21 @@ jobs:
       !contains(fromJSON('["failure","cancelled"]'), needs.build-migrations.result) &&
       (
         needs.detect.outputs.infra == 'true' ||
-        needs.detect.outputs.deploy_migrations == 'true' ||
-        needs.detect.outputs.deploy_backend == 'true' ||
-        needs.detect.outputs.deploy_frontend == 'true'
+        needs.detect.outputs.migrations == 'true' ||
+        needs.detect.outputs.backend == 'true' ||
+        needs.detect.outputs.frontend == 'true'
       )
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     env:
-      IMAGE_TAG: sha-${{ needs.detect.outputs.sha }}
-      DEPLOY_MIGRATIONS: ${{ needs.detect.outputs.deploy_migrations }}
-      DEPLOY_BACKEND: ${{ needs.detect.outputs.deploy_backend }}
-      DEPLOY_FRONTEND: ${{ needs.detect.outputs.deploy_frontend }}
+      IMAGE_TAG: ${{ needs.detect.outputs.image_tag }}
+      COMMIT_SHA: ${{ needs.detect.outputs.sha }}
+      DEPLOY_INFRA: ${{ needs.detect.outputs.infra }}
+      DEPLOY_MIGRATIONS: ${{ needs.detect.outputs.migrations }}
+      DEPLOY_BACKEND: ${{ needs.detect.outputs.backend }}
+      DEPLOY_FRONTEND: ${{ needs.detect.outputs.frontend }}
       ARGOCD_SERVER: https://argocd.twir.app
       ARGOCD_APP: games-movies-database
     steps:
@@ -466,11 +575,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Preserve previously pinned image tags from existing production branch (if any)
+          has_prod=false
           prev_mig=""
           prev_be=""
           prev_fe=""
           if git ls-remote --exit-code --heads origin production >/dev/null 2>&1; then
+            has_prod=true
             git fetch origin production
             prev_k="$(git show origin/production:deploy/kubernetes/kustomization.yaml 2>/dev/null || true)"
             prev_mig="$(printf '%s\n' "$prev_k" | awk '/games-movies-database-migrations/{f=1;next} f && /newTag:/{print $2; exit}')"
@@ -485,9 +595,14 @@ jobs:
           [ "$DEPLOY_BACKEND" = "true" ] && be_tag="$IMAGE_TAG"
           [ "$DEPLOY_FRONTEND" = "true" ] && fe_tag="$IMAGE_TAG"
 
-          # Sync deploy/kubernetes from current commit onto production branch
           src_tmp="$(mktemp -d)"
-          cp -a deploy/kubernetes "$src_tmp/kubernetes"
+          if [ "$DEPLOY_INFRA" = "true" ] || [ "$has_prod" = "false" ]; then
+            cp -a deploy/kubernetes "$src_tmp/kubernetes"
+          else
+            git archive origin/production deploy/kubernetes | tar -x -C "$src_tmp"
+            mv "$src_tmp/deploy/kubernetes" "$src_tmp/kubernetes"
+            rmdir "$src_tmp/deploy"
+          fi
 
           python3 - "$src_tmp/kubernetes/kustomization.yaml" "$mig_tag" "$be_tag" "$fe_tag" <<'PY'
           import re, sys
@@ -498,15 +613,18 @@ jobs:
               ("games-movies-database-backend", be),
               ("games-movies-database-frontend", fe),
           ]:
-              text = re.sub(
+              text, count = re.subn(
                   rf"(name:\s*ghcr\.io/le-xot/{re.escape(name)}\n\s*newTag:\s*)\S+",
                   rf"\g<1>{tag}",
                   text,
+                  count=1,
               )
+              if count != 1:
+                  sys.exit(f"Failed to update newTag for {name} in {path}")
           open(path, "w").write(text)
           PY
 
-          if git ls-remote --exit-code --heads origin production >/dev/null 2>&1; then
+          if [ "$has_prod" = "true" ]; then
             git checkout -B production origin/production
           else
             git checkout --orphan production
@@ -522,7 +640,12 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to production manifests"
           else
-            git commit -m "chore(deploy): release ${IMAGE_TAG}"
+            if [ "$DEPLOY_MIGRATIONS" = "false" ] && [ "$DEPLOY_BACKEND" = "false" ] && [ "$DEPLOY_FRONTEND" = "false" ]; then
+              commit_msg="chore(deploy): sync kubernetes manifests (${COMMIT_SHA:0:8})"
+            else
+              commit_msg="chore(deploy): release ${IMAGE_TAG}"
+            fi
+            git commit -m "$commit_msg"
             git push origin production
           fi
           echo "prod_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -538,27 +661,113 @@ jobs:
             exit 0
           fi
 
-          curl -fsS -X POST \
+          read_argocd_state() {
+            curl -fsS --connect-timeout 10 --max-time 30 \
+              -H "Authorization: Bearer ${ARGOCD_AUTH_TOKEN}" \
+              "${ARGOCD_SERVER}/api/v1/applications/${ARGOCD_APP}" \
+              | python3 -c 'import json,sys
+          d = json.load(sys.stdin)
+          s = d.get("status") or {}
+          op = s.get("operationState") or {}
+          op_rev = ((op.get("syncResult") or {}).get("revision")) or ((op.get("operation") or {}).get("sync") or {}).get("revision") or ""
+          fields = [
+              (s.get("sync") or {}).get("revision") or "",
+              (s.get("sync") or {}).get("status") or "",
+              (s.get("health") or {}).get("status") or "",
+              op.get("phase") or "",
+              op.get("startedAt") or "",
+              op_rev,
+          ]
+          print("|".join(fields))'
+          }
+
+          prev_state="$(read_argocd_state || true)"
+          IFS='|' read -r prev_rev prev_sync prev_health prev_phase prev_started_at _ <<<"$prev_state"
+
+          if [ "$prev_rev" = "$PROD_SHA" ] && [ "$prev_sync" = "Synced" ] && [ "$prev_health" = "Healthy" ] && [ "$prev_phase" = "Succeeded" ]; then
+            echo "Argo CD is already Synced and Healthy at ${PROD_SHA:0:8}"
+            exit 0
+          fi
+
+          sync_resp="$(mktemp)"
+          http_code="$(curl -sS --connect-timeout 10 --max-time 30 -o "$sync_resp" -w '%{http_code}' -X POST \
             -H "Authorization: Bearer ${ARGOCD_AUTH_TOKEN}" \
             -H "Content-Type: application/json" \
             "${ARGOCD_SERVER}/api/v1/applications/${ARGOCD_APP}/sync" \
-            -d '{"prune":true,"strategy":{"hook":{"force":false}}}' >/dev/null
+            -d "{\"revision\":\"${PROD_SHA}\",\"prune\":true,\"strategy\":{\"hook\":{\"force\":false}}}")"
+          if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
+            if [ "$http_code" = "400" ] && grep -qi "already in progress" "$sync_resp"; then
+              echo "Argo CD sync already in progress — waiting for completion..."
+            else
+              echo "Argo CD sync request failed (HTTP ${http_code}): $(cat "$sync_resp")" >&2
+              rm -f "$sync_resp"
+              exit 1
+            fi
+          fi
+          rm -f "$sync_resp"
 
           for i in $(seq 1 60); do
-            state="$(curl -fsS -H "Authorization: Bearer ${ARGOCD_AUTH_TOKEN}" \
-              "${ARGOCD_SERVER}/api/v1/applications/${ARGOCD_APP}" \
-              | python3 -c 'import json,sys; d=json.load(sys.stdin); s=d.get("status",{}); print(s.get("sync",{}).get("revision",""), s.get("sync",{}).get("status",""), s.get("health",{}).get("status",""), s.get("operationState",{}).get("phase",""))')"
-            read -r rev sync health phase <<<"$state"
+            sleep 5
+            if ! state="$(read_argocd_state)"; then
+              echo "[$i/60] transient error querying Argo CD — retrying..."
+              continue
+            fi
+            IFS='|' read -r rev sync health phase started_at op_rev <<<"$state"
             echo "[$i/60] rev=${rev:0:8} sync=$sync health=$health phase=$phase"
             if [ "$rev" = "$PROD_SHA" ] && [ "$sync" = "Synced" ] && [ "$health" = "Healthy" ] && [ "$phase" = "Succeeded" ]; then
               echo "Argo CD sync succeeded and application is Healthy!"
               exit 0
             fi
-            if [ "$phase" = "Failed" ] || [ "$phase" = "Error" ]; then
+            if { [ "$phase" = "Failed" ] || [ "$phase" = "Error" ]; } && { [ "$started_at" != "$prev_started_at" ] || { [ "$op_rev" = "$PROD_SHA" ] && [ "$prev_phase" != "Failed" ] && [ "$prev_phase" != "Error" ]; }; }; then
               echo "Argo CD sync failed (phase=$phase)" >&2
               exit 1
             fi
-            sleep 5
           done
           echo "Timed out waiting for Argo CD Synced/Healthy" >&2
           exit 1
+
+  release:
+    needs: [detect, deploy]
+    if: >-
+      needs.detect.outputs.is_release == 'true' &&
+      needs.deploy.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_TAG: ${{ needs.detect.outputs.release_tag }}
+      COMMIT_SHA: ${{ needs.detect.outputs.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Create GitHub Release
+        run: |
+          set -euo pipefail
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "GitHub Release ${RELEASE_TAG} already exists — skipping creation."
+            exit 0
+          fi
+
+          prev_tag="$(git tag --merged HEAD --list 'v*.*.*' --sort=-v:refname \
+            | grep -E "$SEMVER_RE" \
+            | awk -v cur="$RELEASE_TAG" 'found { print; exit } $0 == cur { found = 1 }' || true)"
+
+          notes_args=(--generate-notes)
+          if [ -n "$prev_tag" ]; then
+            notes_args+=(--notes-start-tag "$prev_tag")
+          fi
+
+          notes="$(printf '### Docker Images\n- `ghcr.io/le-xot/games-movies-database-backend:%s`\n- `ghcr.io/le-xot/games-movies-database-frontend:%s`\n- `ghcr.io/le-xot/games-movies-database-migrations:%s`\n\nCommit: `%s`\n' \
+            "$RELEASE_TAG" "$RELEASE_TAG" "$RELEASE_TAG" "$COMMIT_SHA")"
+
+          gh release create "$RELEASE_TAG" \
+            --verify-tag \
+            --title "$RELEASE_TAG" \
+            --notes "$notes" \
+            "${notes_args[@]}"

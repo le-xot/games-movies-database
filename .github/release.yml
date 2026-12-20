@@ -1,0 +1,23 @@
+changelog:
+  exclude:
+    labels:
+      - weekly-hygiene
+      - duplicate
+      - invalid
+      - wontfix
+  categories:
+    - title: Features
+      labels:
+        - feature
+    - title: Bug Fixes
+      labels:
+        - bug
+    - title: Frontend
+      labels:
+        - frontend
+    - title: Backend
+      labels:
+        - backend
+    - title: Changes
+      labels:
+        - '*'

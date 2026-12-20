@@ -28,14 +28,44 @@ const PRETTY_ICONS = {
 
 let configured = false
 
-function formatParam(param: unknown): string {
+/**
+ * `@types/node` types `WriteStream.isTTY` as `true`, whereas at runtime it is
+ * `undefined` in containers/pipes; widening the parameter keeps strict checks
+ * accurate without disabling ANSI-free non-TTY output.
+ */
+function isTtyStream(stream: { isTTY?: boolean }): boolean {
+  return stream.isTTY === true
+}
+
+function formatError(error: Error, seen: Set<unknown>): string {
+  if (seen.has(error)) return '[Circular Error]'
+  seen.add(error)
+
+  const parts = [error.stack?.trim() || `${error.name}: ${error.message}`]
+
+  if (error instanceof AggregateError && error.errors.length > 0) {
+    const nested = error.errors.map((inner) => formatParam(inner, seen)).join('; ')
+    parts.push(`[errors: ${nested}]`)
+  }
+
+  if (error.cause !== undefined) {
+    parts.push(`[cause: ${formatParam(error.cause, seen)}]`)
+  }
+
+  return parts.join(' ')
+}
+
+function formatParam(param: unknown, seen = new Set<unknown>()): string {
   if (param instanceof Error) {
-    return `${param.name}: ${param.message}`
+    return formatError(param, seen)
   }
   if (typeof param === 'string') return param
+  if (param instanceof RegExp || param instanceof Map || param instanceof Set) {
+    return Bun.inspect(param)
+  }
   if (typeof param === 'object' && param !== null) {
     try {
-      return JSON.stringify(param)
+      return JSON.stringify(param) ?? Bun.inspect(param)
     } catch {
       return Bun.inspect(param)
     }
@@ -46,7 +76,7 @@ function formatParam(param: unknown): string {
 function formatMessage(message: unknown, params: unknown[]): string {
   const head = typeof message === 'string' ? message : formatParam(message)
   if (params.length === 0) return head
-  return `${head} ${params.map(formatParam).join(' ')}`
+  return `${head} ${params.map((param) => formatParam(param)).join(' ')}`
 }
 
 /**
@@ -62,8 +92,9 @@ export function configureLogger(level: LogLevel): void {
       console: getConsoleSink({
         formatter: getPrettyFormatter({
           timestamp: 'none',
-          colors: process.stdout.isTTY,
+          colors: isTtyStream(process.stdout) && isTtyStream(process.stderr),
           wordWrap: false,
+          value: 'bare',
           categoryWidth: 24,
           categoryTruncate: false,
           icons: PRETTY_ICONS,
@@ -95,21 +126,21 @@ export class Logger {
 
   log(message: unknown, ...params: unknown[]): void {
     ensureConfigured()
-    this.logtape.info('{message}', { message: formatMessage(message, params) })
+    this.logtape.info('{message}', () => ({ message: formatMessage(message, params) }))
   }
 
   debug(message: unknown, ...params: unknown[]): void {
     ensureConfigured()
-    this.logtape.debug('{message}', { message: formatMessage(message, params) })
+    this.logtape.debug('{message}', () => ({ message: formatMessage(message, params) }))
   }
 
   warn(message: unknown, ...params: unknown[]): void {
     ensureConfigured()
-    this.logtape.warn('{message}', { message: formatMessage(message, params) })
+    this.logtape.warn('{message}', () => ({ message: formatMessage(message, params) }))
   }
 
   error(message: unknown, ...params: unknown[]): void {
     ensureConfigured()
-    this.logtape.error('{message}', { message: formatMessage(message, params) })
+    this.logtape.error('{message}', () => ({ message: formatMessage(message, params) }))
   }
 }

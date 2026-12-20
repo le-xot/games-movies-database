@@ -114,7 +114,7 @@ export class WordleNotificationService {
     }
 
     const label = formatSlotTime(minutesToSlotTime(targetMinutes))
-    await this.dispatchTargets(targets, now, `минута ${label}`)
+    await this.dispatchTargets(targets, now, `minute ${label}`)
   }
 
   async runCatchUp(now: Date = new Date()): Promise<void> {

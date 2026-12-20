@@ -47,6 +47,9 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: redis
           image: redis:7-alpine
@@ -56,6 +59,21 @@ spec:
             - 192mb
             - --maxmemory-policy
             - allkeys-lru
+            - --rename-command
+            - FLUSHALL
+            - ''
+            - --rename-command
+            - FLUSHDB
+            - ''
+            - --rename-command
+            - CONFIG
+            - ''
+            - --rename-command
+            - DEBUG
+            - ''
+            - --rename-command
+            - SHUTDOWN
+            - ''
           ports:
             - name: redis
               containerPort: 6379
@@ -80,6 +98,10 @@ spec:
               memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
           volumeMounts:
             - name: data
               mountPath: /data

@@ -21,6 +21,9 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       restartPolicy: OnFailure
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: migrations
           image: ghcr.io/le-xot/games-movies-database-migrations:latest
@@ -39,5 +42,10 @@ spec:
               memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 1000
+            runAsGroup: 1000
+            capabilities:
+              drop:
+                - ALL

@@ -37,17 +37,225 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: 30
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: backend
           image: ghcr.io/le-xot/games-movies-database-backend:latest
           env:
+            - name: NODE_ENV
+              value: production
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://victoria-traces.observability.svc:10428/insert/opentelemetry
             - name: OTEL_SERVICE_NAME
               value: gmd-backend
-          envFrom:
-            - secretRef:
-                name: gmd-env
+            - name: APP_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: APP_PORT
+            - name: APP_PUBLIC_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: APP_PUBLIC_URL
+            - name: ARTIFACTS_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: ARTIFACTS_API_TOKEN
+                  optional: true
+            - name: CORS_ORIGINS
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: CORS_ORIGINS
+            - name: DATASOURCE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: DATASOURCE_URL
+            - name: GITHUB_CALLBACK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: GITHUB_CALLBACK_URL
+                  optional: true
+            - name: GITHUB_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: GITHUB_CLIENT_ID
+                  optional: true
+            - name: GITHUB_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: GITHUB_CLIENT_SECRET
+                  optional: true
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: JWT_SECRET
+            - name: KICK_CALLBACK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: KICK_CALLBACK_URL
+                  optional: true
+            - name: KICK_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: KICK_CLIENT_ID
+                  optional: true
+            - name: KICK_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: KICK_CLIENT_SECRET
+                  optional: true
+            - name: KINOPOISK_API
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: KINOPOISK_API
+                  optional: true
+            - name: LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: LLM_API_KEY
+                  optional: true
+            - name: LLM_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: LLM_BASE_URL
+                  optional: true
+            - name: LLM_MODEL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: LLM_MODEL
+                  optional: true
+            - name: LLM_REASONING_EFFORT
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: LLM_REASONING_EFFORT
+                  optional: true
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: REDIS_URL
+            - name: S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: S3_ACCESS_KEY_ID
+            - name: S3_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: S3_ENDPOINT
+            - name: S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: S3_SECRET_ACCESS_KEY
+            - name: STEAM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: STEAM_API_KEY
+                  optional: true
+            - name: STEAM_ID
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: STEAM_ID
+                  optional: true
+            - name: TELEGRAM_BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: TELEGRAM_BOT_TOKEN
+                  optional: true
+            - name: TELEGRAM_BOT_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: TELEGRAM_BOT_WEBHOOK_SECRET
+                  optional: true
+            - name: TELEGRAM_BOT_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: TELEGRAM_BOT_WEBHOOK_URL
+                  optional: true
+            - name: TELEGRAM_CALLBACK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: TELEGRAM_CALLBACK_URL
+                  optional: true
+            - name: TELEGRAM_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: TELEGRAM_CLIENT_ID
+                  optional: true
+            - name: TELEGRAM_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: TELEGRAM_CLIENT_SECRET
+                  optional: true
+            - name: TELEGRAM_OIDC_REDIRECT_URI
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: TELEGRAM_OIDC_REDIRECT_URI
+                  optional: true
+            - name: TWIR_API
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: TWIR_API
+                  optional: true
+            - name: TWITCH_CALLBACK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: TWITCH_CALLBACK_URL
+            - name: TWITCH_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: TWITCH_CLIENT_ID
+                  optional: true
+            - name: TWITCH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: TWITCH_CLIENT_SECRET
+                  optional: true
+            - name: WEATHER_LAT
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: WEATHER_LAT
+                  optional: true
+            - name: WEATHER_LON
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: WEATHER_LON
+                  optional: true
           ports:
             - name: http
               containerPort: 3000
@@ -75,5 +283,17 @@ spec:
               memory: 768Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 1000
+            runAsGroup: 1000
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

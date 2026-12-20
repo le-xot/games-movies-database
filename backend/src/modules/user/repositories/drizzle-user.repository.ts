@@ -46,7 +46,7 @@ export class DrizzleUserRepository {
   async findByLogin(login: string): Promise<UserDomain | null> {
     return (
       (await this.drizzle.db.query.users.findFirst({
-        where: sql`lower(${users.login}) = ${login.trim().toLowerCase()}`,
+        where: sql`lower(${users.login} COLLATE "pg_c_utf8") = lower(${login.trim()} COLLATE "pg_c_utf8")`,
       })) ?? null
     )
   }

@@ -1,8 +1,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { limits, records, users, wordleGames } from '@gmd/database/schema'
-import { seedWordle } from '@gmd/database/seed'
+import {
+  cocktailBarItems,
+  limits,
+  recordRatings,
+  records,
+  suggestionOwnerships,
+  users,
+  wordleGames,
+} from '@gmd/database/schema'
+import { runSeed } from '@gmd/database/seed'
 import { SQL } from 'bun'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/bun-sql'
@@ -16,6 +24,12 @@ const WORDLE_PLAYER_ID = 'e2e-wordle-player'
 const WORDLE_RIVAL_ID = 'e2e-wordle-rival'
 const RECORD_LINK = 'https://example.com/e2e-record'
 const RECORD_TITLE = 'E2E Record'
+const STUDIO_DELETE_LINK = 'https://example.com/studio-delete-target'
+const STUDIO_DELETE_TITLE = 'Studio Delete Target'
+const STATS_MOVIE_LINK = 'https://example.com/seeded-stats-movie'
+const STATS_MOVIE_TITLE = 'Seeded Stats Movie'
+const SUGGESTION_LINK = 'https://example.com/seeded-suggestion'
+const SUGGESTION_TITLE = 'Seeded Suggestion'
 
 const datasourceUrl = process.env.TEST_DATASOURCE_URL
 const jwtSecret = process.env.JWT_SECRET
@@ -46,7 +60,11 @@ try {
       })
   }
 
-  await seedWordle(sql)
+  if (!(await runSeed(sql))) {
+    console.error('❌ E2E reference seed failed')
+    process.exit(1)
+  }
+  await db.delete(cocktailBarItems).where(eq(cocktailBarItems.userId, ADMIN_ID))
 
   const today = getMoscowDateKey(new Date())
   await db.delete(wordleGames).where(eq(wordleGames.userId, ADMIN_ID))
@@ -71,6 +89,10 @@ try {
     },
   ])
 
+  await db.delete(recordRatings).where(eq(recordRatings.userId, WORDLE_PLAYER_ID))
+  await db.delete(recordRatings).where(eq(recordRatings.userId, ADMIN_ID))
+  await db.delete(suggestionOwnerships).where(eq(suggestionOwnerships.userId, ADMIN_ID))
+
   await db.delete(records).where(eq(records.link, RECORD_LINK))
   await db.insert(records).values({
     title: RECORD_TITLE,
@@ -81,6 +103,58 @@ try {
     grade: 'RECOMMEND',
     type: 'WRITTEN',
   })
+
+  await db.delete(records).where(eq(records.link, STUDIO_DELETE_LINK))
+  await db.insert(records).values({
+    title: STUDIO_DELETE_TITLE,
+    link: STUDIO_DELETE_LINK,
+    posterUrl: '',
+    genre: 'GAME',
+    status: 'QUEUE',
+    grade: 'RECOMMEND',
+    type: 'WRITTEN',
+  })
+
+  await db.delete(records).where(eq(records.link, STATS_MOVIE_LINK))
+  const [statsMovie] = await db
+    .insert(records)
+    .values({
+      title: STATS_MOVIE_TITLE,
+      link: STATS_MOVIE_LINK,
+      posterUrl: '',
+      genre: 'MOVIE',
+      status: 'DONE',
+      grade: 'LIKE',
+      type: 'WRITTEN',
+    })
+    .returning()
+  if (statsMovie) {
+    await db.insert(recordRatings).values({
+      id: 'e2e-player-rating',
+      userId: WORDLE_PLAYER_ID,
+      recordId: statsMovie.id,
+      grade: 'RECOMMEND',
+    })
+  }
+
+  await db.delete(records).where(eq(records.link, SUGGESTION_LINK))
+  const [seededSuggestion] = await db
+    .insert(records)
+    .values({
+      title: SUGGESTION_TITLE,
+      link: SUGGESTION_LINK,
+      posterUrl: '',
+      genre: 'ANIME',
+      status: 'QUEUE',
+      type: 'SUGGESTION',
+    })
+    .returning()
+  if (seededSuggestion) {
+    await db.insert(suggestionOwnerships).values({
+      recordId: seededSuggestion.id,
+      userId: ADMIN_ID,
+    })
+  }
 
   await db
     .insert(limits)

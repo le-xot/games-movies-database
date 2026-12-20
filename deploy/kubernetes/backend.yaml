@@ -40,6 +40,11 @@ spec:
       containers:
         - name: backend
           image: ghcr.io/le-xot/games-movies-database-backend:latest
+          env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://victoria-traces.observability.svc:10428/insert/opentelemetry
+            - name: OTEL_SERVICE_NAME
+              value: gmd-backend
           envFrom:
             - secretRef:
                 name: gmd-env
@@ -55,7 +60,7 @@ spec:
             timeoutSeconds: 3
           livenessProbe:
             httpGet:
-              path: /api/health/ready
+              path: /api/health/live
               port: http
             initialDelaySeconds: 15
             periodSeconds: 20

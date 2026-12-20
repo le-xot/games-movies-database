@@ -147,9 +147,14 @@ export function buildPageRange(currentPage: number, totalPages: number): PageRan
   return items
 }
 
-export function computePresetCounts(
-  stats: RecordsStatsDTO | undefined,
-): Record<StudioPresetId, number | null> {
+export type PresetCounts = Record<StudioPresetId, number | null>
+
+export interface GenreCounts {
+  total: number | null
+  byGenre: Partial<Record<RecordGenre, number>>
+}
+
+export function computePresetCounts(stats: RecordsStatsDTO | undefined): PresetCounts {
   if (!stats) {
     return { active: null, all: null, unfinished: null, done: null }
   }
@@ -173,7 +178,7 @@ export function computePresetCounts(
 export function computeGenreCounts(
   stats: RecordsStatsDTO | undefined,
   statusesFilter: readonly RecordStatus[] | null,
-): { total: number | null; byGenre: Partial<Record<RecordGenre, number>> } {
+): GenreCounts {
   if (!stats) return { total: null, byGenre: {} }
 
   if (!statusesFilter || statusesFilter.length === 0) {

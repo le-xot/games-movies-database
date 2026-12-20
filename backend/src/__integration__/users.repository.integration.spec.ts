@@ -11,9 +11,11 @@ import {
   users,
   wordleGames,
 } from '@gmd/database/schema'
-import { eq } from 'drizzle-orm'
+import { SQL } from 'bun'
+import { eq, sql } from 'drizzle-orm'
 import { RecordGrade, UserRole } from '@backend/enums'
 import { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
+import { createTestDb, TEST_DATASOURCE_URL } from './helpers/db'
 import { seedLike, seedRecord, seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
 import type { DrizzleService } from '@backend/database/drizzle.service'
@@ -61,6 +63,28 @@ setupIntegrationSuite('DrizzleUserRepository (integration)', ({ db }) => {
     expect(await repository.findByPlatformId('KICK', platformUserId)).toBeNull()
     expect((await repository.findByLogin('  alice  '))?.id).toBe(created.id)
     expect(await repository.findByLogin('unknown')).toBeNull()
+  })
+
+  it('finds Cyrillic login case-insensitively under C collation', async () => {
+    const client = new SQL({ url: TEST_DATASOURCE_URL!, prepare: false })
+    const isolatedDb = createTestDb(client)
+    const rollback = new Error('rollback')
+    try {
+      await isolatedDb.transaction(async (tx) => {
+        await tx.execute(sql`ALTER TABLE "users" ALTER COLUMN "login" TYPE text COLLATE "C"`)
+        const txRepo = new DrizzleUserRepository({ db: tx } as unknown as DrizzleService)
+        const created = await txRepo.create(userData({ login: 'Алексей' }))
+
+        expect((await txRepo.findByLogin('алексей'))?.id).toBe(created.id)
+        expect((await txRepo.findByLogin('  АЛЕКСЕЙ  '))?.id).toBe(created.id)
+
+        throw rollback
+      })
+    } catch (error) {
+      if (error !== rollback) throw error
+    } finally {
+      await client.close()
+    }
   })
 
   it('updates fields and throws when the user is missing', async () => {

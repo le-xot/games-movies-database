@@ -52,12 +52,13 @@ Elysia через Eden (`import type { App }`). Этот файл — справ
 
 ## Служебные
 
-| Метод | Путь            | Доступ | Лимит  | Назначение                                       |
-| ----- | --------------- | ------ | ------ | ------------------------------------------------ |
-| `GET` | `/health`       | public | public | liveness: процесс запущен (`{ "status": "ok" }`) |
-| `GET` | `/health/ready` | public | нет    | readiness: готовность принимать трафик (200/503) |
+| Метод | Путь            | Доступ | Лимит  | Назначение                                                   |
+| ----- | --------------- | ------ | ------ | ------------------------------------------------------------ |
+| `GET` | `/health`       | public | public | публичная проверка доступности (`{ "status": "ok" }`)        |
+| `GET` | `/health/live`  | public | нет    | liveness: процесс жив, без проверки БД и rate-limit          |
+| `GET` | `/health/ready` | public | нет    | readiness: готовность принимать трафик (Postgres + не drain) |
 
-`/health/ready` используется Docker `healthcheck`, активной проверкой Traefik и post-deploy проверкой.
+`/health/live` используется Kubernetes `livenessProbe`, а `/health/ready` — `readinessProbe`, активной проверкой Traefik и post-deploy проверкой.
 
 ## Сессия и аккаунт
 

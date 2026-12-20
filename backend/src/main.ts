@@ -8,6 +8,7 @@ import { createShutdownHandler } from '@backend/server/shutdown'
 import { parseCorsOrigins } from '@backend/utils/cors-origins'
 import { env } from '@backend/utils/enviroments'
 import { Logger, configureLogger } from '@backend/utils/logger'
+import { Tracer } from '@backend/utils/tracing'
 
 /**
  * Продовая точка входа бэкенда: HTTP-обвязка вокруг Elysia-гейтвея (`/api`) и
@@ -22,15 +23,21 @@ const MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024
 configureLogger(env.LOG_LEVEL)
 
 const production = env.NODE_ENV === 'production'
-const container = createContainer()
 const wsRegistry = createWsRegistry()
 const metrics = createMetricsCollector({ wsConnections: () => wsRegistry.size() })
+const tracer = new Tracer({
+  endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
+  serviceName: env.OTEL_SERVICE_NAME,
+  onExportError: (error) => new Logger('Tracing').warn(`OTLP export failed: ${String(error)}`),
+})
+const container = createContainer({ metrics, tracer })
 
 const app = createHttpServer(createGateway(container.deps), {
   corsOrigins: parseCorsOrigins(env.CORS_ORIGINS),
   production,
   wsRegistry,
   metrics,
+  tracer,
 })
 
 const port = env.APP_PORT

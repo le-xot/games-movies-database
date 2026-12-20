@@ -3,6 +3,7 @@ import { isCompressiblePath, parseAcceptedEncodings } from './compression'
 import { buildSitemap, DEFAULT_SITE_URL, injectPageMeta } from './page-meta'
 import { buildSecurityHeaders } from './security-headers'
 import { setAssetCacheHeaders } from './static-cache-headers'
+import type { FrontendMetricsCollector, FrontendRequestKind } from './metrics'
 
 const HTML_CONTENT_TYPE = 'text/html; charset=utf-8'
 const INDEX_CACHE_CONTROL = 'no-cache'
@@ -35,6 +36,8 @@ export interface FrontendHandlerOptions {
   production?: boolean
   /** Переводит `/healthz` в 503 на время graceful drain для Traefik. */
   isDraining?: () => boolean
+  /** Опциональный реестр Prometheus-метрик. */
+  metrics?: FrontendMetricsCollector
 }
 
 function contentTypeFor(path: string): string {
@@ -66,7 +69,7 @@ function applyHeaders(target: Headers, extra: Record<string, string>): void {
  *   заголовками безопасности (включая исключение фрейма для `/tg/` Mini App).
  */
 export function createFrontendHandler(options: FrontendHandlerOptions) {
-  const { root, siteUrl = DEFAULT_SITE_URL, production = false, isDraining } = options
+  const { root, siteUrl = DEFAULT_SITE_URL, production = false, isDraining, metrics } = options
   const resolvedRoot = resolve(root)
   const rootWithSeparator = resolvedRoot + sep
   const indexFile = resolve(resolvedRoot, 'index.html')
@@ -84,6 +87,16 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
   }
 
   return async function handleFrontend(request: Request): Promise<Response> {
+    const startedAt = metrics ? Bun.nanoseconds() : 0
+    const record = (kind: FrontendRequestKind, response: Response): Response => {
+      metrics?.recordRequest({
+        kind,
+        status: response.status,
+        durationSeconds: (Bun.nanoseconds() - startedAt) / 1e9,
+      })
+      return response
+    }
+
     const url = new URL(request.url)
     const pathname = url.pathname
     const headOnly = request.method === 'HEAD'
@@ -92,7 +105,7 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
     if (request.method !== 'GET' && !headOnly) {
       const headers = new Headers({ allow: 'GET, HEAD' })
       applyHeaders(headers, baseSecurity)
-      return new Response('Method Not Allowed', { status: 405, headers })
+      return record('other', new Response('Method Not Allowed', { status: 405, headers }))
     }
 
     if (pathname === HEALTH_PATH) {
@@ -104,9 +117,12 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
       })
       applyHeaders(headers, security)
 
-      return new Response(
-        headOnly ? null : JSON.stringify({ status: draining ? 'draining' : 'ok' }),
-        { status: draining ? 503 : 200, headers },
+      return record(
+        'health',
+        new Response(headOnly ? null : JSON.stringify({ status: draining ? 'draining' : 'ok' }), {
+          status: draining ? 503 : 200,
+          headers,
+        }),
       )
     }
 
@@ -117,7 +133,7 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
       })
       applyHeaders(headers, security)
 
-      return new Response(headOnly ? null : sitemap, { status: 200, headers })
+      return record('sitemap', new Response(headOnly ? null : sitemap, { status: 200, headers }))
     }
 
     const requested = safeDecode(pathname)
@@ -151,7 +167,7 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
         }
 
         headers.set('content-length', String(bodyFile.size))
-        return new Response(headOnly ? null : bodyFile, { status: 200, headers })
+        return record('static', new Response(headOnly ? null : bodyFile, { status: 200, headers }))
       }
     }
 
@@ -159,7 +175,7 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
     if (indexHtml === null) {
       const headers = new Headers()
       applyHeaders(headers, baseSecurity)
-      return new Response(headOnly ? null : 'Not Found', { status: 404, headers })
+      return record('spa', new Response(headOnly ? null : 'Not Found', { status: 404, headers }))
     }
 
     const headers = new Headers({
@@ -169,12 +185,15 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
     applyHeaders(headers, baseSecurity)
 
     if (headOnly) {
-      return new Response(null, { status: 200, headers })
+      return record('spa', new Response(null, { status: 200, headers }))
     }
 
-    return new Response(injectPageMeta(indexHtml, requested, siteUrl), {
-      status: 200,
-      headers,
-    })
+    return record(
+      'spa',
+      new Response(injectPageMeta(indexHtml, requested, siteUrl), {
+        status: 200,
+        headers,
+      }),
+    )
   }
 }

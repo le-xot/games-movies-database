@@ -8,7 +8,7 @@ test.use({ storageState: ADMIN_STATE_FILE })
 
 test('admin updates status and deletes the seeded record from studio', async ({ page }) => {
   await page.goto('/studio/records')
-  const row = page.getByTestId('studio-record-row').filter({ hasText: 'E2E Record' })
+  const row = page.getByTestId('studio-record-row').filter({ hasText: 'Studio Delete Target' })
   await expect(row).toBeVisible()
 
   const patchResponse = page.waitForResponse(
@@ -20,12 +20,12 @@ test('admin updates status and deletes the seeded record from studio', async ({ 
   expect((await patchResponse).ok()).toBe(true)
 
   await page.reload()
-  const reloaded = page.getByTestId('studio-record-row').filter({ hasText: 'E2E Record' })
+  const reloaded = page.getByTestId('studio-record-row').filter({ hasText: 'Studio Delete Target' })
   await expect(reloaded.getByText('В процессе')).toBeVisible()
 
   await reloaded.getByTestId('record-action-delete').click()
   await expect(page.getByRole('alertdialog').getByText('Удалить игру?')).toBeVisible()
   await page.getByRole('button', { name: 'Подтвердить' }).click()
-  await expect(page.getByText('E2E Record')).toBeHidden()
+  await expect(page.getByText('Studio Delete Target')).toBeHidden()
   await expect(page.getByPlaceholder('Искать по названию')).toBeVisible()
 })

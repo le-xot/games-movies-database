@@ -1,5 +1,5 @@
 {
-  "id": "9e52199b-15c8-43f3-b762-64b287b839bb",
+  "id": "97395130-961c-4f78-8e16-7363ee44a0e3",
   "prevId": "37e4bee8-8f30-46b3-bfd7-954eaabb6366",
   "version": "7",
   "dialect": "postgresql",
@@ -1063,7 +1063,7 @@
           "name": "users_login_lower_idx",
           "columns": [
             {
-              "expression": "lower(\"login\")",
+              "expression": "lower(\"login\" COLLATE \"pg_c_utf8\")",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
@@ -1537,7 +1537,7 @@
     "public.Platform": {
       "name": "Platform",
       "schema": "public",
-      "values": ["TWITCH", "KICK", "TELEGRAM", "GITHUB"]
+      "values": ["TWITCH", "KICK", "TELEGRAM"]
     },
     "public.RecordGenre": {
       "name": "RecordGenre",

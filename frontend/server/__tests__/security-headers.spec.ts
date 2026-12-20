@@ -47,8 +47,8 @@ describe('buildSecurityHeaders (frontend)', () => {
     const csp = headers['Content-Security-Policy'] ?? ''
 
     expect(headers['X-Frame-Options']).toBeUndefined()
-    expect(csp).toContain("frame-ancestors 'self' https://web.telegram.org https://*.telegram.org")
-    expect(csp).toContain('https://telegram.org')
+    expect(csp).toContain('frame-ancestors https://web.telegram.org https://*.telegram.org')
+    expect(csp).toContain('https://telegram.org/js/telegram-web-app.js')
     expect(csp).not.toContain("frame-ancestors 'none'")
   })
 

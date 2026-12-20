@@ -159,7 +159,12 @@ export async function prepareTelegramMiniApp(): Promise<TelegramMiniAppBoot> {
   const initData = getTelegramInitData()
   if (!initData) return { isMiniApp: true, authenticated: false }
 
-  return { isMiniApp: true, authenticated: await authenticateTelegramMiniApp(initData) }
+  const authenticated = await authenticateTelegramMiniApp(initData)
+  if (authenticated && window.location.hash.includes(TELEGRAM_WEBAPP_HASH_FIELD)) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  }
+
+  return { isMiniApp: true, authenticated }
 }
 
 /**

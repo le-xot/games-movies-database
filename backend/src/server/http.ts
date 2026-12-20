@@ -35,8 +35,99 @@ const PREFLIGHT_MAX_AGE_SECONDS = 600
 /** Префикс API: под ним текстовые 404 недопустимы — контракт обещает `ApiErrorDto`. */
 const API_PREFIX = '/api'
 
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+/**
+ * Серверные вебхуки с собственной аутентификацией по shared-secret заголовку
+ * (cookie сессии не используют и могут приходить без Origin).
+ */
+const CSRF_EXEMPT_PATHS = new Set(['/api/telegram/webhook', '/api/twir/suggestion'])
+
+/** Единственный маршрут API, принимающий `multipart/form-data`. */
+const MULTIPART_ALLOWED_PATHS = new Set(['/api/auth/me/avatar'])
+
 function isApiPath(pathname: string): boolean {
   return pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`)
+}
+
+function isOriginInList(origin: string, allowed: string[]): boolean {
+  return origin.length > 0 && allowed.includes(origin)
+}
+
+function parseOrigin(url: string): string | null {
+  try {
+    return new URL(url).origin
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Защита от CSRF на мутирующих `/api/*`-запросах:
+ * 1. Проверяем `Origin` (или `Sec-Fetch-Site` / `Referer`, если `Origin` отсутствует)
+ *    по списку доверенных `corsOrigins`.
+ * 2. Блокируем простые form-контенты (`application/x-www-form-urlencoded`, `text/plain`,
+ *    и `multipart/form-data` вне `/api/auth/me/avatar`), чтобы HTML-формы не обходили preflight.
+ */
+function checkCsrf(
+  request: Request,
+  corsOrigins: string[],
+  security: Record<string, string>,
+): Response | undefined {
+  const method = request.method.toUpperCase()
+  if (!MUTATING_METHODS.has(method)) return undefined
+
+  let pathname: string
+  try {
+    pathname = new URL(request.url).pathname
+  } catch {
+    return undefined
+  }
+
+  if (!isApiPath(pathname) || CSRF_EXEMPT_PATHS.has(pathname)) return undefined
+
+  const origin = request.headers.get('origin')
+  if (origin !== null) {
+    if (!isOriginInList(origin, corsOrigins)) {
+      return new Response(JSON.stringify(errorBody(403, 'Forbidden')), {
+        status: 403,
+        headers: { ...security, 'content-type': 'application/json; charset=utf-8' },
+      })
+    }
+  } else {
+    const secFetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase()
+    if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+      return new Response(JSON.stringify(errorBody(403, 'Forbidden')), {
+        status: 403,
+        headers: { ...security, 'content-type': 'application/json; charset=utf-8' },
+      })
+    }
+
+    const referer = request.headers.get('referer')
+    if (referer !== null) {
+      const refererOrigin = parseOrigin(referer)
+      if (!refererOrigin || !isOriginInList(refererOrigin, corsOrigins)) {
+        return new Response(JSON.stringify(errorBody(403, 'Forbidden')), {
+          status: 403,
+          headers: { ...security, 'content-type': 'application/json; charset=utf-8' },
+        })
+      }
+    }
+  }
+
+  const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+  if (
+    contentType === 'application/x-www-form-urlencoded' ||
+    contentType === 'text/plain' ||
+    (contentType === 'multipart/form-data' && !MULTIPART_ALLOWED_PATHS.has(pathname))
+  ) {
+    return new Response(JSON.stringify(errorBody(415, 'Unsupported Media Type')), {
+      status: 415,
+      headers: { ...security, 'content-type': 'application/json; charset=utf-8' },
+    })
+  }
+
+  return undefined
 }
 
 function resolveStatusCode(status: unknown, response: unknown): number {
@@ -152,11 +243,16 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
         }
 
         const origin = request.headers.get('origin') ?? undefined
-        if (!origin || !isOriginAllowed(origin, corsOrigins)) return
+        if (origin && isOriginAllowed(origin, corsOrigins)) {
+          set.headers['access-control-allow-origin'] = origin
+          set.headers['access-control-allow-credentials'] = 'true'
+          set.headers['vary'] = 'Origin'
+        }
 
-        set.headers['access-control-allow-origin'] = origin
-        set.headers['access-control-allow-credentials'] = 'true'
-        set.headers['vary'] = 'Origin'
+        const csrfRejection = checkCsrf(request, corsOrigins, security)
+        if (csrfRejection) return csrfRejection
+
+        return undefined
       })
       .onAfterResponse({ as: 'global' }, ({ request, route, set, response }) => {
         finishRequest(request, route, set.status, response)

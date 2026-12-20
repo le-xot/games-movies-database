@@ -136,6 +136,13 @@ describe('verifyTelegramWebAppInitData', () => {
 
     expect(verifyTelegramWebAppInitData(initData, BOT_TOKEN, { now: NOW })).toBeNull()
   })
+
+  it('returns null instead of throwing RangeError on a 64-char non-ASCII hash', () => {
+    const params = new URLSearchParams(validInitData())
+    params.set('hash', 'я'.repeat(64))
+
+    expect(verifyTelegramWebAppInitData(params.toString(), BOT_TOKEN, { now: NOW })).toBeNull()
+  })
 })
 
 describe('toTelegramProfile', () => {

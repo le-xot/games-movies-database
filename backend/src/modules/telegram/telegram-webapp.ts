@@ -8,7 +8,7 @@ import type { TelegramProfile } from '@backend/modules/telegram/telegram.types'
  * Telegram на день и вернулся в то же окно». Просроченная строка не даёт
  * войти бессрочно, но и не ломает нормальный сценарий.
  */
-export const TELEGRAM_WEBAPP_MAX_AGE_SECONDS = 24 * 60 * 60
+export const TELEGRAM_WEBAPP_MAX_AGE_SECONDS = 60 * 60
 
 /** Допуск на рассинхрон часов: клиент может считать время чуть вперёд. */
 export const TELEGRAM_WEBAPP_CLOCK_SKEW_SECONDS = 5 * 60
@@ -37,9 +37,14 @@ export interface VerifyTelegramWebAppOptions {
   maxAgeSeconds?: number
 }
 
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i
+
 function safeEqualHex(left: string, right: string): boolean {
-  if (left.length !== right.length) return false
-  return timingSafeEqual(Buffer.from(left, 'utf8'), Buffer.from(right, 'utf8'))
+  if (!SHA256_HEX_RE.test(left) || !SHA256_HEX_RE.test(right)) return false
+  const leftBuf = Buffer.from(left.toLowerCase(), 'utf8')
+  const rightBuf = Buffer.from(right.toLowerCase(), 'utf8')
+  if (leftBuf.byteLength !== rightBuf.byteLength) return false
+  return timingSafeEqual(leftBuf, rightBuf)
 }
 
 /**

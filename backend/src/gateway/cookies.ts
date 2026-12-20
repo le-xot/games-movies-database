@@ -2,6 +2,7 @@ export interface CookieOptions {
   httpOnly?: boolean
   sameSite?: 'lax' | 'strict' | 'none'
   secure?: boolean
+  partitioned?: boolean
   path?: string
   maxAge?: number
 }
@@ -29,6 +30,7 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
   if (options.httpOnly) parts.push('HttpOnly')
   if (options.secure) parts.push('Secure')
   if (options.sameSite) parts.push(`SameSite=${attributeName(options.sameSite)}`)
+  if (options.partitioned) parts.push('Partitioned')
 
   return parts.join('; ')
 }

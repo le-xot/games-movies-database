@@ -73,7 +73,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         const state = crypto.randomBytes(16).toString('hex')
         addCookies(ctx.set, [
           serializeCookie('twitch_state', state, cookieOptions(OAUTH_COOKIE_TTL_SECONDS)),
-          clearCookie('twitch_linking'),
+          clearCookie('twitch_linking', { secure: config.production, sameSite: 'lax' }),
         ])
 
         return redirect(twitchUrl(state))
@@ -150,7 +150,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         addCookies(ctx.set, [
           serializeCookie('kick_code_verifier', verifier, cookieOptions(OAUTH_COOKIE_TTL_SECONDS)),
           serializeCookie('kick_state', state, cookieOptions(OAUTH_COOKIE_TTL_SECONDS)),
-          clearCookie('kick_linking'),
+          clearCookie('kick_linking', { secure: config.production, sameSite: 'lax' }),
         ])
 
         return redirect(kickUrl(state, challenge))
@@ -182,7 +182,13 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         const cookie = ctx.request.headers.get('cookie')
         const verifier = readCookie(cookie, 'kick_code_verifier')
 
-        if (!verifier) throw new BadRequestError('Missing code verifier')
+        if (!verifier) {
+          addCookies(
+            ctx.set,
+            clearCookies(['kick_state', 'kick_code_verifier', 'kick_linking'], config.production),
+          )
+          throw new BadRequestError('Missing code verifier')
+        }
         verifyState(
           ctx,
           ['kick_state', 'kick_code_verifier', 'kick_linking'],
@@ -210,7 +216,13 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         const cookie = ctx.request.headers.get('cookie')
         const verifier = readCookie(cookie, 'kick_code_verifier')
 
-        if (!verifier) throw new BadRequestError('Missing code verifier')
+        if (!verifier) {
+          addCookies(
+            ctx.set,
+            clearCookies(['kick_state', 'kick_code_verifier', 'kick_linking'], config.production),
+          )
+          throw new BadRequestError('Missing code verifier')
+        }
         verifyState(
           ctx,
           ['kick_state', 'kick_code_verifier', 'kick_linking'],
@@ -242,7 +254,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
             cookieOptions(OAUTH_COOKIE_TTL_SECONDS),
           ),
           serializeCookie('github_state', state, cookieOptions(OAUTH_COOKIE_TTL_SECONDS)),
-          clearCookie('github_linking'),
+          clearCookie('github_linking', { secure: config.production, sameSite: 'lax' }),
         ])
 
         return redirect(targetUrl)
@@ -282,7 +294,10 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         if (!verifier) {
           addCookies(
             ctx.set,
-            clearCookies(['github_state', 'github_code_verifier', 'github_linking']),
+            clearCookies(
+              ['github_state', 'github_code_verifier', 'github_linking'],
+              config.production,
+            ),
           )
           throw new BadRequestError('Missing code verifier')
         }
@@ -316,7 +331,10 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         if (!verifier) {
           addCookies(
             ctx.set,
-            clearCookies(['github_state', 'github_code_verifier', 'github_linking']),
+            clearCookies(
+              ['github_state', 'github_code_verifier', 'github_linking'],
+              config.production,
+            ),
           )
           throw new BadRequestError('Missing code verifier')
         }

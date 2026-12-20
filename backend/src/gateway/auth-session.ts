@@ -71,13 +71,18 @@ export function authSessionRoutes({
   production = false,
 }: AuthSessionRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
-  const clearTokenCookie = () =>
-    clearCookie(
-      'token',
-      production
-        ? { httpOnly: true, secure: true, sameSite: 'none' }
-        : { httpOnly: true, sameSite: 'lax' },
-    )
+  const clearTokenCookies = () =>
+    production
+      ? [
+          clearCookie('token', { httpOnly: true, secure: true, sameSite: 'lax' }),
+          clearCookie('token', {
+            httpOnly: true,
+            secure: true,
+            sameSite: 'none',
+            partitioned: true,
+          }),
+        ]
+      : clearCookie('token', { httpOnly: true, sameSite: 'lax' })
 
   const requireSession = async (request: Request) => await requireAuthenticated(auth, request)
 
@@ -187,7 +192,7 @@ export function authSessionRoutes({
         const user = await requireSession(ctx.request)
 
         await authSession.deleteUser(user.id)
-        ctx.set.headers['set-cookie'] = clearTokenCookie()
+        ctx.set.headers['set-cookie'] = clearTokenCookies()
 
         return { success: true }
       },
@@ -202,7 +207,7 @@ export function authSessionRoutes({
       '/auth/logout',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.auth)
-        ctx.set.headers['set-cookie'] = clearTokenCookie()
+        ctx.set.headers['set-cookie'] = clearTokenCookies()
         // Именно `undefined`: `null` не проходит схему `t.Void()` и даёт 422.
         return undefined
       },

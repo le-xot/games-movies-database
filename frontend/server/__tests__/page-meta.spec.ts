@@ -56,8 +56,16 @@ describe('page meta', () => {
     }
   })
 
-  it('closes unknown pages from the index', () => {
-    expect(resolvePageMeta('/nope').indexable).toBe(false)
+  it('closes unknown pages from the index and omits reflected canonical URLs', () => {
+    const meta = resolvePageMeta('/nope')
+    expect(meta.indexable).toBe(false)
+    expect(meta.canonicalPath).toBeNull()
+
+    const shell = '<html><head><!--seo:start--><!--seo:end--></head><body>TAIL_MARKER</body></html>'
+    const injected = injectPageMeta(shell, "/unknown/$'/$`/$&", SITE)
+    expect(injected).not.toContain('<link rel="canonical"')
+    expect(injected).not.toContain('og:url')
+    expect(injected.split('TAIL_MARKER').length).toBe(2)
   })
 
   it('renders the home head with structured data and keywords', () => {

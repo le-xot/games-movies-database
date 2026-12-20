@@ -3,6 +3,7 @@ import process from 'node:process'
 import { createFrontendHandler } from './handler'
 import { createFrontendMetricsCollector, createFrontendMetricsHandler } from './metrics'
 import { DEFAULT_SITE_URL } from './page-meta'
+import { buildSecurityHeaders } from './security-headers'
 
 const DEFAULT_PORT = 8080
 const DEFAULT_METRICS_PORT = 9090
@@ -33,10 +34,21 @@ const fetch = createFrontendHandler({
   metrics,
 })
 
+const fallbackSecurityHeaders = buildSecurityHeaders(production)
+
 const server = Bun.serve({
   port,
   hostname: '0.0.0.0',
   fetch,
+  error() {
+    return new Response('Internal Server Error', {
+      status: 500,
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        ...fallbackSecurityHeaders,
+      },
+    })
+  },
 })
 
 const metricsServer =

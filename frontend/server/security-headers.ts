@@ -11,7 +11,7 @@ function buildCsp(telegramMiniApp: boolean): string {
   const scriptSrc = [
     "'self'",
     INLINE_BOOT_SCRIPT_HASH,
-    ...(telegramMiniApp ? ['https://telegram.org'] : []),
+    ...(telegramMiniApp ? ['https://telegram.org/js/telegram-web-app.js'] : []),
   ].join(' ')
 
   return [
@@ -26,7 +26,7 @@ function buildCsp(telegramMiniApp: boolean): string {
     "base-uri 'self'",
     "form-action 'self'",
     telegramMiniApp
-      ? "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"
+      ? 'frame-ancestors https://web.telegram.org https://*.telegram.org'
       : "frame-ancestors 'none'",
   ].join('; ')
 }

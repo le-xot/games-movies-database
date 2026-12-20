@@ -1,6 +1,12 @@
 import { Elysia } from 'elysia'
 import { errorBody } from '@backend/gateway/errors'
 import { wsRoutes, type WsRegistry } from '@backend/gateway/ws'
+import {
+  createMetricsCollector,
+  METRICS_PATH,
+  PROMETHEUS_CONTENT_TYPE,
+  type MetricsCollector,
+} from '@backend/server/metrics'
 import { isOriginAllowed } from '@backend/utils/cors-origins'
 import { buildSecurityHeaders } from '@backend/utils/security-headers'
 import type { Gateway } from '@backend/gateway'
@@ -10,6 +16,8 @@ export interface HttpOptions {
   production?: boolean
   /** Реестр активных WebSocket-подключений для корректного закрытия при drain. */
   wsRegistry?: WsRegistry | undefined
+  /** Реестр Prometheus-метрик (отдаётся по внутреннему `GET /metrics`). */
+  metrics?: MetricsCollector | undefined
 }
 
 const PREFLIGHT_MAX_AGE_SECONDS = 600
@@ -21,15 +29,52 @@ function isApiPath(pathname: string): boolean {
   return pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`)
 }
 
+function resolveStatusCode(status: unknown, response: unknown): number {
+  if (response instanceof Response) return response.status
+  if (typeof status === 'number') return status
+  return 200
+}
+
+function shouldTrackMetrics(request: Request): boolean {
+  if (request.method === 'OPTIONS') return false
+  if (request.headers.get('upgrade')?.toLowerCase() === 'websocket') return false
+  try {
+    return new URL(request.url).pathname !== METRICS_PATH
+  } catch {
+    return true
+  }
+}
+
 /**
- * HTTP-обвязка вокруг гейтвея: префикс `/api`, WebSocket `/ws`, заголовки
- * безопасности и CORS.
+ * HTTP-обвязка вокруг гейтвея: префикс `/api`, WebSocket `/ws`, внутренний
+ * `/metrics`, заголовки безопасности и CORS.
  *
  * Статика фронта и SEO-оболочка живут в отдельном контейнере (`frontend/server/`).
  */
 export function createHttpServer(gateway: Gateway, options: HttpOptions) {
   const { corsOrigins, production = false, wsRegistry } = options
+  const metrics =
+    options.metrics ?? createMetricsCollector({ wsConnections: () => wsRegistry?.size() ?? 0 })
   const security = buildSecurityHeaders(production)
+  const requestStartNs = new WeakMap<Request, number>()
+
+  function finishRequest(
+    request: Request,
+    route: string | undefined,
+    status: unknown,
+    res: unknown,
+  ) {
+    const startedAt = requestStartNs.get(request)
+    if (startedAt === undefined) return
+    requestStartNs.delete(request)
+
+    metrics.onRequestEnd({
+      method: request.method,
+      route: route ?? '',
+      status: resolveStatusCode(status, res),
+      durationSeconds: (Bun.nanoseconds() - startedAt) / 1e9,
+    })
+  }
 
   return (
     new Elysia()
@@ -43,6 +88,11 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
         }
 
         const { request, set } = ctx
+        if (shouldTrackMetrics(request)) {
+          requestStartNs.set(request, Bun.nanoseconds())
+          metrics.onRequestStart()
+        }
+
         set.headers = { ...security }
 
         const origin = request.headers.get('origin') ?? undefined
@@ -51,6 +101,17 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
         set.headers['access-control-allow-origin'] = origin
         set.headers['access-control-allow-credentials'] = 'true'
         set.headers['vary'] = 'Origin'
+      })
+      .onAfterResponse({ as: 'global' }, ({ request, route, set, response }) => {
+        finishRequest(request, route, set.status, response)
+      })
+      .get(METRICS_PATH, () => {
+        return new Response(metrics.render(), {
+          headers: {
+            'content-type': PROMETHEUS_CONTENT_TYPE,
+            'cache-control': 'no-store',
+          },
+        })
       })
       .options('*', ({ request, set }) => {
         const origin = request.headers.get('origin') ?? undefined

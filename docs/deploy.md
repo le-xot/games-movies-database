@@ -22,12 +22,13 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 Приложение разворачивается в Kubernetes (неймспейс `lexot`) через **Argo CD** (`games-movies-database`, ветка `production`, путь `deploy/kubernetes`) с расшифровкой секретов через **KSOPS**:
 
 - **migrations** (`migrations.yaml`, Argo CD `Sync` Job, `sync-wave: -1`) — one-shot `migrate-and-seed` (миграции Drizzle + бутстрап каталога коктейлей), запускается после создания секретов в wave `-2` и до обновления подов в wave `0`
-- **backend** (`backend.yaml`, порт `3000`) — API (`/api/*`) и WebSocket (`/ws`), healthcheck `/api/health/ready`, получает `Secret/gmd-env`
+- **backend** (`backend.yaml`, порт `3000`) — API (`/api/*`), WebSocket (`/ws`), healthcheck `/api/health/ready` и внутренний Prometheus `/metrics` (вне Traefik), получает `Secret/gmd-env`
 - **frontend** (`frontend.yaml`, `replicas: 2` + `PDB`, порт `8080`) — лёгкий Bun-сервер статики и SEO (`frontend/server/`), healthcheck `/healthz`, секретов не получает
 - **redis** (`redis.yaml`, `redis:7-alpine`, порт `6379`) — rate limiting внутри неймспейса
 - **rustfs** (`rustfs.yaml`, порт `9000`, PVC `rustfs-data`) — S3-совместимое хранилище изображений и аватаров
 - **dbx** (`dbx.yaml`, порт `4224`, PVC `dbx-data`) — веб-клиент для Postgres, Redis и RustFS (не публикуется через Traefik; доступен приватно через Cloudflare Tunnel)
-- **cloudflared** (`cloudflared.yaml`) — Cloudflare Tunnel: направляет `le-xot.dev` в `http://traefik.traefik.svc:80` (где `IngressRoute/gmd-http` разводит `/api` и `/ws` на `backend`, остальное — на `frontend`), а `dbx.le-xot.dev` — напрямую в `http://dbx:4224`
+- **cloudflared** (`cloudflared.yaml`) — Cloudflare Tunnel: направляет `le-xot.dev` в `http://traefik.traefik.svc:80` (где `IngressRoute/gmd-http` разводит `/api` и `/ws` на `backend`, остальное — на `frontend`), а `dbx.le-xot.dev` — напрямую в `http://dbx:4224`; отдаёт метрики на `:2000/metrics`
+- **monitoring** (`monitoring.yaml`) — `VMServiceScrape` для `backend` (`/metrics`) и `VMPodScrape` для `cloudflared` (`:2000/metrics`) под VictoriaMetrics Operator
 - **PostgreSQL** — внешний HA-кластер (`main-pg-rw.databases.svc:5432`, БД `lists`, роль `lexot`; адрес задан в `DATASOURCE_URL` внутри `gmd-env.sops.yaml`)
 
 ## Секреты

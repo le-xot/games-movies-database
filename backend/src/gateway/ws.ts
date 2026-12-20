@@ -106,17 +106,22 @@ export interface WsBridgeOptions {
   emitter: Pick<DomainEvents, 'on'>
   /** Сервер появляется только после `listen()`, поэтому берём его лениво. */
   publisher: () => WsPublisher | undefined
+  /** Опциональный колбэк для метрик опубликованных событий. */
+  onPublished?: (event: string) => void
 }
 
 /**
  * Мост «доменное событие → кадр в сокеты». Доменные сервисы продолжают звать
  * `emitWs(...)`, а гейтвей просто перекладывает те же события в WebSocket.
  */
-export function bridgeWsEvents({ emitter, publisher }: WsBridgeOptions) {
+export function bridgeWsEvents({ emitter, publisher, onPublished }: WsBridgeOptions) {
   for (const event of Object.values(WsEvents)) {
     emitter.on(event, (payload: unknown) => {
       try {
-        publisher()?.publish(WS_TOPIC, JSON.stringify({ event, payload }))
+        const pub = publisher()
+        if (!pub) return
+        pub.publish(WS_TOPIC, JSON.stringify({ event, payload }))
+        onPublished?.(event)
       } catch (error) {
         wsLogger.warn(`не удалось отправить ${event}: ${String(error)}`)
       }

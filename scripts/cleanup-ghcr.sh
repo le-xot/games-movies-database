@@ -46,6 +46,11 @@ esac
 failed=0
 
 for pkg in "$@"; do
+  if ! [[ "$pkg" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+    echo "Invalid package name: ${pkg}" >&2
+    failed=1
+    continue
+  fi
   echo "==> Checking GHCR package: ${pkg} (keep=${KEEP_VERSIONS}, dry_run=${DRY_RUN})"
 
   if ! versions_jsonl="$(gh api --paginate "${api_prefix}/packages/container/${pkg}/versions?per_page=100" --jq '.[]' 2>&1)"; then
@@ -111,6 +116,11 @@ for (const v of candidates) {
   deleted=0
   while IFS=$'\t' read -r vid tags; do
     [ -z "$vid" ] && continue
+    if ! [[ "$vid" =~ ^[0-9]+$ ]]; then
+      echo "  skipping invalid version id: ${vid}" >&2
+      failed=1
+      continue
+    fi
     if [ "$DRY_RUN" = "true" ]; then
       echo "  [dry-run] would delete version ${vid} (${tags})"
       deleted=$((deleted + 1))

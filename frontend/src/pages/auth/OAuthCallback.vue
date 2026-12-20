@@ -77,7 +77,10 @@ onMounted(async () => {
   const loginError = url.searchParams.get('error')
   if (loginError) {
     isLoading.value = false
-    error.value = loginError
+    error.value =
+      loginError === 'access_denied'
+        ? 'Авторизация отменена пользователем'
+        : 'Не удалось завершить авторизацию'
     return
   }
 

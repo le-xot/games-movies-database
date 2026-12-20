@@ -212,14 +212,16 @@ export class UserService {
     )
   }
 
-  async unlinkPlatformAccount(userId: string, platform: AccountPlatform): Promise<void> {
-    const accounts = await this.userRepository.findAccountsByUserId(userId)
-    if (accounts.length <= 1) {
-      throw new BadRequestError('Cannot unlink the last account')
+  async unlinkPlatformAccount(userId: string, platform: AccountPlatform): Promise<boolean> {
+    const unlinked = await this.userRepository.unlinkPlatformAccount(userId, platform)
+    if (unlinked) {
+      this.logger.log(`Unlinked ${platform} from userId=${userId}`)
     }
+    return unlinked
+  }
 
-    await this.userRepository.unlinkPlatformAccount(userId, platform)
-    this.logger.log(`Unlinked ${platform} from userId=${userId}`)
+  async revokeSessions(userId: string): Promise<void> {
+    await this.userRepository.incrementTokenVersion(userId)
   }
 
   getLinkedAccounts(userId: string) {

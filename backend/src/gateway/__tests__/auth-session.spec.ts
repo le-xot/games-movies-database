@@ -79,14 +79,56 @@ describe('auth session', () => {
     expect(authSession.unlinkAccount).not.toHaveBeenCalled()
   })
 
-  it('unlinks a known platform', async () => {
-    const { gateway, authSession } = build({ user: USER })
+  it('unlinks a known platform and re-issues the session cookie when unlinked', async () => {
+    const session = sessionStub({
+      unlinkAccount: mock(async () => true),
+      issueToken: mock(async () => 'fresh-jwt'),
+    })
+    const { gateway, authSession } = build({ user: USER, session })
 
     const response = await gateway.handle(request('/auth/accounts/TWITCH', { method: 'DELETE' }))
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ success: true })
     expect(authSession.unlinkAccount).toHaveBeenCalledWith(USER.id, 'TWITCH')
+    expect(response.headers.get('set-cookie')).toContain('token=fresh-jwt')
+  })
+
+  it('resolves a valid second token cookie when an earlier revoked token shadows it', async () => {
+    const authSession = sessionStub()
+    const gateway = createTestGateway({
+      authSession,
+      auth: {
+        resolve: async (token) => (token === 'valid-partitioned' ? USER : null),
+      },
+    })
+
+    const response = await gateway.handle(
+      new Request('http://localhost/auth/accounts', {
+        headers: { cookie: 'token=revoked-old; token=valid-partitioned' },
+      }),
+    )
+
+    expect(response.status).toBe(200)
+  })
+
+  it('deduplicates and caps candidate token cookies in resolveUser', async () => {
+    const resolve = mock(async (_token: string) => null)
+    const gateway = createTestGateway({
+      authSession: sessionStub(),
+      auth: { resolve },
+    })
+
+    const repeated = Array.from({ length: 10 }, () => 'token=dup')
+    const distinct = ['token=a', 'token=b', 'token=c', 'token=d', 'token=e']
+    const response = await gateway.handle(
+      new Request('http://localhost/auth/accounts', {
+        headers: { cookie: [...repeated, ...distinct].join('; ') },
+      }),
+    )
+
+    expect(response.status).toBe(401)
+    expect(resolve).toHaveBeenCalledTimes(4)
   })
 
   it('updates the nickname', async () => {

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { brotliDecompressSync } from 'node:zlib'
@@ -100,11 +100,17 @@ describe('frontend static server', () => {
 
   it('lets Telegram frame the Mini App page only', async () => {
     const miniApp = await request('/tg/wordle')
+    const otherTg = await request('/tg/other')
     const site = await request('/wordle')
 
     expect(miniApp.headers.get('x-frame-options')).toBeNull()
     expect(miniApp.headers.get('content-security-policy')).toContain('https://web.telegram.org')
-    expect(miniApp.headers.get('content-security-policy')).toContain('https://telegram.org')
+    expect(miniApp.headers.get('content-security-policy')).toContain(
+      'https://telegram.org/js/telegram-web-app.js',
+    )
+
+    expect(otherTg.headers.get('x-frame-options')).toBe('DENY')
+    expect(otherTg.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
 
     expect(site.headers.get('x-frame-options')).toBe('DENY')
     expect(site.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
@@ -128,10 +134,37 @@ describe('frontend static server', () => {
     expect(xml).not.toContain('/db/admin')
   })
 
-  it('does not let a request escape the static root', async () => {
+  it('does not let a request escape the static root or follow symlinks', async () => {
     const response = await request('/%2e%2e/%2e%2e/etc/passwd')
-
     expect(await response.text()).toContain('shell')
+
+    const linkPath = join(root, 'leaked.txt')
+    symlinkSync('/etc/hosts', linkPath)
+    try {
+      const symlinkRes = await request('/leaked.txt')
+      expect(symlinkRes.headers.get('content-type')).toContain('text/html')
+      expect(await symlinkRes.text()).toContain('shell')
+    } finally {
+      rmSync(linkPath, { force: true })
+    }
+  })
+
+  it('rejects null bytes in paths with 400 and security headers', async () => {
+    const response = await request('/%00')
+
+    expect(response.status).toBe(400)
+    expect(response.headers.get('x-frame-options')).toBe('DENY')
+    expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
+  })
+
+  it('does not double-decode encoded query characters or expand $ replacement sequences', async () => {
+    const encodedQuery = await request('/db/games%3Ffoo')
+    const encodedHtml = await encodedQuery.text()
+    expect(encodedHtml).toContain('<meta name="robots" content="noindex,follow" />')
+
+    const dollarRes = await request('/%24%27/%24%27')
+    const dollarHtml = await dollarRes.text()
+    expect(dollarHtml.split('<body>shell</body>').length).toBe(2)
   })
 
   it('supports HEAD requests and rejects non-read methods with 405', async () => {

@@ -5,8 +5,9 @@ import {
   type Authenticator,
   type GatewayUser,
   requireAuthenticated,
+  resolveUser,
 } from '@backend/gateway/auth'
-import { clearCookie } from '@backend/gateway/cookies'
+import { clearCookie, serializeCookie } from '@backend/gateway/cookies'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
 import {
   AccountPlatform as AccountPlatformSchema,
@@ -20,6 +21,7 @@ import { RATE_LIMITS } from '@backend/utils/rate-limits'
 import type { AccountPlatform } from '@gmdb/contract'
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024
+const SESSION_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
 
 const avatarFrameIdSchema = t.Nullable(t.String())
 
@@ -48,11 +50,13 @@ export type GatewayCustomization = typeof authSessionModels.CustomizationEntity.
 
 export interface AuthSessionPort {
   getAccounts(userId: string): Promise<UserAccount[]>
-  unlinkAccount(userId: string, platform: AccountPlatform): Promise<void>
+  unlinkAccount(userId: string, platform: AccountPlatform): Promise<boolean | void>
+  issueToken?(userId: string): Promise<string | null>
   updateLogin(userId: string, login: string): Promise<GatewayUser>
   getCustomization(userId: string): Promise<GatewayCustomization>
   updateCustomization(userId: string, data: CustomizationUpdateInput): Promise<GatewayUser>
   deleteUser(userId: string): Promise<void>
+  revokeSessions?(userId: string): Promise<void>
   uploadAvatar(userId: string, buffer: Buffer): Promise<GatewayUser>
   deleteAvatar(userId: string): Promise<GatewayUser>
 }
@@ -71,13 +75,18 @@ export function authSessionRoutes({
   production = false,
 }: AuthSessionRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
-  const clearTokenCookie = () =>
-    clearCookie(
-      'token',
-      production
-        ? { httpOnly: true, secure: true, sameSite: 'none' }
-        : { httpOnly: true, sameSite: 'lax' },
-    )
+  const clearTokenCookies = () =>
+    production
+      ? [
+          clearCookie('token', { httpOnly: true, secure: true, sameSite: 'lax' }),
+          clearCookie('token', {
+            httpOnly: true,
+            secure: true,
+            sameSite: 'none',
+            partitioned: true,
+          }),
+        ]
+      : clearCookie('token', { httpOnly: true, sameSite: 'lax' })
 
   const requireSession = async (request: Request) => await requireAuthenticated(auth, request)
 
@@ -110,7 +119,19 @@ export function authSessionRoutes({
         await limit(ctx, RATE_LIMITS.write)
         const user = await requireSession(ctx.request)
 
-        await authSession.unlinkAccount(user.id, ctx.params.platform)
+        const unlinked = await authSession.unlinkAccount(user.id, ctx.params.platform)
+        if (unlinked && authSession.issueToken) {
+          const freshToken = await authSession.issueToken(user.id)
+          if (freshToken) {
+            ctx.set.headers['set-cookie'] = serializeCookie('token', freshToken, {
+              httpOnly: true,
+              sameSite: 'lax',
+              secure: production,
+              path: '/',
+              maxAge: SESSION_TOKEN_TTL_SECONDS,
+            })
+          }
+        }
 
         return { success: true }
       },
@@ -187,7 +208,7 @@ export function authSessionRoutes({
         const user = await requireSession(ctx.request)
 
         await authSession.deleteUser(user.id)
-        ctx.set.headers['set-cookie'] = clearTokenCookie()
+        ctx.set.headers['set-cookie'] = clearTokenCookies()
 
         return { success: true }
       },
@@ -202,7 +223,11 @@ export function authSessionRoutes({
       '/auth/logout',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.auth)
-        ctx.set.headers['set-cookie'] = clearTokenCookie()
+        const user = await resolveUser(auth, ctx.request)
+        if (user) {
+          await authSession.revokeSessions?.(user.id)
+        }
+        ctx.set.headers['set-cookie'] = clearTokenCookies()
         // Именно `undefined`: `null` не проходит схему `t.Void()` и даёт 422.
         return undefined
       },

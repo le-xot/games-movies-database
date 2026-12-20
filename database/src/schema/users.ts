@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, index, pgTable, text } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, pgTable, text } from 'drizzle-orm/pg-core'
 import { currentTimestamp } from './defaults'
 import { userRoleEnum } from './enums'
 import { isoTimestamp } from './timestamp'
@@ -19,6 +19,8 @@ export const users = pgTable(
     avatarFrameId: text('avatarFrameId'),
     // Открытые рамки-чекпоинты: условие достаточно выполнить один раз.
     unlockedAvatarFrameIds: text('unlockedAvatarFrameIds').array().notNull().default([]),
+    // Инкрементируется при logout и отвязке OAuth-провайдера для ревокации JWT.
+    tokenVersion: integer('tokenVersion').default(0).notNull(),
   },
   (table) => [
     index('users_login_idx').on(table.login),

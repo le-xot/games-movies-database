@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { DEFAULT_CORS_ORIGINS } from '@backend/utils/cors-origins'
+import { DEFAULT_CORS_ORIGINS, PROD_CORS_ORIGINS } from '@backend/utils/cors-origins'
 
 type NodeEnv = 'development' | 'production'
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
@@ -19,6 +19,7 @@ const REASONING_EFFORT_CHOICES: readonly ReasoningEffort[] = [
 export interface AppEnv {
   readonly DATASOURCE_URL: string
   readonly JWT_SECRET: string
+  readonly JWT_SECRET_PREVIOUS: string | undefined
   readonly APP_PORT: number
   readonly REDIS_URL: string
   readonly CORS_ORIGINS: string
@@ -88,11 +89,19 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
 
   const requiredStr = (key: string): string => {
     const value = raw[key]
-    if (value === undefined) {
+    if (value === undefined || value.trim() === '') {
       errors.push(`${key}: missing required environment variable`)
       return ''
     }
     return value
+  }
+
+  const requiredInProdStr = (key: string, devFallback: string): string => {
+    const value = raw[key]
+    if (value !== undefined && value.trim() !== '') return value
+    if (isDev) return devFallback
+    errors.push(`${key}: missing required environment variable in production`)
+    return ''
   }
 
   const optionalStr = (key: string): string | undefined => raw[key]
@@ -117,9 +126,10 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
   const parsed: AppEnv = {
     DATASOURCE_URL: requiredStr('DATASOURCE_URL'),
     JWT_SECRET: requiredStr('JWT_SECRET'),
+    JWT_SECRET_PREVIOUS: optionalStr('JWT_SECRET_PREVIOUS'),
     APP_PORT: defaultNum('APP_PORT', 3000),
     REDIS_URL: defaultStr('REDIS_URL', 'redis://localhost:6379'),
-    CORS_ORIGINS: defaultStr('CORS_ORIGINS', DEFAULT_CORS_ORIGINS),
+    CORS_ORIGINS: defaultStr('CORS_ORIGINS', PROD_CORS_ORIGINS, DEFAULT_CORS_ORIGINS),
 
     NODE_ENV,
     LOG_LEVEL: readChoice('LOG_LEVEL', LOG_LEVEL_CHOICES, 'info', 'debug', isDev),
@@ -177,8 +187,8 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     PROXY: optionalStr('PROXY'),
 
     S3_ENDPOINT: defaultStr('S3_ENDPOINT', 'http://rustfs:9000'),
-    S3_ACCESS_KEY_ID: defaultStr('S3_ACCESS_KEY_ID', 'rustfsadmin'),
-    S3_SECRET_ACCESS_KEY: defaultStr('S3_SECRET_ACCESS_KEY', 'rustfsadmin'),
+    S3_ACCESS_KEY_ID: requiredInProdStr('S3_ACCESS_KEY_ID', 'rustfsadmin'),
+    S3_SECRET_ACCESS_KEY: requiredInProdStr('S3_SECRET_ACCESS_KEY', 'rustfsadmin'),
     S3_BUCKET_IMAGES: defaultStr('S3_BUCKET_IMAGES', 'images'),
     S3_BUCKET_AVATARS: defaultStr('S3_BUCKET_AVATARS', 'avatars'),
 

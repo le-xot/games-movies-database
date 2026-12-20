@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { CocktailTier } from '@/lib/api'
+import { toSafeHttpUrl } from '@/utils/generate-watch-link'
 import { pluralRu } from '@/utils/plural-ru'
 import type { CocktailMethodValue, MatchedCocktail } from '@/pages/cocktails/types'
 
@@ -100,8 +101,8 @@ const summaryLine = computed(() =>
     <footer class="mt-auto border-t border-white/10 pt-2 text-xs text-muted-foreground">
       Источник:
       <a
-        v-if="cocktail.sourceUrl"
-        :href="cocktail.sourceUrl"
+        v-if="toSafeHttpUrl(cocktail.sourceUrl)"
+        :href="toSafeHttpUrl(cocktail.sourceUrl) ?? undefined"
         target="_blank"
         rel="noreferrer noopener"
         class="underline underline-offset-2 transition-colors hover:text-foreground"

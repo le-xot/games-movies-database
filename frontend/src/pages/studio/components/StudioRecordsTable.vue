@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { GENRE_REGISTRY } from '@/lib/genre-registry'
+import { toSafeHttpUrl } from '@/utils/generate-watch-link'
 import type { RecordEntity, RecordGenre, RecordGrade, RecordStatus } from '@/lib/api'
 
 defineProps<{
@@ -67,9 +68,9 @@ function hasEpisodeColumn(genre: RecordGenre | null): boolean {
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
             <div class="flex items-center gap-1.5">
               <a
-                :href="item.link"
+                :href="toSafeHttpUrl(item.link) ?? undefined"
                 target="_blank"
-                rel="noopener"
+                rel="noopener noreferrer"
                 class="truncate text-sm font-medium hover:underline"
                 :title="item.title"
               >

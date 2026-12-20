@@ -33,10 +33,11 @@ export interface Authenticator {
   resolve(token: string): Promise<GatewayUser | null>
 }
 
-/** Достаёт значение cookie из заголовка запроса. */
-export function readCookie(header: string | null, name: string): string | undefined {
-  if (!header) return undefined
+/** Достаёт все значения cookie с заданным именем из заголовка запроса. */
+export function readAllCookies(header: string | null, name: string): string[] {
+  if (!header) return []
 
+  const values: string[] = []
   for (const part of header.split(';')) {
     const separator = part.indexOf('=')
     if (separator === -1) continue
@@ -48,24 +49,40 @@ export function readCookie(header: string | null, name: string): string | undefi
     // отдавал сырое значение. `decodeURIComponent` бросает — и весь роут
     // превращался в 500.
     try {
-      return decodeURIComponent(raw)
+      values.push(decodeURIComponent(raw))
     } catch {
-      return raw
+      values.push(raw)
     }
   }
 
-  return undefined
+  return values
 }
 
-/** Резолвит пользователя по cookie `token`, но никогда не бросает. */
+/** Достаёт первое значение cookie из заголовка запроса. */
+export function readCookie(header: string | null, name: string): string | undefined {
+  return readAllCookies(header, name)[0]
+}
+
+const MAX_TOKEN_COOKIES = 4
+
+/**
+ * Резолвит пользователя по cookie `token`, но никогда не бросает.
+ * Перебирает уникальные `token` в заголовке (например, при сосуществовании старой
+ * и `Partitioned` cookie) до первого валидного с ограничением числа попыток.
+ */
 export async function resolveUser(
   auth: Authenticator,
   request: Request,
 ): Promise<GatewayUser | null> {
-  const token = readCookie(request.headers.get('cookie'), 'token')
-  if (!token) return null
+  const uniqueTokens = [
+    ...new Set(readAllCookies(request.headers.get('cookie'), 'token').filter(Boolean)),
+  ].slice(0, MAX_TOKEN_COOKIES)
+  for (const token of uniqueTokens) {
+    const user = await auth.resolve(token)
+    if (user) return user
+  }
 
-  return await auth.resolve(token)
+  return null
 }
 
 export function requireUser(user: GatewayUser | null): GatewayUser {

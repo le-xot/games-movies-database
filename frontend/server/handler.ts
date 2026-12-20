@@ -1,3 +1,4 @@
+import { lstat, realpath } from 'node:fs/promises'
 import { normalize, resolve, sep } from 'node:path'
 import { isCompressiblePath, parseAcceptedEncodings } from './compression'
 import { buildSitemap, DEFAULT_SITE_URL, injectPageMeta } from './page-meta'
@@ -7,9 +8,13 @@ import type { FrontendMetricsCollector, FrontendRequestKind } from './metrics'
 
 const HTML_CONTENT_TYPE = 'text/html; charset=utf-8'
 const INDEX_CACHE_CONTROL = 'no-cache'
-const MINI_APP_PATH_PREFIX = '/tg/'
+const MINI_APP_PATH = '/tg/wordle'
 const HEALTH_PATH = '/healthz'
 const SITEMAP_PATH = '/sitemap.xml'
+
+function isMiniAppPath(pathname: string): boolean {
+  return pathname === MINI_APP_PATH || pathname === `${MINI_APP_PATH}/`
+}
 
 const CONTENT_TYPES = new Map<string, string>([
   ['html', HTML_CONTENT_TYPE],
@@ -72,6 +77,22 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
   const { root, siteUrl = DEFAULT_SITE_URL, production = false, isDraining, metrics } = options
   const resolvedRoot = resolve(root)
   const rootWithSeparator = resolvedRoot + sep
+  let realRootPromise: Promise<string> | null = null
+  const getRealRoot = () => {
+    realRootPromise ??= realpath(resolvedRoot).catch(() => resolvedRoot)
+    return realRootPromise
+  }
+
+  async function isSafeRegularFile(filePath: string): Promise<boolean> {
+    const stat = await lstat(filePath).catch(() => null)
+    if (!stat || !stat.isFile() || stat.isSymbolicLink()) return false
+    const [realRoot, realFile] = await Promise.all([
+      getRealRoot(),
+      realpath(filePath).catch(() => null),
+    ])
+    if (!realFile) return false
+    return realFile.startsWith(realRoot + sep)
+  }
   const indexFile = resolve(resolvedRoot, 'index.html')
   const security = buildSecurityHeaders(production)
   const miniAppSecurity = buildSecurityHeaders(production, { telegramMiniApp: true })
@@ -97,103 +118,123 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
       return response
     }
 
-    const url = new URL(request.url)
-    const pathname = url.pathname
-    const headOnly = request.method === 'HEAD'
-    const baseSecurity = pathname.startsWith(MINI_APP_PATH_PREFIX) ? miniAppSecurity : security
+    let baseSecurity = security
 
-    if (request.method !== 'GET' && !headOnly) {
-      const headers = new Headers({ allow: 'GET, HEAD' })
-      applyHeaders(headers, baseSecurity)
-      return record('other', new Response('Method Not Allowed', { status: 405, headers }))
-    }
+    try {
+      const url = new URL(request.url)
+      const pathname = url.pathname
+      const headOnly = request.method === 'HEAD'
+      baseSecurity = isMiniAppPath(pathname) ? miniAppSecurity : security
 
-    if (pathname === HEALTH_PATH) {
-      const draining = isDraining?.() === true
+      if (request.method !== 'GET' && !headOnly) {
+        const headers = new Headers({ allow: 'GET, HEAD' })
+        applyHeaders(headers, baseSecurity)
+        return record('other', new Response('Method Not Allowed', { status: 405, headers }))
+      }
+
+      if (pathname === HEALTH_PATH) {
+        const draining = isDraining?.() === true
+        const headers = new Headers({
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'no-store',
+          'x-robots-tag': 'noindex',
+        })
+        applyHeaders(headers, security)
+
+        return record(
+          'health',
+          new Response(headOnly ? null : JSON.stringify({ status: draining ? 'draining' : 'ok' }), {
+            status: draining ? 503 : 200,
+            headers,
+          }),
+        )
+      }
+
+      if (pathname === SITEMAP_PATH) {
+        const headers = new Headers({
+          'content-type': 'application/xml; charset=utf-8',
+          'cache-control': 'public, max-age=3600',
+        })
+        applyHeaders(headers, security)
+
+        return record('sitemap', new Response(headOnly ? null : sitemap, { status: 200, headers }))
+      }
+
+      const requested = safeDecode(pathname)
+      if (pathname.includes('\0') || requested.includes('\0')) {
+        const headers = new Headers({ 'content-type': 'text/plain; charset=utf-8' })
+        applyHeaders(headers, baseSecurity)
+        return record(
+          'other',
+          new Response(headOnly ? null : 'Bad Request', { status: 400, headers }),
+        )
+      }
+
+      const candidate = resolve(resolvedRoot, `.${normalize(requested)}`)
+      const insideRoot = candidate === resolvedRoot || candidate.startsWith(rootWithSeparator)
+
+      const isSidecar = candidate.endsWith('.br') || candidate.endsWith('.gz')
+      if (insideRoot && candidate !== resolvedRoot && candidate !== indexFile && !isSidecar) {
+        if (await isSafeRegularFile(candidate)) {
+          const file = Bun.file(candidate)
+          const headers = new Headers({ 'content-type': contentTypeFor(candidate) })
+          applyHeaders(headers, baseSecurity)
+          setAssetCacheHeaders(
+            { setHeader: (name, value) => headers.set(name, value) },
+            candidate,
+            resolvedRoot,
+          )
+
+          let bodyFile = file
+          if (isCompressiblePath(candidate)) {
+            headers.set('vary', 'Accept-Encoding')
+            for (const encoding of parseAcceptedEncodings(request.headers.get('accept-encoding'))) {
+              const ext = encoding === 'br' ? '.br' : '.gz'
+              const compressedPath = `${candidate}${ext}`
+              if (await isSafeRegularFile(compressedPath)) {
+                bodyFile = Bun.file(compressedPath)
+                headers.set('content-encoding', encoding)
+                break
+              }
+            }
+          }
+
+          headers.set('content-length', String(bodyFile.size))
+          return record(
+            'static',
+            new Response(headOnly ? null : bodyFile, { status: 200, headers }),
+          )
+        }
+      }
+
+      const indexHtml = await readIndexHtml()
+      if (indexHtml === null) {
+        const headers = new Headers()
+        applyHeaders(headers, baseSecurity)
+        return record('spa', new Response(headOnly ? null : 'Not Found', { status: 404, headers }))
+      }
+
       const headers = new Headers({
-        'content-type': 'application/json; charset=utf-8',
-        'cache-control': 'no-store',
-        'x-robots-tag': 'noindex',
+        'content-type': HTML_CONTENT_TYPE,
+        'cache-control': INDEX_CACHE_CONTROL,
       })
-      applyHeaders(headers, security)
+      applyHeaders(headers, baseSecurity)
+
+      if (headOnly) {
+        return record('spa', new Response(null, { status: 200, headers }))
+      }
 
       return record(
-        'health',
-        new Response(headOnly ? null : JSON.stringify({ status: draining ? 'draining' : 'ok' }), {
-          status: draining ? 503 : 200,
+        'spa',
+        new Response(injectPageMeta(indexHtml, pathname, siteUrl), {
+          status: 200,
           headers,
         }),
       )
-    }
-
-    if (pathname === SITEMAP_PATH) {
-      const headers = new Headers({
-        'content-type': 'application/xml; charset=utf-8',
-        'cache-control': 'public, max-age=3600',
-      })
-      applyHeaders(headers, security)
-
-      return record('sitemap', new Response(headOnly ? null : sitemap, { status: 200, headers }))
-    }
-
-    const requested = safeDecode(pathname)
-    const candidate = resolve(resolvedRoot, `.${normalize(requested)}`)
-    const insideRoot = candidate === resolvedRoot || candidate.startsWith(rootWithSeparator)
-
-    const isSidecar = candidate.endsWith('.br') || candidate.endsWith('.gz')
-    if (insideRoot && candidate !== resolvedRoot && candidate !== indexFile && !isSidecar) {
-      const file = Bun.file(candidate)
-      if (await file.exists()) {
-        const headers = new Headers({ 'content-type': contentTypeFor(candidate) })
-        applyHeaders(headers, baseSecurity)
-        setAssetCacheHeaders(
-          { setHeader: (name, value) => headers.set(name, value) },
-          candidate,
-          resolvedRoot,
-        )
-
-        let bodyFile = file
-        if (isCompressiblePath(candidate)) {
-          headers.set('vary', 'Accept-Encoding')
-          for (const encoding of parseAcceptedEncodings(request.headers.get('accept-encoding'))) {
-            const ext = encoding === 'br' ? '.br' : '.gz'
-            const compressed = Bun.file(`${candidate}${ext}`)
-            if (await compressed.exists()) {
-              bodyFile = compressed
-              headers.set('content-encoding', encoding)
-              break
-            }
-          }
-        }
-
-        headers.set('content-length', String(bodyFile.size))
-        return record('static', new Response(headOnly ? null : bodyFile, { status: 200, headers }))
-      }
-    }
-
-    const indexHtml = await readIndexHtml()
-    if (indexHtml === null) {
-      const headers = new Headers()
+    } catch {
+      const headers = new Headers({ 'content-type': 'text/plain; charset=utf-8' })
       applyHeaders(headers, baseSecurity)
-      return record('spa', new Response(headOnly ? null : 'Not Found', { status: 404, headers }))
+      return record('other', new Response('Internal Server Error', { status: 500, headers }))
     }
-
-    const headers = new Headers({
-      'content-type': HTML_CONTENT_TYPE,
-      'cache-control': INDEX_CACHE_CONTROL,
-    })
-    applyHeaders(headers, baseSecurity)
-
-    if (headOnly) {
-      return record('spa', new Response(null, { status: 200, headers }))
-    }
-
-    return record(
-      'spa',
-      new Response(injectPageMeta(indexHtml, requested, siteUrl), {
-        status: 200,
-        headers,
-      }),
-    )
   }
 }

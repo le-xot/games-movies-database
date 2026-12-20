@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { makeRecordRow } from '@backend/__tests__/helpers/record-fixture'
 import { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@backend/enums'
+import { ImgVariant } from '@backend/modules/img/img-variant'
 import { DrizzleRatingRepository } from '@backend/modules/rating/repositories/drizzle-rating.repository'
 import { NotFoundError } from '@backend/utils/errors'
 import { RecordService } from '../record.service'
@@ -202,7 +203,11 @@ describe('RecordService', () => {
       const result = await service.updatePoster(8, url)
 
       const expectedBase64 = Buffer.from(url, 'utf8').toString('base64')
-      expect(mockImgService.getImageContent).toHaveBeenCalledWith(expectedBase64)
+      expect(mockImgService.getImageContent).toHaveBeenCalledWith(
+        expectedBase64,
+        ImgVariant.POSTER,
+        { trustedCaller: true },
+      )
       expect(mockRepo.update).toHaveBeenCalledWith(8, { posterUrl: url })
       expect(mockEventEmitter.emit).toHaveBeenCalledWith(
         'update-records',
@@ -226,6 +231,8 @@ describe('RecordService', () => {
 
       expect(mockImgService.getImageContent).toHaveBeenCalledWith(
         'aHR0cHM6Ly9leGFtcGxlLmNvbS/Qv9C+0YHRgtC10YAuanBn',
+        ImgVariant.POSTER,
+        { trustedCaller: true },
       )
     })
   })

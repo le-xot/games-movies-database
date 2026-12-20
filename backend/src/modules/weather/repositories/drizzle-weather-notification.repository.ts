@@ -58,27 +58,16 @@ export class DrizzleWeatherNotificationRepository {
     userId: string,
     data: WeatherNotificationUpsertData,
   ): Promise<WeatherNotificationSubscriptionRecord> {
-    const [existing] = await this.drizzle.db
-      .select()
-      .from(weatherNotificationSubscriptions)
-      .where(eq(weatherNotificationSubscriptions.userId, userId))
-
-    if (existing) {
-      const [updated] = await this.drizzle.db
-        .update(weatherNotificationSubscriptions)
-        .set(data)
-        .where(eq(weatherNotificationSubscriptions.userId, userId))
-        .returning()
-      if (!updated) throw new Error('Failed to update weather subscription')
-      return updated
-    }
-
-    const [created] = await this.drizzle.db
+    const [saved] = await this.drizzle.db
       .insert(weatherNotificationSubscriptions)
       .values({ userId, ...data })
+      .onConflictDoUpdate({
+        target: weatherNotificationSubscriptions.userId,
+        set: data,
+      })
       .returning()
-    if (!created) throw new Error('Failed to create weather subscription')
-    return created
+    if (!saved) throw new Error('Failed to upsert weather subscription')
+    return saved
   }
 
   async setEnabled(

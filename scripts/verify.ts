@@ -103,7 +103,7 @@ export function parseArgs(argv: readonly string[]): VerifyOptions {
       i++
     } else if (arg?.startsWith('--base=')) {
       const value = arg.slice('--base='.length)
-      if (!value) {
+      if (!value || value.startsWith('-')) {
         throw new Error('Option --base requires a git ref argument')
       }
       options.base = value

@@ -20,6 +20,7 @@ import { assertTestDatabase } from '@backend/utils/assert-test-database'
 
 const ADMIN_ID = 'e2e-admin'
 const VICTIM_ID = 'e2e-victim'
+const LOGOUT_USER_ID = 'e2e-logout'
 const WORDLE_PLAYER_ID = 'e2e-wordle-player'
 const WORDLE_RIVAL_ID = 'e2e-wordle-rival'
 const RECORD_LINK = 'https://example.com/e2e-record'
@@ -48,6 +49,7 @@ try {
   for (const [id, login, role] of [
     [ADMIN_ID, 'e2e-admin', 'ADMIN'],
     [VICTIM_ID, 'e2e-victim', 'USER'],
+    [LOGOUT_USER_ID, 'e2e-logout', 'USER'],
     [WORDLE_PLAYER_ID, 'e2e-wordle-player', 'USER'],
     [WORDLE_RIVAL_ID, 'e2e-wordle-rival', 'USER'],
   ] as const) {
@@ -56,7 +58,7 @@ try {
       .values({ id, login, role, profileImageUrl: '', color: '#333333' })
       .onConflictDoUpdate({
         target: users.id,
-        set: { login, role, profileImageUrl: '', hasCustomAvatar: false },
+        set: { login, role, profileImageUrl: '', hasCustomAvatar: false, tokenVersion: 0 },
       })
   }
 
@@ -161,33 +163,38 @@ try {
     .values({ name: 'SUGGESTION', quantity: 3 })
     .onConflictDoUpdate({ target: limits.name, set: { quantity: 3 } })
 
-  const token = await new SignJWT({ id: ADMIN_ID })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .setExpirationTime('2h')
-    .sign(new TextEncoder().encode(jwtSecret))
+  const writeStorageState = async (filePath: string, userId: string) => {
+    const token = await new SignJWT({ id: userId, tv: 0 })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setExpirationTime('2h')
+      .sign(new TextEncoder().encode(jwtSecret))
 
-  fs.mkdirSync(path.dirname(stateFile), { recursive: true })
-  fs.writeFileSync(
-    stateFile,
-    JSON.stringify({
-      cookies: [
-        {
-          name: 'token',
-          value: token,
-          domain: 'localhost',
-          path: '/',
-          expires: -1,
-          httpOnly: true,
-          secure: false,
-          sameSite: 'Lax',
-        },
-      ],
-      origins: [],
-    }),
-  )
+    fs.mkdirSync(path.dirname(filePath), { recursive: true })
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({
+        cookies: [
+          {
+            name: 'token',
+            value: token,
+            domain: 'localhost',
+            path: '/',
+            expires: -1,
+            httpOnly: true,
+            secure: false,
+            sameSite: 'Lax',
+          },
+        ],
+        origins: [],
+      }),
+    )
+  }
+
+  await writeStorageState(stateFile, ADMIN_ID)
+  await writeStorageState(path.join(path.dirname(stateFile), 'logout.json'), LOGOUT_USER_ID)
   console.log(
-    `✅ E2E seed: ${ADMIN_ID}, ${VICTIM_ID}, ${WORDLE_PLAYER_ID}, record "${RECORD_TITLE}" (🔥)`,
+    `✅ E2E seed: ${ADMIN_ID}, ${VICTIM_ID}, ${LOGOUT_USER_ID}, ${WORDLE_PLAYER_ID}, record "${RECORD_TITLE}" (🔥)`,
   )
 } finally {
   await sql.close()

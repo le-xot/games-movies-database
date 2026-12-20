@@ -84,6 +84,18 @@ describe('rateLimitGuard', () => {
 })
 
 describe('clientIp', () => {
+  it('предпочитает CF-Connecting-IP даже при поддельных X-Real-Ip и X-Forwarded-For', () => {
+    const req = new Request('http://localhost/records', {
+      headers: {
+        'cf-connecting-ip': '198.51.100.77',
+        'x-real-ip': '203.0.113.5',
+        'x-forwarded-for': '1.1.1.1, 203.0.113.5',
+      },
+    })
+
+    expect(clientIp(req, '127.0.0.1')).toBe('198.51.100.77')
+  })
+
   it('предпочитает X-Real-Ip даже при поддельном X-Forwarded-For', () => {
     const req = new Request('http://localhost/records', {
       headers: {

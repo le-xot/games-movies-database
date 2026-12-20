@@ -7,6 +7,7 @@ import type { Authenticator } from '@backend/gateway/auth'
 
 export const OAUTH_COOKIE_TTL_SECONDS = 600
 const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
+const CROSS_SITE_TOKEN_TTL_SECONDS = 24 * 60 * 60
 
 export const oauthModels = {
   CallbackDto: t.Object({
@@ -70,8 +71,12 @@ export interface OAuthRouteDeps {
 }
 
 /** Гасим одноразовые cookies после успешного обмена — как это делал Nest. */
-export function clearCookies(names: string[]): string[] {
-  return names.map((name) => clearCookie(name))
+export function clearCookies(names: string[], production = false): string[] {
+  const options: Omit<CookieOptions, 'maxAge'> = {
+    sameSite: 'lax',
+    secure: production,
+  }
+  return names.map((name) => clearCookie(name, options))
 }
 
 export function createOAuthRouteHelpers(rateLimit: RateLimiter, production: boolean) {
@@ -105,9 +110,10 @@ export function createOAuthRouteHelpers(rateLimit: RateLimiter, production: bool
   ) => {
     const cookie = options.crossSite
       ? serializeCookie('token', token, {
-          ...cookieOptions(TOKEN_TTL_SECONDS),
+          ...cookieOptions(CROSS_SITE_TOKEN_TTL_SECONDS),
           sameSite: 'none',
           secure: true,
+          partitioned: true,
         })
       : serializeCookie('token', token, cookieOptions(TOKEN_TTL_SECONDS))
 
@@ -127,7 +133,7 @@ export function createOAuthRouteHelpers(rateLimit: RateLimiter, production: bool
     try {
       assertOAuthState(stored, received)
     } finally {
-      addCookies(ctx.set, clearCookies(cookieNames))
+      addCookies(ctx.set, clearCookies(cookieNames, production))
     }
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
 import { createHttpServer } from '@backend/server/http'
+import { createMetricsCollector } from '@backend/server/metrics'
 
 const ALLOWED_ORIGIN = 'https://le-xot.dev'
 const CORS_ORIGINS = [ALLOWED_ORIGIN, 'http://localhost:5173']
@@ -120,5 +121,116 @@ describe('HTTP layer', () => {
     } finally {
       await app.stop(true)
     }
+  })
+
+  it('rejects cross-origin and subdomain mutating /api requests with 403', async () => {
+    for (const badOrigin of ['https://evil.example', 'https://artifacts.le-xot.dev', 'null']) {
+      const response = await server().handle(
+        new Request('http://localhost/api/users/u1/merge', {
+          method: 'POST',
+          headers: {
+            origin: badOrigin,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ sourceUserId: 'u2' }),
+        }),
+      )
+
+      expect(response.status).toBe(403)
+      expect(response.headers.get('x-frame-options')).toBe('DENY')
+      expect(await response.json()).toMatchObject({ statusCode: 403, error: 'Forbidden' })
+    }
+  })
+
+  it('rejects mutating /api requests without Origin when Sec-Fetch-Site or Referer is untrusted', async () => {
+    const crossSite = await server().handle(
+      new Request('http://localhost/api/auth/logout', {
+        method: 'POST',
+        headers: { 'sec-fetch-site': 'cross-site' },
+      }),
+    )
+    expect(crossSite.status).toBe(403)
+
+    const badReferer = await server().handle(
+      new Request('http://localhost/api/auth/logout', {
+        method: 'POST',
+        headers: { referer: 'https://evil.example/form' },
+      }),
+    )
+    expect(badReferer.status).toBe(403)
+  })
+
+  it('rejects simple form content types on mutating /api routes with 415', async () => {
+    for (const contentType of [
+      'application/x-www-form-urlencoded',
+      'text/plain; charset=utf-8',
+      'multipart/form-data; boundary=abc',
+    ]) {
+      const response = await server().handle(
+        new Request('http://localhost/api/users/u1/merge', {
+          method: 'POST',
+          headers: {
+            origin: ALLOWED_ORIGIN,
+            'content-type': contentType,
+          },
+          body: 'sourceUserId=u2',
+        }),
+      )
+
+      expect(response.status).toBe(415)
+      expect(await response.json()).toMatchObject({ statusCode: 415 })
+    }
+  })
+
+  it('allows same-origin JSON mutations inside Telegram Mini App iframe (cross-site ancestor)', async () => {
+    const response = await server().handle(
+      new Request('http://localhost/api/auth/telegram/webapp', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          'sec-fetch-site': 'cross-site',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ initData: 'bad' }),
+      }),
+    )
+
+    // Доходит до хендлера (401 по подписи), не блокируется CSRF-гардом.
+    expect(response.status).toBe(401)
+  })
+
+  it('allows multipart uploads on /api/auth/me/avatar from an allowed origin', async () => {
+    const form = new FormData()
+    const response = await server().handle(
+      new Request('http://localhost/api/auth/me/avatar', {
+        method: 'POST',
+        headers: { origin: ALLOWED_ORIGIN },
+        body: form,
+      }),
+    )
+
+    // Доходит до auth-гарда (401), не режется 415.
+    expect(response.status).toBe(401)
+  })
+
+  it('does not leak http_requests_in_flight when CSRF rejects a request', async () => {
+    const metrics = createMetricsCollector({ wsConnections: () => 0 })
+    const app = createHttpServer(createTestGateway(), {
+      corsOrigins: CORS_ORIGINS,
+      production: true,
+      metrics,
+    })
+
+    const response = await app.handle(
+      new Request('http://localhost/api/auth/logout', {
+        method: 'POST',
+        headers: { origin: 'https://evil.example' },
+      }),
+    )
+
+    expect(response.status).toBe(403)
+    const rendered = metrics.render()
+    expect(rendered).toContain('gmd_http_requests_in_flight 0')
+    expect(rendered).toContain('status_class="4xx"')
   })
 })

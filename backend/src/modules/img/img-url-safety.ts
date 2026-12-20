@@ -112,9 +112,48 @@ const BLOCKED_IPV6_CIDRS: Array<[bigint, number]> = [
   [0xfc00_0000_0000_0000_0000_0000_0000_0000n, 7],
   // Link-Local fe80::/10
   [0xfe80_0000_0000_0000_0000_0000_0000_0000n, 10],
+  // Deprecated Site-Local fec0::/10
+  [0xfec0_0000_0000_0000_0000_0000_0000_0000n, 10],
   // Multicast ff00::/8
   [0xff00_0000_0000_0000_0000_0000_0000_0000n, 8],
 ]
+
+/**
+ * Доверенные CDN-домены постеров и аватаров (точное совпадение или поддомен).
+ * Произвольные сторонние хосты не проксируются, если URL не сохранён в БД.
+ */
+const ALLOWED_IMAGE_HOST_SUFFIXES = [
+  'kinopoiskapiunofficial.tech',
+  'st.kp.yandex.net',
+  'avatars.mds.yandex.net',
+  'imagetmdb.com',
+  'image.openmoviedb.com',
+  'kinopoisk.ru',
+  'shikimori.one',
+  'shikimori.me',
+  'shikimori.io',
+  'images.igdb.com',
+  'jtvnw.net',
+  'steamstatic.com',
+  'media.steampowered.com',
+  'steamcdn-a.akamaihd.net',
+  'kick.com',
+  'avatars.githubusercontent.com',
+  't.me',
+  'telesco.pe',
+  'telegram.org',
+  'image.tmdb.org',
+  'm.media-amazon.com',
+  'ia.media-imdb.com',
+] as const
+
+export function isAllowedImageHost(hostname: string): boolean {
+  const normalized = hostname.trim().toLowerCase().replace(/\.+$/, '')
+  if (!normalized) return false
+  return ALLOWED_IMAGE_HOST_SUFFIXES.some(
+    (suffix) => normalized === suffix || normalized.endsWith(`.${suffix}`),
+  )
+}
 
 const IPV4_EMBEDDED_PREFIXES: Array<[bigint, number]> = [
   // IPv4-compatible ::/96 (deprecated, e.g. ::127.0.0.1 / ::7f00:1)

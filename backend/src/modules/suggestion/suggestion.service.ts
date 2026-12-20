@@ -44,6 +44,7 @@ export class SuggestionService {
         link: preparedData.link,
       },
       data.userId,
+      limit.quantity,
     )
 
     emitWs(this.eventEmitter, WsEvents.UPDATE_SUGGESTIONS, {

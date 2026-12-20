@@ -173,16 +173,21 @@ describe('OAuth: kick', () => {
     expect(response.headers.getSetCookie().join(';')).toContain('kick_state=')
   })
 
-  it('rejects a callback without a code verifier', async () => {
+  it('rejects a callback without a code verifier and clears cookies', async () => {
     const response = await build().gateway.handle(
-      request('/auth/kick/callback', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code: 'c', state: 's' }),
-      }),
+      request(
+        '/auth/kick/callback',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: 'c', state: 's' }),
+        },
+        'kick_state=s',
+      ),
     )
 
     expect(response.status).toBe(400)
+    expect(response.headers.getSetCookie().join(';')).toContain('kick_state=;')
   })
 })
 
@@ -350,12 +355,14 @@ describe('OAuth: github', () => {
 })
 
 describe('OAuth: telegram', () => {
-  it('redirects and stores the OIDC cookies', async () => {
+  it('redirects, stores OIDC cookies, and clears stale linking cookie', async () => {
     const response = await build().gateway.handle(request('/auth/telegram'))
 
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe('https://oauth.telegram.org/auth?x=1')
-    expect(response.headers.getSetCookie().join(';')).toContain('tg_oidc_state=')
+    const setCookie = response.headers.getSetCookie().join(';')
+    expect(setCookie).toContain('tg_oidc_state=')
+    expect(setCookie).toContain('tg_oidc_linking=;')
   })
 
   it('redirects back with an error instead of failing the page', async () => {
@@ -402,11 +409,13 @@ describe('OAuth: telegram webapp', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ success: true })
 
-    // Фрейм Telegram Web — чужой домен, поэтому cookie должна быть кросс-сайтовой.
+    // Фрейм Telegram Web — чужой домен, поэтому cookie должна быть кросс-сайтовой и Partitioned.
     const cookie = response.headers.getSetCookie().join(';')
     expect(cookie).toContain('token=jwt-token')
     expect(cookie).toContain('SameSite=None')
     expect(cookie).toContain('Secure')
+    expect(cookie).toContain('Partitioned')
+    expect(cookie).toContain('Max-Age=86400')
   })
 
   it('answers 401 when the signature does not check out', async () => {

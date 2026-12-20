@@ -2,7 +2,7 @@ import { UserRole } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
 import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
-import { accountEnumModels } from '@backend/gateway/models'
+import { accountEnumModels, PG_INT_ID } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
@@ -11,7 +11,7 @@ const { LimitType: limitTypeSchema } = accountEnumModels
 export const limitModels = {
   ChangeLimitDTO: t.Object({
     name: limitTypeSchema,
-    quantity: t.Number({ minimum: 1, multipleOf: 1 }),
+    quantity: PG_INT_ID,
   }),
   LimitEntity: t.Object({
     name: limitTypeSchema,

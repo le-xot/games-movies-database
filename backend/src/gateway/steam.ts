@@ -3,7 +3,7 @@ import { Elysia, t } from 'elysia'
 import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
 import { likeModels } from '@backend/gateway/likes'
-import { recordEnumModels } from '@backend/gateway/models'
+import { PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { recordModels, type GatewayRecord } from '@backend/gateway/records'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
@@ -20,7 +20,7 @@ export const SteamGameDto = t.Object({
 })
 
 export const SteamImportGameDto = t.Object({
-  appId: t.Number({ multipleOf: 1 }),
+  appId: PG_INT_ID,
   status: recordStatusSchema,
   grade: t.Optional(t.Nullable(recordGradeSchema)),
 })

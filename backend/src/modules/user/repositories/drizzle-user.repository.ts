@@ -21,6 +21,7 @@ import {
   UpdateUserData,
   UserDomain,
 } from '@backend/modules/user/entities/user-domain.entity'
+import { BadRequestError } from '@backend/utils/errors'
 
 export class DrizzleUserRepository {
   constructor(private readonly drizzle: DrizzleService) {}
@@ -127,10 +128,40 @@ export class DrizzleUserRepository {
     })
   }
 
-  async unlinkPlatformAccount(userId: string, platform: AccountPlatform): Promise<void> {
+  async unlinkPlatformAccount(userId: string, platform: AccountPlatform): Promise<boolean> {
+    return await this.drizzle.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`user:accounts:${userId}`}))`)
+
+      const accounts = await tx
+        .select({ id: userAccounts.id })
+        .from(userAccounts)
+        .where(eq(userAccounts.userId, userId))
+
+      if (accounts.length <= 1) {
+        throw new BadRequestError('Cannot unlink the last account')
+      }
+
+      const deleted = await tx
+        .delete(userAccounts)
+        .where(and(eq(userAccounts.userId, userId), eq(userAccounts.platform, platform)))
+        .returning({ id: userAccounts.id })
+
+      if (deleted.length === 0) return false
+
+      await tx
+        .update(users)
+        .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
+        .where(eq(users.id, userId))
+
+      return true
+    })
+  }
+
+  async incrementTokenVersion(userId: string): Promise<void> {
     await this.drizzle.db
-      .delete(userAccounts)
-      .where(and(eq(userAccounts.userId, userId), eq(userAccounts.platform, platform)))
+      .update(users)
+      .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
+      .where(eq(users.id, userId))
   }
 
   async findAccountsByUserId(userId: string) {

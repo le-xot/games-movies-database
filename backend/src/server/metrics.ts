@@ -134,7 +134,17 @@ export function createMetricsCollector(options: MetricsOptions = {}): MetricsCol
     onRequestEnd({ method, route, status, durationSeconds }) {
       inFlight = Math.max(0, inFlight - 1)
 
-      const normalizedMethod = method.toUpperCase()
+      const upper = method.toUpperCase()
+      const normalizedMethod =
+        upper === 'GET' ||
+        upper === 'POST' ||
+        upper === 'PUT' ||
+        upper === 'PATCH' ||
+        upper === 'DELETE' ||
+        upper === 'HEAD' ||
+        upper === 'OPTIONS'
+          ? upper
+          : 'OTHER'
       const normalizedRoute = normalizeRouteLabel(route)
 
       incrementCounter(httpRequests, {

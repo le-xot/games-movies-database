@@ -292,6 +292,9 @@ export function buildShortenMessages(draft: string): LlmMessage[] {
 export function sanitizeLlmWeatherText(raw: string): string {
   return raw
     .replace(/^["«']+|["»']+$/g, '')
+    .replace(/\bhttps?:\/\/\S+/gi, '')
+    .replace(/\bwww\.\S+/gi, '')
+    .replace(/(^|\s)@[a-zA-Z0-9_]{2,}\b/g, '$1')
     .replace(/\s+/g, ' ')
     .trim()
 }

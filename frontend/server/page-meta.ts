@@ -31,7 +31,7 @@ export interface ResolvedPageMeta {
   title: string
   description: string
   indexable: boolean
-  canonicalPath: string
+  canonicalPath: string | null
   keywords?: string
   structuredData: boolean
 }
@@ -263,7 +263,7 @@ export function resolvePageMeta(pathname: string): ResolvedPageMeta {
       title: SITE_NAME,
       description: HOME_DESCRIPTION,
       indexable: false,
-      canonicalPath: path,
+      canonicalPath: null,
       structuredData: false,
     }
   }
@@ -293,7 +293,10 @@ function escapeHtml(value: string): string {
 export function renderPageMeta(pathname: string, siteUrl: string): string {
   const meta = resolvePageMeta(pathname)
   const base = siteUrl.replace(/\/+$/, '')
-  const canonical = `${base}${meta.canonicalPath === '/' ? '/' : meta.canonicalPath}`
+  const canonical =
+    meta.canonicalPath !== null
+      ? `${base}${meta.canonicalPath === '/' ? '/' : meta.canonicalPath}`
+      : null
   const ogImage = `${base}${OG_IMAGE_PATH}`
   const title = escapeHtml(meta.title)
   const description = escapeHtml(meta.description)
@@ -302,14 +305,14 @@ export function renderPageMeta(pathname: string, siteUrl: string): string {
     `<title>${title}</title>`,
     `<meta name="description" content="${description}" />`,
     ...(meta.keywords ? [`<meta name="keywords" content="${escapeHtml(meta.keywords)}" />`] : []),
-    `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
+    ...(canonical ? [`<link rel="canonical" href="${escapeHtml(canonical)}" />`] : []),
     `<meta name="robots" content="${meta.indexable ? 'index,follow' : 'noindex,follow'}" />`,
     '<meta property="og:type" content="website" />',
     `<meta property="og:site_name" content="${escapeHtml(SITE_NAME)}" />`,
     '<meta property="og:locale" content="ru_RU" />',
     `<meta property="og:title" content="${title}" />`,
     `<meta property="og:description" content="${description}" />`,
-    `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
+    ...(canonical ? [`<meta property="og:url" content="${escapeHtml(canonical)}" />`] : []),
     `<meta property="og:image" content="${escapeHtml(ogImage)}" />`,
     '<meta property="og:image:width" content="1200" />',
     '<meta property="og:image:height" content="630" />',
@@ -334,7 +337,7 @@ export function injectPageMeta(html: string, pathname: string, siteUrl: string):
     '\n',
   )
 
-  return html.replace(SEO_BLOCK, block)
+  return html.replace(SEO_BLOCK, () => block)
 }
 
 export function buildSitemap(siteUrl: string): string {

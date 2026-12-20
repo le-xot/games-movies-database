@@ -56,7 +56,7 @@ describe('ImgService', () => {
 
   beforeEach(async () => {
     mockS3 = createMock(S3Service)
-    service = new ImgService(mockS3)
+    service = new ImgService(mockS3, undefined, { exists: async () => true })
     fixture = await makeImageFixture()
   })
 
@@ -282,7 +282,9 @@ describe('ImgService', () => {
     it('passes a timeout signal when fetching via PROXY', async () => {
       mockS3.fileExists = mock(() => Promise.resolve(false))
       mockS3.uploadFile = mock(() => Promise.resolve()) as any
-      const proxiedService = new ImgService(mockS3, 'https://proxy.example.com/fetch')
+      const proxiedService = new ImgService(mockS3, 'https://proxy.example.com/fetch', {
+        exists: async () => true,
+      })
       const { fetchMock, restore } = installFetch(fixture)
 
       try {
@@ -291,6 +293,40 @@ describe('ImgService', () => {
         expect(fetchMock).toHaveBeenCalledTimes(1)
         const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
         expect(init.signal).toBeInstanceOf(AbortSignal)
+      } finally {
+        restore()
+      }
+    })
+
+    it('rejects arbitrary disallowed hosts when not present in DB', async () => {
+      mockS3.fileExists = mock(() => Promise.resolve(false))
+      const strictService = new ImgService(mockS3, undefined, { exists: async () => false })
+      const { fetchMock, restore } = installFetch(fixture)
+
+      try {
+        await expect(
+          strictService.getImageContent(toBase64('https://evil.example/bomb.jpg')),
+        ).rejects.toThrow(BadRequestError)
+        expect(fetchMock).not.toHaveBeenCalled()
+      } finally {
+        restore()
+      }
+    })
+
+    it('allows non-allowlisted public hosts when trustedCaller is true (admin poster update)', async () => {
+      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.uploadFile = mock(() => Promise.resolve()) as any
+      const strictService = new ImgService(mockS3, undefined, { exists: async () => false })
+      const { fetchMock, restore } = installFetch(fixture)
+
+      try {
+        const result = await strictService.getImageContent(
+          toBase64('https://93.184.216.34/custom-admin-poster.jpg'),
+          ImgVariant.POSTER,
+          { trustedCaller: true },
+        )
+        expect(result.contentType).toBe('image/webp')
+        expect(fetchMock).toHaveBeenCalledTimes(1)
       } finally {
         restore()
       }

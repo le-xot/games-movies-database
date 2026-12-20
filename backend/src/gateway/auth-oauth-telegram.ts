@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia'
 import { authModels, readCookie, requireAuthenticated } from '@backend/gateway/auth'
 import { clearCookies, oauthModels } from '@backend/gateway/auth-oauth-helpers'
-import { serializeCookie, type CookieOptions } from '@backend/gateway/cookies'
+import { clearCookie, serializeCookie, type CookieOptions } from '@backend/gateway/cookies'
 import { apiErrorModels, standardErrors } from '@backend/gateway/errors'
 import { commonModels } from '@backend/gateway/models'
 import { assertOAuthState } from '@backend/modules/auth/auth.oauth-state'
@@ -22,25 +22,26 @@ function telegramCookies(
   state: string,
   codeVerifier: string,
   options: (ttl: number, httpOnly?: boolean) => CookieOptions,
+  production: boolean,
   linking = false,
 ): string[] {
   const ttl = TELEGRAM_OIDC_TTL_SECONDS
   const cookies = [
     serializeCookie(TELEGRAM_OIDC_STATE_COOKIE, state, options(ttl)),
     serializeCookie(TELEGRAM_OIDC_VERIFIER_COOKIE, codeVerifier, options(ttl)),
+    linking
+      ? serializeCookie(TELEGRAM_OIDC_LINKING_COOKIE, '1', options(ttl, false))
+      : clearCookie(TELEGRAM_OIDC_LINKING_COOKIE, { secure: production, sameSite: 'lax' }),
   ]
-
-  if (linking) cookies.push(serializeCookie(TELEGRAM_OIDC_LINKING_COOKIE, '1', options(ttl, false)))
 
   return cookies
 }
 
-function telegramClearCookies(): string[] {
-  return clearCookies([
-    TELEGRAM_OIDC_STATE_COOKIE,
-    TELEGRAM_OIDC_VERIFIER_COOKIE,
-    TELEGRAM_OIDC_LINKING_COOKIE,
-  ])
+function telegramClearCookies(production: boolean): string[] {
+  return clearCookies(
+    [TELEGRAM_OIDC_STATE_COOKIE, TELEGRAM_OIDC_VERIFIER_COOKIE, TELEGRAM_OIDC_LINKING_COOKIE],
+    production,
+  )
 }
 
 export function telegramOAuthRoutes(
@@ -62,7 +63,10 @@ export function telegramOAuthRoutes(
         async (ctx) => {
           await limit(ctx)
           const request = oauth.createTelegramRequest()
-          addCookies(ctx.set, telegramCookies(request.state, request.codeVerifier, cookieOptions))
+          addCookies(
+            ctx.set,
+            telegramCookies(request.state, request.codeVerifier, cookieOptions, config.production),
+          )
 
           return redirect(request.url)
         },
@@ -76,7 +80,13 @@ export function telegramOAuthRoutes(
           const request = oauth.createTelegramRequest()
           addCookies(
             ctx.set,
-            telegramCookies(request.state, request.codeVerifier, cookieOptions, true),
+            telegramCookies(
+              request.state,
+              request.codeVerifier,
+              cookieOptions,
+              config.production,
+              true,
+            ),
           )
 
           return redirect(request.url)
@@ -94,7 +104,7 @@ export function telegramOAuthRoutes(
           const isLinking = readCookie(cookie, TELEGRAM_OIDC_LINKING_COOKIE) === '1'
           const mode = isLinking ? 'link' : 'login'
 
-          addCookies(ctx.set, telegramClearCookies())
+          addCookies(ctx.set, telegramClearCookies(config.production))
 
           try {
             if (query.error) throw new BadRequestError(`Telegram: ${query.error}`)

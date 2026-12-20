@@ -106,13 +106,14 @@ bun run release major --push
    - `test-backend` — typecheck (`contract`, `database`, `backend`), архитектурные тесты `database` и юнит-тесты бэкенда (включая AOT);
    - `test-frontend` — typecheck фронтенда (запускается и при правках бэкенда из-за Eden-типов) и юнит-тесты фронтенда + статик-сервера (включая AOT);
    - `test-integration` — поднимает `postgres:17` и гоняет интеграционные тесты бэкенда.
-3. **Сборка, smoke-тесты и публикация (`build-backend`, `build-frontend`, `build-migrations`, параллельно после зелёных тестов):**
-   - каждый затронутый образ собирается один раз (кэш `type=gha`, OCI-лейблы `source`/`revision`/`version`) и проходит smoke-тест через `scripts/smoke-test.sh`;
-   - на `pull_request` и `push` в `master` образы **не пушатся**;
-   - на теге `vX.Y.Z` все 3 образа пушатся в GHCR с тегами `vX.Y.Z`, `sha-<commit>` и `latest`; на `workflow_dispatch` — только выбранные образы.
-4. **deploy** (только на тегах `v*.*.*` и `workflow_dispatch`, если выбрана хотя бы одна цель) — синхронизирует `deploy/kubernetes/` в GitOps-ветку `production`, обновляя `newTag` в `kustomization.yaml` (на релиз-теге — `vX.Y.Z` для всех 3 образов; на `workflow_dispatch` — только для пересобранных, сохраняя остальные теги), затем триггерит sync приложения `games-movies-database` в Argo CD и ждёт статуса `Synced / Healthy`.
-5. **release** (только на тегах `v*.*.*` после успешного `deploy`) — идемпотентно создаёт GitHub Release `vX.Y.Z` со списком опубликованных Docker-образов и автогенерируемыми release notes (`.github/release.yml`, diff от предыдущего `v*.*.*` тега).
-6. **Очистка GHCR (`.github/workflows/cleanup-ghcr.yaml`)** — раз в неделю (и по `workflow_dispatch`, с поддержкой `dry_run`) запускает `scripts/cleanup-ghcr.sh`: удаляет untagged-манифесты и старые тегированные версии `backend`/`frontend`/`migrations` в GHCR, сохраняя `latest` и последние 10 тегированных версий. Для личных аккаунтов GitHub может потребовать либо роль `Admin` для репозитория в _Package settings → Manage Actions access_, либо опциональный секрет `GHCR_CLEANUP_TOKEN` (PAT с `read:packages` + `delete:packages`).
+3. **Сборка и smoke-тесты (`build-backend`, `build-frontend`, `build-migrations`, параллельно после зелёных тестов):**
+   - каждый затронутый образ собирается один раз с `permissions: contents: read` (кэш `type=gha`, OCI-лейблы `source`/`revision`/`version`) и проходит smoke-тест через `scripts/smoke-test.sh`;
+   - на `pull_request` и `push` в `master` образы **не пушатся**.
+4. **Публикация (`publish-images`, только на тегах `v*.*.*` и `workflow_dispatch` после зелёных тестов и smoke-тестов):**
+   - переиспользует тёплый кэш `type=gha` и пушит затронутые образы в GHCR с тегами `vX.Y.Z`, `sha-<commit>` и `latest`.
+5. **deploy** (только на тегах `v*.*.*` и `workflow_dispatch`, если выбрана хотя бы одна цель) — синхронизирует `deploy/kubernetes/` в GitOps-ветку `production`, обновляя `newTag` в `kustomization.yaml` (на релиз-теге — `vX.Y.Z` для всех 3 образов; на `workflow_dispatch` — только для пересобранных, сохраняя остальные теги), затем триггерит sync приложения `games-movies-database` в Argo CD и ждёт статуса `Synced / Healthy`.
+6. **release** (только на тегах `v*.*.*` после успешного `deploy`) — идемпотентно создаёт GitHub Release `vX.Y.Z` со списком опубликованных Docker-образов и автогенерируемыми release notes (`.github/release.yml`, diff от предыдущего `v*.*.*` тега).
+7. **Очистка GHCR (`.github/workflows/cleanup-ghcr.yaml`)** — раз в неделю (и по `workflow_dispatch`, с поддержкой `dry_run`) запускает `scripts/cleanup-ghcr.sh`: удаляет untagged-манифесты и старые тегированные версии `backend`/`frontend`/`migrations` в GHCR, сохраняя `latest` и последние 10 тегированных версий. Для личных аккаунтов GitHub может потребовать либо роль `Admin` для репозитория в _Package settings → Manage Actions access_, либо опциональный секрет `GHCR_CLEANUP_TOKEN` (PAT с `read:packages` + `delete:packages`).
 
 ## Откат
 

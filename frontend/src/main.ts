@@ -21,7 +21,17 @@ if (storedVersion !== APP_VERSION) {
   localStorage.setItem(STORAGE_KEYS.appVersion, APP_VERSION)
 }
 
+function isSameOriginPath(targetPath: string): boolean {
+  if (!targetPath.startsWith('/') || targetPath.startsWith('//')) return false
+  try {
+    return new URL(targetPath, window.location.origin).origin === window.location.origin
+  } catch {
+    return false
+  }
+}
+
 function tryReloadOnceForStaleChunk(targetPath: string) {
+  if (!isSameOriginPath(targetPath)) return
   try {
     if (sessionStorage.getItem(STORAGE_KEYS.chunkReloadPath) === targetPath) return
     sessionStorage.setItem(STORAGE_KEYS.chunkReloadPath, targetPath)

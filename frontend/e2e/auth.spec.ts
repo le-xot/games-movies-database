@@ -26,7 +26,7 @@ test('twitch login navigates to the backend OAuth entrypoint', async ({ page }) 
   expect(await page.evaluate(() => localStorage.getItem('loginReturnUrl'))).toBe('/db/games')
 })
 
-test('oauth callback shows the error from the query string', async ({ page }) => {
+test('oauth callback shows the localized error for access_denied', async ({ page }) => {
   await page.goto('/auth/callback/twitch?error=access_denied')
-  await expect(page.getByText('access_denied')).toBeVisible()
+  await expect(page.getByText('Авторизация отменена пользователем')).toBeVisible()
 })

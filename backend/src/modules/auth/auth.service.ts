@@ -22,8 +22,8 @@ export class AuthService {
     private readonly github: GitHubService,
   ) {}
 
-  private async signJwt(userId: string): Promise<string> {
-    return await new SignJWT({ id: userId })
+  private async signJwt(userId: string, tokenVersion = 0): Promise<string> {
+    return await new SignJWT({ id: userId, tv: tokenVersion })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
       .setExpirationTime(TOKEN_TTL)
@@ -31,9 +31,16 @@ export class AuthService {
   }
 
   private async completeLogin(provider: string, user: UserDomain): Promise<string> {
-    const token = await this.signJwt(user.id)
+    const token = await this.signJwt(user.id, user.tokenVersion ?? 0)
     this.logger.log(`${provider} auth completed for userId=${user.id}`)
     return token
+  }
+
+  /** Выпускает свежий JWT с текущим `tokenVersion` пользователя (например, после unlink). */
+  async issueSessionToken(userId: string): Promise<string | null> {
+    const user = await this.userService.getUserById(userId)
+    if (!user) return null
+    return await this.signJwt(user.id, user.tokenVersion ?? 0)
   }
 
   async handleTwitchCallback(code: string) {

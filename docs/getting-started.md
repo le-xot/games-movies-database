@@ -90,7 +90,7 @@ bun dev
 | `bun typecheck`               | Проверка типов: `bun check -b` (`backend`, `database`, `contract`, `frontend --runExternalCode`) + `scripts`        |
 | `bun run verify`              | Единый локальный гейт: `lint`, `format`, `typecheck`, unit-тесты, `doc-drift` и `db:drift` (`--affected`, `--json`) |
 | `bun run hooks:install`       | Включить git-хуки `.githooks/pre-commit` (`bun fmt --staged`) и `.githooks/pre-push` (`bun run verify --affected`)  |
-| `bun run test:scripts`        | Тесты `scripts/verify.ts` и скриптов деплоя/CI (`render-env`, `rollback`, `detect-changes`, `cleanup-*`)            |
+| `bun run test:scripts`        | Тесты `scripts/verify.ts` и скриптов CI (`detect-changes`, `cleanup-ghcr`)                                          |
 
 ## Тестирование
 
@@ -102,7 +102,7 @@ bun dev
 | `bun run test:doc-drift`           | Проверка существования путей в `AGENTS.md` и `docs/playbooks/`                                    |
 | `bun run test:integration`         | Интеграционные тесты репозиториев на реальном Postgres (см. ниже)                                 |
 | `bun run test:e2e`                 | E2E (Playwright, Chromium): гости + админ на изолированных портах `3100`/`5273`                   |
-| `bun run test:scripts`             | Тесты `verify.ts` и скриптов деплоя/CI (`render-env`, `rollback`, `detect-changes`, `cleanup-*`)  |
+| `bun run test:scripts`             | Тесты `verify.ts` и скриптов CI (`detect-changes`, `cleanup-ghcr`)                                |
 
 Поведение роутов покрыто тестами в `backend/src/gateway/__tests__/`: конверты ошибок, авторизация, лимиты и коды ответов. Отдельного эталона OpenAPI нет — типы фронта выводятся из тех же схем через Eden, поэтому смена контракта ломает типизацию сама по себе.
 

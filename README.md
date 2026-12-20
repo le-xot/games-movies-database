@@ -20,7 +20,7 @@
 | -------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Frontend       | Vue 3, Vite, TypeScript, Tailwind CSS 4, shadcn-vue, Pinia, Eden Treaty (`@elysia/eden`), @tanstack/vue-virtual  |
 | Backend        | Elysia (Bun), TypeBox, Drizzle ORM (`Bun.sql`), PostgreSQL 17, Redis, нативный WebSocket (Bun), `Bun.Image`, JWT |
-| Инфраструктура | Docker, Bun, RustFS (S3), Traefik, GitHub Actions                                                                |
+| Инфраструктура | Docker, Kubernetes (Argo CD + KSOPS), Bun, RustFS (S3), Traefik, Cloudflare Tunnel, GitHub Actions               |
 
 ## Структура репозитория
 
@@ -37,7 +37,7 @@ Bun-монорепозиторий из четырёх воркспейсов:
 | -------------------------------------------------- | -------------------------------------------------------------------------------- |
 | [docs/getting-started.md](docs/getting-started.md) | Быстрый старт, локальная инфраструктура, скрипты, тестирование и troubleshooting |
 | [docs/configuration.md](docs/configuration.md)     | Переменные окружения (`backend/.env`) и настройка сторонних интеграций           |
-| [docs/deploy.md](docs/deploy.md)                   | Docker, продовый Compose, CI/CD, секреты и откат                                 |
+| [docs/deploy.md](docs/deploy.md)                   | Docker, Kubernetes (Argo CD + KSOPS), CI/CD, секреты и откат                     |
 | [docs/architecture.md](docs/architecture.md)       | Слои, жизненный цикл запроса, как добавить домен                                 |
 | [docs/api.md](docs/api.md)                         | Справочник эндпоинтов, права доступа, лимиты и WS-события                        |
 | [docs/backlog.md](docs/backlog.md)                 | Отложенные технические улучшения и follow-up задачи                              |

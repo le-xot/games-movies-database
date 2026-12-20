@@ -168,13 +168,15 @@
 - Три отдельных образа: `backend/Dockerfile` (API + WS, порт `3000`), `frontend/Dockerfile`
   (собранный SPA + лёгкий Bun-сервер статики и SEO `frontend/server/` без `node_modules`,
   порт `8080`) и `database/Dockerfile` (one-shot миграции)
-- Два Compose-стека: `docker-compose.infra.yml` (`postgres`, `rustfs`, `redis`, `dbx`, `logs`,
-  сеть `gmd-internal`) и `docker-compose.yml` (`migrations`, `backend`, `frontend`); наружу за
-  Traefik (`traefik-public`): `/api` и `/ws` → `backend`, остальное → `frontend`
-- Секреты рендерит `scripts/render-env.sh` из зашифрованного `secrets/prod.enc.env` (SOPS + age); руками `.env` не правится;
-  контейнер `frontend` секретов не получает
-- Деплой: GHCR-образы по SHA, сборка и выкатка только изменившихся целей; health-check и
-  авто-откат каждого сервиса через `scripts/rollback.sh`
+- Kubernetes-манифесты в `deploy/kubernetes/` (неймспейс `lexot`): `backend`, `frontend` (`x2` +
+  `PDB`), `migrations` (Argo CD `Sync` Job в `sync-wave: -1`), `redis`, `rustfs`, `dbx`,
+  `cloudflared` и `IngressRoute/gmd-http` (`/api` и `/ws` → `backend`, остальное → `frontend`)
+- PostgreSQL — внешний HA-кластер (`main-pg-rw.databases.svc:5432`, БД `lists`)
+- Секреты (`deploy/kubernetes/secrets/*.sops.yaml`, SOPS + age) расшифровываются KSOPS на стороне
+  Argo CD в `sync-wave: -2` с суффиксом хэша (перекат подов при изменении секретов); контейнер
+  `frontend` секретов не получает
+- Деплой: GitOps через ветку `production` (GHCR-образы по `sha-<commit>`, сборка и обновление
+  тегов только для изменившихся целей) → Argo CD sync и ожидание `Synced / Healthy`
 
 ## Как добавить домен
 

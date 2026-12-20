@@ -32,17 +32,8 @@ else
       # и не влияют на сборку или тесты.
       AGENTS.md | */AGENTS.md | README*.md | docs/*)
         ;;
-      docker-compose.infra.yml | deploy/kubernetes/*)
+      deploy/kubernetes/*)
         infra=true
-        ;;
-      docker-compose.yml)
-        deploy_backend=true
-        deploy_frontend=true
-        ;;
-      secrets/*.enc.env)
-        infra=true
-        deploy_backend=true
-        deploy_frontend=true
         ;;
       database/*)
         migrations=true

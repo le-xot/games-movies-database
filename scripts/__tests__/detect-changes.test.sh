@@ -73,18 +73,7 @@ assert_outputs "package.json changes trigger all app targets and script tests" \
   infra=false migrations=true backend=true frontend=true scripts=true \
   typecheck_frontend=true deploy_migrations=true deploy_backend=true deploy_frontend=true
 
-# 6. docker-compose.yml: перевыкатывает backend и frontend без пересборки образов
-assert_outputs "docker-compose.yml triggers deploy without image rebuilds" \
-  $'docker-compose.yml' \
-  infra=false migrations=false backend=false frontend=false scripts=false \
-  typecheck_frontend=false deploy_migrations=false deploy_backend=true deploy_frontend=true
-
-# 7. docker-compose.infra.yml и deploy/kubernetes/*: только infra
-assert_outputs "docker-compose.infra.yml triggers infra only" \
-  $'docker-compose.infra.yml' \
-  infra=true migrations=false backend=false frontend=false scripts=false \
-  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
-
+# 6. deploy/kubernetes/* (включая SOPS-секреты): только infra
 assert_outputs "deploy/kubernetes manifests trigger infra only" \
   $'deploy/kubernetes/backend.yaml' \
   infra=true migrations=false backend=false frontend=false scripts=false \
@@ -95,21 +84,15 @@ assert_outputs "deploy/kubernetes SOPS secrets trigger infra only" \
   infra=true migrations=false backend=false frontend=false scripts=false \
   typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
 
-# 7b. secrets/*.enc.env: обновляет infra, backend и frontend без пересборки образов
-assert_outputs "secrets/prod.enc.env triggers infra, backend and frontend deploy without rebuilds" \
-  $'secrets/prod.enc.env' \
-  infra=true migrations=false backend=false frontend=false scripts=false \
-  typecheck_frontend=false deploy_migrations=false deploy_backend=true deploy_frontend=true
-
-# 7c. .sops.yaml сам по себе ничего не триггерит
+# 7. .sops.yaml сам по себе ничего не триггерит
 assert_outputs ".sops.yaml triggers nothing" \
   $'.sops.yaml' \
   infra=false migrations=false backend=false frontend=false scripts=false \
   typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
 
 # 8. scripts/*: только тесты скриптов; scripts/smoke-test.sh ещё и сборки образов без деплоя
-assert_outputs "scripts/render-env.sh triggers scripts tests only" \
-  $'scripts/render-env.sh' \
+assert_outputs "scripts/cleanup-ghcr.sh triggers scripts tests only" \
+  $'scripts/cleanup-ghcr.sh' \
   infra=false migrations=false backend=false frontend=false scripts=true \
   typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
 

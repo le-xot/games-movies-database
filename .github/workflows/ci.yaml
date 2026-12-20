@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy_infra:
-        description: 'Обновить инфру (docker-compose.infra.yml, с pull образов)'
+        description: 'Синхронизировать Kubernetes-манифесты (deploy/kubernetes)'
         type: boolean
         default: false
       deploy_migrations:
@@ -45,7 +45,6 @@ jobs:
       sha: ${{ steps.changes.outputs.sha }}
       run_tests: ${{ steps.changes.outputs.run_tests }}
       infra: ${{ steps.changes.outputs.infra }}
-      pull_infra: ${{ steps.changes.outputs.pull_infra }}
       migrations: ${{ steps.changes.outputs.migrations }}
       backend: ${{ steps.changes.outputs.backend }}
       frontend: ${{ steps.changes.outputs.frontend }}
@@ -83,7 +82,6 @@ jobs:
             {
               echo "run_tests=$INPUT_RUN_TESTS"
               echo "infra=$INPUT_INFRA"
-              echo "pull_infra=$INPUT_INFRA"
               echo "migrations=$INPUT_MIGRATIONS"
               echo "backend=$INPUT_BACKEND"
               echo "frontend=$INPUT_FRONTEND"
@@ -97,7 +95,6 @@ jobs:
           fi
 
           echo "run_tests=true" >> "$GITHUB_OUTPUT"
-          echo "pull_infra=false" >> "$GITHUB_OUTPUT"
 
           if [ "$EVENT_NAME" = "pull_request" ]; then
             base_sha="$PR_BASE_SHA"

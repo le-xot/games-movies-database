@@ -48,8 +48,8 @@ coverage
 .env.local
 
 # SOPS / age: never commit plaintext secrets or private keys
-secrets/*.env
-!secrets/*.enc.env
+deploy/kubernetes/secrets/*.yaml
+!deploy/kubernetes/secrets/*.sops.yaml
 *.age.key
 
 # Temporary directories

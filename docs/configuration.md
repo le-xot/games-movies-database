@@ -54,7 +54,7 @@
 - `TEST_DATASOURCE_URL` — БД для интеграционных тестов при `RUN_DB_TESTS=1` (по умолчанию `postgresql://.../lists_test`).
 - `VITE_BACKEND_TARGET` — куда Vite проксирует `/api` и `/ws` в dev-режиме (по умолчанию `http://localhost:3000`).
 
-Прод-переменные `docker-compose.yml` описаны в [docs/deploy.md](deploy.md#прод-переменные-docker-composeyml).
+Прод-секреты Kubernetes и порядок их редактирования описаны в [docs/deploy.md](deploy.md#секреты).
 
 ## Сторонние интеграции
 

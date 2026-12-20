@@ -31,6 +31,12 @@ const ROUTES: RouteRecordRaw[] = [
     component: () => import('@/pages/auth/OAuthCallback.vue'),
   },
   {
+    path: ROUTER_PATHS.authGithub,
+    name: 'auth-github',
+    meta: { provider: 'github', title: 'Вход' },
+    component: () => import('@/pages/auth/OAuthCallback.vue'),
+  },
+  {
     path: ROUTER_PATHS.authTelegram,
     name: 'auth-telegram',
     meta: { title: 'Вход' },
@@ -292,6 +298,7 @@ export const ROUTE_NAMES_USED = [
   'wordle-miniapp',
   'auth-twitch',
   'auth-kick',
+  'auth-github',
   'auth-telegram',
   'not-found',
 ] as const satisfies readonly RouteName[]

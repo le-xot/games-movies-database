@@ -24,6 +24,7 @@ export const ROUTER_PATHS = {
   wordleMiniApp: '/tg/wordle',
   authTwitch: '/auth/callback/twitch',
   authKick: '/auth/callback/kick',
+  authGithub: '/auth/callback/github',
   authTelegram: '/auth/callback/telegram',
   notFound: '/:pathMatch(.*)*',
 } as const
@@ -57,6 +58,7 @@ export const ROUTE_TABLE = {
   'wordle-miniapp': ROUTER_PATHS.wordleMiniApp,
   'auth-twitch': ROUTER_PATHS.authTwitch,
   'auth-kick': ROUTER_PATHS.authKick,
+  'auth-github': ROUTER_PATHS.authGithub,
   'auth-telegram': ROUTER_PATHS.authTelegram,
   'not-found': ROUTER_PATHS.notFound,
 } as const

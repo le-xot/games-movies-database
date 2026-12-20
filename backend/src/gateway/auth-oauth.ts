@@ -17,7 +17,13 @@ import {
   TELEGRAM_OIDC_TTL_SECONDS,
   TELEGRAM_OIDC_VERIFIER_COOKIE,
 } from '@backend/modules/telegram/telegram.constants'
-import { BadRequestError, HttpError, NotFoundError, UnauthorizedError } from '@backend/utils/errors'
+import {
+  BadRequestError,
+  HttpError,
+  NotFoundError,
+  ServiceUnavailableError,
+  UnauthorizedError,
+} from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
@@ -25,8 +31,8 @@ const logger = new Logger('OAuth')
 
 export const oauthModels = {
   CallbackDto: t.Object({
-    code: t.String(),
-    state: t.String(),
+    code: t.String({ minLength: 1 }),
+    state: t.String({ minLength: 1 }),
   }),
   // `initData` — подписанная строка из Telegram, по ней и находится аккаунт.
   // Верхняя граница с запасом: реальная строка — это query-string с профилем.
@@ -47,8 +53,10 @@ export interface TelegramProfile {
 export interface OAuthPort {
   exchangeTwitch(code: string): Promise<string>
   exchangeKick(code: string, codeVerifier: string): Promise<string>
+  exchangeGitHub(code: string, codeVerifier: string): Promise<string>
   linkTwitch(userId: string, code: string): Promise<void>
   linkKick(userId: string, code: string, codeVerifier: string): Promise<void>
+  linkGitHub(userId: string, code: string, codeVerifier: string): Promise<void>
   createTelegramRequest(): { url: string; state: string; codeVerifier: string }
   exchangeTelegram(code: string, codeVerifier: string): Promise<TelegramProfile>
   loginTelegram(profile: TelegramProfile): Promise<string>
@@ -69,6 +77,8 @@ export interface OAuthConfig {
   twitchCallbackUrl: string
   kickClientId: string
   kickCallbackUrl: string
+  githubClientId: string
+  githubCallbackUrl: string
   telegramCallbackUrl: string
   production: boolean
 }
@@ -165,6 +175,28 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
     'code_challenge_method=S256&' +
     `state=${encodeURIComponent(state)}`
 
+  const githubUrl = (state: string, challenge: string) => {
+    if (!config.githubClientId) {
+      throw new ServiceUnavailableError('GitHub OAuth is not configured')
+    }
+    const params = new URLSearchParams({
+      client_id: config.githubClientId,
+      scope: 'read:user',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      state,
+      ...(config.githubCallbackUrl ? { redirect_uri: config.githubCallbackUrl } : {}),
+    })
+    return `https://github.com/login/oauth/authorize?${params.toString()}`
+  }
+
+  const createPkce = () => {
+    const verifier = crypto.randomBytes(32).toString('base64url')
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url')
+    const state = crypto.randomBytes(16).toString('hex')
+    return { verifier, challenge, state }
+  }
+
   return (
     new Elysia({ name: 'auth-oauth' })
       .model({ ...apiErrorModels, ...authModels, ...oauthModels, ...commonModels })
@@ -183,6 +215,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
           const state = crypto.randomBytes(16).toString('hex')
           addCookies(ctx.set, [
             serializeCookie('twitch_state', state, cookieOptions(OAUTH_COOKIE_TTL_SECONDS)),
+            clearCookie('twitch_linking'),
           ])
 
           return redirect(twitchUrl(state))
@@ -254,9 +287,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         '/auth/kick',
         async (ctx) => {
           await limit(ctx)
-          const verifier = crypto.randomBytes(32).toString('base64url')
-          const challenge = crypto.createHash('sha256').update(verifier).digest('base64url')
-          const state = crypto.randomBytes(16).toString('hex')
+          const { verifier, challenge, state } = createPkce()
 
           addCookies(ctx.set, [
             serializeCookie(
@@ -265,6 +296,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
               cookieOptions(OAUTH_COOKIE_TTL_SECONDS),
             ),
             serializeCookie('kick_state', state, cookieOptions(OAUTH_COOKIE_TTL_SECONDS)),
+            clearCookie('kick_linking'),
           ])
 
           return redirect(kickUrl(state, challenge))
@@ -276,9 +308,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         async (ctx) => {
           await limit(ctx)
           await requireAuthenticated(auth, ctx.request)
-          const verifier = crypto.randomBytes(32).toString('base64url')
-          const challenge = crypto.createHash('sha256').update(verifier).digest('base64url')
-          const state = crypto.randomBytes(16).toString('hex')
+          const { verifier, challenge, state } = createPkce()
 
           addCookies(ctx.set, [
             serializeCookie(
@@ -339,6 +369,115 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
           )
 
           await oauth.linkKick(user.id, body.code, verifier)
+          ctx.set.status = 200
+
+          return { success: true }
+        },
+        {
+          body: 'CallbackDto' as const,
+          response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
+        },
+      )
+      .get(
+        '/auth/github',
+        async (ctx) => {
+          await limit(ctx)
+          const { verifier, challenge, state } = createPkce()
+          const targetUrl = githubUrl(state, challenge)
+
+          addCookies(ctx.set, [
+            serializeCookie(
+              'github_code_verifier',
+              verifier,
+              cookieOptions(OAUTH_COOKIE_TTL_SECONDS),
+            ),
+            serializeCookie('github_state', state, cookieOptions(OAUTH_COOKIE_TTL_SECONDS)),
+            clearCookie('github_linking'),
+          ])
+
+          return redirect(targetUrl)
+        },
+        { response: { 302: t.Void(), ...standardErrors() } },
+      )
+      .get(
+        '/auth/github/link',
+        async (ctx) => {
+          await limit(ctx)
+          await requireAuthenticated(auth, ctx.request)
+          const { verifier, challenge, state } = createPkce()
+          const targetUrl = githubUrl(state, challenge)
+
+          addCookies(ctx.set, [
+            serializeCookie(
+              'github_code_verifier',
+              verifier,
+              cookieOptions(OAUTH_COOKIE_TTL_SECONDS),
+            ),
+            serializeCookie('github_state', state, cookieOptions(OAUTH_COOKIE_TTL_SECONDS)),
+            serializeCookie('github_linking', '1', cookieOptions(OAUTH_COOKIE_TTL_SECONDS, false)),
+          ])
+
+          return redirect(targetUrl)
+        },
+        { response: { 302: t.Void(), ...standardErrors() } },
+      )
+      .post(
+        '/auth/github/callback',
+        async (ctx) => {
+          await limit(ctx)
+          const body = ctx.body
+          const cookie = ctx.request.headers.get('cookie')
+          const verifier = readCookie(cookie, 'github_code_verifier')
+
+          if (!verifier) {
+            addCookies(
+              ctx.set,
+              clearCookies(['github_state', 'github_code_verifier', 'github_linking']),
+            )
+            throw new BadRequestError('Missing code verifier')
+          }
+          verifyState(
+            ctx,
+            ['github_state', 'github_code_verifier', 'github_linking'],
+            readCookie(cookie, 'github_state'),
+            body.state,
+          )
+
+          const token = await oauth.exchangeGitHub(body.code, verifier)
+          setToken(ctx.set, token)
+          ctx.set.status = 200
+
+          return { success: true }
+        },
+        {
+          body: 'CallbackDto' as const,
+          response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
+        },
+      )
+      .post(
+        '/auth/github/link',
+        async (ctx) => {
+          await limit(ctx)
+          const user = await requireAuthenticated(auth, ctx.request)
+          const body = ctx.body
+          const cookie = ctx.request.headers.get('cookie')
+          const verifier = readCookie(cookie, 'github_code_verifier')
+
+          if (!verifier) {
+            addCookies(
+              ctx.set,
+              clearCookies(['github_state', 'github_code_verifier', 'github_linking']),
+            )
+            throw new BadRequestError('Missing code verifier')
+          }
+          verifyState(
+            ctx,
+            ['github_state', 'github_code_verifier', 'github_linking'],
+            readCookie(cookie, 'github_state'),
+            body.state,
+          )
+
+          await oauth.linkGitHub(user.id, body.code, verifier)
           ctx.set.status = 200
 
           return { success: true }

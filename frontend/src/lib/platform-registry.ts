@@ -1,8 +1,8 @@
-import { KickIcon, TelegramIcon, TwitchIcon } from 'vue3-simple-icons'
+import { GitHubIcon, KickIcon, TelegramIcon, TwitchIcon } from 'vue3-simple-icons'
 import { AccountPlatform } from '@/lib/api'
 import type { Component } from 'vue'
 
-export type PlatformSlug = 'twitch' | 'kick' | 'telegram'
+export type PlatformSlug = 'twitch' | 'kick' | 'telegram' | 'github'
 
 export interface PlatformMeta {
   platform: AccountPlatform
@@ -46,10 +46,20 @@ export const PLATFORM_REGISTRY = {
     textClass: 'text-[#38BDF8]',
     iconClass: 'size-4',
   },
+  [AccountPlatform.GITHUB]: {
+    platform: AccountPlatform.GITHUB,
+    slug: 'github',
+    label: 'GitHub',
+    icon: GitHubIcon,
+    badgeClass: 'bg-white/[0.12] text-zinc-100',
+    textClass: 'text-zinc-200',
+    iconClass: 'size-4',
+  },
 } as const satisfies Record<AccountPlatform, PlatformMeta>
 
 export const LOGIN_PLATFORMS: readonly PlatformMeta[] = [
   PLATFORM_REGISTRY[AccountPlatform.TWITCH],
   PLATFORM_REGISTRY[AccountPlatform.KICK],
   PLATFORM_REGISTRY[AccountPlatform.TELEGRAM],
+  PLATFORM_REGISTRY[AccountPlatform.GITHUB],
 ]

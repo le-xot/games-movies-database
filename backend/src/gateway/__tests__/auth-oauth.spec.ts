@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test'
+import crypto from 'node:crypto'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
 import type { GatewayUser } from '@backend/gateway/auth'
 import type { TelegramProfile } from '@backend/gateway/auth-oauth'
@@ -18,17 +19,24 @@ function build(
   options: {
     user?: GatewayUser | null
     exchangeTwitch?: unknown
+    exchangeGitHub?: unknown
+    linkGitHub?: unknown
+    githubClientId?: string
     webAppProfile?: TelegramProfile | null
   } = {},
 ) {
   const exchangeTwitch = options.exchangeTwitch ?? mock(async () => 'jwt-token')
+  const exchangeGitHub = options.exchangeGitHub ?? mock(async () => 'jwt-token')
+  const linkGitHub = options.linkGitHub ?? mock(async () => {})
   const gateway = createTestGateway({
     auth: { resolve: async () => options.user ?? null },
     oauth: {
       exchangeTwitch: exchangeTwitch as never,
       exchangeKick: async () => 'jwt-token',
+      exchangeGitHub: exchangeGitHub as never,
       linkTwitch: async () => {},
       linkKick: async () => {},
+      linkGitHub: linkGitHub as never,
       createTelegramRequest: () => ({
         url: 'https://oauth.telegram.org/auth?x=1',
         state: 'tg-state',
@@ -42,9 +50,23 @@ function build(
       linkTelegram: async () => {},
       verifyTelegramWebApp: () => options.webAppProfile ?? null,
     },
+    ...(options.githubClientId !== undefined
+      ? {
+          oauthConfig: {
+            twitchClientId: 'twitch-client',
+            twitchCallbackUrl: 'http://localhost/api/auth/twitch/callback',
+            kickClientId: 'kick-client',
+            kickCallbackUrl: 'http://localhost/api/auth/kick/callback',
+            githubClientId: options.githubClientId,
+            githubCallbackUrl: 'http://localhost/auth/callback/github',
+            telegramCallbackUrl: 'http://localhost/auth/callback/telegram',
+            production: false,
+          },
+        }
+      : {}),
   })
 
-  return { gateway, exchangeTwitch }
+  return { gateway, exchangeTwitch, exchangeGitHub, linkGitHub }
 }
 
 function request(path: string, init: RequestInit = {}, cookie?: string) {
@@ -164,6 +186,169 @@ describe('OAuth: kick', () => {
   })
 })
 
+describe('OAuth: github', () => {
+  it('redirects to GitHub with matching PKCE S256 challenge, HttpOnly cookies, and clears stale linking cookie', async () => {
+    const response = await build().gateway.handle(request('/auth/github'))
+
+    expect(response.status).toBe(302)
+    const location = new URL(response.headers.get('location') ?? '')
+    expect(`${location.origin}${location.pathname}`).toBe(
+      'https://github.com/login/oauth/authorize',
+    )
+    expect(location.searchParams.get('client_id')).toBe('github-client')
+    expect(location.searchParams.get('scope')).toBe('read:user')
+    expect(location.searchParams.get('code_challenge_method')).toBe('S256')
+
+    const setCookies = response.headers.getSetCookie()
+    const verifierCookie = setCookies.find((c) => c.startsWith('github_code_verifier='))
+    const stateCookie = setCookies.find((c) => c.startsWith('github_state='))
+    const clearLinkingCookie = setCookies.find((c) => c.startsWith('github_linking=;'))
+
+    expect(verifierCookie).toContain('HttpOnly')
+    expect(stateCookie).toContain('HttpOnly')
+    expect(clearLinkingCookie).toBeDefined()
+
+    const verifier = decodeURIComponent(verifierCookie!.split(';')[0]!.split('=')[1]!)
+    const state = decodeURIComponent(stateCookie!.split(';')[0]!.split('=')[1]!)
+    const expectedChallenge = crypto.createHash('sha256').update(verifier).digest('base64url')
+    expect(location.searchParams.get('code_challenge')).toBe(expectedChallenge)
+    expect(location.searchParams.get('state')).toBe(state)
+  })
+
+  it('answers 503 when GitHub OAuth is not configured', async () => {
+    const response = await build({ githubClientId: '' }).gateway.handle(request('/auth/github'))
+
+    expect(response.status).toBe(503)
+  })
+
+  it('requires a session to start linking', async () => {
+    const response = await build().gateway.handle(request('/auth/github/link'))
+
+    expect(response.status).toBe(401)
+  })
+
+  it('marks the linking cookie as JS-readable when a session exists', async () => {
+    const response = await build({ user: USER }).gateway.handle(
+      request('/auth/github/link', {}, 'token=jwt'),
+    )
+
+    expect(response.status).toBe(302)
+    const setCookies = response.headers.getSetCookie()
+    const linkingCookie = setCookies.find((c) => c.startsWith('github_linking=1'))
+    expect(linkingCookie).toBeDefined()
+    expect(linkingCookie).not.toContain('HttpOnly')
+    expect(setCookies.find((c) => c.startsWith('github_code_verifier='))).toContain('HttpOnly')
+    expect(setCookies.find((c) => c.startsWith('github_state='))).toContain('HttpOnly')
+  })
+
+  it('rejects an empty code in the callback payload', async () => {
+    const response = await build().gateway.handle(
+      request(
+        '/auth/github/callback',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: '', state: 'real' }),
+        },
+        'github_state=real; github_code_verifier=ver',
+      ),
+    )
+
+    expect(response.status).toBe(400)
+  })
+
+  it('rejects POST /auth/github/link when unauthenticated', async () => {
+    const response = await build().gateway.handle(
+      request(
+        '/auth/github/link',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: 'c', state: 'real' }),
+        },
+        'github_state=real; github_code_verifier=ver',
+      ),
+    )
+
+    expect(response.status).toBe(401)
+  })
+
+  it('rejects a callback without a code verifier and clears cookies', async () => {
+    const response = await build().gateway.handle(
+      request(
+        '/auth/github/callback',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: 'c', state: 's' }),
+        },
+        'github_state=s',
+      ),
+    )
+
+    expect(response.status).toBe(400)
+    expect(response.headers.getSetCookie().join(';')).toContain('github_state=;')
+  })
+
+  it('rejects a callback with the wrong state', async () => {
+    const response = await build().gateway.handle(
+      request(
+        '/auth/github/callback',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: 'c', state: 'forged' }),
+        },
+        'github_state=real; github_code_verifier=ver',
+      ),
+    )
+
+    expect(response.status).toBe(400)
+    expect(response.headers.getSetCookie().join(';')).toContain('github_state=;')
+  })
+
+  it('exchanges the code and sets the session cookie', async () => {
+    const { gateway, exchangeGitHub } = build()
+
+    const response = await gateway.handle(
+      request(
+        '/auth/github/callback',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: 'c', state: 'real' }),
+        },
+        'github_state=real; github_code_verifier=ver',
+      ),
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ success: true })
+    expect(response.headers.getSetCookie().join(';')).toContain('token=jwt-token')
+    expect(exchangeGitHub).toHaveBeenCalledWith('c', 'ver')
+  })
+
+  it('links the GitHub account for an authenticated user', async () => {
+    const { gateway, linkGitHub } = build({ user: USER })
+
+    const response = await gateway.handle(
+      request(
+        '/auth/github/link',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: 'c', state: 'real' }),
+        },
+        'token=jwt; github_state=real; github_code_verifier=ver',
+      ),
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ success: true })
+    expect(linkGitHub).toHaveBeenCalledWith(USER.id, 'c', 'ver')
+  })
+})
+
 describe('OAuth: telegram', () => {
   it('redirects and stores the OIDC cookies', async () => {
     const response = await build().gateway.handle(request('/auth/telegram'))
@@ -243,8 +428,10 @@ describe('OAuth: dev login', () => {
       oauth: {
         exchangeTwitch: async () => 'jwt',
         exchangeKick: async () => 'jwt',
+        exchangeGitHub: async () => 'jwt',
         linkTwitch: async () => {},
         linkKick: async () => {},
+        linkGitHub: async () => {},
         createTelegramRequest: () => ({ url: 'https://t.me', state: 's', codeVerifier: 'v' }),
         exchangeTelegram: async () => ({ id: '1', firstName: 'A' }),
         loginTelegram: async () => 'jwt',
@@ -257,6 +444,8 @@ describe('OAuth: dev login', () => {
         twitchCallbackUrl: 'http://localhost:5173/auth/callback/twitch',
         kickClientId: 'kick-client',
         kickCallbackUrl: 'http://localhost:5173/auth/callback/kick',
+        githubClientId: 'github-client',
+        githubCallbackUrl: 'http://localhost:5173/auth/callback/github',
         telegramCallbackUrl: 'http://localhost:5173/auth/callback/telegram',
         production: false,
       },
@@ -273,8 +462,10 @@ describe('OAuth: dev login', () => {
       oauth: {
         exchangeTwitch: async () => 'jwt',
         exchangeKick: async () => 'jwt',
+        exchangeGitHub: async () => 'jwt',
         linkTwitch: async () => {},
         linkKick: async () => {},
+        linkGitHub: async () => {},
         createTelegramRequest: () => ({ url: 'https://t.me', state: 's', codeVerifier: 'v' }),
         exchangeTelegram: async () => ({ id: '1', firstName: 'A' }),
         loginTelegram: async () => 'jwt',
@@ -287,6 +478,8 @@ describe('OAuth: dev login', () => {
         twitchCallbackUrl: 'http://localhost:5173/auth/callback/twitch',
         kickClientId: 'kick-client',
         kickCallbackUrl: 'http://localhost:5173/auth/callback/kick',
+        githubClientId: 'github-client',
+        githubCallbackUrl: 'http://localhost:5173/auth/callback/github',
         telegramCallbackUrl: 'http://localhost:5173/auth/callback/telegram',
         production: true,
       },

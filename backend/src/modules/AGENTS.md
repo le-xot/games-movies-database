@@ -27,6 +27,7 @@ Nest здесь больше нет: модуль — это папка с се�
 | **auth**              | 2     | Выпуск JWT, OAuth-state/PKCE (роуты OAuth — в гейтвее)                  |
 | **avatar**            | 1     | Avatar upload/delete via S3, `Bun.Image` processing + SVG defaults      |
 | **cocktail**          | 7     | Каталог ингредиентов, подбор коктейлей, бар пользователя, бот `/bar`    |
+| **github**            | 1     | GitHub OAuth & API client for user metadata                             |
 | **img**               | 3     | Image proxy and resizing via `Bun.Image`                                |
 | **kick**              | 1     | Kick API client for user metadata                                       |
 | **like**              | 4     | Лайки советов, каскадное удаление по пользователю                       |
@@ -57,7 +58,7 @@ Nest здесь больше нет: модуль — это папка с се�
 - **Rate Limiting**: `enforceRateLimit` + пресеты `RATE_LIMITS` из `utils/rate-limits.ts`, вызов внутри роута; порядок — лимит → auth → роли.
 - **Scheduling**: общий `Scheduler` (`backend/src/utils/scheduler.ts`) в `container.ts` запускает обновление погоды (5 мин), очистку stale-игр Wordle (60 мин) и тики уведомлений Wordle/погоды (1 мин).
 - **Wiring**: граф зависимостей собирается руками в `createContainer()`:
-  - `AuthService` -> `UserService`, `TwitchService`, `KickService`
+  - `AuthService` -> `UserService`, `TwitchService`, `KickService`, `GitHubService`
   - `RecordService` -> `RecordsProviders`, `ImgService`, `DrizzleRecordRepository`, `DrizzleRatingRepository`, events
   - `RatingService` -> `DrizzleRatingRepository`, events
   - `LikeService` -> `DrizzleLikeRepository`, events

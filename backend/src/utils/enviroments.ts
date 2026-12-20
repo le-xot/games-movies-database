@@ -30,6 +30,9 @@ export interface AppEnv {
   readonly KICK_CLIENT_ID: string | undefined
   readonly KICK_CLIENT_SECRET: string | undefined
   readonly KICK_CALLBACK_URL: string | undefined
+  readonly GITHUB_CLIENT_ID: string | undefined
+  readonly GITHUB_CLIENT_SECRET: string | undefined
+  readonly GITHUB_CALLBACK_URL: string | undefined
   readonly TELEGRAM_CLIENT_ID: string | undefined
   readonly TELEGRAM_CLIENT_SECRET: string | undefined
   readonly TELEGRAM_OIDC_REDIRECT_URI: string
@@ -126,6 +129,10 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     KICK_CLIENT_ID: optionalStr('KICK_CLIENT_ID'),
     KICK_CLIENT_SECRET: optionalStr('KICK_CLIENT_SECRET'),
     KICK_CALLBACK_URL: optionalStr('KICK_CALLBACK_URL'),
+
+    GITHUB_CLIENT_ID: optionalStr('GITHUB_CLIENT_ID'),
+    GITHUB_CLIENT_SECRET: optionalStr('GITHUB_CLIENT_SECRET'),
+    GITHUB_CALLBACK_URL: optionalStr('GITHUB_CALLBACK_URL'),
 
     TELEGRAM_CLIENT_ID: optionalStr('TELEGRAM_CLIENT_ID'),
     TELEGRAM_CLIENT_SECRET: optionalStr('TELEGRAM_CLIENT_SECRET'),

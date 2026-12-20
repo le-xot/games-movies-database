@@ -61,18 +61,18 @@ Elysia через Eden (`import type { App }`). Этот файл — справ
 
 ## Сессия и аккаунт
 
-| Метод    | Путь                       | Доступ | Лимит  | Описание                                |
-| -------- | -------------------------- | ------ | ------ | --------------------------------------- |
-| `GET`    | `/auth/me`                 | user   | public | текущий пользователь                    |
-| `PATCH`  | `/auth/me`                 | user   | write  | смена ника                              |
-| `DELETE` | `/auth/me`                 | user   | write  | удаление аккаунта                       |
-| `POST`   | `/auth/logout`             | public | auth   | снять cookie `token`                    |
-| `GET`    | `/auth/accounts`           | user   | public | привязанные провайдеры                  |
-| `DELETE` | `/auth/accounts/:platform` | user   | write  | отвязать `TWITCH` / `KICK` / `TELEGRAM` |
-| `POST`   | `/auth/me/avatar`          | user   | write  | загрузка аватара (multipart, до 5 МиБ)  |
-| `DELETE` | `/auth/me/avatar`          | user   | write  | сброс на дефолтный аватар               |
-| `GET`    | `/auth/me/customization`   | user   | public | выбранная рамка и список открытых       |
-| `PATCH`  | `/auth/me/customization`   | user   | write  | рамка аватара (только открытая)         |
+| Метод    | Путь                       | Доступ | Лимит  | Описание                                           |
+| -------- | -------------------------- | ------ | ------ | -------------------------------------------------- |
+| `GET`    | `/auth/me`                 | user   | public | текущий пользователь                               |
+| `PATCH`  | `/auth/me`                 | user   | write  | смена ника                                         |
+| `DELETE` | `/auth/me`                 | user   | write  | удаление аккаунта                                  |
+| `POST`   | `/auth/logout`             | public | auth   | снять cookie `token`                               |
+| `GET`    | `/auth/accounts`           | user   | public | привязанные провайдеры                             |
+| `DELETE` | `/auth/accounts/:platform` | user   | write  | отвязать `TWITCH` / `KICK` / `TELEGRAM` / `GITHUB` |
+| `POST`   | `/auth/me/avatar`          | user   | write  | загрузка аватара (multipart, до 5 МиБ)             |
+| `DELETE` | `/auth/me/avatar`          | user   | write  | сброс на дефолтный аватар                          |
+| `GET`    | `/auth/me/customization`   | user   | public | выбранная рамка и список открытых                  |
+| `PATCH`  | `/auth/me/customization`   | user   | write  | рамка аватара (только открытая)                    |
 
 ## OAuth
 
@@ -86,14 +86,18 @@ Elysia через Eden (`import type { App }`). Этот файл — справ
 | `GET`  | `/auth/kick/link`              | user   | auth           | привязка Kick                                 |
 | `POST` | `/auth/kick/callback`          | public | auth           | обмен `code` + `code_verifier`                |
 | `POST` | `/auth/kick/link`              | user   | auth           | завершение привязки                           |
+| `GET`  | `/auth/github`                 | public | auth           | 302 на GitHub (PKCE)                          |
+| `GET`  | `/auth/github/link`            | user   | auth           | привязка GitHub                               |
+| `POST` | `/auth/github/callback`        | public | auth           | обмен `code` + `code_verifier`                |
+| `POST` | `/auth/github/link`            | user   | auth           | завершение привязки                           |
 | `GET`  | `/auth/telegram`               | public | auth           | 302 на Telegram OIDC (PKCE)                   |
 | `GET`  | `/auth/telegram/link`          | user   | auth           | привязка Telegram                             |
 | `GET`  | `/auth/telegram/oidc/callback` | public | auth           | вход или привязка, редирект на фронт          |
 | `POST` | `/auth/telegram/webapp`        | public | telegramWebApp | вход из Mini App: `initData` → cookie `token` |
 
-OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_URL`) указывают на
-**фронтовые** страницы `/auth/callback/{twitch,kick}` — они забирают `code`/`state` из URL и
-делают POST на бэкенд. `TELEGRAM_OIDC_REDIRECT_URI` — наоборот, бэкендовый
+OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_URL`, `GITHUB_CALLBACK_URL`)
+указывают на **фронтовые** страницы `/auth/callback/{twitch,kick,github}` — они забирают
+`code`/`state` из URL и делают POST на бэкенд. `TELEGRAM_OIDC_REDIRECT_URI` — наоборот, бэкендовый
 `/api/auth/telegram/oidc/callback`.
 
 ## Записи медиатеки

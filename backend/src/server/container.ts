@@ -8,6 +8,7 @@ import { AvatarService } from '@backend/modules/avatar/avatar.service'
 import { CocktailBotService } from '@backend/modules/cocktail/cocktail-bot.service'
 import { CocktailService } from '@backend/modules/cocktail/cocktail.service'
 import { DrizzleCocktailRepository } from '@backend/modules/cocktail/repositories/drizzle-cocktail.repository'
+import { GitHubService } from '@backend/modules/github/github.service'
 import { ImgService } from '@backend/modules/img/img.service'
 import { KickService } from '@backend/modules/kick/kick.service'
 import { LikeService } from '@backend/modules/like/like.service'
@@ -181,7 +182,8 @@ export function createContainer(options: ContainerOptions = {}): Container {
   const wordlePractice = lifecycle.add(new WordlePracticeService(redisClient, dictionary))
   const telegramService = lifecycle.add(new TelegramService())
   const kick = lifecycle.add(new KickService())
-  const authService = lifecycle.add(new AuthService(env.JWT_SECRET, users, twitch, kick))
+  const github = lifecycle.add(new GitHubService())
+  const authService = lifecycle.add(new AuthService(env.JWT_SECRET, users, twitch, kick, github))
   const telegramBot = lifecycle.add(
     new TelegramBotService({
       // Пустая строка из `.env.example` — это «не задано»: grammY не создаёт Bot

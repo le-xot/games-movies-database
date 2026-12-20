@@ -388,7 +388,12 @@ describe('UserService', () => {
       expect(mockRepo.linkPlatformAccount).not.toHaveBeenCalled()
     })
 
-    it.each([AccountPlatform.TWITCH, AccountPlatform.KICK, AccountPlatform.TELEGRAM])(
+    it.each([
+      AccountPlatform.TWITCH,
+      AccountPlatform.KICK,
+      AccountPlatform.TELEGRAM,
+      AccountPlatform.GITHUB,
+    ])(
       'throws ConflictError with status 409 when the user already has %s linked',
       async (platform) => {
         mockRepo.findByPlatformId = mock(() => Promise.resolve(null)) as any

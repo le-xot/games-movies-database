@@ -65,6 +65,7 @@ export const platformEnum = pgEnum('Platform', [
   AccountPlatform.TWITCH,
   AccountPlatform.KICK,
   AccountPlatform.TELEGRAM,
+  AccountPlatform.GITHUB,
 ])
 
 export const wordleGameStatusEnum = pgEnum('WordleGameStatus', [

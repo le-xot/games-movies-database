@@ -24,7 +24,7 @@ describe('AuthService telegram oidc', () => {
       getLinkedAccounts: mock(() => Promise.resolve([])),
       linkPlatformAccount: mock(() => Promise.resolve()),
     }
-    service = new AuthService(JWT_SECRET, userService as any, {} as any, {} as any)
+    service = new AuthService(JWT_SECRET, userService as any, {} as any, {} as any, {} as any)
   })
 
   it('creates a user and returns a jwt on login', async () => {

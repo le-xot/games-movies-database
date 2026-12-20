@@ -108,11 +108,15 @@ export function integrationPorts({
     oauth: {
       exchangeTwitch: (code) => auth.handleTwitchCallback(code),
       exchangeKick: (code, verifier) => auth.handleKickCallback(code, verifier),
+      exchangeGitHub: (code, verifier) => auth.handleGitHubCallback(code, verifier),
       linkTwitch: async (userId, code) => {
         await auth.linkTwitchAccount(userId, code)
       },
       linkKick: async (userId, code, verifier) => {
         await auth.linkKickAccount(userId, code, verifier)
+      },
+      linkGitHub: async (userId, code, verifier) => {
+        await auth.linkGitHubAccount(userId, code, verifier)
       },
       createTelegramRequest: () => telegram.createAuthorizationRequest(),
       exchangeTelegram: (code, verifier) => telegram.exchangeCode(code, verifier),
@@ -134,6 +138,8 @@ export function integrationPorts({
       twitchCallbackUrl: env.TWITCH_CALLBACK_URL,
       kickClientId: env.KICK_CLIENT_ID ?? '',
       kickCallbackUrl: env.KICK_CALLBACK_URL ?? '',
+      githubClientId: env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET ? env.GITHUB_CLIENT_ID : '',
+      githubCallbackUrl: env.GITHUB_CALLBACK_URL ?? '',
       telegramCallbackUrl: env.TELEGRAM_CALLBACK_URL,
       production: env.NODE_ENV === 'production',
     },

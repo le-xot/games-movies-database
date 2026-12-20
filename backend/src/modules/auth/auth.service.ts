@@ -1,5 +1,6 @@
 import { UserRole } from '@gmdb/contract'
 import { SignJWT } from 'jose'
+import { GitHubService } from '@backend/modules/github/github.service'
 import { KickService } from '@backend/modules/kick/kick.service'
 import { formatTelegramLogin } from '@backend/modules/telegram/telegram.utils'
 import { TwitchService } from '@backend/modules/twitch/twitch.service'
@@ -18,6 +19,7 @@ export class AuthService {
     private readonly userService: UserService,
     private readonly twitch: TwitchService,
     private readonly kick: KickService,
+    private readonly github: GitHubService,
   ) {}
 
   private async signJwt(userId: string): Promise<string> {
@@ -78,6 +80,36 @@ export class AuthService {
     })
 
     return kickUser
+  }
+
+  async handleGitHubCallback(code: string, codeVerifier: string) {
+    const accessToken = await this.github.getAuthorizationCode(code, codeVerifier)
+    const githubUser = await this.github.getGitHubUser(accessToken)
+
+    const user = await this.userService.upsertUser(
+      githubUser.id.toString(),
+      {
+        login: githubUser.login,
+        platformAvatar: githubUser.avatar_url || undefined,
+      },
+      'GITHUB',
+    )
+
+    return this.completeLogin('GitHub', user)
+  }
+
+  async linkGitHubAccount(userId: string, code: string, codeVerifier: string) {
+    const accessToken = await this.github.getAuthorizationCode(code, codeVerifier)
+    const githubUser = await this.github.getGitHubUser(accessToken)
+
+    await this.userService.linkPlatformAccount(userId, {
+      platform: 'GITHUB',
+      platformUserId: githubUser.id.toString(),
+      platformLogin: githubUser.login,
+      platformAvatar: githubUser.avatar_url || undefined,
+    })
+
+    return githubUser
   }
 
   async linkTwitchAccount(userId: string, code: string) {

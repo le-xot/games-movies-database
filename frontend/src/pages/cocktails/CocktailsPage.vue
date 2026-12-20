@@ -243,7 +243,7 @@ function retry() {
       <CocktailEmptyState
         v-else-if="needsLogin"
         title="Мой бар доступен после входа"
-        description="Войдите через Twitch, Kick или Telegram — и набор ингредиентов сохранится в аккаунте. Пока можно пользоваться гостевым режимом."
+        description="Войдите через Twitch, Kick, Telegram или GitHub — и набор ингредиентов сохранится в аккаунте. Пока можно пользоваться гостевым режимом."
       />
 
       <CocktailEmptyState

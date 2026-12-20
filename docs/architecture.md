@@ -90,7 +90,7 @@
 
 - JWT в httpOnly cookie `token`, подпись — `modules/auth/auth.service.ts`, проверка —
   `gateway/jwt-authenticator.ts`
-- Провайдеры: Twitch (OAuth), Kick (OAuth + PKCE), Telegram (OpenID Connect + PKCE, cookie
+- Провайдеры: Twitch (OAuth), Kick (OAuth + PKCE), GitHub (OAuth + PKCE), Telegram (OpenID Connect + PKCE, cookie
   `tg_oidc_*`). Роуты — `gateway/auth-oauth.ts`, сессия — `gateway/auth-session.ts`
 - Роли: `ADMIN`, `USER_ROLES` (обычный пользователь + админ), `RATER_ROLES`. Глобального
   guard'а нет — каждый роут вызывает `requireRole` явно

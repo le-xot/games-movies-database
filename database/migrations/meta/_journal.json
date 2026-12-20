@@ -141,6 +141,13 @@
       "when": 1797788077441,
       "tag": "0019_users_login_lower_pg_c_utf8_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797788611130,
+      "tag": "0020_add_github_platform",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,7 @@ export const ADMIN_PLATFORM_ORDER: readonly AccountPlatform[] = [
   AccountPlatform.TWITCH,
   AccountPlatform.TELEGRAM,
   AccountPlatform.KICK,
+  AccountPlatform.GITHUB,
 ]
 
 const PLATFORM_RANK = new Map<AccountPlatform, number>(
@@ -43,6 +44,7 @@ export function computePlatformUserCounts(
     [AccountPlatform.TWITCH]: 0,
     [AccountPlatform.KICK]: 0,
     [AccountPlatform.TELEGRAM]: 0,
+    [AccountPlatform.GITHUB]: 0,
   }
 
   for (const user of users) {

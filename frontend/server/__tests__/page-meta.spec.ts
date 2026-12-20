@@ -50,6 +50,7 @@ describe('page meta', () => {
       '/db/ratings/my',
       '/db/users/58511e26-c706-44be-af4e-be39302f35a9/ratings',
       '/auth/callback/twitch',
+      '/auth/callback/github',
     ]) {
       expect(resolvePageMeta(path).indexable).toBe(false)
     }

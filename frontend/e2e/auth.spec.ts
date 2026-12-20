@@ -5,7 +5,7 @@ test('login dialog opens with all providers', async ({ page }) => {
   await page.getByRole('button', { name: 'Войти' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Вход')).toBeVisible()
-  for (const provider of ['Twitch', 'Kick', 'Telegram']) {
+  for (const provider of ['Twitch', 'Kick', 'Telegram', 'GitHub']) {
     await expect(dialog.getByRole('button', { name: provider })).toBeVisible()
   }
 })

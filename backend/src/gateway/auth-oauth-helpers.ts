@@ -10,8 +10,8 @@ const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
 
 export const oauthModels = {
   CallbackDto: t.Object({
-    code: t.String(),
-    state: t.String(),
+    code: t.String({ minLength: 1 }),
+    state: t.String({ minLength: 1 }),
   }),
   // `initData` — подписанная строка из Telegram, по ней и находится аккаунт.
   // Верхняя граница с запасом: реальная строка — это query-string с профилем.
@@ -32,8 +32,10 @@ export interface TelegramProfile {
 export interface OAuthPort {
   exchangeTwitch(code: string): Promise<string>
   exchangeKick(code: string, codeVerifier: string): Promise<string>
+  exchangeGitHub(code: string, codeVerifier: string): Promise<string>
   linkTwitch(userId: string, code: string): Promise<void>
   linkKick(userId: string, code: string, codeVerifier: string): Promise<void>
+  linkGitHub(userId: string, code: string, codeVerifier: string): Promise<void>
   createTelegramRequest(): { url: string; state: string; codeVerifier: string }
   exchangeTelegram(code: string, codeVerifier: string): Promise<TelegramProfile>
   loginTelegram(profile: TelegramProfile): Promise<string>
@@ -54,6 +56,8 @@ export interface OAuthConfig {
   twitchCallbackUrl: string
   kickClientId: string
   kickCallbackUrl: string
+  githubClientId: string
+  githubCallbackUrl: string
   telegramCallbackUrl: string
   production: boolean
 }

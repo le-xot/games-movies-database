@@ -8,6 +8,7 @@ import { STORAGE_KEYS } from '@/lib/storage-keys'
 import { ROUTER_PATHS } from '@/router/router-paths'
 import { useApi } from '@/stores/use-api'
 import { useUser } from '@/stores/use-user'
+import { parseApiError } from '@/utils/api-error'
 
 interface ProviderConfig {
   cookieName: string
@@ -21,35 +22,28 @@ const userApi = useUser()
 const route = useRoute()
 const router = useRouter()
 
-const providers: Record<'twitch' | 'kick', ProviderConfig> = {
+const providers: Record<'twitch' | 'kick' | 'github', ProviderConfig> = {
   twitch: {
     cookieName: 'twitch_linking',
     name: 'Twitch',
-    link: async (code, state) => {
-      try {
-        await assertOk(api.auth.twitch.link.post({ code, state }))
-      } catch {
-        throw new Error('Не удалось привязать Twitch')
-      }
-    },
+    link: (code, state) => assertOk(api.auth.twitch.link.post({ code, state })),
     login: (code, state) => userApi.userLogin({ code, state }),
   },
   kick: {
     cookieName: 'kick_linking',
     name: 'Kick',
-    link: async (code, state) => {
-      try {
-        await assertOk(api.auth.kick.link.post({ code, state }))
-      } catch {
-        throw new Error('Не удалось привязать Kick')
-      }
-    },
+    link: (code, state) => assertOk(api.auth.kick.link.post({ code, state })),
     login: async (code, state) => {
-      try {
-        await assertOk(api.auth.kick.callback.post({ code, state }))
-      } catch {
-        throw new Error('Ошибка авторизации через Kick')
-      }
+      await assertOk(api.auth.kick.callback.post({ code, state }))
+      await userApi.refetchUser()
+    },
+  },
+  github: {
+    cookieName: 'github_linking',
+    name: 'GitHub',
+    link: (code, state) => assertOk(api.auth.github.link.post({ code, state })),
+    login: async (code, state) => {
+      await assertOk(api.auth.github.callback.post({ code, state }))
       await userApi.refetchUser()
     },
   },
@@ -76,6 +70,9 @@ onMounted(async () => {
     return
   }
 
+  const isLinking = getCookie(provider.cookieName) === '1'
+  deleteCookie(provider.cookieName)
+
   const url = new URL(window.location.href)
   const loginError = url.searchParams.get('error')
   if (loginError) {
@@ -86,14 +83,11 @@ onMounted(async () => {
 
   const code = url.searchParams.get('code')
   const state = url.searchParams.get('state')
-  if (typeof code !== 'string' || typeof state !== 'string') {
+  if (!code || !state) {
     isLoading.value = false
     error.value = 'Incorrect code'
     return
   }
-
-  const isLinking = getCookie(provider.cookieName) === '1'
-  deleteCookie(provider.cookieName)
 
   const returnUrl = localStorage.getItem(STORAGE_KEYS.loginReturnUrl) || ROUTER_PATHS.db
 
@@ -110,11 +104,12 @@ onMounted(async () => {
       toast.success('Вход выполнен', { description: `Вы вошли через ${provider.name}` })
     }
   } catch (e) {
-    if (e instanceof Error) {
-      error.value = e.toString()
-    } else {
-      error.value = 'Ошибка авторизации'
-    }
+    error.value = await parseApiError(
+      e,
+      isLinking
+        ? `Не удалось привязать ${provider.name}`
+        : `Ошибка авторизации через ${provider.name}`,
+    )
   } finally {
     isLoading.value = false
   }

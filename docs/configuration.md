@@ -19,6 +19,9 @@
 | `KICK_CLIENT_ID`              | Kick OAuth Client ID                                                              | Нет                                                           |
 | `KICK_CLIENT_SECRET`          | Kick OAuth Client Secret                                                          | Нет                                                           |
 | `KICK_CALLBACK_URL`           | URL callback после Kick-авторизации                                               | Нет                                                           |
+| `GITHUB_CLIENT_ID`            | GitHub OAuth Client ID                                                            | Нет                                                           |
+| `GITHUB_CLIENT_SECRET`        | GitHub OAuth Client Secret                                                        | Нет                                                           |
+| `GITHUB_CALLBACK_URL`         | URL callback после GitHub-авторизации                                             | Нет                                                           |
 | `TELEGRAM_CLIENT_ID`          | Telegram Login Client ID (OpenID Connect)                                         | Нет                                                           |
 | `TELEGRAM_CLIENT_SECRET`      | Telegram Login Client Secret                                                      | Нет                                                           |
 | `TELEGRAM_OIDC_REDIRECT_URI`  | Backend callback для Telegram OIDC                                                | Нет (`http://localhost:3000/api/auth/telegram/oidc/callback`) |
@@ -89,6 +92,21 @@ TWITCH_CALLBACK_URL=http://localhost:5173/auth/callback/twitch
 KICK_CLIENT_ID=your_client_id
 KICK_CLIENT_SECRET=your_client_secret
 KICK_CALLBACK_URL=http://localhost:5173/auth/callback/kick
+```
+
+### GitHub
+
+Авторизация через GitHub OAuth (Authorization Code + PKCE).
+
+1. Перейдите в [GitHub Developer Settings → OAuth Apps](https://github.com/settings/developers).
+2. Создайте новое OAuth-приложение.
+3. Укажите Authorization callback URL: `http://localhost:5173/auth/callback/github`.
+4. Скопируйте Client ID и Client Secret в `backend/.env`:
+
+```env
+GITHUB_CLIENT_ID=your_client_id
+GITHUB_CLIENT_SECRET=your_client_secret
+GITHUB_CALLBACK_URL=http://localhost:5173/auth/callback/github
 ```
 
 ### Telegram (OIDC)

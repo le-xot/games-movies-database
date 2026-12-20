@@ -25,7 +25,7 @@ declare module 'vue-router' {
     requiresAdmin?: boolean
     requiresAuth?: boolean
     hideForAdmin?: boolean
-    provider?: 'twitch' | 'kick'
+    provider?: 'twitch' | 'kick' | 'github'
     /** Стабильный ключ страницы: маршруты с одинаковым ключом не пересоздают компонент. */
     pageKey?: string
     /** Заголовок документа; ставится после навигации (`router.afterEach`). */

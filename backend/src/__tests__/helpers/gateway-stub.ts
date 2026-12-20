@@ -125,8 +125,12 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       exchangeKick: async () => {
         throw new Error('exchangeKick не заглушен')
       },
+      exchangeGitHub: async () => {
+        throw new Error('exchangeGitHub не заглушен')
+      },
       linkTwitch: async () => {},
       linkKick: async () => {},
+      linkGitHub: async () => {},
       createTelegramRequest: () => ({
         url: 'https://t.me/auth',
         state: 'state',
@@ -146,6 +150,8 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       twitchCallbackUrl: 'http://localhost/api/auth/twitch/callback',
       kickClientId: 'kick-client',
       kickCallbackUrl: 'http://localhost/api/auth/kick/callback',
+      githubClientId: 'github-client',
+      githubCallbackUrl: 'http://localhost/auth/callback/github',
       telegramCallbackUrl: 'http://localhost/auth/callback/telegram',
       production: false,
     },

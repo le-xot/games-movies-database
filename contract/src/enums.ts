@@ -60,6 +60,7 @@ export const AccountPlatform = {
   TWITCH: 'TWITCH',
   KICK: 'KICK',
   TELEGRAM: 'TELEGRAM',
+  GITHUB: 'GITHUB',
 } as const
 export type AccountPlatform = (typeof AccountPlatform)[keyof typeof AccountPlatform]
 

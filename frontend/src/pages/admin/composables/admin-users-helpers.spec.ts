@@ -122,12 +122,14 @@ describe('admin-users-helpers', () => {
         [AccountPlatform.TWITCH]: 3,
         [AccountPlatform.KICK]: 2,
         [AccountPlatform.TELEGRAM]: 2,
+        [AccountPlatform.GITHUB]: 0,
       },
     })
   })
 
-  it('sorts user accounts in fixed Twitch -> Telegram -> Kick order', () => {
+  it('sorts user accounts in fixed Twitch -> Telegram -> Kick -> GitHub order', () => {
     const raw = [
+      makeAccount('u-admin', AccountPlatform.GITHUB, 'le-xot', 8),
       makeAccount('u-admin', AccountPlatform.KICK, 'le_xot', 3),
       makeAccount('u-admin', AccountPlatform.TELEGRAM, 'le_xot', 5),
       makeAccount('u-admin', AccountPlatform.TWITCH, 'etonelexot', 4),
@@ -137,6 +139,7 @@ describe('admin-users-helpers', () => {
       AccountPlatform.TWITCH,
       AccountPlatform.TELEGRAM,
       AccountPlatform.KICK,
+      AccountPlatform.GITHUB,
     ])
     expect(sortUserAccounts(undefined)).toEqual([])
   })

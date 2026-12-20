@@ -36,7 +36,7 @@ declare const rating: SelectRows['recordRatings']
 export const ratingGrade: 'DISLIKE' | 'BEER' | 'LIKE' | 'RECOMMEND' = rating.grade
 
 declare const account: InsertRows['userAccounts']
-export const accountPlatform: 'TWITCH' | 'KICK' | 'TELEGRAM' = account.platform
+export const accountPlatform: 'TWITCH' | 'KICK' | 'TELEGRAM' | 'GITHUB' = account.platform
 
 // @ts-expect-error enums and relations are not tables
 export type NotATable = SelectRow<'RecordGenre'>

@@ -264,7 +264,7 @@ export function createContainer(): Container {
       })
   } else {
     new Logger('TelegramNotifications').log(
-      'Telegram-уведомления выключены: не задан полный TELEGRAM_BOT_* конфиг',
+      'Telegram notifications disabled: incomplete TELEGRAM_BOT_* configuration',
     )
   }
 
@@ -280,7 +280,7 @@ export function createContainer(): Container {
         if (now - lastRateLimitWarning < RATE_LIMIT_WARNING_INTERVAL_MS) return
 
         lastRateLimitWarning = now
-        new Logger('RateLimit').warn(`Redis недоступен, лимит пропущен: ${String(error)}`)
+        new Logger('RateLimit').warn(`Redis unavailable, rate limit skipped: ${String(error)}`)
       }),
   }
 

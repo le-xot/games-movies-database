@@ -27,9 +27,9 @@ export async function seedWordle(sql: SQL): Promise<boolean> {
       .values(DEV_WORDLE_WORDS.map(({ word, isAnswer }) => ({ word, isAnswer, enabled: true })))
       .onConflictDoNothing()
 
-    console.log(`✅ Словарь Вордли наполнен dev-набором: ${DEV_WORDLE_WORDS.length} слов`)
+    console.log(`✅ Wordle dictionary seeded with dev set: ${DEV_WORDLE_WORDS.length} words`)
   } else {
-    console.log('Словарь Вордли уже наполнен, бутстрап пропущен')
+    console.log('Wordle dictionary already populated, skipping seed')
   }
 
   const played = await sql<{ date: string; answer: string }[]>`
@@ -60,7 +60,7 @@ export async function seedWordle(sql: SQL): Promise<boolean> {
           .onConflictDoNothing({ target: wordleDailyWords.date })
       })
 
-      console.log(`✅ В wordle_daily_words перенесено ${normalized.length} сыгранных дат`)
+      console.log(`✅ Migrated ${normalized.length} played dates into wordle_daily_words`)
     }
   }
 

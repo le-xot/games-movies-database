@@ -82,7 +82,7 @@ export class LlmService {
 
   async complete(messages: LlmMessage[], options: LlmCompleteOptions = {}): Promise<string | null> {
     if (!this.isConfigured()) {
-      this.logger.warn('LLM не настроена: задайте LLM_BASE_URL, LLM_API_KEY и LLM_MODEL')
+      this.logger.warn('LLM is not configured: set LLM_BASE_URL, LLM_API_KEY, and LLM_MODEL')
       return null
     }
 
@@ -119,7 +119,7 @@ export class LlmService {
       const data: unknown = await response.json()
       const text = extractAssistantText(data)
       if (!text) {
-        this.logger.warn('LLM вернула пустой ответ без choices[0].message.content')
+        this.logger.warn('LLM returned an empty response without choices[0].message.content')
         return null
       }
 

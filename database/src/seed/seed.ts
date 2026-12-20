@@ -17,14 +17,14 @@ async function seedCocktails(sql: SQL): Promise<boolean> {
   // Проверяем обе таблицы: непустые коктейли при пустых ингредиентах — это
   // тоже «каталог уже есть», и вставка упала бы на unique violation.
   if ((counts?.ingredients ?? 0) > 0 || (counts?.cocktails ?? 0) > 0) {
-    console.log('Каталог уже наполнен, бутстрап пропущен')
+    console.log('Catalog already populated, skipping seed')
     return true
   }
 
   const problems = validateCatalog(CATALOG)
 
   if (problems.length > 0) {
-    console.error('❌ Каталог не прошёл валидацию:')
+    console.error('❌ Catalog validation failed:')
     for (const problem of problems) {
       console.error(`  - ${problem}`)
     }
@@ -75,7 +75,7 @@ async function seedCocktails(sql: SQL): Promise<boolean> {
   })
 
   console.log(
-    `✅ Каталог наполнен: ${CATALOG.ingredients.length} ингредиентов, ${CATALOG.cocktails.length} коктейлей`,
+    `✅ Catalog seeded: ${CATALOG.ingredients.length} ingredients, ${CATALOG.cocktails.length} cocktails`,
   )
   return true
 }
@@ -103,7 +103,7 @@ async function main() {
       process.exitCode = 1
     }
   } catch (error) {
-    console.error('❌ Бутстрап справочников не удался:', error)
+    console.error('❌ Reference seed failed:', error)
     process.exitCode = 1
   } finally {
     await sql.close()

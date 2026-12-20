@@ -1,61 +1,115 @@
+import process from 'node:process'
+import {
+  configureSync,
+  getConsoleSink,
+  getLogger,
+  type LogLevel as LogTapeLevel,
+  type Logger as LogTapeLogger,
+} from '@logtape/logtape'
+import { getPrettyFormatter } from '@logtape/pretty'
+
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
-const LEVEL_PRIORITY: Record<LogLevel, number> = {
-  debug: 10,
-  info: 20,
-  warn: 30,
-  error: 40,
+const LOGTAPE_LEVEL: Record<LogLevel, LogTapeLevel> = {
+  debug: 'debug',
+  info: 'info',
+  warn: 'warning',
+  error: 'error',
 }
 
-const LEVEL_TAG: Record<LogLevel, string> = {
-  debug: 'DEBUG',
-  info: 'INFO',
-  warn: 'WARN',
-  error: 'ERROR',
+const PRETTY_ICONS = {
+  trace: '🔍',
+  debug: '🐛',
+  info: '✨',
+  warning: '⚠️',
+  error: '❌',
+  fatal: '💀',
+} as const
+
+let configured = false
+
+function formatParam(param: unknown): string {
+  if (param instanceof Error) {
+    return `${param.name}: ${param.message}`
+  }
+  if (typeof param === 'string') return param
+  if (typeof param === 'object' && param !== null) {
+    try {
+      return JSON.stringify(param)
+    } catch {
+      return Bun.inspect(param)
+    }
+  }
+  return String(param)
 }
 
-let minLevel: LogLevel = 'info'
+function formatMessage(message: unknown, params: unknown[]): string {
+  const head = typeof message === 'string' ? message : formatParam(message)
+  if (params.length === 0) return head
+  return `${head} ${params.map(formatParam).join(' ')}`
+}
 
 /**
- * Уровень задаётся один раз при старте (`main.ts` из `env.LOG_LEVEL`).
- * По умолчанию `info`: в тестах и юнит-прогонах `debug` не нужен.
+ * Configures LogTape once at startup (`main.ts` from `env.LOG_LEVEL`).
+ * Defaults to `info` on first use when not explicitly configured (e.g. in tests).
  */
 export function configureLogger(level: LogLevel): void {
-  minLevel = level
+  configured = true
+
+  configureSync({
+    reset: true,
+    sinks: {
+      console: getConsoleSink({
+        formatter: getPrettyFormatter({
+          timestamp: 'none',
+          colors: process.stdout.isTTY,
+          wordWrap: false,
+          categoryWidth: 24,
+          categoryTruncate: false,
+          icons: PRETTY_ICONS,
+        }),
+      }),
+    },
+    loggers: [
+      { category: ['logtape', 'meta'], lowestLevel: 'warning', sinks: ['console'] },
+      { category: ['gmd'], lowestLevel: LOGTAPE_LEVEL[level], sinks: ['console'] },
+    ],
+  })
+}
+
+function ensureConfigured(): void {
+  if (!configured) {
+    configureLogger('info')
+  }
 }
 
 /**
- * Логгер без фреймворка. Префикс уровня (`[INFO]` / `[WARN]` / `[ERROR]` / `[DEBUG]`)
- * позволяет Dozzle раскрашивать и фильтровать логи в проде; уровни отсекаются по `minLevel`.
+ * Application logger backed by `@logtape/logtape` + `@logtape/pretty`.
  */
 export class Logger {
-  constructor(private readonly context?: string) {}
+  private readonly logtape: LogTapeLogger
+
+  constructor(context?: string) {
+    this.logtape = getLogger(context ? ['gmd', context] : ['gmd'])
+  }
 
   log(message: unknown, ...params: unknown[]): void {
-    this.write('info', message, params)
+    ensureConfigured()
+    this.logtape.info('{message}', { message: formatMessage(message, params) })
   }
 
   debug(message: unknown, ...params: unknown[]): void {
-    this.write('debug', message, params)
+    ensureConfigured()
+    this.logtape.debug('{message}', { message: formatMessage(message, params) })
   }
 
   warn(message: unknown, ...params: unknown[]): void {
-    this.write('warn', message, params)
+    ensureConfigured()
+    this.logtape.warn('{message}', { message: formatMessage(message, params) })
   }
 
   error(message: unknown, ...params: unknown[]): void {
-    this.write('error', message, params)
-  }
-
-  private write(level: LogLevel, message: unknown, params: unknown[]): void {
-    if (LEVEL_PRIORITY[level] < LEVEL_PRIORITY[minLevel]) return
-
-    const text = typeof message === 'string' ? message : String(message)
-    const tag = `[${LEVEL_TAG[level]}]`
-    const line = this.context ? `${tag} [${this.context}] ${text}` : `${tag} ${text}`
-
-    if (level === 'error') console.error(line, ...params)
-    else if (level === 'warn') console.warn(line, ...params)
-    else console.log(line, ...params)
+    ensureConfigured()
+    this.logtape.error('{message}', { message: formatMessage(message, params) })
   }
 }

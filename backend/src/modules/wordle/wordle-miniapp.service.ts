@@ -52,11 +52,11 @@ export class WordleMiniAppService {
   async onApplicationBootstrap(): Promise<void> {
     // Пропуск логируем: иначе «кнопки нет» никак не отличить от «вызов упал».
     if (!this.telegram.isConfigured()) {
-      this.logger.log('Mini App: бот не настроен — кнопка меню не ставится')
+      this.logger.log('Mini App: bot not configured — skipping menu button')
       return
     }
     if (!isMiniAppUrlSupported(this.miniAppUrl)) {
-      this.logger.warn(`Mini App: адрес не https (${this.miniAppUrl}) — кнопка меню не ставится`)
+      this.logger.warn(`Mini App: URL is not https (${this.miniAppUrl}) — skipping menu button`)
       return
     }
 
@@ -87,7 +87,7 @@ export class WordleMiniAppService {
 
       return buildMiniAppText(await this.wordle.getState(user.id))
     } catch (error) {
-      this.logger.warn(`Mini App: не удалось прочитать состояние партии: ${String(error)}`)
+      this.logger.warn(`Mini App: failed to read game state: ${String(error)}`)
       return buildMiniAppText(null)
     }
   }

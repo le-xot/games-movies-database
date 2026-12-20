@@ -29,15 +29,19 @@ const server = Bun.serve({
   fetch,
 })
 
-console.log(`[Frontend] Раздаю ${root} на http://0.0.0.0:${server.port}`)
+console.log(
+  `✨ info    gmd·Frontend             🚀 Serving ${root} on http://0.0.0.0:${server.port}`,
+)
 
 function shutdown(signal: string): Promise<void> {
   if (shutdownPromise) return shutdownPromise
 
   shutdownPromise = (async () => {
-    console.log(`[Frontend] Получен ${signal}, начинаю drain`)
+    console.log(`✨ info    gmd·Frontend             🛑 Received ${signal}, starting drain`)
     const guard = setTimeout(() => {
-      console.error(`[Frontend] Shutdown не уложился в ${FORCE_EXIT_TIMEOUT_MS} мс`)
+      console.error(
+        `❌ error   gmd·Frontend             💥 Shutdown timed out after ${FORCE_EXIT_TIMEOUT_MS}ms`,
+      )
       process.exit(1)
     }, FORCE_EXIT_TIMEOUT_MS)
     guard.unref?.()
@@ -49,11 +53,11 @@ function shutdown(signal: string): Promise<void> {
       }
       await server.stop()
       clearTimeout(guard)
-      console.log('[Frontend] Остановка завершена чисто')
+      console.log('✨ info    gmd·Frontend             ✅ Shutdown completed cleanly')
       process.exit(0)
     } catch (error) {
       clearTimeout(guard)
-      console.error(`[Frontend] Ошибка при остановке: ${String(error)}`)
+      console.error(`❌ error   gmd·Frontend             Shutdown error: ${String(error)}`)
       process.exit(1)
     }
   })()

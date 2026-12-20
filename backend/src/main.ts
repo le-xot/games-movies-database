@@ -46,7 +46,7 @@ app.listen({ port, hostname: '0.0.0.0', maxRequestBodySize: MAX_REQUEST_BODY_BYT
     onPublished: (event) => metrics.recordWsEvent(event),
   })
 
-  logger.log(`Gateway слушает http://localhost:${port}/api (WS: ws://localhost:${port}/ws)`)
+  logger.log(`🚀 Gateway listening on http://localhost:${port}/api (WS: ws://localhost:${port}/ws)`)
 })
 
 const shutdown = createShutdownHandler({

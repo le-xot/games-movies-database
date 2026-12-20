@@ -152,7 +152,7 @@ export class WordlePracticeService {
     try {
       raw = await redisSend(this.redis, 'GET', [this.key(sessionId)])
     } catch (error) {
-      this.logger.warn(`Redis недоступен при чтении тренировки Wordle: ${String(error)}`)
+      this.logger.warn(`Redis unavailable while reading Wordle practice session: ${String(error)}`)
       throw new ServiceUnavailableError('Тренировка временно недоступна')
     }
     if (typeof raw !== 'string') return null
@@ -160,7 +160,7 @@ export class WordlePracticeService {
     try {
       const parsed = JSON.parse(raw) as Partial<WordlePracticeSession>
       if (typeof parsed.answer !== 'string' || !Array.isArray(parsed.guesses)) {
-        this.logger.warn(`Повреждённая тренировочная сессия Wordle: ${this.key(sessionId)}`)
+        this.logger.warn(`Corrupted Wordle practice session: ${this.key(sessionId)}`)
         return null
       }
       const guesses = parsed.guesses.filter((word): word is string => typeof word === 'string')
@@ -180,7 +180,7 @@ export class WordlePracticeService {
         sessionSolved,
       }
     } catch {
-      this.logger.warn(`Повреждённая тренировочная сессия Wordle: ${this.key(sessionId)}`)
+      this.logger.warn(`Corrupted Wordle practice session: ${this.key(sessionId)}`)
       return null
     }
   }
@@ -194,7 +194,7 @@ export class WordlePracticeService {
         String(PRACTICE_TTL_SECONDS),
       ])
     } catch (error) {
-      this.logger.warn(`Redis недоступен при сохранении тренировки Wordle: ${String(error)}`)
+      this.logger.warn(`Redis unavailable while saving Wordle practice session: ${String(error)}`)
       throw new ServiceUnavailableError('Тренировка временно недоступна')
     }
   }

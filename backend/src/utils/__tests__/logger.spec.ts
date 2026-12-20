@@ -1,76 +1,96 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test'
 import { Logger, configureLogger } from '@backend/utils/logger'
 
-function capture(level: 'log' | 'warn' | 'error') {
+function capture(level: 'debug' | 'info' | 'warn' | 'error') {
   return spyOn(console, level).mockImplementation(() => {})
+}
+
+function renderedOutput(spy: ReturnType<typeof capture>): string {
+  return spy.mock.calls.map((args) => args.map(String).join(' ')).join('\n')
 }
 
 afterEach(() => configureLogger('info'))
 
 describe('Logger', () => {
-  it('prefixes messages with the level tag and context', () => {
-    const log = capture('log')
+  it('formats info messages with emoji icon, level, and category', () => {
+    const info = capture('info')
 
     new Logger('Weather').log('fetched')
 
-    expect(log).toHaveBeenCalledWith('[INFO] [Weather] fetched')
-    log.mockRestore()
+    const line = renderedOutput(info)
+    expect(line).toContain('✨')
+    expect(line).toContain('info')
+    expect(line).toContain('gmd·Weather')
+    expect(line).toContain('fetched')
+    info.mockRestore()
   })
 
-  it('keeps the level-specific console method and level tag', () => {
+  it('routes warn and error to their level-specific console methods with icons', () => {
     const error = capture('error')
     const warn = capture('warn')
 
     new Logger('X').error('boom')
     new Logger('X').warn('hmm')
 
-    expect(error).toHaveBeenCalledWith('[ERROR] [X] boom')
-    expect(warn).toHaveBeenCalledWith('[WARN] [X] hmm')
+    expect(renderedOutput(error)).toContain('❌')
+    expect(renderedOutput(error)).toContain('boom')
+    expect(renderedOutput(warn)).toContain('⚠️')
+    expect(renderedOutput(warn)).toContain('hmm')
     error.mockRestore()
     warn.mockRestore()
   })
 
-  it('tags debug messages when debug level is enabled', () => {
+  it('logs debug messages when debug level is enabled', () => {
     configureLogger('debug')
-    const log = capture('log')
+    const debug = capture('debug')
 
     new Logger('S3').debug('uploaded')
 
-    expect(log).toHaveBeenCalledWith('[DEBUG] [S3] uploaded')
-    log.mockRestore()
+    const line = renderedOutput(debug)
+    expect(line).toContain('🐛')
+    expect(line).toContain('gmd·S3')
+    expect(line).toContain('uploaded')
+    debug.mockRestore()
   })
 
   it('filters out messages below the configured level', () => {
     configureLogger('warn')
-    const log = capture('log')
+    const debug = capture('debug')
+    const info = capture('info')
     const warn = capture('warn')
 
     new Logger('X').debug('hidden')
     new Logger('X').log('hidden')
     new Logger('X').warn('shown')
 
-    expect(log).not.toHaveBeenCalled()
+    expect(debug).not.toHaveBeenCalled()
+    expect(info).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledTimes(1)
-    log.mockRestore()
+    debug.mockRestore()
+    info.mockRestore()
     warn.mockRestore()
   })
 
   it('hides debug by default', () => {
     configureLogger('info')
-    const log = capture('log')
+    const debug = capture('debug')
 
     new Logger('X').debug('hidden')
 
-    expect(log).not.toHaveBeenCalled()
-    log.mockRestore()
+    expect(debug).not.toHaveBeenCalled()
+    debug.mockRestore()
   })
 
-  it('stringifies non-string messages', () => {
-    const log = capture('log')
+  it('formats objects, extra error params, and preserves literal braces', () => {
+    const info = capture('info')
+    const error = capture('error')
 
     new Logger().log({ a: 1 })
+    new Logger('Api').error('failed on {raw}', new Error('timeout'))
 
-    expect(log).toHaveBeenCalledWith('[INFO] [object Object]')
-    log.mockRestore()
+    expect(renderedOutput(info)).toContain('{"a":1}')
+    expect(renderedOutput(error)).toContain('failed on {raw} Error: timeout')
+    info.mockRestore()
+    error.mockRestore()
   })
 })

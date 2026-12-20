@@ -414,7 +414,7 @@ export class OpenMeteoService {
       const data: unknown = await response.json()
       const forecast = parseForecast(data, timezone)
       if (!forecast) {
-        this.logger.warn('Open-Meteo вернул неожиданный формат прогноза')
+        this.logger.warn('Open-Meteo returned an unexpected forecast format')
         return null
       }
 

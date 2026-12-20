@@ -134,6 +134,13 @@
       "when": 1797024570766,
       "tag": "0018_drop_poe2_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797788077441,
+      "tag": "0019_users_login_lower_pg_c_utf8_idx",
+      "breakpoints": true
     }
   ]
 }

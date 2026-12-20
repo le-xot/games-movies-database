@@ -22,6 +22,6 @@ export const users = pgTable(
   },
   (table) => [
     index('users_login_idx').on(table.login),
-    index('users_login_lower_idx').on(sql`lower(${table.login})`),
+    index('users_login_lower_idx').on(sql`lower(${table.login} COLLATE "pg_c_utf8")`),
   ],
 )

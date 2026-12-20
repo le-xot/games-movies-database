@@ -1,5 +1,5 @@
 import { likes, recordRatings, records, suggestionOwnerships } from '@gmd/database/schema'
-import { and, asc, count, desc, eq, ilike, inArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import { DrizzleService } from '@backend/database/drizzle.service'
 import {
   CreateRecordData,
@@ -49,8 +49,10 @@ export class DrizzleRecordRepository {
   private buildWhere(filters: RecordFilterOptions) {
     const conditions = []
 
-    if (filters.search) {
-      conditions.push(ilike(records.title, `%${filters.search.trim()}%`))
+    const search = filters.search?.trim()
+    if (search) {
+      const escaped = search.replace(/[\\%_]/g, '\\$&')
+      conditions.push(sql`${records.title} COLLATE "pg_c_utf8" ILIKE ${`%${escaped}%`} ESCAPE '\\'`)
     }
     if (filters.status?.length) conditions.push(inArray(records.status, filters.status))
     if (filters.type) conditions.push(eq(records.type, filters.type))

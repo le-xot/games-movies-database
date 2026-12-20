@@ -18,7 +18,6 @@ resources:
   - frontend.yaml
   - ingress.yaml
   - monitoring.yaml
-  - network-policies.yaml
 
 generators:
   - secret-generator.yaml

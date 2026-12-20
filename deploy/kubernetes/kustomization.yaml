@@ -23,8 +23,8 @@ generators:
 
 images:
   - name: ghcr.io/le-xot/games-movies-database-migrations
-    newTag: latest
+    newTag: sha-27e7efa1cb5bb695fa07967c582e4fb7f4145de2
   - name: ghcr.io/le-xot/games-movies-database-backend
-    newTag: latest
+    newTag: sha-27e7efa1cb5bb695fa07967c582e4fb7f4145de2
   - name: ghcr.io/le-xot/games-movies-database-frontend
-    newTag: latest
+    newTag: sha-27e7efa1cb5bb695fa07967c582e4fb7f4145de2

@@ -37,6 +37,22 @@ describe('health', () => {
     expect(await response.json()).toEqual({ status: 'ok' })
   })
 
+  it('reports live without hitting rate limit or readiness check', async () => {
+    const hit = mock(async () => ({ allowed: true, retryAfterSeconds: 0 }))
+    const isReady = mock(async () => false)
+    const gateway = build(null, {
+      health: { isReady },
+      rateLimit: { hit },
+    })
+
+    const response = await gateway.handle(request('/health/live', {}, false))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ status: 'ok' })
+    expect(hit).not.toHaveBeenCalled()
+    expect(isReady).not.toHaveBeenCalled()
+  })
+
   it('reports ready without hitting rate limit when dependencies are healthy', async () => {
     const hit = mock(async () => ({ allowed: true, retryAfterSeconds: 0 }))
     const gateway = build(null, {

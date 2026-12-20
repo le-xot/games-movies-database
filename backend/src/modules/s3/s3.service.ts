@@ -1,13 +1,33 @@
-import { env } from '@backend/utils/enviroments'
 import { Logger } from '@backend/utils/logger'
+
+export interface S3FileHandle {
+  write(data: Buffer, options?: { type?: string }): Promise<number>
+  delete(): Promise<void>
+  exists(): Promise<boolean>
+  bytes(): Promise<Uint8Array>
+}
+
+export interface S3ClientLike {
+  file(key: string, options?: { bucket?: string }): S3FileHandle
+}
+
+export interface S3Config {
+  accessKeyId: string
+  secretAccessKey: string
+  endpoint: string
+}
+
+function isClientLike(input: S3Config | S3ClientLike): input is S3ClientLike {
+  return 'file' in input && typeof input.file === 'function'
+}
 
 export class S3Service {
   private readonly logger = new Logger(S3Service.name)
-  private readonly client = new Bun.S3Client({
-    accessKeyId: env.S3_ACCESS_KEY_ID,
-    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-    endpoint: env.S3_ENDPOINT,
-  })
+  private readonly client: S3ClientLike
+
+  constructor(configOrClient: S3Config | S3ClientLike) {
+    this.client = isClientLike(configOrClient) ? configOrClient : new Bun.S3Client(configOrClient)
+  }
 
   async uploadFile(
     key: string,

@@ -42,6 +42,9 @@ describe('Prometheus metrics', () => {
 
     metrics.recordWsEvent(WsEvents.UPDATE_RECORDS)
     metrics.recordWsEvent(WsEvents.UPDATE_RECORDS)
+    metrics.recordSchedulerRun({ job: 'weather', status: 'ok', durationSeconds: 0.25 })
+    metrics.recordSchedulerRun({ job: 'weather', status: 'error', durationSeconds: 1.5 })
+    metrics.recordRateLimitRedisError()
 
     const text = metrics.render()
 
@@ -65,6 +68,11 @@ describe('Prometheus metrics', () => {
     )
     expect(text).toContain('gmd_http_requests_in_flight 0')
     expect(text).toContain('gmd_rate_limit_rejected_total{method="POST",route="/api/records"} 1')
+    expect(text).toContain('gmd_rate_limit_redis_errors_total 1')
+    expect(text).toContain('gmd_scheduler_runs_total{job="weather",status="ok"} 1')
+    expect(text).toContain('gmd_scheduler_runs_total{job="weather",status="error"} 1')
+    expect(text).toContain('gmd_scheduler_duration_seconds_bucket{job="weather",le="0.5"} 1')
+    expect(text).toContain('gmd_scheduler_duration_seconds_count{job="weather"} 2')
     expect(text).toContain('gmd_ws_connections 3')
     expect(text).toContain(`gmd_ws_events_published_total{event="${WsEvents.UPDATE_RECORDS}"} 2`)
     expect(text).toMatch(/gmd_process_memory_bytes\{type="rss"\} \d+/)

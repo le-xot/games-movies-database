@@ -59,6 +59,8 @@ export interface AppEnv {
   readonly S3_SECRET_ACCESS_KEY: string
   readonly S3_BUCKET_IMAGES: string
   readonly S3_BUCKET_AVATARS: string
+  readonly OTEL_EXPORTER_OTLP_ENDPOINT: string | undefined
+  readonly OTEL_SERVICE_NAME: string
 }
 
 export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
@@ -172,6 +174,9 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     S3_SECRET_ACCESS_KEY: defaultStr('S3_SECRET_ACCESS_KEY', 'rustfsadmin'),
     S3_BUCKET_IMAGES: defaultStr('S3_BUCKET_IMAGES', 'images'),
     S3_BUCKET_AVATARS: defaultStr('S3_BUCKET_AVATARS', 'avatars'),
+
+    OTEL_EXPORTER_OTLP_ENDPOINT: optionalStr('OTEL_EXPORTER_OTLP_ENDPOINT'),
+    OTEL_SERVICE_NAME: defaultStr('OTEL_SERVICE_NAME', 'gmd-backend'),
   }
 
   if (errors.length > 0) {

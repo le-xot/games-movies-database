@@ -66,6 +66,13 @@ import { hitRateLimit } from '@backend/utils/rate-limit'
 import { Scheduler } from '@backend/utils/scheduler'
 import type { GatewayDeps } from '@backend/gateway'
 import type { RateLimiter } from '@backend/gateway/rate-limit'
+import type { MetricsCollector } from '@backend/server/metrics'
+import type { Tracer } from '@backend/utils/tracing'
+
+export interface ContainerOptions {
+  metrics?: MetricsCollector
+  tracer?: Tracer
+}
 
 export interface Container {
   deps: GatewayDeps
@@ -90,11 +97,19 @@ export interface Container {
  * (query/body) к аргументам сервиса, данные при этом идут как есть — сущности
  * уже отдают ISO-строки для дат.
  */
-export function createContainer(): Container {
+export function createContainer(options: ContainerOptions = {}): Container {
+  const { metrics, tracer } = options
   const lifecycle = new Lifecycle((message) => new Logger('Lifecycle').warn(message))
+  if (tracer) lifecycle.add(tracer)
   const drizzle = lifecycle.add(new DrizzleService(env.DATASOURCE_URL))
   const events = new DomainEvents()
-  const s3 = lifecycle.add(new S3Service())
+  const s3 = lifecycle.add(
+    new S3Service({
+      accessKeyId: env.S3_ACCESS_KEY_ID,
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+      endpoint: env.S3_ENDPOINT,
+    }),
+  )
 
   const avatars = lifecycle.add(new AvatarService(s3))
   const users = lifecycle.add(
@@ -232,7 +247,12 @@ export function createContainer(): Container {
   )
 
   const scheduler = lifecycle
-    .add(new Scheduler())
+    .add(
+      new Scheduler({
+        onJobEnd: metrics ? (event) => metrics.recordSchedulerRun(event) : undefined,
+        tracer,
+      }),
+    )
     .register({
       name: 'weather',
       everyMinutes: 5,
@@ -276,6 +296,7 @@ export function createContainer(): Container {
   const rateLimit: RateLimiter = {
     hit: (key, config) =>
       hitRateLimit(redisClient, key, config, (error) => {
+        metrics?.recordRateLimitRedisError()
         const now = Date.now()
         if (now - lastRateLimitWarning < RATE_LIMIT_WARNING_INTERVAL_MS) return
 

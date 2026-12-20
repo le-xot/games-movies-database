@@ -4,11 +4,19 @@ import { wsRoutes, type WsRegistry } from '@backend/gateway/ws'
 import {
   createMetricsCollector,
   METRICS_PATH,
+  normalizeRouteLabel,
   PROMETHEUS_CONTENT_TYPE,
   type MetricsCollector,
 } from '@backend/server/metrics'
 import { isOriginAllowed } from '@backend/utils/cors-origins'
 import { buildSecurityHeaders } from '@backend/utils/security-headers'
+import {
+  formatTraceparent,
+  parseTraceparent,
+  runWithTraceContext,
+  type ActiveSpan,
+  type Tracer,
+} from '@backend/utils/tracing'
 import type { Gateway } from '@backend/gateway'
 
 export interface HttpOptions {
@@ -18,6 +26,8 @@ export interface HttpOptions {
   wsRegistry?: WsRegistry | undefined
   /** Реестр Prometheus-метрик (отдаётся по внутреннему `GET /metrics`). */
   metrics?: MetricsCollector | undefined
+  /** Опциональный OpenTelemetry-трейсер (активен только при заданном OTLP endpoint). */
+  tracer?: Tracer | undefined
 }
 
 const PREFLIGHT_MAX_AGE_SECONDS = 600
@@ -52,11 +62,12 @@ function shouldTrackMetrics(request: Request): boolean {
  * Статика фронта и SEO-оболочка живут в отдельном контейнере (`frontend/server/`).
  */
 export function createHttpServer(gateway: Gateway, options: HttpOptions) {
-  const { corsOrigins, production = false, wsRegistry } = options
+  const { corsOrigins, production = false, wsRegistry, tracer } = options
   const metrics =
     options.metrics ?? createMetricsCollector({ wsConnections: () => wsRegistry?.size() ?? 0 })
   const security = buildSecurityHeaders(production)
   const requestStartNs = new WeakMap<Request, number>()
+  const requestSpans = new WeakMap<Request, ActiveSpan>()
 
   function finishRequest(
     request: Request,
@@ -68,16 +79,56 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
     if (startedAt === undefined) return
     requestStartNs.delete(request)
 
+    const statusCode = resolveStatusCode(status, res)
     metrics.onRequestEnd({
       method: request.method,
       route: route ?? '',
-      status: resolveStatusCode(status, res),
+      status: statusCode,
       durationSeconds: (Bun.nanoseconds() - startedAt) / 1e9,
+    })
+
+    const span = requestSpans.get(request)
+    if (span) {
+      requestSpans.delete(request)
+      const method = request.method.toUpperCase()
+      const normalizedRoute = normalizeRouteLabel(route)
+      span.end({
+        name: `${method} ${normalizedRoute}`,
+        attributes: {
+          'http.route': normalizedRoute,
+          'http.response.status_code': statusCode,
+        },
+        ...(statusCode >= 500 ? { errorMessage: `HTTP ${statusCode}` } : {}),
+      })
+    }
+  }
+
+  const app = new Elysia()
+
+  if (tracer?.isEnabled()) {
+    app.wrap((fn) => (...args: unknown[]) => {
+      const request = args[0]
+      if (!(request instanceof Request) || !shouldTrackMetrics(request)) {
+        return runWithTraceContext(undefined, () => fn(...args))
+      }
+
+      const url = new URL(request.url)
+      const span = tracer.startSpan({
+        name: `${request.method.toUpperCase()} ${url.pathname}`,
+        kind: 'SERVER',
+        parent: parseTraceparent(request.headers.get('traceparent')),
+        attributes: {
+          'http.request.method': request.method.toUpperCase(),
+          'url.path': url.pathname,
+        },
+      })
+      requestSpans.set(request, span)
+      return runWithTraceContext(span.context, () => fn(...args))
     })
   }
 
   return (
-    new Elysia()
+    app
       .onRequest((ctx) => {
         // В Bun 1.4.5+ `request.params` — экземпляр `RequestParams` с `configurable: false`.
         // Elysia 1.4.32 не клонирует не-plain объекты в `prepareDefaultInput` и падает с
@@ -88,12 +139,17 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
         }
 
         const { request, set } = ctx
+        set.headers = { ...security }
+
         if (shouldTrackMetrics(request)) {
           requestStartNs.set(request, Bun.nanoseconds())
           metrics.onRequestStart()
-        }
 
-        set.headers = { ...security }
+          const span = requestSpans.get(request)
+          if (span) {
+            set.headers['traceparent'] = formatTraceparent(span.context)
+          }
+        }
 
         const origin = request.headers.get('origin') ?? undefined
         if (!origin || !isOriginAllowed(origin, corsOrigins)) return

@@ -7,6 +7,7 @@ import {
   type Logger as LogTapeLogger,
 } from '@logtape/logtape'
 import { getPrettyFormatter } from '@logtape/pretty'
+import { getActiveTraceContext } from '@backend/utils/tracing'
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
@@ -75,8 +76,10 @@ function formatParam(param: unknown, seen = new Set<unknown>()): string {
 
 function formatMessage(message: unknown, params: unknown[]): string {
   const head = typeof message === 'string' ? message : formatParam(message)
-  if (params.length === 0) return head
-  return `${head} ${params.map((param) => formatParam(param)).join(' ')}`
+  const base =
+    params.length === 0 ? head : `${head} ${params.map((param) => formatParam(param)).join(' ')}`
+  const trace = getActiveTraceContext()
+  return trace ? `${base} [trace_id=${trace.traceId}]` : base
 }
 
 /**

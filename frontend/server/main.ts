@@ -1,14 +1,21 @@
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { createFrontendHandler } from './handler'
+import { createFrontendMetricsCollector, createFrontendMetricsHandler } from './metrics'
 import { DEFAULT_SITE_URL } from './page-meta'
 
 const DEFAULT_PORT = 8080
+const DEFAULT_METRICS_PORT = 9090
 const DRAIN_DELAY_MS = 5_000
 const FORCE_EXIT_TIMEOUT_MS = 12_000
 
 const parsedPort = Number(process.env.PORT ?? DEFAULT_PORT)
 const port = Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : DEFAULT_PORT
+const parsedMetricsPort = Number(process.env.METRICS_PORT ?? DEFAULT_METRICS_PORT)
+const metricsPort =
+  Number.isInteger(parsedMetricsPort) && parsedMetricsPort >= 0
+    ? parsedMetricsPort
+    : DEFAULT_METRICS_PORT
 const production = process.env.NODE_ENV === 'production'
 const root = resolve(process.env.STATIC_ROOT ?? resolve(import.meta.dir, '../dist'))
 const siteUrl = process.env.APP_PUBLIC_URL || DEFAULT_SITE_URL
@@ -16,11 +23,14 @@ const siteUrl = process.env.APP_PUBLIC_URL || DEFAULT_SITE_URL
 let draining = false
 let shutdownPromise: Promise<void> | null = null
 
+const metrics = metricsPort > 0 ? createFrontendMetricsCollector() : undefined
+
 const fetch = createFrontendHandler({
   root,
   siteUrl,
   production,
   isDraining: () => draining,
+  metrics,
 })
 
 const server = Bun.serve({
@@ -29,9 +39,23 @@ const server = Bun.serve({
   fetch,
 })
 
+const metricsServer =
+  metrics && metricsPort > 0
+    ? Bun.serve({
+        port: metricsPort,
+        hostname: '0.0.0.0',
+        fetch: createFrontendMetricsHandler(metrics),
+      })
+    : null
+
 console.log(
   `✨ info    gmd·Frontend             🚀 Serving ${root} on http://0.0.0.0:${server.port}`,
 )
+if (metricsServer) {
+  console.log(
+    `✨ info    gmd·Frontend             📊 Metrics listening on http://0.0.0.0:${metricsServer.port}/metrics`,
+  )
+}
 
 function shutdown(signal: string): Promise<void> {
   if (shutdownPromise) return shutdownPromise
@@ -52,6 +76,7 @@ function shutdown(signal: string): Promise<void> {
         await new Promise((resolveDelay) => setTimeout(resolveDelay, DRAIN_DELAY_MS))
       }
       await server.stop()
+      await metricsServer?.stop()
       clearTimeout(guard)
       console.log('✨ info    gmd·Frontend             ✅ Shutdown completed cleanly')
       process.exit(0)

@@ -39,6 +39,12 @@ export function healthRoutes({
         },
       },
     )
+    .get('/health/live', () => ({ status: 'ok' }), {
+      response: {
+        200: 'HealthResponseDTO' as const,
+        ...publicErrors(),
+      },
+    })
     .get(
       '/health/ready',
       async () => {

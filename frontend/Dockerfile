@@ -30,5 +30,5 @@ RUN apk add --no-cache libstdc++ libgcc && \
 COPY --from=builder /app/frontend/dist ./dist
 COPY --from=builder /app/frontend-server /app/frontend-server
 USER bun
-EXPOSE 8080
+EXPOSE 8080 9090
 CMD ["/app/frontend-server"]

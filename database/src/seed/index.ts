@@ -1,4 +1,5 @@
 export * from './catalog'
+export * from './seed'
 export * from './validate'
 export * from './wordle/seed-wordle'
 export type * from './types'

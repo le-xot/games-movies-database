@@ -47,9 +47,7 @@ await container.init()
 const logger = new Logger('Server')
 
 if (production && env.JWT_SECRET.length < 32) {
-  logger.warn(
-    'JWT_SECRET is shorter than 32 characters; rotate via JWT_SECRET + JWT_SECRET_PREVIOUS',
-  )
+  logger.warn('JWT_SECRET is shorter than 32 characters; replace it with at least 32 random bytes')
 }
 
 app.listen({ port, hostname: '0.0.0.0', maxRequestBodySize: MAX_REQUEST_BODY_BYTES }, () => {

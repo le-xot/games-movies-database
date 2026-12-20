@@ -312,7 +312,6 @@ export function createContainer(options: ContainerOptions = {}): Container {
 
   const auth = createJwtAuthenticator({
     secret: env.JWT_SECRET,
-    previousSecret: env.JWT_SECRET_PREVIOUS || undefined,
     users: { getById: (id) => users.getUserById(id) },
   })
 

@@ -47,10 +47,25 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
         - name: fix-permissions
           image: busybox:1.37
           command: ['sh', '-c', 'chown -R 10001:10001 /data']
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - CHOWN
+                - DAC_READ_SEARCH
+                - FOWNER
           volumeMounts:
             - name: data
               mountPath: /data
@@ -67,6 +82,8 @@ spec:
           env:
             - name: RUSTFS_CONSOLE_ENABLE
               value: 'false'
+            - name: RUSTFS_OBS_LOG_DIRECTORY
+              value: ''
             - name: RUSTFS_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
@@ -101,10 +118,27 @@ spec:
               memory: 1Gi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            capabilities:
+              drop:
+                - ALL
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /logs
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: rustfs-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: logs
+          emptyDir:
+            sizeLimit: 64Mi

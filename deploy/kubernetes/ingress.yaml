@@ -25,8 +25,6 @@ spec:
           port: 3000
     - match: Host(`le-xot.dev`) && PathPrefix(`/ws`)
       kind: Rule
-      middlewares:
-        - name: gmd-compress
       services:
         - name: backend
           port: 3000

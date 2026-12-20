@@ -47,27 +47,60 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: redis
           image: redis:7-alpine
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: REDIS_PASSWORD
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: REDIS_PASSWORD
           args:
             - redis-server
+            - --requirepass
+            - $(REDIS_PASSWORD)
             - --maxmemory
             - 192mb
             - --maxmemory-policy
             - allkeys-lru
+            - --rename-command
+            - FLUSHALL
+            - ''
+            - --rename-command
+            - FLUSHDB
+            - ''
+            - --rename-command
+            - CONFIG
+            - ''
+            - --rename-command
+            - DEBUG
+            - ''
+            - --rename-command
+            - SHUTDOWN
+            - ''
           ports:
             - name: redis
               containerPort: 6379
           readinessProbe:
             exec:
-              command: ['redis-cli', 'ping']
+              command: ['redis-cli', '--no-auth-warning', 'ping']
             initialDelaySeconds: 3
             periodSeconds: 10
             timeoutSeconds: 3
           livenessProbe:
             exec:
-              command: ['redis-cli', 'ping']
+              command: ['redis-cli', '--no-auth-warning', 'ping']
             initialDelaySeconds: 10
             periodSeconds: 20
             timeoutSeconds: 3
@@ -80,6 +113,13 @@ spec:
               memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 1000
+            capabilities:
+              drop:
+                - ALL
           volumeMounts:
             - name: data
               mountPath: /data

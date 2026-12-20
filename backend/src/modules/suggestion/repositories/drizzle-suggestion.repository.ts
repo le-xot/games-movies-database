@@ -75,7 +75,13 @@ export class DrizzleSuggestionRepository {
       const [duplicate] = await tx
         .select({ id: records.id })
         .from(records)
-        .where(and(eq(records.link, data.link), eq(records.genre, data.genre)))
+        .where(
+          and(
+            eq(records.link, data.link),
+            eq(records.genre, data.genre),
+            inArray(records.type, [RecordType.SUGGESTION, RecordType.WRITTEN]),
+          ),
+        )
         .limit(1)
       if (duplicate) {
         throw new BadRequestError('Запись с такой ссылкой уже существует')

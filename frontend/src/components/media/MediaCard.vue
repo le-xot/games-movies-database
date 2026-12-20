@@ -13,7 +13,7 @@ import { STATUS_VOCABULARY } from '@/lib/record-vocabulary'
 import { useOwner } from '@/stores/use-owner'
 import { useRecordEditor } from '@/stores/use-record-editor'
 import { useUser } from '@/stores/use-user'
-import { generateWatchLink } from '@/utils/generate-watch-link'
+import { generateWatchLink, toSafeHttpUrl } from '@/utils/generate-watch-link'
 import type { MediaCardItem } from '@/components/media/media-card.types'
 
 const props = withDefaults(
@@ -103,8 +103,8 @@ function getInitials(title: string): string {
         </Button>
 
         <a
-          v-if="item.link"
-          :href="item.link"
+          v-if="toSafeHttpUrl(item.link)"
+          :href="toSafeHttpUrl(item.link) ?? undefined"
           target="_blank"
           rel="noopener noreferrer"
           title="Открыть источник"
@@ -143,7 +143,7 @@ function getInitials(title: string): string {
                   class="line-clamp-2 overflow-hidden text-[0.9375rem] font-semibold leading-snug tracking-[-0.01em] text-foreground"
                 >
                   <a
-                    :href="generateWatchLink(item.link) || item.link"
+                    :href="generateWatchLink(item.link) || toSafeHttpUrl(item.link) || undefined"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="transition-colors hover:text-white hover:underline underline-offset-4"

@@ -1,4 +1,4 @@
-import { lstat } from 'node:fs/promises'
+import { lstat, realpath } from 'node:fs/promises'
 import { normalize, resolve, sep } from 'node:path'
 import { isCompressiblePath, parseAcceptedEncodings } from './compression'
 import { buildSitemap, DEFAULT_SITE_URL, injectPageMeta } from './page-meta'
@@ -77,6 +77,22 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
   const { root, siteUrl = DEFAULT_SITE_URL, production = false, isDraining, metrics } = options
   const resolvedRoot = resolve(root)
   const rootWithSeparator = resolvedRoot + sep
+  let realRootPromise: Promise<string> | null = null
+  const getRealRoot = () => {
+    realRootPromise ??= realpath(resolvedRoot).catch(() => resolvedRoot)
+    return realRootPromise
+  }
+
+  async function isSafeRegularFile(filePath: string): Promise<boolean> {
+    const stat = await lstat(filePath).catch(() => null)
+    if (!stat || !stat.isFile() || stat.isSymbolicLink()) return false
+    const [realRoot, realFile] = await Promise.all([
+      getRealRoot(),
+      realpath(filePath).catch(() => null),
+    ])
+    if (!realFile) return false
+    return realFile.startsWith(realRoot + sep)
+  }
   const indexFile = resolve(resolvedRoot, 'index.html')
   const security = buildSecurityHeaders(production)
   const miniAppSecurity = buildSecurityHeaders(production, { telegramMiniApp: true })
@@ -159,8 +175,7 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
 
       const isSidecar = candidate.endsWith('.br') || candidate.endsWith('.gz')
       if (insideRoot && candidate !== resolvedRoot && candidate !== indexFile && !isSidecar) {
-        const stat = await lstat(candidate).catch(() => null)
-        if (stat && stat.isFile() && !stat.isSymbolicLink()) {
+        if (await isSafeRegularFile(candidate)) {
           const file = Bun.file(candidate)
           const headers = new Headers({ 'content-type': contentTypeFor(candidate) })
           applyHeaders(headers, baseSecurity)
@@ -176,8 +191,7 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
             for (const encoding of parseAcceptedEncodings(request.headers.get('accept-encoding'))) {
               const ext = encoding === 'br' ? '.br' : '.gz'
               const compressedPath = `${candidate}${ext}`
-              const compressedStat = await lstat(compressedPath).catch(() => null)
-              if (compressedStat && compressedStat.isFile() && !compressedStat.isSymbolicLink()) {
+              if (await isSafeRegularFile(compressedPath)) {
                 bodyFile = Bun.file(compressedPath)
                 headers.set('content-encoding', encoding)
                 break

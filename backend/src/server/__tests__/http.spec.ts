@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
 import { createHttpServer } from '@backend/server/http'
+import { createMetricsCollector } from '@backend/server/metrics'
 
 const ALLOWED_ORIGIN = 'https://le-xot.dev'
 const CORS_ORIGINS = [ALLOWED_ORIGIN, 'http://localhost:5173']
@@ -210,5 +211,26 @@ describe('HTTP layer', () => {
 
     // Доходит до auth-гарда (401), не режется 415.
     expect(response.status).toBe(401)
+  })
+
+  it('does not leak http_requests_in_flight when CSRF rejects a request', async () => {
+    const metrics = createMetricsCollector({ wsConnections: () => 0 })
+    const app = createHttpServer(createTestGateway(), {
+      corsOrigins: CORS_ORIGINS,
+      production: true,
+      metrics,
+    })
+
+    const response = await app.handle(
+      new Request('http://localhost/api/auth/logout', {
+        method: 'POST',
+        headers: { origin: 'https://evil.example' },
+      }),
+    )
+
+    expect(response.status).toBe(403)
+    const rendered = metrics.render()
+    expect(rendered).toContain('gmd_http_requests_in_flight 0')
+    expect(rendered).toContain('status_class="4xx"')
   })
 })

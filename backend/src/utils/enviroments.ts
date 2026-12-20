@@ -19,6 +19,7 @@ const REASONING_EFFORT_CHOICES: readonly ReasoningEffort[] = [
 export interface AppEnv {
   readonly DATASOURCE_URL: string
   readonly JWT_SECRET: string
+  readonly JWT_SECRET_PREVIOUS: string | undefined
   readonly APP_PORT: number
   readonly REDIS_URL: string
   readonly CORS_ORIGINS: string
@@ -122,14 +123,10 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     return parsed
   }
 
-  const jwtSecret = requiredStr('JWT_SECRET')
-  if (!isDev && jwtSecret.length > 0 && jwtSecret.length < 32) {
-    errors.push('JWT_SECRET: must be at least 32 characters in production')
-  }
-
   const parsed: AppEnv = {
     DATASOURCE_URL: requiredStr('DATASOURCE_URL'),
-    JWT_SECRET: jwtSecret,
+    JWT_SECRET: requiredStr('JWT_SECRET'),
+    JWT_SECRET_PREVIOUS: optionalStr('JWT_SECRET_PREVIOUS'),
     APP_PORT: defaultNum('APP_PORT', 3000),
     REDIS_URL: defaultStr('REDIS_URL', 'redis://localhost:6379'),
     CORS_ORIGINS: defaultStr('CORS_ORIGINS', PROD_CORS_ORIGINS, DEFAULT_CORS_ORIGINS),

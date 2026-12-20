@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@backend/enums'
+import { ImgVariant } from '@backend/modules/img/img-variant'
 import { ImgService } from '@backend/modules/img/img.service'
 import { emptyFriendsCounts } from '@backend/modules/rating/entities/rating-domain.entity'
 import { DrizzleRatingRepository } from '@backend/modules/rating/repositories/drizzle-rating.repository'
@@ -130,7 +131,7 @@ export class RecordService {
     }
 
     const urlBase64 = Buffer.from(url, 'utf8').toString('base64')
-    await this.imgService.getImageContent(urlBase64)
+    await this.imgService.getImageContent(urlBase64, ImgVariant.POSTER, { trustedCaller: true })
 
     const updatedRecord = await this.recordRepository.update(id, { posterUrl: url })
 

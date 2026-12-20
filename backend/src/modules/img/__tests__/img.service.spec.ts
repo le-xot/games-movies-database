@@ -312,5 +312,24 @@ describe('ImgService', () => {
         restore()
       }
     })
+
+    it('allows non-allowlisted public hosts when trustedCaller is true (admin poster update)', async () => {
+      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.uploadFile = mock(() => Promise.resolve()) as any
+      const strictService = new ImgService(mockS3, undefined, { exists: async () => false })
+      const { fetchMock, restore } = installFetch(fixture)
+
+      try {
+        const result = await strictService.getImageContent(
+          toBase64('https://93.184.216.34/custom-admin-poster.jpg'),
+          ImgVariant.POSTER,
+          { trustedCaller: true },
+        )
+        expect(result.contentType).toBe('image/webp')
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+      } finally {
+        restore()
+      }
+    })
   })
 })

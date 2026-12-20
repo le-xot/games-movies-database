@@ -128,8 +128,8 @@ export class DrizzleUserRepository {
     })
   }
 
-  async unlinkPlatformAccount(userId: string, platform: AccountPlatform): Promise<void> {
-    await this.drizzle.db.transaction(async (tx) => {
+  async unlinkPlatformAccount(userId: string, platform: AccountPlatform): Promise<boolean> {
+    return await this.drizzle.db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`user:accounts:${userId}`}))`)
 
       const accounts = await tx
@@ -141,14 +141,19 @@ export class DrizzleUserRepository {
         throw new BadRequestError('Cannot unlink the last account')
       }
 
-      await tx
+      const deleted = await tx
         .delete(userAccounts)
         .where(and(eq(userAccounts.userId, userId), eq(userAccounts.platform, platform)))
+        .returning({ id: userAccounts.id })
+
+      if (deleted.length === 0) return false
 
       await tx
         .update(users)
         .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
         .where(eq(users.id, userId))
+
+      return true
     })
   }
 

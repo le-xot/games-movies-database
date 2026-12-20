@@ -312,6 +312,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
 
   const auth = createJwtAuthenticator({
     secret: env.JWT_SECRET,
+    previousSecret: env.JWT_SECRET_PREVIOUS || undefined,
     users: { getById: (id) => users.getUserById(id) },
   })
 
@@ -351,7 +352,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
     deps: {
       ...analyticsPorts({ weather, weatherNotifications, stats, queue }),
       ...catalogPorts({ records, ratings, likes, suggestions }),
-      ...peoplePorts({ users, auth }),
+      ...peoplePorts({ users, auth, authService }),
       ...integrationPorts({
         limits,
         twir,

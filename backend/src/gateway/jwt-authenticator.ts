@@ -5,6 +5,8 @@ export type AuthenticatorUser = GatewayUser & { tokenVersion?: number }
 
 export interface JwtAuthenticatorOptions {
   secret: string
+  /** Предыдущий ключ подписи для бесшовной ротации без разлогина пользователей. */
+  previousSecret?: string | undefined
   users: { getById(id: string): Promise<AuthenticatorUser | null> }
 }
 
@@ -17,14 +19,35 @@ export interface JwtAuthenticatorOptions {
  * Любая проблема с токеном — это «гость», а не ошибка: решение, отдавать 401,
  * принимает роут (`requireUser`).
  */
-export function createJwtAuthenticator({ secret, users }: JwtAuthenticatorOptions): Authenticator {
-  const key = new TextEncoder().encode(secret)
+export function createJwtAuthenticator({
+  secret,
+  previousSecret,
+  users,
+}: JwtAuthenticatorOptions): Authenticator {
+  const keys = [
+    new TextEncoder().encode(secret),
+    ...(previousSecret && previousSecret !== secret
+      ? [new TextEncoder().encode(previousSecret)]
+      : []),
+  ]
+
+  async function verifyWithKeys(token: string) {
+    for (const key of keys) {
+      try {
+        const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'] })
+        return payload
+      } catch {
+        // Пробуем следующий ключ (ротация JWT_SECRET).
+      }
+    }
+    return null
+  }
 
   return {
     async resolve(token: string): Promise<GatewayUser | null> {
       try {
-        const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'] })
-        if (typeof payload['id'] !== 'string') return null
+        const payload = await verifyWithKeys(token)
+        if (!payload || typeof payload['id'] !== 'string') return null
 
         const user = await users.getById(payload['id'])
         if (!user) return null

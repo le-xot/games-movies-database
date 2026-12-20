@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
-import { createWsRegistry, WS_PATH, WS_TOPIC } from '@backend/gateway/ws'
+import { createWsRegistry, MAX_WS_CONNECTIONS_PER_IP, WS_PATH, WS_TOPIC } from '@backend/gateway/ws'
 import { createHttpServer } from '@backend/server/http'
 
 const servers: Array<{ stop: () => Promise<void> }> = []
@@ -149,5 +149,31 @@ describe('native websocket', () => {
 
     // Без force=true: раз сокеты закрыты, graceful stop не должен висеть.
     await app.stop()
+  })
+
+  it('rejects upgrades with 429 once the per-IP connection cap is reached', async () => {
+    const { port } = await startServer()
+    const sockets: WebSocket[] = []
+
+    try {
+      for (let i = 0; i < MAX_WS_CONNECTIONS_PER_IP; i += 1) {
+        const socket = new WebSocket(`ws://127.0.0.1:${port}${WS_PATH}`)
+        sockets.push(socket)
+        await opened(socket)
+      }
+
+      const rejected = await fetch(`http://127.0.0.1:${port}${WS_PATH}`, {
+        headers: {
+          upgrade: 'websocket',
+          connection: 'upgrade',
+          'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==',
+          'sec-websocket-version': '13',
+        },
+      })
+
+      expect(rejected.status).toBe(429)
+    } finally {
+      for (const socket of sockets) socket.close()
+    }
   })
 })

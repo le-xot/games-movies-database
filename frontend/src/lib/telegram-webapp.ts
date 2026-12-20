@@ -50,6 +50,7 @@ export interface TelegramMiniAppBoot {
 }
 
 let sdkPromise: Promise<boolean> | null = null
+let cachedInitData: string | null = null
 
 /** `/tg/wordle` — единственный адрес, которому нужен вход через Telegram. */
 export function isTelegramMiniAppPath(pathname: string): boolean {
@@ -103,14 +104,23 @@ function injectSdkScript(): Promise<boolean> {
   })
 }
 
-/** `initData` из SDK, а если SDK не поднялся — из хэша адреса. */
+/** `initData` из SDK, а если SDK не поднялся — из хэша адреса или памяти текущей вкладки. */
 export function getTelegramInitData(): string | null {
   if (typeof window === 'undefined') return null
 
   const fromSdk = window.Telegram?.WebApp?.initData
-  if (fromSdk && fromSdk.length > 0) return fromSdk
+  if (fromSdk && fromSdk.length > 0) {
+    cachedInitData = fromSdk
+    return fromSdk
+  }
 
-  return readInitDataFromHash(window.location.hash)
+  const fromHash = readInitDataFromHash(window.location.hash)
+  if (fromHash) {
+    cachedInitData = fromHash
+    return fromHash
+  }
+
+  return cachedInitData
 }
 
 /** Есть ли вообще признаки запуска внутри Telegram. */

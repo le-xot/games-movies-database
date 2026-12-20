@@ -80,4 +80,15 @@ describe('createJwtAuthenticator', () => {
     expect(await auth.resolve(staleToken)).toBeNull()
     expect(await auth.resolve(currentToken)).toEqual(USER)
   })
+
+  it('verifies tokens signed with previousSecret during key rotation', async () => {
+    const oldToken = await sign({ id: USER.id, tv: 0 }, OTHER_SECRET)
+    const auth = createJwtAuthenticator({
+      secret: SECRET,
+      previousSecret: OTHER_SECRET,
+      users: { getById: async () => ({ ...USER, tokenVersion: 0 }) },
+    })
+
+    expect(await auth.resolve(oldToken)).toEqual(USER)
+  })
 })

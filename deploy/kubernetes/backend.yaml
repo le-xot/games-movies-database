@@ -60,6 +60,12 @@ spec:
                 secretKeyRef:
                   name: gmd-env
                   key: APP_PUBLIC_URL
+            - name: ARTIFACTS_API_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: ARTIFACTS_API_URL
+                  optional: true
             - name: ARTIFACTS_API_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -99,6 +105,24 @@ spec:
                 secretKeyRef:
                   name: gmd-env
                   key: JWT_SECRET
+            - name: JWT_SECRET_PREVIOUS
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: JWT_SECRET_PREVIOUS
+                  optional: true
+            - name: LOG_LEVEL
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: LOG_LEVEL
+                  optional: true
+            - name: PROXY
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: PROXY
+                  optional: true
             - name: KICK_CALLBACK_URL
               valueFrom:
                 secretKeyRef:
@@ -167,6 +191,18 @@ spec:
                 secretKeyRef:
                   name: gmd-env
                   key: S3_SECRET_ACCESS_KEY
+            - name: S3_BUCKET_IMAGES
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: S3_BUCKET_IMAGES
+                  optional: true
+            - name: S3_BUCKET_AVATARS
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: S3_BUCKET_AVATARS
+                  optional: true
             - name: STEAM_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -244,6 +280,12 @@ spec:
                   name: gmd-env
                   key: TWITCH_CLIENT_SECRET
                   optional: true
+            - name: WEATHER_CITY
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: WEATHER_CITY
+                  optional: true
             - name: WEATHER_LAT
               valueFrom:
                 secretKeyRef:
@@ -255,6 +297,18 @@ spec:
                 secretKeyRef:
                   name: gmd-env
                   key: WEATHER_LON
+                  optional: true
+            - name: WORDLE_NOTIFY_MORNING
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: WORDLE_NOTIFY_MORNING
+                  optional: true
+            - name: WORDLE_NOTIFY_EVENING
+              valueFrom:
+                secretKeyRef:
+                  name: gmd-env
+                  key: WORDLE_NOTIFY_EVENING
                   optional: true
           ports:
             - name: http

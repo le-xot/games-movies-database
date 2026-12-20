@@ -14,7 +14,7 @@ import { genreLabel } from '@/lib/genre-registry'
 import { useCommandPalette } from '@/stores/use-command-palette'
 import { useRecordEditor } from '@/stores/use-record-editor'
 import { useUser } from '@/stores/use-user'
-import { generateWatchLink } from '@/utils/generate-watch-link'
+import { generateWatchLink, toSafeHttpUrl } from '@/utils/generate-watch-link'
 import { getImageUrl } from '@/utils/image'
 import type { RecordEntity, RecordGrade } from '@/lib/api'
 import type { NavItemEntry } from '@/lib/workspaces'
@@ -177,7 +177,10 @@ function selectAt(index: number, options?: { edit?: boolean }) {
     return
   }
 
-  window.open(generateWatchLink(item.record.link) || item.record.link, '_blank', 'noopener')
+  const targetUrl = generateWatchLink(item.record.link) || toSafeHttpUrl(item.record.link)
+  if (targetUrl) {
+    window.open(targetUrl, '_blank', 'noopener,noreferrer')
+  }
 }
 
 function handleInputKeydown(event: KeyboardEvent) {

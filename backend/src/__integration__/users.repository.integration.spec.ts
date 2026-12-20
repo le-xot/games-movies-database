@@ -116,9 +116,14 @@ setupIntegrationSuite('DrizzleUserRepository (integration)', ({ db }) => {
     ).toHaveLength(0)
   })
 
-  it('links and unlinks platform accounts', async () => {
+  it('links and unlinks platform accounts and prevents unlinking the last account', async () => {
     const user = await seedUser(db, 'linker')
 
+    await repository.linkPlatformAccount(user.id, {
+      platform: 'TWITCH',
+      platformUserId: 'twitch-1',
+      platformLogin: 'twitcher',
+    })
     await repository.linkPlatformAccount(user.id, {
       platform: 'KICK',
       platformUserId: 'kick-1',
@@ -128,9 +133,13 @@ setupIntegrationSuite('DrizzleUserRepository (integration)', ({ db }) => {
       'KICK',
     )
 
-    await repository.unlinkPlatformAccount(user.id, 'KICK')
+    expect(await repository.unlinkPlatformAccount(user.id, 'KICK')).toBe(true)
     expect((await repository.findAccountsByUserId(user.id)).map((a) => a.platform)).not.toContain(
       'KICK',
+    )
+
+    await expect(repository.unlinkPlatformAccount(user.id, 'TWITCH')).rejects.toThrow(
+      'Cannot unlink the last account',
     )
   })
 

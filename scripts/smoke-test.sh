@@ -28,8 +28,10 @@ case "$target" in
     docker run -d --name "$container" -p 127.0.0.1::3000 \
       -e NODE_ENV=production \
       -e DATASOURCE_URL=postgresql://user:password@127.0.0.1:5432/db \
-      -e JWT_SECRET=ci-smoke-secret \
+      -e JWT_SECRET=ci-smoke-secret-32-chars-minimum! \
       -e TWITCH_CALLBACK_URL=http://localhost:3000/api/auth/twitch/callback \
+      -e S3_ACCESS_KEY_ID=smoke-access-key \
+      -e S3_SECRET_ACCESS_KEY=smoke-secret-key \
       "$image" >/dev/null
 
     host_port="$(docker port "$container" 3000/tcp | head -n 1 | awk -F: '{print $NF}')"

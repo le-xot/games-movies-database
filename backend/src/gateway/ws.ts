@@ -15,8 +15,8 @@ const FORBIDDEN = 'origin not allowed'
 const TOO_MANY_CONNECTIONS = 'too many websocket connections'
 export const MAX_WS_CONNECTIONS = 500
 export const MAX_WS_CONNECTIONS_PER_IP = 20
-const WS_MAX_PAYLOAD_BYTES = 1024
-const WS_IDLE_TIMEOUT_SECONDS = 120
+export const WS_MAX_PAYLOAD_BYTES = 1024
+export const WS_IDLE_TIMEOUT_SECONDS = 120
 
 export interface CloseableWs {
   close(code?: number, reason?: string): void
@@ -86,9 +86,7 @@ export function wsRoutes({
   const socketIps = new WeakMap<CloseableWs, string>()
 
   return new Elysia({ name: 'ws' }).ws(WS_PATH, {
-    maxPayloadLength: WS_MAX_PAYLOAD_BYTES,
-    idleTimeout: WS_IDLE_TIMEOUT_SECONDS,
-    beforeHandle({ request, set }) {
+    beforeHandle({ request, server, set }) {
       const origin = request.headers.get('origin') ?? undefined
 
       if (!isOriginAllowed(origin, corsOrigins)) {
@@ -97,7 +95,7 @@ export function wsRoutes({
         return FORBIDDEN
       }
 
-      const ip = clientIp(request)
+      const ip = clientIp(request, server?.requestIP(request)?.address)
       const activeTotal = registry ? registry.size() : totalConnections
       const activeForIp = connectionsByIp.get(ip) ?? 0
       if (activeTotal >= maxConnections || activeForIp >= maxConnectionsPerIp) {
@@ -111,7 +109,7 @@ export function wsRoutes({
     open(ws) {
       // Elysia создаёт новую обёртку `ElysiaWS` на каждый колбэк (`open` и `close`),
       // поэтому в реестре храним `ws.raw` — стабильную ссылку на Bun `ServerWebSocket`.
-      const ip = clientIp(ws.data.request)
+      const ip = clientIp(ws.data.request, ws.remoteAddress)
       socketIps.set(ws.raw, ip)
       totalConnections += 1
       connectionsByIp.set(ip, (connectionsByIp.get(ip) ?? 0) + 1)

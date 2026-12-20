@@ -109,7 +109,11 @@ export class ImgService {
     throw new BadRequestError('Image host is not allowed')
   }
 
-  async getImageContent(urlBase64: string, variant: ImgVariant = ImgVariant.POSTER) {
+  async getImageContent(
+    urlBase64: string,
+    variant: ImgVariant = ImgVariant.POSTER,
+    options: { trustedCaller?: boolean } = {},
+  ) {
     const originalUrl = Buffer.from(urlBase64, 'base64').toString('utf-8')
     const urlHash = createHash('sha256').update(originalUrl).digest('hex')
     const preset = IMG_PRESETS[variant]
@@ -124,7 +128,9 @@ export class ImgService {
       this.logger.error(`S3 cache read failed: ${key}`, e)
     }
 
-    await this.assertAllowedSource(originalUrl)
+    if (!options.trustedCaller) {
+      await this.assertAllowedSource(originalUrl)
+    }
 
     return await this.runWithSlot(async () => {
       try {

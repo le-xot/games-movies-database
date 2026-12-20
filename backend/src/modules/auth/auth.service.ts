@@ -36,6 +36,13 @@ export class AuthService {
     return token
   }
 
+  /** Выпускает свежий JWT с текущим `tokenVersion` пользователя (например, после unlink). */
+  async issueSessionToken(userId: string): Promise<string | null> {
+    const user = await this.userService.getUserById(userId)
+    if (!user) return null
+    return await this.signJwt(user.id, user.tokenVersion ?? 0)
+  }
+
   async handleTwitchCallback(code: string) {
     const authorizationCode = await this.twitch.getAuthorizationCode(code)
     const twitchUser = await this.twitch.getTwitchUser(authorizationCode)

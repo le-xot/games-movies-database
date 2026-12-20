@@ -1,6 +1,11 @@
 import { Elysia } from 'elysia'
 import { errorBody } from '@backend/gateway/errors'
-import { wsRoutes, type WsRegistry } from '@backend/gateway/ws'
+import {
+  WS_IDLE_TIMEOUT_SECONDS,
+  WS_MAX_PAYLOAD_BYTES,
+  wsRoutes,
+  type WsRegistry,
+} from '@backend/gateway/ws'
 import {
   createMetricsCollector,
   METRICS_PATH,
@@ -194,7 +199,12 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
     }
   }
 
-  const app = new Elysia()
+  const app = new Elysia({
+    websocket: {
+      maxPayloadLength: WS_MAX_PAYLOAD_BYTES,
+      idleTimeout: WS_IDLE_TIMEOUT_SECONDS,
+    },
+  })
 
   if (tracer?.isEnabled()) {
     app.wrap((fn) => (...args: unknown[]) => {
@@ -250,7 +260,10 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
         }
 
         const csrfRejection = checkCsrf(request, corsOrigins, security)
-        if (csrfRejection) return csrfRejection
+        if (csrfRejection) {
+          finishRequest(request, undefined, csrfRejection.status, csrfRejection)
+          return csrfRejection
+        }
 
         return undefined
       })

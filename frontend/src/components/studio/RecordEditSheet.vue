@@ -22,7 +22,7 @@ import { GENRE_REGISTRY } from '@/lib/genre-registry'
 import { GRADE_BUTTON_ORDER, GRADE_VOCABULARY, STATUS_VOCABULARY } from '@/lib/record-vocabulary'
 import { useRecordEditor } from '@/stores/use-record-editor'
 import { useUser } from '@/stores/use-user'
-import { generateWatchLink } from '@/utils/generate-watch-link'
+import { generateWatchLink, toSafeHttpUrl } from '@/utils/generate-watch-link'
 
 const EDIT_STATUS_ORDER: readonly RecordStatus[] = [
   RecordStatus.PROGRESS,
@@ -175,9 +175,10 @@ function confirmDelete() {
 
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 <a
-                  :href="record.link"
+                  v-if="toSafeHttpUrl(record.link)"
+                  :href="toSafeHttpUrl(record.link) ?? undefined"
                   target="_blank"
-                  rel="noopener"
+                  rel="noopener noreferrer"
                   class="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
                 >
                   <ExternalLink class="size-3" />
@@ -187,7 +188,7 @@ function confirmDelete() {
                   v-if="watchLink"
                   :href="watchLink"
                   target="_blank"
-                  rel="noopener"
+                  rel="noopener noreferrer"
                   class="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
                 >
                   <Play class="size-3" />

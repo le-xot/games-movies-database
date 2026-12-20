@@ -7,7 +7,7 @@ import {
   requireAuthenticated,
   resolveUser,
 } from '@backend/gateway/auth'
-import { clearCookie } from '@backend/gateway/cookies'
+import { clearCookie, serializeCookie } from '@backend/gateway/cookies'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
 import {
   AccountPlatform as AccountPlatformSchema,
@@ -21,6 +21,7 @@ import { RATE_LIMITS } from '@backend/utils/rate-limits'
 import type { AccountPlatform } from '@gmdb/contract'
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024
+const SESSION_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
 
 const avatarFrameIdSchema = t.Nullable(t.String())
 
@@ -49,7 +50,8 @@ export type GatewayCustomization = typeof authSessionModels.CustomizationEntity.
 
 export interface AuthSessionPort {
   getAccounts(userId: string): Promise<UserAccount[]>
-  unlinkAccount(userId: string, platform: AccountPlatform): Promise<void>
+  unlinkAccount(userId: string, platform: AccountPlatform): Promise<boolean | void>
+  issueToken?(userId: string): Promise<string | null>
   updateLogin(userId: string, login: string): Promise<GatewayUser>
   getCustomization(userId: string): Promise<GatewayCustomization>
   updateCustomization(userId: string, data: CustomizationUpdateInput): Promise<GatewayUser>
@@ -117,7 +119,19 @@ export function authSessionRoutes({
         await limit(ctx, RATE_LIMITS.write)
         const user = await requireSession(ctx.request)
 
-        await authSession.unlinkAccount(user.id, ctx.params.platform)
+        const unlinked = await authSession.unlinkAccount(user.id, ctx.params.platform)
+        if (unlinked && authSession.issueToken) {
+          const freshToken = await authSession.issueToken(user.id)
+          if (freshToken) {
+            ctx.set.headers['set-cookie'] = serializeCookie('token', freshToken, {
+              httpOnly: true,
+              sameSite: 'lax',
+              secure: production,
+              path: '/',
+              maxAge: SESSION_TOKEN_TTL_SECONDS,
+            })
+          }
+        }
 
         return { success: true }
       },

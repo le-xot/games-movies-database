@@ -3,7 +3,7 @@ import { Elysia, t } from 'elysia'
 import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
 import { likeModels } from '@backend/gateway/likes'
-import { HTTP_URL_PATTERN, PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
+import { PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { recordModels, type GatewayRecord } from '@backend/gateway/records'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
@@ -13,7 +13,7 @@ const { RecordEntity } = recordModels
 
 export const suggestionModels = {
   UserSuggestionDTO: t.Object({
-    link: t.String({ pattern: HTTP_URL_PATTERN, maxLength: 2048 }),
+    link: t.String({ minLength: 1, maxLength: 2048 }),
   }),
   UserSuggestionResponseDTO: t.Object({
     title: t.String(),

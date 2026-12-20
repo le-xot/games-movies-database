@@ -56,7 +56,7 @@ try {
       .values({ id, login, role, profileImageUrl: '', color: '#333333' })
       .onConflictDoUpdate({
         target: users.id,
-        set: { login, role, profileImageUrl: '', hasCustomAvatar: false },
+        set: { login, role, profileImageUrl: '', hasCustomAvatar: false, tokenVersion: 0 },
       })
   }
 

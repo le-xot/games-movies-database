@@ -1,6 +1,19 @@
 import { Logger } from '@backend/utils/logger'
+import type { Tracer } from '@backend/utils/tracing'
 
 const MINUTE_MS = 60_000
+
+export interface SchedulerRunEvent {
+  job: string
+  status: 'ok' | 'error'
+  durationSeconds: number
+}
+
+export interface SchedulerOptions {
+  now?: (() => Date) | undefined
+  onJobEnd?: ((event: SchedulerRunEvent) => void) | undefined
+  tracer?: Tracer | undefined
+}
 
 export interface ScheduledJob {
   /** Уникальное имя задачи — используется в логах. */
@@ -40,7 +53,19 @@ export class Scheduler {
   private started = false
   private lastTickMinute = 0
 
-  constructor(private readonly now: () => Date = () => new Date()) {}
+  private readonly now: () => Date
+  private readonly onJobEnd?: ((event: SchedulerRunEvent) => void) | undefined
+  private readonly tracer?: Tracer | undefined
+
+  constructor(nowOrOptions: (() => Date) | SchedulerOptions = () => new Date()) {
+    if (typeof nowOrOptions === 'function') {
+      this.now = nowOrOptions
+    } else {
+      this.now = nowOrOptions.now ?? (() => new Date())
+      this.onJobEnd = nowOrOptions.onJobEnd
+      this.tracer = nowOrOptions.tracer
+    }
+  }
 
   register(job: ScheduledJob): this {
     if (!Number.isInteger(job.everyMinutes) || job.everyMinutes < 1) {
@@ -124,12 +149,31 @@ export class Scheduler {
     }
 
     entry.inFlight = true
+    const startedAt = Bun.nanoseconds()
+    let status: 'ok' | 'error' = 'ok'
     try {
-      await fn(at)
+      if (this.tracer?.isEnabled()) {
+        await this.tracer.runWithSpan(
+          {
+            name: `scheduler.${entry.job.name}`,
+            kind: 'INTERNAL',
+            attributes: { 'scheduler.job': entry.job.name },
+          },
+          () => fn(at),
+        )
+      } else {
+        await fn(at)
+      }
     } catch (error) {
+      status = 'error'
       this.logger.error(`Job "${entry.job.name}" failed:`, error)
     } finally {
       entry.inFlight = false
+      this.onJobEnd?.({
+        job: entry.job.name,
+        status,
+        durationSeconds: (Bun.nanoseconds() - startedAt) / 1e9,
+      })
     }
   }
 }

@@ -1,0 +1,181 @@
+<script setup lang="ts">
+import { ArrowUpDown, RotateCcw } from '@lucide/vue'
+import Search from '@/components/media/Search.vue'
+import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { GENRES } from '@/lib/genre-registry'
+import {
+  STUDIO_PRESETS,
+  STUDIO_SORT_OPTIONS,
+  type GenreCounts,
+  type PresetCounts,
+  type StudioPresetId,
+  type StudioSortId,
+} from '@/pages/studio/composables/studio-records-helpers'
+import type { RecordGenre, RecordGrade, RecordStatus } from '@/lib/api'
+
+const props = defineProps<{
+  preset: StudioPresetId | 'custom'
+  presetCounts: PresetCounts
+  genreFilter: RecordGenre | null
+  genreCounts: GenreCounts
+  allGenreCounts: GenreCounts
+  hasStats: boolean
+  statusesFilter: RecordStatus[] | null
+  gradeFilter: RecordGrade[] | null
+  search: string
+  sort: StudioSortId
+  hasCustomFilters: boolean
+}>()
+
+const emit = defineEmits<{
+  'select-preset': [preset: StudioPresetId]
+  'select-genre': [genre: RecordGenre | null]
+  'update:statusesFilter': [value: RecordStatus[] | null]
+  'update:gradeFilter': [value: RecordGrade[] | null]
+  'update:search': [value: string]
+  'update:sort': [value: StudioSortId]
+  reset: []
+}>()
+
+function genrePillCount(genre: RecordGenre): number | null {
+  if (!props.hasStats) return null
+  if (props.preset === 'active') {
+    const activeCount = props.genreCounts.byGenre[genre] ?? 0
+    return activeCount > 0 ? activeCount : (props.allGenreCounts.byGenre[genre] ?? 0)
+  }
+  return props.genreCounts.byGenre[genre] ?? 0
+}
+
+function isGenreActiveCountZero(genre: RecordGenre): boolean {
+  if (props.preset !== 'active' || !props.hasStats) return false
+  return (props.genreCounts.byGenre[genre] ?? 0) === 0
+}
+
+function handleSortChange(value: unknown) {
+  if (typeof value === 'string') {
+    emit('update:sort', value as StudioSortId)
+  }
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-3">
+    <div
+      role="tablist"
+      aria-label="Быстрые подборки записей"
+      class="inline-flex w-full flex-wrap gap-1 rounded-lg border border-border bg-card/60 p-1 sm:w-fit"
+    >
+      <button
+        v-for="item in STUDIO_PRESETS"
+        :key="item.id"
+        role="tab"
+        :aria-selected="preset === item.id"
+        :data-testid="`studio-preset-${item.id}`"
+        class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors"
+        :class="
+          preset === item.id
+            ? 'bg-secondary text-foreground shadow-xs'
+            : 'text-muted-foreground hover:bg-white/[0.04] hover:text-foreground'
+        "
+        @click="emit('select-preset', item.id)"
+      >
+        <span>{{ item.label }}</span>
+        <span
+          v-if="presetCounts[item.id] !== null"
+          class="rounded-full px-1.5 py-0.5 text-[0.6875rem] tabular-nums"
+          :class="
+            preset === item.id
+              ? 'bg-background/70 text-foreground'
+              : 'bg-white/[0.05] text-muted-foreground'
+          "
+        >
+          {{ presetCounts[item.id] }}
+        </span>
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5">
+      <Button
+        size="sm"
+        :variant="genreFilter === null ? 'secondary' : 'ghost'"
+        class="h-8 gap-1.5"
+        @click="emit('select-genre', null)"
+      >
+        <span>Все жанры</span>
+        <span
+          v-if="genreCounts.total !== null"
+          class="text-[0.6875rem] tabular-nums text-muted-foreground"
+        >
+          {{ genreCounts.total }}
+        </span>
+      </Button>
+      <Button
+        v-for="entry in GENRES"
+        :key="entry.genre"
+        size="sm"
+        :variant="genreFilter === entry.genre ? 'secondary' : 'ghost'"
+        class="h-8 gap-1.5"
+        :class="
+          isGenreActiveCountZero(entry.genre) && genreFilter !== entry.genre
+            ? 'opacity-65 hover:opacity-100'
+            : ''
+        "
+        @click="emit('select-genre', entry.genre)"
+      >
+        <component :is="entry.icon" class="size-3.5" />
+        <span>{{ entry.label }}</span>
+        <span
+          v-if="genrePillCount(entry.genre) !== null"
+          class="text-[0.6875rem] tabular-nums text-muted-foreground"
+        >
+          {{ genrePillCount(entry.genre) }}
+        </span>
+      </Button>
+    </div>
+
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div class="min-w-0 flex-1">
+        <Search
+          :value="search"
+          :statuses-filter="statusesFilter"
+          :grade-filter="gradeFilter"
+          @update:value="emit('update:search', $event)"
+          @update:statuses-filter="emit('update:statusesFilter', $event)"
+          @update:grade-filter="emit('update:gradeFilter', $event)"
+        />
+      </div>
+
+      <div class="flex items-center gap-2">
+        <Select :model-value="sort" @update:model-value="handleSortChange">
+          <SelectTrigger class="h-10 w-full gap-1.5 sm:w-[190px]">
+            <ArrowUpDown class="size-3.5 shrink-0 text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="opt in STUDIO_SORT_OPTIONS" :key="opt.id" :value="opt.id">
+              {{ opt.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Button
+          v-if="hasCustomFilters"
+          variant="ghost"
+          size="icon"
+          class="size-10 shrink-0 text-muted-foreground hover:text-foreground"
+          title="Сбросить фильтры"
+          @click="emit('reset')"
+        >
+          <RotateCcw class="size-4" />
+        </Button>
+      </div>
+    </div>
+  </div>
+</template>

@@ -48,11 +48,14 @@
 | `S3_SECRET_ACCESS_KEY`        | S3 Secret Key                                                                     | Нет (`rustfsadmin`)                                           |
 | `S3_BUCKET_IMAGES`            | Bucket для изображений                                                            | Нет (`images`)                                                |
 | `S3_BUCKET_AVATARS`           | Bucket для аватаров                                                               | Нет (`avatars`)                                               |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Базовый URL OTLP/HTTP JSON для трейсов (VictoriaTraces); пусто = выключено        | Нет                                                           |
+| `OTEL_SERVICE_NAME`           | Имя сервиса в ресурсе OpenTelemetry-спанов                                        | Нет (`gmd-backend`)                                           |
 
 Отдельные dev-переменные (вне `parseEnv`):
 
 - `TEST_DATASOURCE_URL` — БД для интеграционных тестов при `RUN_DB_TESTS=1` (по умолчанию `postgresql://.../lists_test`).
 - `VITE_BACKEND_TARGET` — куда Vite проксирует `/api` и `/ws` в dev-режиме (по умолчанию `http://localhost:3000`).
+- `METRICS_PORT` — внутренний порт Prometheus `/metrics` в `frontend/server` (по умолчанию `9090`; `0` отключает сервер метрик).
 
 Прод-секреты Kubernetes и порядок их редактирования описаны в [docs/deploy.md](deploy.md#секреты).
 

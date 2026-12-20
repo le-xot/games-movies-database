@@ -4,6 +4,7 @@ export const METRICS_PATH = '/metrics'
 export const PROMETHEUS_CONTENT_TYPE = 'text/plain; version=0.0.4; charset=utf-8'
 
 const HTTP_DURATION_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5] as const
+const SCHEDULER_DURATION_BUCKETS = [0.01, 0.05, 0.1, 0.5, 1, 5, 15, 60] as const
 
 interface HistogramState {
   counts: number[]
@@ -25,6 +26,8 @@ export interface MetricsCollector {
     durationSeconds: number
   }): void
   recordWsEvent(event: string): void
+  recordSchedulerRun(params: { job: string; status: 'ok' | 'error'; durationSeconds: number }): void
+  recordRateLimitRedisError(): void
   render(): string
 }
 
@@ -70,7 +73,13 @@ export function createMetricsCollector(options: MetricsOptions = {}): MetricsCol
   const httpRequests = new Map<string, { labels: Record<string, string>; value: number }>()
   const httpDurations = new Map<string, { labels: Record<string, string>; state: HistogramState }>()
   const rateLimitRejected = new Map<string, { labels: Record<string, string>; value: number }>()
+  let rateLimitRedisErrors = 0
   const wsEvents = new Map<string, { labels: Record<string, string>; value: number }>()
+  const schedulerRuns = new Map<string, { labels: Record<string, string>; value: number }>()
+  const schedulerDurations = new Map<
+    string,
+    { labels: Record<string, string>; state: HistogramState }
+  >()
 
   function incrementCounter(
     store: Map<string, { labels: Record<string, string>; value: number }>,
@@ -85,26 +94,31 @@ export function createMetricsCollector(options: MetricsOptions = {}): MetricsCol
     store.set(key, { labels, value: 1 })
   }
 
-  function observeHistogram(labels: Record<string, string>, durationSeconds: number): void {
+  function observeHistogram(
+    store: Map<string, { labels: Record<string, string>; state: HistogramState }>,
+    buckets: readonly number[],
+    labels: Record<string, string>,
+    durationSeconds: number,
+  ): void {
     const safeDuration =
       Number.isFinite(durationSeconds) && durationSeconds >= 0 ? durationSeconds : 0
     const key = formatLabels(labels)
-    let entry = httpDurations.get(key)
+    let entry = store.get(key)
 
     if (!entry) {
       entry = {
         labels,
         state: {
-          counts: new Array<number>(HTTP_DURATION_BUCKETS.length).fill(0),
+          counts: new Array<number>(buckets.length).fill(0),
           sum: 0,
           count: 0,
         },
       }
-      httpDurations.set(key, entry)
+      store.set(key, entry)
     }
 
-    for (let i = 0; i < HTTP_DURATION_BUCKETS.length; i += 1) {
-      if (safeDuration <= HTTP_DURATION_BUCKETS[i]!) {
+    for (let i = 0; i < buckets.length; i += 1) {
+      if (safeDuration <= buckets[i]!) {
         entry.state.counts[i] = (entry.state.counts[i] ?? 0) + 1
       }
     }
@@ -129,7 +143,12 @@ export function createMetricsCollector(options: MetricsOptions = {}): MetricsCol
         status_class: statusClass(status),
       })
 
-      observeHistogram({ method: normalizedMethod, route: normalizedRoute }, durationSeconds)
+      observeHistogram(
+        httpDurations,
+        HTTP_DURATION_BUCKETS,
+        { method: normalizedMethod, route: normalizedRoute },
+        durationSeconds,
+      )
 
       if (status === 429) {
         incrementCounter(rateLimitRejected, {
@@ -141,6 +160,15 @@ export function createMetricsCollector(options: MetricsOptions = {}): MetricsCol
 
     recordWsEvent(event) {
       incrementCounter(wsEvents, { event })
+    },
+
+    recordSchedulerRun({ job, status, durationSeconds }) {
+      incrementCounter(schedulerRuns, { job, status })
+      observeHistogram(schedulerDurations, SCHEDULER_DURATION_BUCKETS, { job }, durationSeconds)
+    },
+
+    recordRateLimitRedisError() {
+      rateLimitRedisErrors += 1
     },
 
     render() {
@@ -176,6 +204,36 @@ export function createMetricsCollector(options: MetricsOptions = {}): MetricsCol
       lines.push('# TYPE gmd_rate_limit_rejected_total counter')
       for (const { labels, value } of rateLimitRejected.values()) {
         lines.push(`gmd_rate_limit_rejected_total${formatLabels(labels)} ${value}`)
+      }
+
+      lines.push(
+        '# HELP gmd_rate_limit_redis_errors_total Rate-limiter Redis errors (fail-open skips)',
+      )
+      lines.push('# TYPE gmd_rate_limit_redis_errors_total counter')
+      lines.push(`gmd_rate_limit_redis_errors_total ${rateLimitRedisErrors}`)
+
+      lines.push('# HELP gmd_scheduler_runs_total Background scheduler job executions')
+      lines.push('# TYPE gmd_scheduler_runs_total counter')
+      for (const { labels, value } of schedulerRuns.values()) {
+        lines.push(`gmd_scheduler_runs_total${formatLabels(labels)} ${value}`)
+      }
+
+      lines.push(
+        '# HELP gmd_scheduler_duration_seconds Background scheduler job duration in seconds',
+      )
+      lines.push('# TYPE gmd_scheduler_duration_seconds histogram')
+      for (const { labels, state } of schedulerDurations.values()) {
+        for (let i = 0; i < SCHEDULER_DURATION_BUCKETS.length; i += 1) {
+          const le = String(SCHEDULER_DURATION_BUCKETS[i])
+          lines.push(
+            `gmd_scheduler_duration_seconds_bucket${formatLabels({ ...labels, le })} ${state.counts[i]}`,
+          )
+        }
+        lines.push(
+          `gmd_scheduler_duration_seconds_bucket${formatLabels({ ...labels, le: '+Inf' })} ${state.count}`,
+        )
+        lines.push(`gmd_scheduler_duration_seconds_sum${formatLabels(labels)} ${state.sum}`)
+        lines.push(`gmd_scheduler_duration_seconds_count${formatLabels(labels)} ${state.count}`)
       }
 
       lines.push('# HELP gmd_ws_connections Active WebSocket connections')

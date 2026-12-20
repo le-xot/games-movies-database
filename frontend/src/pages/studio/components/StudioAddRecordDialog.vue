@@ -1,0 +1,97 @@
+<script setup lang="ts">
+import { Loader2 } from '@lucide/vue'
+import { ref, watch } from 'vue'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { RecordStatus } from '@/lib/api'
+import { STATUS_VOCABULARY } from '@/lib/record-vocabulary'
+
+const CREATE_STATUS_OPTIONS = [
+  RecordStatus.QUEUE,
+  RecordStatus.PROGRESS,
+  RecordStatus.DONE,
+  RecordStatus.DROP,
+] as const
+
+const props = defineProps<{
+  open: boolean
+  isCreating: boolean
+}>()
+
+const emit = defineEmits<{
+  'update:open': [value: boolean]
+  submit: [payload: { link: string; status: RecordStatus }]
+}>()
+
+const link = ref('')
+const status = ref<RecordStatus>(RecordStatus.QUEUE)
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) {
+      link.value = ''
+      status.value = RecordStatus.QUEUE
+    }
+  },
+)
+
+function handleStatusChange(value: unknown) {
+  if (typeof value === 'string') {
+    status.value = value as RecordStatus
+  }
+}
+
+function submit() {
+  if (!link.value.trim() || props.isCreating) return
+  emit('submit', { link: link.value, status: status.value })
+}
+</script>
+
+<template>
+  <Dialog :open="open" @update:open="emit('update:open', $event)">
+    <DialogContent class="sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle>Добавить запись по ссылке</DialogTitle>
+      </DialogHeader>
+      <div class="flex flex-col gap-3">
+        <Input
+          v-model="link"
+          placeholder="https://store.steampowered.com/app/... или Кинопоиск / IGDB / IMDb"
+          @keydown.enter="submit"
+        />
+        <Select :model-value="status" @update:model-value="handleStatusChange">
+          <SelectTrigger>
+            <SelectValue placeholder="Статус" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="option in CREATE_STATUS_OPTIONS" :key="option" :value="option">
+              {{ STATUS_VOCABULARY[option].name }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <DialogFooter>
+        <Button variant="outline" @click="emit('update:open', false)">Отмена</Button>
+        <Button :disabled="!link.trim() || isCreating" @click="submit">
+          <Loader2 v-if="isCreating" class="mr-2 size-4 animate-spin" />
+          <span>Добавить</span>
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+</template>

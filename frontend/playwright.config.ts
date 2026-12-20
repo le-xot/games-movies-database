@@ -48,6 +48,9 @@ export default defineConfig({
         GATEWAY_PORT: String(BACKEND_PORT),
         CORS_ORIGINS: `http://localhost:${FRONTEND_PORT},http://localhost:${BACKEND_PORT}`,
         JWT_SECRET: e2eJwtSecret,
+        TWITCH_CALLBACK_URL:
+          process.env.TWITCH_CALLBACK_URL ??
+          `http://localhost:${FRONTEND_PORT}/auth/callback/twitch`,
         E2E_STATE_FILE: ADMIN_STATE_FILE,
       },
     },

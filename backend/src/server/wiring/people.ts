@@ -28,6 +28,7 @@ export function peoplePorts({
       getCustomization: (userId) => users.getCustomization(userId),
       updateCustomization: (userId, data) => users.updateCustomization(userId, data),
       deleteUser: (userId) => users.deleteUserById(userId),
+      revokeSessions: (userId) => users.revokeSessions(userId),
       uploadAvatar: (userId, buffer) => users.uploadAvatar(userId, buffer),
       deleteAvatar: (userId) => users.deleteAvatar(userId),
     },

@@ -194,7 +194,7 @@ export function weatherRoutes({
         return await weatherNotifications.searchCities(ctx.query.q)
       },
       {
-        query: t.Object({ q: t.String() }),
+        query: t.Object({ q: t.String({ maxLength: 100 }) }),
         response: {
           200: t.Array(t.Ref('WeatherCityDTO')),
           ...standardErrors(),

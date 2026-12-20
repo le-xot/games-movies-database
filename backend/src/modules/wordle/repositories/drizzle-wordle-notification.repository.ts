@@ -78,30 +78,26 @@ export class DrizzleWordleNotificationRepository {
       Object.entries(patch).filter(([, value]) => value !== undefined),
     )
 
-    const existing = await this.findByUserId(userId)
-    if (!existing) {
-      const [created] = await this.drizzle.db
-        .insert(wordleNotificationSubscriptions)
-        .values({
-          userId,
-          morningEnabled: patch.morningEnabled ?? false,
-          eveningEnabled: patch.eveningEnabled ?? false,
-          morningTime: patch.morningTime ?? null,
-          eveningTime: patch.eveningTime ?? null,
-        })
-        .returning()
-      if (!created) throw new Error('Failed to create wordle subscription')
-      return created
+    if (Object.keys(values).length === 0) {
+      return await this.upsert(userId)
     }
 
-    if (Object.keys(values).length === 0) return existing
-
-    const [updated] = await this.drizzle.db
-      .update(wordleNotificationSubscriptions)
-      .set(values)
-      .where(eq(wordleNotificationSubscriptions.userId, userId))
+    const [saved] = await this.drizzle.db
+      .insert(wordleNotificationSubscriptions)
+      .values({
+        userId,
+        morningEnabled: patch.morningEnabled ?? false,
+        eveningEnabled: patch.eveningEnabled ?? false,
+        morningTime: patch.morningTime ?? null,
+        eveningTime: patch.eveningTime ?? null,
+      })
+      .onConflictDoUpdate({
+        target: wordleNotificationSubscriptions.userId,
+        set: values,
+      })
       .returning()
-    return updated ?? existing
+    if (!saved) throw new Error('Failed to save wordle subscription')
+    return saved
   }
 
   async deleteByUserId(userId: string): Promise<void> {

@@ -222,6 +222,10 @@ export class UserService {
     this.logger.log(`Unlinked ${platform} from userId=${userId}`)
   }
 
+  async revokeSessions(userId: string): Promise<void> {
+    await this.userRepository.incrementTokenVersion(userId)
+  }
+
   getLinkedAccounts(userId: string) {
     return this.userRepository.findAccountsByUserId(userId)
   }

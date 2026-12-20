@@ -1,10 +1,13 @@
 import { limits, records, suggestionOwnerships } from '@gmd/database/schema'
-import { and, count, eq, inArray, or, type SQL } from 'drizzle-orm'
+import { and, count, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { DrizzleService } from '@backend/database/drizzle.service'
 import { LimitType, RecordGenre, RecordStatus, RecordType } from '@backend/enums'
 import { LimitDomain } from '@backend/modules/limit/entities/limit.entity'
 import { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
 import { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
+import { BadRequestError } from '@backend/utils/errors'
+
+const MAX_SUGGESTIONS_LIST = 500
 
 export interface CreateSuggestionData {
   title: string
@@ -40,25 +43,70 @@ export class DrizzleSuggestionRepository {
     return result?.value ?? 0
   }
 
-  /** Запись предложения — это обычная запись с владельцем; инвариант живёт в record-репозитории. */
-  async createSuggestion(data: CreateSuggestionData, userId: string): Promise<RecordWithRelations> {
-    const record = await this.recordsRepository.create({
-      title: data.title,
-      posterUrl: data.posterUrl,
-      genre: data.genre,
-      link: data.link,
-      status: RecordStatus.QUEUE,
-      type: RecordType.SUGGESTION,
-      userId,
-    })
+  /**
+   * Атомарно проверяет лимит пользователя и дубликат `(link, genre)` под
+   * advisory-локами в одной транзакции, исключая TOCTOU-гонку после внешнего
+   * HTTP-запроса к провайдеру.
+   */
+  async createSuggestion(
+    data: CreateSuggestionData,
+    userId: string,
+    maxSuggestions?: number,
+  ): Promise<RecordWithRelations> {
+    return await this.drizzle.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`suggest:user:${userId}`}))`)
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${`suggest:link:${data.link}:${data.genre}`}))`,
+      )
 
-    const created = await this.drizzle.db.query.records.findFirst({
-      where: eq(records.id, record.id),
-      with: { suggestionOwnership: true, likes: true },
-    })
-    if (!created) throw new Error('Failed to load created suggestion')
+      if (maxSuggestions !== undefined) {
+        const [userCount] = await tx
+          .select({ value: count() })
+          .from(suggestionOwnerships)
+          .innerJoin(records, eq(suggestionOwnerships.recordId, records.id))
+          .where(
+            and(eq(suggestionOwnerships.userId, userId), eq(records.type, RecordType.SUGGESTION)),
+          )
+        if ((userCount?.value ?? 0) >= maxSuggestions) {
+          throw new BadRequestError('Достигнут лимит предложений')
+        }
+      }
 
-    return created
+      const [duplicate] = await tx
+        .select({ id: records.id })
+        .from(records)
+        .where(and(eq(records.link, data.link), eq(records.genre, data.genre)))
+        .limit(1)
+      if (duplicate) {
+        throw new BadRequestError('Запись с такой ссылкой уже существует')
+      }
+
+      const [record] = await tx
+        .insert(records)
+        .values({
+          title: data.title,
+          posterUrl: data.posterUrl,
+          genre: data.genre,
+          link: data.link,
+          status: RecordStatus.QUEUE,
+          type: RecordType.SUGGESTION,
+        })
+        .returning()
+      if (!record) throw new Error('Failed to create suggestion record')
+
+      await tx.insert(suggestionOwnerships).values({
+        userId,
+        recordId: record.id,
+      })
+
+      const created = await tx.query.records.findFirst({
+        where: eq(records.id, record.id),
+        with: { suggestionOwnership: true, likes: true },
+      })
+      if (!created) throw new Error('Failed to load created suggestion')
+
+      return created
+    })
   }
 
   async findSuggestions(filters: SuggestionFilters): Promise<RecordWithRelations[]> {
@@ -82,6 +130,7 @@ export class DrizzleSuggestionRepository {
 
     return await this.drizzle.db.query.records.findMany({
       where,
+      limit: MAX_SUGGESTIONS_LIST,
       with: {
         suggestionOwnership: { with: { user: true } },
         likes: { with: { user: true } },

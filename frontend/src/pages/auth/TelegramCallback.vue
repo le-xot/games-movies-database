@@ -20,7 +20,9 @@ onMounted(async () => {
 
   if (typeof errorParam === 'string' && errorParam) {
     isLoading.value = false
-    error.value = errorParam
+    error.value = errorParam.includes('access_denied')
+      ? 'Авторизация через Telegram отменена'
+      : 'Не удалось завершить авторизацию через Telegram'
     return
   }
 

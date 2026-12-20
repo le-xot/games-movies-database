@@ -104,6 +104,13 @@ function makeRedisMock() {
         store.set(args[0]!, String(next))
         return next
       }
+      if (cmd === 'EVAL') {
+        const key = args[2]!
+        const ttlMs = Number(args[3] ?? '60000')
+        const next = Number(store.get(key) ?? '0') + 1
+        store.set(key, String(next))
+        return [next, ttlMs]
+      }
       return 'OK'
     }),
   }

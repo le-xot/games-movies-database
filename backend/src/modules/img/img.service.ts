@@ -4,6 +4,7 @@ import {
   assertPublicHttpUrl,
   fetchPublicImage,
   IMAGE_FETCH_TIMEOUT_MS,
+  isAllowedImageHost,
   MAX_IMAGE_BYTES,
 } from '@backend/modules/img/img-url-safety'
 import { ImgVariant } from '@backend/modules/img/img-variant'
@@ -12,6 +13,10 @@ import { env } from '@backend/utils/enviroments'
 import { BadRequestError } from '@backend/utils/errors'
 import { assertPixelLimit, getImageErrorCode, MAX_IMAGE_PIXELS } from '@backend/utils/image-limits'
 import { Logger } from '@backend/utils/logger'
+import type { KnownImageUrlChecker } from '@backend/modules/img/repositories/drizzle-img-url.repository'
+
+const ALLOWED_IMAGE_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif'])
+const MAX_CONCURRENT_IMAGE_JOBS = 6
 
 interface ImgPreset {
   width: number
@@ -60,11 +65,49 @@ async function readBodyWithLimit(response: Response, maxBytes: number): Promise<
 
 export class ImgService {
   private readonly logger = new Logger(ImgService.name)
+  private activeJobs = 0
+  private readonly waitQueue: Array<() => void> = []
 
   constructor(
     private readonly s3Service: S3Service,
     private readonly proxyBase: string | undefined = env.PROXY,
+    private readonly knownUrls?: KnownImageUrlChecker,
   ) {}
+
+  private async runWithSlot<T>(task: () => Promise<T>): Promise<T> {
+    if (this.activeJobs >= MAX_CONCURRENT_IMAGE_JOBS) {
+      await new Promise<void>((resolve) => {
+        this.waitQueue.push(resolve)
+      })
+    }
+
+    this.activeJobs += 1
+    try {
+      return await task()
+    } finally {
+      this.activeJobs -= 1
+      const next = this.waitQueue.shift()
+      next?.()
+    }
+  }
+
+  private async assertAllowedSource(originalUrl: string): Promise<void> {
+    let parsed: URL
+    try {
+      parsed = new URL(originalUrl)
+    } catch {
+      throw new BadRequestError('Invalid image URL')
+    }
+
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new BadRequestError('Only http(s) image URLs are allowed')
+    }
+
+    if (isAllowedImageHost(parsed.hostname)) return
+    if (this.knownUrls && (await this.knownUrls.exists(originalUrl))) return
+
+    throw new BadRequestError('Image host is not allowed')
+  }
 
   async getImageContent(urlBase64: string, variant: ImgVariant = ImgVariant.POSTER) {
     const originalUrl = Buffer.from(urlBase64, 'base64').toString('utf-8')
@@ -81,77 +124,87 @@ export class ImgService {
       this.logger.error(`S3 cache read failed: ${key}`, e)
     }
 
-    try {
-      const defaultHeaders = { 'User-Agent': 'Mozilla/5.0' }
-      const proxyBase = this.proxyBase
-      let response: Response
+    await this.assertAllowedSource(originalUrl)
 
-      if (proxyBase) {
-        await assertPublicHttpUrl(originalUrl)
-        const fetchUrl = `${proxyBase}${proxyBase.includes('?') ? '&' : '?'}url=${encodeURIComponent(originalUrl)}`
-        const proxyResponse = await fetch(fetchUrl, {
-          headers: defaultHeaders,
-          redirect: 'manual',
-          signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS),
-        }).catch((): null => null)
-        response =
-          proxyResponse?.ok === true
-            ? proxyResponse
-            : await fetchPublicImage(originalUrl, { headers: defaultHeaders })
-      } else {
-        response = await fetchPublicImage(originalUrl, { headers: defaultHeaders })
-      }
+    return await this.runWithSlot(async () => {
+      try {
+        const defaultHeaders = { 'User-Agent': 'Mozilla/5.0' }
+        const proxyBase = this.proxyBase
+        let response: Response
 
-      if (!response.ok) {
-        throw new BadRequestError(`Failed to fetch image: ${response.status}`)
-      }
+        if (proxyBase) {
+          await assertPublicHttpUrl(originalUrl)
+          const fetchUrl = `${proxyBase}${proxyBase.includes('?') ? '&' : '?'}url=${encodeURIComponent(originalUrl)}`
+          const proxyResponse = await fetch(fetchUrl, {
+            headers: defaultHeaders,
+            redirect: 'manual',
+            signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS),
+          }).catch((): null => null)
+          response =
+            proxyResponse?.ok === true
+              ? proxyResponse
+              : await fetchPublicImage(originalUrl, { headers: defaultHeaders })
+        } else {
+          response = await fetchPublicImage(originalUrl, { headers: defaultHeaders })
+        }
 
-      const contentType = response.headers.get('content-type')
-      if (!contentType?.startsWith('image/')) {
-        this.logger.warn(`URL does not point to an image content-type=${contentType}`)
-        throw new BadRequestError('URL does not point to an image')
-      }
+        if (!response.ok) {
+          throw new BadRequestError(`Failed to fetch image: ${response.status}`)
+        }
 
-      const declaredLength = Number(response.headers.get('content-length') ?? '0')
-      if (declaredLength > MAX_IMAGE_BYTES) {
-        throw new BadRequestError('Image is too large')
-      }
+        const contentType = response.headers.get('content-type')
+        if (!contentType?.startsWith('image/')) {
+          this.logger.warn(`URL does not point to an image content-type=${contentType}`)
+          throw new BadRequestError('URL does not point to an image')
+        }
 
-      const fileContent = await readBodyWithLimit(response, MAX_IMAGE_BYTES)
+        const declaredLength = Number(response.headers.get('content-length') ?? '0')
+        if (declaredLength > MAX_IMAGE_BYTES) {
+          throw new BadRequestError('Image is too large')
+        }
 
-      const metadata = await new Bun.Image(fileContent, { maxPixels: MAX_IMAGE_PIXELS })
-        .metadata()
-        .catch((error: unknown) => {
+        const fileContent = await readBodyWithLimit(response, MAX_IMAGE_BYTES)
+
+        let metadata: { width?: number; height?: number; format?: string }
+        try {
+          metadata = await new Bun.Image(fileContent, { maxPixels: MAX_IMAGE_PIXELS }).metadata()
+        } catch (error: unknown) {
           if (getImageErrorCode(error) === 'ERR_IMAGE_TOO_MANY_PIXELS') {
             throw new BadRequestError('Image is too large')
           }
-          return null
-        })
-      if (metadata?.width && metadata?.height) {
-        assertPixelLimit(metadata.width, metadata.height)
+          throw new BadRequestError('Unsupported image format')
+        }
+
+        if (!metadata.format || !ALLOWED_IMAGE_FORMATS.has(metadata.format.toLowerCase())) {
+          throw new BadRequestError('Unsupported image format')
+        }
+        if (metadata.width && metadata.height) {
+          assertPixelLimit(metadata.width, metadata.height)
+        }
+
+        const imageBytes = await new Bun.Image(fileContent, { maxPixels: MAX_IMAGE_PIXELS })
+          .resize(preset.width, preset.height)
+          .webp({ quality: preset.quality })
+          .bytes()
+
+        const imageBuffer = Buffer.from(imageBytes)
+
+        try {
+          await this.s3Service.uploadFile(key, imageBuffer, env.S3_BUCKET_IMAGES, 'image/webp')
+        } catch (e) {
+          this.logger.error(`Failed to cache image in S3: ${key}`, e)
+        }
+
+        return { buffer: imageBuffer, contentType: 'image/webp' }
+      } catch (error) {
+        if (error instanceof BadRequestError) {
+          throw error
+        }
+        this.logger.warn(
+          `Image processing failed: ${error instanceof Error ? error.message : String(error)}`,
+        )
+        throw new BadRequestError('Failed to process image')
       }
-
-      const imageBytes = await new Bun.Image(fileContent, { maxPixels: MAX_IMAGE_PIXELS })
-        .resize(preset.width, preset.height)
-        .webp({ quality: preset.quality })
-        .bytes()
-
-      const imageBuffer = Buffer.from(imageBytes)
-
-      try {
-        await this.s3Service.uploadFile(key, imageBuffer, env.S3_BUCKET_IMAGES, 'image/webp')
-      } catch (e) {
-        this.logger.error(`Failed to cache image in S3: ${key}`, e)
-      }
-
-      return { buffer: imageBuffer, contentType: 'image/webp' }
-    } catch (error) {
-      if (error instanceof BadRequestError) {
-        throw error
-      }
-      throw new BadRequestError(
-        `Failed to process image: ${error instanceof Error ? error.message : String(error)}`,
-      )
-    }
+    })
   }
 }

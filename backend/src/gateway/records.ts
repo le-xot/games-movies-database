@@ -16,7 +16,7 @@ import {
 } from '@backend/gateway/auth'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
 import { likeModels } from '@backend/gateway/likes'
-import { HTTP_URL_PATTERN, recordEnumModels } from '@backend/gateway/models'
+import { HTTP_URL_PATTERN, PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
 import { coerceQueryNumbers, collectArrayQuery } from '@backend/gateway/query'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
@@ -187,7 +187,7 @@ export function recordRoutes({ records, auth, rateLimit }: RecordRouteDeps) {
           type: t.Optional(recordTypeSchema),
           genre: t.Optional(t.Ref('RecordGenre')),
           grade: t.Optional(t.Array(t.Ref('RecordGrade'))),
-          search: t.Optional(t.String()),
+          search: t.Optional(t.String({ maxLength: 200 })),
           page: t.Optional(t.Number({ minimum: 1, maximum: 10_000, multipleOf: 1 })),
           limit: t.Optional(t.Number({ minimum: 1, maximum: 100, multipleOf: 1 })),
           orderBy: t.Optional(t.Enum(RecordOrderBy)),
@@ -208,7 +208,7 @@ export function recordRoutes({ records, auth, rateLimit }: RecordRouteDeps) {
         return await records.findById(ctx.params.id, user.id)
       },
       {
-        params: t.Object({ id: t.Number() }),
+        params: t.Object({ id: PG_INT_ID }),
         response: {
           200: 'RecordEntity' as const,
           ...standardErrors(),
@@ -224,7 +224,7 @@ export function recordRoutes({ records, auth, rateLimit }: RecordRouteDeps) {
         return await records.patch(ctx.params.id, ctx.body)
       },
       {
-        params: t.Object({ id: t.Number() }),
+        params: t.Object({ id: PG_INT_ID }),
         body: 'RecordUpdateDTO' as const,
         response: {
           200: 'RecordEntity' as const,
@@ -241,7 +241,7 @@ export function recordRoutes({ records, auth, rateLimit }: RecordRouteDeps) {
         return await records.updatePoster(ctx.params.id, ctx.body.url)
       },
       {
-        params: t.Object({ id: t.Number() }),
+        params: t.Object({ id: PG_INT_ID }),
         body: 'RecordUpdatePosterDTO' as const,
         response: {
           200: 'RecordEntity' as const,
@@ -259,7 +259,7 @@ export function recordRoutes({ records, auth, rateLimit }: RecordRouteDeps) {
         await records.remove(ctx.params.id)
       },
       {
-        params: t.Object({ id: t.Number() }),
+        params: t.Object({ id: PG_INT_ID }),
         response: {
           204: t.Void(),
           ...standardErrors(),

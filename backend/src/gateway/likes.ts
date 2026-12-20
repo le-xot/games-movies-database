@@ -2,6 +2,7 @@ import { UserRole } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
 import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
+import { PG_INT_ID } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
@@ -17,7 +18,7 @@ export const LikeEntity = t.Object({
 
 export const likeModels = {
   LikeCreateDTO: t.Object({
-    recordId: t.Number(),
+    recordId: PG_INT_ID,
   }),
   LikeEntity,
   GetLikesByIdDTO: t.Object({
@@ -78,7 +79,7 @@ export function likeRoutes({ likes, auth, rateLimit }: LikeRouteDeps) {
         await likes.deleteLike(user.id, params.recordId)
       },
       {
-        params: t.Object({ recordId: t.Number() }),
+        params: t.Object({ recordId: PG_INT_ID }),
         response: {
           200: t.Void(),
           ...standardErrors(),
@@ -95,7 +96,7 @@ export function likeRoutes({ likes, auth, rateLimit }: LikeRouteDeps) {
         return await likes.getLikesByRecordId(params.id)
       },
       {
-        params: t.Object({ id: t.Number() }),
+        params: t.Object({ id: PG_INT_ID }),
         response: {
           200: 'GetLikesByIdDTO' as const,
           ...standardErrors(),

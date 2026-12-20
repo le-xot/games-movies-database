@@ -7,7 +7,7 @@ import {
   requireAuthenticated,
 } from '@backend/gateway/auth'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
-import { recordEnumModels } from '@backend/gateway/models'
+import { PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
 import { coerceQueryNumbers, collectArrayQuery } from '@backend/gateway/query'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { recordModels } from '@backend/gateway/records'
@@ -118,7 +118,7 @@ export function ratingRoutes({ ratings, auth, rateLimit }: RatingRouteDeps) {
         return await ratings.rate(user.id, ctx.params.recordId, ctx.body.grade)
       },
       {
-        params: t.Object({ recordId: t.Number() }),
+        params: t.Object({ recordId: PG_INT_ID }),
         body: 'RatingUpsertDTO' as const,
         response: {
           200: 'RatingEntity' as const,
@@ -135,7 +135,7 @@ export function ratingRoutes({ ratings, auth, rateLimit }: RatingRouteDeps) {
         await ratings.unrate(user.id, ctx.params.recordId)
       },
       {
-        params: t.Object({ recordId: t.Number() }),
+        params: t.Object({ recordId: PG_INT_ID }),
         response: {
           200: t.Void(),
           ...standardErrors(),

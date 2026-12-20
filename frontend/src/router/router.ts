@@ -224,7 +224,13 @@ export function createAppRouter(history: RouterHistory = defaultHistory()) {
   router.beforeEach(async (to) => {
     // Прямой заход в Mini App (без данных Telegram) — ведём на обычную страницу:
     // без initData войти внутрь нельзя, а сайт умеет работать и в браузере.
+    // Если страница открыта во фрейме, делаем полную навигацию, чтобы сработали
+    // строгие заголовки `X-Frame-Options: DENY` / `frame-ancestors 'none'`.
     if (to.name === 'wordle-miniapp' && !isTelegramEnvironment()) {
+      if (typeof window !== 'undefined' && window.self !== window.top) {
+        window.location.replace(ROUTER_PATHS.wordle)
+        return false
+      }
       return { path: ROUTER_PATHS.wordle }
     }
 

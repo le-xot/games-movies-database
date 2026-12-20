@@ -136,10 +136,13 @@ async function connectTelegram() {
   if (isNotifConnecting.value) return
   isNotifConnecting.value = true
   const tab = window.open('about:blank', '_blank')
+  if (tab) tab.opener = null
   try {
     const { url } = await unwrap(api.telegram.notifications.link.post())
-    if (tab) tab.location.href = url
-    else window.open(url, '_blank')
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'https:') throw new Error('Invalid link protocol')
+    if (tab) tab.location.href = parsed.toString()
+    else window.open(parsed.toString(), '_blank', 'noopener,noreferrer')
     stopPolling()
     pollHint.value = true
     pollDeadline = Date.now() + 120_000

@@ -100,6 +100,7 @@ export class LlmService {
       const response = await this.fetchImpl(endpoint, {
         method: 'POST',
         headers,
+        redirect: 'error',
         body: JSON.stringify({
           model: this.model,
           messages,

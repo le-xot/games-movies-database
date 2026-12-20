@@ -68,7 +68,11 @@ describe('DrizzleWordleNotificationRepository', () => {
       insert: mock(() => ({
         values: mock((values: unknown) => {
           inserts.push(values)
-          return { returning: mock(() => Promise.resolve([ROW])) }
+          return {
+            onConflictDoUpdate: mock(() => ({
+              returning: mock(() => Promise.resolve([ROW])),
+            })),
+          }
         }),
       })),
     }

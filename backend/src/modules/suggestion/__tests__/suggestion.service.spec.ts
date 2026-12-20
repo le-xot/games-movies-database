@@ -99,6 +99,7 @@ describe('SuggestionService', () => {
       expect(mockRepo.createSuggestion).toHaveBeenCalledWith(
         expect.objectContaining({ link: 'https://www.kinopoisk.ru/film/123' }),
         'user-1',
+        5,
       )
     })
   })

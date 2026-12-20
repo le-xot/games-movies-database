@@ -10,6 +10,7 @@ import { CocktailService } from '@backend/modules/cocktail/cocktail.service'
 import { DrizzleCocktailRepository } from '@backend/modules/cocktail/repositories/drizzle-cocktail.repository'
 import { GitHubService } from '@backend/modules/github/github.service'
 import { ImgService } from '@backend/modules/img/img.service'
+import { DrizzleImgUrlRepository } from '@backend/modules/img/repositories/drizzle-img-url.repository'
 import { KickService } from '@backend/modules/kick/kick.service'
 import { LikeService } from '@backend/modules/like/like.service'
 import { DrizzleLikeRepository } from '@backend/modules/like/repositories/drizzle-like.repository'
@@ -141,7 +142,9 @@ export function createContainer(options: ContainerOptions = {}): Container {
     new RecordsProvidersService(new DrizzleRecordsProvidersRepository(drizzle), twitch),
   )
   const recordRepository = lifecycle.add(new DrizzleRecordRepository(drizzle))
-  const imgService = lifecycle.add(new ImgService(s3))
+  const imgService = lifecycle.add(
+    new ImgService(s3, env.PROXY, new DrizzleImgUrlRepository(drizzle)),
+  )
   const records = lifecycle.add(
     new RecordService(recordRepository, providers, events, imgService, ratingRepository),
   )
@@ -313,11 +316,34 @@ export function createContainer(options: ContainerOptions = {}): Container {
   })
 
   let draining = false
+  const READY_CACHE_TTL_MS = 2_000
+  let readyCache: { ok: boolean; expiresAt: number } | null = null
+  let readyInFlight: Promise<boolean> | null = null
+
+  async function checkReady(): Promise<boolean> {
+    if (draining) return false
+    const now = Date.now()
+    if (readyCache && readyCache.expiresAt > now) return readyCache.ok
+    if (readyInFlight) return await readyInFlight
+
+    readyInFlight = drizzle
+      .ping()
+      .then((ok) => {
+        readyCache = { ok, expiresAt: Date.now() + READY_CACHE_TTL_MS }
+        return ok
+      })
+      .finally(() => {
+        readyInFlight = null
+      })
+
+    return await readyInFlight
+  }
 
   return {
     emitter: events,
     markDraining() {
       draining = true
+      readyCache = null
     },
     async init() {
       await lifecycle.init()
@@ -344,7 +370,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
       health: {
         // Redis сознательно не проверяем: он fail-open по архитектуре,
         // а вот без Postgres реплика не должна получать трафик.
-        isReady: async () => !draining && (await drizzle.ping()),
+        isReady: checkReady,
       },
       rateLimit,
     },

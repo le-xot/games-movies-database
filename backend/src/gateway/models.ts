@@ -36,6 +36,9 @@ export const recordEnumModels = { RecordGenre, RecordStatus, RecordGrade, Record
  */
 export const HTTP_URL_PATTERN = '^https?://[^/\\s]+\\.[^/\\s]+'
 
+/** Положительный 32-битный целочисленный ID (границы PostgreSQL `integer`). */
+export const PG_INT_ID = t.Number({ minimum: 1, maximum: 2_147_483_647, multipleOf: 1 })
+
 /** Ответ на действие без полезной нагрузки: `{ success: true }`. */
 export const SuccessResponseDTO = t.Object({ success: t.Boolean() })
 

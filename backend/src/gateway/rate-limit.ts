@@ -11,13 +11,17 @@ export interface RateLimiter {
 }
 
 /**
- * IP клиента за reverse proxy (Traefik):
- * 1. `X-Real-Ip` — выставляется и перезаписывается прокси.
- * 2. Последний (правый) хоп `X-Forwarded-For` — его дописывает прокси; брать
+ * IP клиента за Cloudflare Tunnel + Traefik:
+ * 1. `CF-Connecting-IP` — выставляется и перезаписывается Cloudflare Edge.
+ * 2. `X-Real-Ip` — выставляется локальным reverse proxy, если запрос идёт не через CF.
+ * 3. Последний (правый) хоп `X-Forwarded-For` — его дописывает прокси; брать
  *    первый нельзя, иначе клиент подделывает заголовок и обходит rate limit.
- * 3. Fallback от сокета сервера (dev / прямые запросы).
+ * 4. Fallback от сокета сервера (dev / прямые запросы).
  */
 export function clientIp(request: Request, fallback?: string): string {
+  const cfIp = request.headers.get('cf-connecting-ip')?.trim()
+  if (cfIp) return cfIp
+
   const realIp = request.headers.get('x-real-ip')?.trim()
   if (realIp) return realIp
 

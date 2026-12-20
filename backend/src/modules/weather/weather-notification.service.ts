@@ -27,8 +27,9 @@ import {
   getSendTargetDate,
   normalizeSendTime,
 } from '@backend/modules/weather/weather-notification.schedule'
-import { BadRequestError, NotFoundError } from '@backend/utils/errors'
+import { BadRequestError, NotFoundError, TooManyRequestsError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
+import { hitRateLimit } from '@backend/utils/rate-limit'
 import { redisSend } from '@backend/utils/redis'
 import type { TelegramNotificationChatRecord } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import type {
@@ -54,6 +55,9 @@ export const WEATHER_CITY_CALLBACK_PREFIX = 'wcity:'
 const WEATHER_NOW_RATE_PREFIX = 'weather:now:rl'
 const WEATHER_NOW_RATE_LIMIT = 5
 const WEATHER_NOW_RATE_WINDOW_SECONDS = 60
+const WEATHER_TEST_DAILY_PREFIX = 'weather:test:daily'
+const WEATHER_TEST_DAILY_LIMIT = 10
+const WEATHER_TEST_DAILY_WINDOW_MS = 24 * 60 * 60 * 1000
 const MAX_INLINE_CITY_OPTIONS = 4
 const DEFAULT_PREVIEW_CITY = 'Уфа'
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
@@ -176,6 +180,22 @@ export class WeatherNotificationService {
 
     const subscription = await this.subscriptions.findByUserId(userId)
     if (!subscription) throw new BadRequestError('Сначала выбери город')
+
+    const quota = await hitRateLimit(
+      this.redis,
+      `${WEATHER_TEST_DAILY_PREFIX}:${userId}`,
+      { ttl: WEATHER_TEST_DAILY_WINDOW_MS, limit: WEATHER_TEST_DAILY_LIMIT },
+      (error) => {
+        this.logger.warn(
+          `Redis unavailable while checking daily weather test quota: ${String(error)}`,
+        )
+      },
+    )
+    if (!quota.allowed) {
+      throw new TooManyRequestsError('Превышен дневной лимит тестовых отправок погоды', {
+        'Retry-After': String(quota.retryAfterSeconds),
+      })
+    }
 
     const localDate = getLocalClock(new Date(), subscription.timezone).date
     const generated = await this.generateWeatherMessage(subscription, localDate)
@@ -782,15 +802,16 @@ export class WeatherNotificationService {
 
   private async checkNowRateLimit(chatId: string): Promise<boolean> {
     const key = `${WEATHER_NOW_RATE_PREFIX}:${chatId}`
-    try {
-      const count = Number(await redisSend(this.redis, 'INCR', [key]))
-      if (count === 1) {
-        await redisSend(this.redis, 'EXPIRE', [key, String(WEATHER_NOW_RATE_WINDOW_SECONDS)])
-      }
-      return count <= WEATHER_NOW_RATE_LIMIT
-    } catch (error) {
-      this.logger.warn(`Redis unavailable while checking /weather now rate limit: ${String(error)}`)
-      return true
-    }
+    const result = await hitRateLimit(
+      this.redis,
+      key,
+      { ttl: WEATHER_NOW_RATE_WINDOW_SECONDS * 1000, limit: WEATHER_NOW_RATE_LIMIT },
+      (error) => {
+        this.logger.warn(
+          `Redis unavailable while checking /weather now rate limit: ${String(error)}`,
+        )
+      },
+    )
+    return result.allowed
   }
 }

@@ -4,6 +4,7 @@ import { BadRequestError } from '@backend/utils/errors'
 import {
   assertPublicHttpUrl,
   fetchPublicImage,
+  isAllowedImageHost,
   isBlockedAddress,
   type LookupHost,
 } from '../img-url-safety'
@@ -25,6 +26,7 @@ describe('isBlockedAddress', () => {
     '224.0.0.1',
     '::1',
     'fe80::1',
+    'fec0::1',
     'fd00::1',
     '::ffff:127.0.0.1',
     '::ffff:7f00:1',
@@ -44,6 +46,21 @@ describe('isBlockedAddress', () => {
 
   it('blocks unknown input', () => {
     expect(isBlockedAddress('not-an-ip')).toBe(true)
+  })
+})
+
+describe('isAllowedImageHost', () => {
+  it('allows trusted poster and avatar CDNs', () => {
+    expect(isAllowedImageHost('images.igdb.com')).toBe(true)
+    expect(isAllowedImageHost('avatars.githubusercontent.com')).toBe(true)
+    expect(isAllowedImageHost('cdn.akamai.steamstatic.com')).toBe(true)
+    expect(isAllowedImageHost('desu.shikimori.one')).toBe(true)
+  })
+
+  it('rejects arbitrary external hosts and IP literals', () => {
+    expect(isAllowedImageHost('evil.example')).toBe(false)
+    expect(isAllowedImageHost('not-igdb.com')).toBe(false)
+    expect(isAllowedImageHost('93.184.216.34')).toBe(false)
   })
 })
 

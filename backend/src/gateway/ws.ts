@@ -1,16 +1,22 @@
-import { Logger } from '@backend/utils/logger'
-
-const wsLogger = new Logger('WS')
 import { WsEvents } from '@gmdb/contract'
 import { Elysia } from 'elysia'
+import { clientIp } from '@backend/gateway/rate-limit'
 import { isOriginAllowed } from '@backend/utils/cors-origins'
+import { Logger } from '@backend/utils/logger'
 import type { DomainEvents } from '@backend/utils/domain-events'
+
+const wsLogger = new Logger('WS')
 
 /** Все клиенты сидят в одной комнате: события широковещательные. */
 export const WS_TOPIC = 'ws'
 export const WS_PATH = '/ws'
 
 const FORBIDDEN = 'origin not allowed'
+const TOO_MANY_CONNECTIONS = 'too many websocket connections'
+export const MAX_WS_CONNECTIONS = 500
+export const MAX_WS_CONNECTIONS_PER_IP = 20
+const WS_MAX_PAYLOAD_BYTES = 1024
+const WS_IDLE_TIMEOUT_SECONDS = 120
 
 export interface CloseableWs {
   close(code?: number, reason?: string): void
@@ -59,17 +65,29 @@ export function createWsRegistry(): WsRegistry {
 export interface WsOptions {
   corsOrigins: string[]
   registry?: WsRegistry | undefined
+  maxConnections?: number
+  maxConnectionsPerIp?: number
 }
 
 /**
  * Native WebSocket на `Bun.serve`: без socket.io и engine.io.
  *
  * Клиент ничего не отправляет — только слушает, поэтому `message` пустой.
- * Origin проверяется в `beforeHandle`: он выполняется до апгрейда, то есть
- * чужой сайт не получит даже открытого соединения.
+ * Origin и лимиты подключений проверяются в `beforeHandle` до апгрейда.
  */
-export function wsRoutes({ corsOrigins, registry }: WsOptions) {
+export function wsRoutes({
+  corsOrigins,
+  registry,
+  maxConnections = MAX_WS_CONNECTIONS,
+  maxConnectionsPerIp = MAX_WS_CONNECTIONS_PER_IP,
+}: WsOptions) {
+  let totalConnections = 0
+  const connectionsByIp = new Map<string, number>()
+  const socketIps = new WeakMap<CloseableWs, string>()
+
   return new Elysia({ name: 'ws' }).ws(WS_PATH, {
+    maxPayloadLength: WS_MAX_PAYLOAD_BYTES,
+    idleTimeout: WS_IDLE_TIMEOUT_SECONDS,
     beforeHandle({ request, set }) {
       const origin = request.headers.get('origin') ?? undefined
 
@@ -79,11 +97,24 @@ export function wsRoutes({ corsOrigins, registry }: WsOptions) {
         return FORBIDDEN
       }
 
+      const ip = clientIp(request)
+      const activeTotal = registry ? registry.size() : totalConnections
+      const activeForIp = connectionsByIp.get(ip) ?? 0
+      if (activeTotal >= maxConnections || activeForIp >= maxConnectionsPerIp) {
+        set.status = 429
+
+        return TOO_MANY_CONNECTIONS
+      }
+
       return undefined
     },
     open(ws) {
       // Elysia создаёт новую обёртку `ElysiaWS` на каждый колбэк (`open` и `close`),
       // поэтому в реестре храним `ws.raw` — стабильную ссылку на Bun `ServerWebSocket`.
+      const ip = clientIp(ws.data.request)
+      socketIps.set(ws.raw, ip)
+      totalConnections += 1
+      connectionsByIp.set(ip, (connectionsByIp.get(ip) ?? 0) + 1)
       registry?.add(ws.raw)
       ws.subscribe(WS_TOPIC)
     },
@@ -91,6 +122,17 @@ export function wsRoutes({ corsOrigins, registry }: WsOptions) {
       // Клиент ничего не отправляет: события идут только от сервера.
     },
     close(ws) {
+      const ip = socketIps.get(ws.raw)
+      if (ip !== undefined) {
+        socketIps.delete(ws.raw)
+        totalConnections = Math.max(0, totalConnections - 1)
+        const nextCount = (connectionsByIp.get(ip) ?? 1) - 1
+        if (nextCount <= 0) {
+          connectionsByIp.delete(ip)
+        } else {
+          connectionsByIp.set(ip, nextCount)
+        }
+      }
       registry?.delete(ws.raw)
       ws.unsubscribe(WS_TOPIC)
     },

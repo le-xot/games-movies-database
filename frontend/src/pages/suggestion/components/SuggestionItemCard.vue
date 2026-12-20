@@ -14,7 +14,7 @@ import { useLike } from '@/pages/suggestion/composables/use-like'
 import { useSuggestion } from '@/pages/suggestion/composables/use-suggestion'
 import { useNewRecords } from '@/stores/use-new-records'
 import { useUser } from '@/stores/use-user'
-import { generateWatchLink } from '@/utils/generate-watch-link'
+import { generateWatchLink, toSafeHttpUrl } from '@/utils/generate-watch-link'
 
 const props = defineProps<{ item: RecordEntity; isAdmin: boolean }>()
 
@@ -112,8 +112,9 @@ function adminActions(item: RecordEntity) {
         <div class="flex flex-col gap-1">
           <div class="flex items-start justify-between gap-2">
             <a
-              :href="generateWatchLink(item.link) || item.link"
+              :href="generateWatchLink(item.link) || toSafeHttpUrl(item.link) || undefined"
               target="_blank"
+              rel="noopener noreferrer"
               class="line-clamp-2 text-base font-semibold leading-snug text-foreground hover:underline sm:text-lg"
             >
               {{ item.title }}
@@ -130,8 +131,9 @@ function adminActions(item: RecordEntity) {
           </div>
 
           <a
-            :href="item.link"
+            :href="toSafeHttpUrl(item.link) || undefined"
             target="_blank"
+            rel="noopener noreferrer"
             class="inline-flex w-fit max-w-full items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             <ExternalLink class="size-3 shrink-0" />

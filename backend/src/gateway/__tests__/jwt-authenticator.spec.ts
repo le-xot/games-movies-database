@@ -68,4 +68,16 @@ describe('createJwtAuthenticator', () => {
 
     expect(await authenticator().resolve(token)).toBeNull()
   })
+
+  it('rejects revoked tokens when tokenVersion has incremented', async () => {
+    const staleToken = await sign({ id: USER.id, tv: 1 })
+    const currentToken = await sign({ id: USER.id, tv: 2 })
+    const auth = createJwtAuthenticator({
+      secret: SECRET,
+      users: { getById: async () => ({ ...USER, tokenVersion: 2 }) },
+    })
+
+    expect(await auth.resolve(staleToken)).toBeNull()
+    expect(await auth.resolve(currentToken)).toEqual(USER)
+  })
 })

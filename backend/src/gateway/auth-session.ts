@@ -5,6 +5,7 @@ import {
   type Authenticator,
   type GatewayUser,
   requireAuthenticated,
+  resolveUser,
 } from '@backend/gateway/auth'
 import { clearCookie } from '@backend/gateway/cookies'
 import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
@@ -53,6 +54,7 @@ export interface AuthSessionPort {
   getCustomization(userId: string): Promise<GatewayCustomization>
   updateCustomization(userId: string, data: CustomizationUpdateInput): Promise<GatewayUser>
   deleteUser(userId: string): Promise<void>
+  revokeSessions?(userId: string): Promise<void>
   uploadAvatar(userId: string, buffer: Buffer): Promise<GatewayUser>
   deleteAvatar(userId: string): Promise<GatewayUser>
 }
@@ -207,6 +209,10 @@ export function authSessionRoutes({
       '/auth/logout',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.auth)
+        const user = await resolveUser(auth, ctx.request)
+        if (user) {
+          await authSession.revokeSessions?.(user.id)
+        }
         ctx.set.headers['set-cookie'] = clearTokenCookies()
         // Именно `undefined`: `null` не проходит схему `t.Void()` и даёт 422.
         return undefined

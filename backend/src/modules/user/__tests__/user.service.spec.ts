@@ -48,6 +48,7 @@ describe('UserService', () => {
       hasCustomAvatar: false,
       avatarFrameId: null,
       unlockedAvatarFrameIds: [],
+      tokenVersion: 0,
       createdAt: '2024-01-01',
     }
 
@@ -153,6 +154,7 @@ describe('UserService', () => {
         hasCustomAvatar: false,
         avatarFrameId: null,
         unlockedAvatarFrameIds: [],
+        tokenVersion: 0,
         createdAt: '2024-01-02',
       }
       const updatedUser: UserDomain = {
@@ -209,6 +211,7 @@ describe('UserService', () => {
         hasCustomAvatar: false,
         avatarFrameId: null,
         unlockedAvatarFrameIds: [],
+        tokenVersion: 0,
         createdAt: '2024-01-06',
       }
       const findById = mock(() =>
@@ -235,6 +238,7 @@ describe('UserService', () => {
           hasCustomAvatar: false,
           avatarFrameId: null,
           unlockedAvatarFrameIds: [],
+          tokenVersion: 0,
           createdAt: '2024-01-07',
         },
       ]
@@ -261,6 +265,7 @@ describe('UserService', () => {
         hasCustomAvatar: true,
         avatarFrameId: 'admin',
         unlockedAvatarFrameIds: ['admin'],
+        tokenVersion: 0,
         createdAt: '2024-01-01',
       }
       const findAdmin = mock(() =>
@@ -299,6 +304,7 @@ describe('UserService', () => {
         hasCustomAvatar: false,
         avatarFrameId: null,
         unlockedAvatarFrameIds: [],
+        tokenVersion: 0,
         createdAt: '2024-01-09',
       }
       const findById = mock(() =>
@@ -424,6 +430,7 @@ describe('UserService', () => {
         hasCustomAvatar: true,
         avatarFrameId: null,
         unlockedAvatarFrameIds: [],
+        tokenVersion: 0,
         createdAt: '2024-01-09',
       }
       const updatedUser: UserDomain = {
@@ -467,6 +474,7 @@ describe('UserService', () => {
         hasCustomAvatar: true,
         avatarFrameId: null,
         unlockedAvatarFrameIds: [],
+        tokenVersion: 0,
         createdAt: '2024-01-09',
       }
       mockRepo.findById = mock(() => Promise.resolve(user)) as any
@@ -490,6 +498,7 @@ describe('UserService', () => {
       hasCustomAvatar: false,
       avatarFrameId: null,
       unlockedAvatarFrameIds: [],
+      tokenVersion: 0,
       createdAt: '2024-01-03',
     }
 
@@ -630,6 +639,7 @@ describe('UserService', () => {
       hasCustomAvatar: false,
       avatarFrameId: null,
       unlockedAvatarFrameIds: [],
+      tokenVersion: 0,
       createdAt: '2024-01-01',
     }
 
@@ -680,6 +690,7 @@ describe('UserService', () => {
       hasCustomAvatar: false,
       avatarFrameId: null,
       unlockedAvatarFrameIds: [],
+      tokenVersion: 0,
       createdAt: '2024-01-01',
     }
     const sourceUser: UserDomain = {

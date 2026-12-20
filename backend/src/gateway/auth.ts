@@ -63,18 +63,21 @@ export function readCookie(header: string | null, name: string): string | undefi
   return readAllCookies(header, name)[0]
 }
 
+const MAX_TOKEN_COOKIES = 4
+
 /**
  * Резолвит пользователя по cookie `token`, но никогда не бросает.
- * Перебирает все `token` в заголовке (например, при сосуществовании старой
- * и `Partitioned` cookie) до первого валидного.
+ * Перебирает уникальные `token` в заголовке (например, при сосуществовании старой
+ * и `Partitioned` cookie) до первого валидного с ограничением числа попыток.
  */
 export async function resolveUser(
   auth: Authenticator,
   request: Request,
 ): Promise<GatewayUser | null> {
-  const tokens = readAllCookies(request.headers.get('cookie'), 'token')
-  for (const token of tokens) {
-    if (!token) continue
+  const uniqueTokens = [
+    ...new Set(readAllCookies(request.headers.get('cookie'), 'token').filter(Boolean)),
+  ].slice(0, MAX_TOKEN_COOKIES)
+  for (const token of uniqueTokens) {
     const user = await auth.resolve(token)
     if (user) return user
   }

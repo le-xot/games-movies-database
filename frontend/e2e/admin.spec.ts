@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ADMIN_STATE_FILE } from './helpers/env'
+import { ADMIN_STATE_FILE, LOGOUT_STATE_FILE } from './helpers/env'
 
 // Seed выполняется один раз за прогон: ретрай после удаления фикстуры не восстановит её.
 test.describe.configure({ retries: 0 })
@@ -59,9 +59,14 @@ test('top bar studio button and account dialog navigate to studio', async ({ pag
   await expect(page).toHaveURL(/\/studio\/records$/)
 })
 
-test('logout returns to the guest state', async ({ page }) => {
-  await page.goto('/db/games')
-  await page.getByText('e2e-admin').first().click()
-  await page.getByRole('button', { name: 'Выйти' }).click()
-  await expect(page.getByRole('button', { name: 'Войти' })).toBeVisible()
+test.describe('logout', () => {
+  // Одноразовый пользователь: logout инкрементирует tokenVersion в БД и не должен отзывать общий ADMIN_STATE_FILE.
+  test.use({ storageState: LOGOUT_STATE_FILE })
+
+  test('logout returns to the guest state', async ({ page }) => {
+    await page.goto('/db/games')
+    await page.getByText('e2e-logout').first().click()
+    await page.getByRole('button', { name: 'Выйти' }).click()
+    await expect(page.getByRole('button', { name: 'Войти' })).toBeVisible()
+  })
 })

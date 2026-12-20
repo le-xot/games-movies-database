@@ -14,3 +14,4 @@ function parsePort(value: string | undefined, name: string, fallback: number): n
 export const BACKEND_PORT = parsePort(process.env.E2E_BACKEND_PORT, 'E2E_BACKEND_PORT', 3100)
 export const FRONTEND_PORT = parsePort(process.env.E2E_FRONTEND_PORT, 'E2E_FRONTEND_PORT', 5273)
 export const ADMIN_STATE_FILE = fileURLToPath(new URL('../.auth/admin.json', import.meta.url))
+export const LOGOUT_STATE_FILE = fileURLToPath(new URL('../.auth/logout.json', import.meta.url))

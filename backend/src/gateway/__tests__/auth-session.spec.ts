@@ -112,6 +112,25 @@ describe('auth session', () => {
     expect(response.status).toBe(200)
   })
 
+  it('deduplicates and caps candidate token cookies in resolveUser', async () => {
+    const resolve = mock(async (_token: string) => null)
+    const gateway = createTestGateway({
+      authSession: sessionStub(),
+      auth: { resolve },
+    })
+
+    const repeated = Array.from({ length: 10 }, () => 'token=dup')
+    const distinct = ['token=a', 'token=b', 'token=c', 'token=d', 'token=e']
+    const response = await gateway.handle(
+      new Request('http://localhost/auth/accounts', {
+        headers: { cookie: [...repeated, ...distinct].join('; ') },
+      }),
+    )
+
+    expect(response.status).toBe(401)
+    expect(resolve).toHaveBeenCalledTimes(4)
+  })
+
   it('updates the nickname', async () => {
     const { gateway, authSession } = build({ user: USER })
 

@@ -51,7 +51,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: dbx
-          image: t8y2/dbx:0.6.45
+          image: t8y2/dbx:0.6.83
           env:
             - name: DBX_PASSWORD
               valueFrom:

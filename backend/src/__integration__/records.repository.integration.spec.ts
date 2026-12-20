@@ -1,8 +1,10 @@
 import { expect, it } from 'bun:test'
 import crypto from 'node:crypto'
 import { likes, recordRatings, records, suggestionOwnerships } from '@gmd/database/schema'
-import { eq } from 'drizzle-orm'
+import { SQL } from 'bun'
+import { eq, sql } from 'drizzle-orm'
 import { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
+import { createTestDb, TEST_DATASOURCE_URL } from './helpers/db'
 import { seedLike, seedRecord, recordCreateData, seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
 import type { DrizzleService } from '@backend/database/drizzle.service'
@@ -138,6 +140,48 @@ setupIntegrationSuite('DrizzleRecordRepository (integration)', ({ db }) => {
       1,
     )
     expect(await repository.count({ type: 'SUGGESTION' })).toBe(1)
+  })
+
+  it('matches Cyrillic search case-insensitively and escapes LIKE metacharacters under C collation', async () => {
+    const client = new SQL({ url: TEST_DATASOURCE_URL!, prepare: false })
+    const isolatedDb = createTestDb(client)
+    const rollback = new Error('rollback')
+    try {
+      await isolatedDb.transaction(async (tx) => {
+        await tx.execute(sql`ALTER TABLE "records" ALTER COLUMN "title" TYPE text COLLATE "C"`)
+        await tx
+          .insert(records)
+          .values([
+            seedRecord({ title: 'Интервью с вампиром', genre: 'MOVIE' }),
+            seedRecord({ title: 'Интерстеллар', genre: 'MOVIE' }),
+            seedRecord({ title: 'Ёжик в тумане', genre: 'MOVIE' }),
+            seedRecord({ title: '100% тест_поиска\\слэш', genre: 'MOVIE' }),
+          ])
+
+        const txRepo = new DrizzleRecordRepository({ db: tx } as unknown as DrizzleService)
+
+        const lower = await txRepo.findAll({ search: 'интер' }, {}, { skip: 0, take: 50 })
+        expect(lower.map((r) => r.title).sort()).toEqual(['Интервью с вампиром', 'Интерстеллар'])
+        expect(await txRepo.count({ search: 'интер' })).toBe(2)
+
+        const upper = await txRepo.findAll({ search: 'ИНТЕР' }, {}, { skip: 0, take: 50 })
+        expect(upper.map((r) => r.title).sort()).toEqual(['Интервью с вампиром', 'Интерстеллар'])
+
+        const yo = await txRepo.findAll({ search: 'ёжик' }, {}, { skip: 0, take: 50 })
+        expect(yo.map((r) => r.title)).toEqual(['Ёжик в тумане'])
+
+        expect(await txRepo.count({ search: '%' })).toBe(1)
+        expect(await txRepo.count({ search: '_' })).toBe(1)
+        expect(await txRepo.count({ search: '\\' })).toBe(1)
+        expect(await txRepo.count({ search: '   ' })).toBe(4)
+
+        throw rollback
+      })
+    } catch (error) {
+      if (error !== rollback) throw error
+    } finally {
+      await client.close()
+    }
   })
 
   it('sorts and paginates results', async () => {

@@ -40,6 +40,23 @@
       }
     },
     {
+      "files": ["backend/src/**/*.ts", "database/src/**/*.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "drizzle-orm",
+                "importNames": ["ilike", "notIlike"],
+                "message": "Прод-БД использует локаль C, где ilike() регистрозависим для кириллицы. Используй sql`${col} COLLATE \"pg_c_utf8\" ILIKE ... ESCAPE '\\\\'`."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["frontend/src/**/*.{ts,vue}", "frontend/server/**/*.ts", "frontend/e2e/**/*.ts"],
       "excludeFiles": ["frontend/src/lib/api.ts"],
       "rules": {

@@ -146,4 +146,39 @@ describe('архитектура frontend', () => {
 
     expect(orphans).toEqual([])
   })
+
+  it('держит единого владельца @font-face, канонический порядок сабсетов и формат woff2', async () => {
+    const indexHtml = await readFile(join(FRONTEND_ROOT, 'index.html'), 'utf8')
+    const indexCss = await readFile(join(SRC_ROOT, 'assets', 'index.css'), 'utf8')
+    const publicFonts = (await readdir(join(FRONTEND_ROOT, 'public', 'fonts')))
+      .filter((name) => name.endsWith('.woff2'))
+      .sort()
+
+    const preloadFontLinks = Array.from(indexHtml.matchAll(/<link\b[^>]*>/gi), (m) => m[0]).filter(
+      (tag) => /\brel=['"]preload['"]/i.test(tag) && /\bas=['"]font['"]/i.test(tag),
+    )
+    expect(preloadFontLinks).toEqual([])
+    expect(indexHtml).not.toContain('woff2-variations')
+    expect(indexCss).not.toContain('woff2-variations')
+
+    const extractFontUrls = (css: string) =>
+      Array.from(
+        css.matchAll(/url\(['"]\/fonts\/([^'"]+\.woff2)['"]\)/g),
+        (match) => match[1] ?? '',
+      )
+
+    const declared = [...extractFontUrls(indexHtml), ...extractFontUrls(indexCss)]
+    const uniqueDeclared = [...new Set(declared)].sort()
+
+    expect(declared.length).toBe(uniqueDeclared.length)
+    expect(uniqueDeclared).toEqual(publicFonts)
+
+    // По CSS Fonts 4 при пересечении unicode-range выигрывает последнее правило,
+    // поэтому расширенный сабсет (*-ext) обязан идти до базового.
+    for (const file of declared) {
+      if (!file.includes('-ext-')) continue
+      const baseFile = file.replace('-ext-', '-')
+      expect(declared.indexOf(file)).toBeLessThan(declared.indexOf(baseFile))
+    }
+  })
 })

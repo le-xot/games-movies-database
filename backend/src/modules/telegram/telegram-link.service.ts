@@ -77,7 +77,7 @@ export class TelegramLinkService {
         String(TELEGRAM_LINK_TTL_SECONDS),
       ])
     } catch (error) {
-      this.logger.warn(`Redis недоступен при создании ссылки: ${String(error)}`)
+      this.logger.warn(`Redis unavailable while creating Telegram link: ${String(error)}`)
       throw new ServiceUnavailableError('Не удалось создать ссылку, попробуйте позже')
     }
 
@@ -164,7 +164,7 @@ export class TelegramLinkService {
       try {
         await listener(user.id)
       } catch (error) {
-        this.logger.warn(`Ошибка обработчика подключения Telegram: ${String(error)}`)
+        this.logger.warn(`Telegram link handler error: ${String(error)}`)
       }
     }
 
@@ -184,7 +184,7 @@ export class TelegramLinkService {
       const legacy = await redisSend(this.redis, 'GETDEL', [`wordle:notify:link:${token}`])
       return typeof legacy === 'string' && legacy.length > 0 ? legacy : null
     } catch (error) {
-      this.logger.warn(`Redis недоступен при проверке токена: ${String(error)}`)
+      this.logger.warn(`Redis unavailable while verifying Telegram link token: ${String(error)}`)
       return null
     }
   }

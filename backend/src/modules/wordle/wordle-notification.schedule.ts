@@ -49,11 +49,11 @@ export function resolveSlots(
   const morning = parseSlotTime(morningRaw)
   const evening = parseSlotTime(eveningRaw)
   if (!morning || !evening) {
-    onInvalid?.('Некорректное время слотов WORDLE_NOTIFY_* — использую дефолты 12:00/20:00')
+    onInvalid?.('Invalid WORDLE_NOTIFY_* slot times — falling back to defaults 12:00/20:00')
     return { ...DEFAULT_SLOTS }
   }
   if (slotTimeToMinutes(morning) >= slotTimeToMinutes(evening)) {
-    onInvalid?.('Утренний слот должен быть раньше вечернего — использую дефолты 12:00/20:00')
+    onInvalid?.('Morning slot must be earlier than evening — falling back to defaults 12:00/20:00')
     return { ...DEFAULT_SLOTS }
   }
   return { morning, evening }

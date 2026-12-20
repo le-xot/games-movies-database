@@ -39,9 +39,9 @@ export function createShutdownHandler(deps: ShutdownDeps) {
     if (inProgress) return inProgress
 
     inProgress = (async () => {
-      logger.log(`Получен ${signal}, начинаю drain`)
+      logger.log(`🛑 Received ${signal}, starting drain`)
       const guard = setTimeout(() => {
-        logger.error(`Shutdown не уложился в ${forceExitTimeoutMs} мс — принудительный выход`)
+        logger.error(`💥 Shutdown timed out after ${forceExitTimeoutMs}ms — forcing exit`)
         deps.exit(1)
       }, forceExitTimeoutMs)
       guard.unref?.()
@@ -54,11 +54,11 @@ export function createShutdownHandler(deps: ShutdownDeps) {
         await deps.closeContainer()
 
         clearTimeout(guard)
-        logger.log('Остановка завершена чисто')
+        logger.log('✅ Shutdown completed cleanly')
         deps.exit(0)
       } catch (error) {
         clearTimeout(guard)
-        logger.error(`Ошибка при остановке: ${String(error)}`)
+        logger.error(`Shutdown error: ${String(error)}`)
         deps.exit(1)
       }
     })()

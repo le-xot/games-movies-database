@@ -114,7 +114,7 @@ export class WordleNotificationService {
     }
 
     const label = formatSlotTime(minutesToSlotTime(targetMinutes))
-    await this.dispatchTargets(targets, now, `минута ${label}`)
+    await this.dispatchTargets(targets, now, `minute ${label}`)
   }
 
   async runCatchUp(now: Date = new Date()): Promise<void> {
@@ -146,7 +146,7 @@ export class WordleNotificationService {
     const recipients = await this.collectRecipients(targets, today, yesterday)
 
     if (recipients.length === 0) {
-      this.logger.debug(`Прогон «${label}» (${today}): получателей нет`)
+      this.logger.debug(`Wordle run "${label}" (${today}): no recipients`)
       return
     }
 
@@ -156,7 +156,7 @@ export class WordleNotificationService {
     const sent = results.filter((result) => result.status === 'fulfilled' && result.value).length
     const failed = results.filter((result) => result.status === 'rejected').length
     this.logger.log(
-      `Прогон «${label}» (${today}): получателей ${recipients.length}, отправлено ${sent}, ошибок ${failed}`,
+      `🟩 Wordle run "${label}" (${today}): recipients=${recipients.length}, sent=${sent}, failed=${failed}`,
     )
   }
 
@@ -249,7 +249,7 @@ export class WordleNotificationService {
       ])
       return result === 'OK'
     } catch (error) {
-      this.logger.warn(`Redis недоступен, дедуп пропущен: ${String(error)}`)
+      this.logger.warn(`Redis unavailable, deduplication skipped: ${String(error)}`)
       return true
     }
   }
@@ -258,7 +258,7 @@ export class WordleNotificationService {
     try {
       await redisSend(this.redis, 'DEL', [key])
     } catch (error) {
-      this.logger.warn(`Redis недоступен, снятие отметки отправки пропущено: ${String(error)}`)
+      this.logger.warn(`Redis unavailable, clearing sent marker skipped: ${String(error)}`)
     }
   }
 

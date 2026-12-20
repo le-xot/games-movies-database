@@ -35,7 +35,7 @@ export class DomainEvents {
       try {
         ;(listener as (value: unknown) => void)(payload)
       } catch (error) {
-        eventsLogger.warn(`обработчик ${event} упал: ${String(error)}`)
+        eventsLogger.warn(`Listener for ${event} failed: ${String(error)}`)
       }
     }
 

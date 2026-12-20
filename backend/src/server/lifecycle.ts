@@ -54,7 +54,7 @@ export class Lifecycle {
     try {
       await hooks[hook]()
     } catch (error) {
-      this.log(`[lifecycle] ${service.constructor.name}.${hook} упал: ${String(error)}`)
+      this.log(`[lifecycle] ${service.constructor.name}.${hook} failed: ${String(error)}`)
     }
   }
 }

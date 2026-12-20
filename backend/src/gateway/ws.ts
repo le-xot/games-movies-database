@@ -48,7 +48,7 @@ export function createWsRegistry(): WsRegistry {
         try {
           client.close(code, reason)
         } catch (error) {
-          wsLogger.warn(`не удалось закрыть сокет: ${String(error)}`)
+          wsLogger.warn(`Failed to close socket: ${String(error)}`)
         }
       }
       clients.clear()
@@ -123,7 +123,7 @@ export function bridgeWsEvents({ emitter, publisher, onPublished }: WsBridgeOpti
         pub.publish(WS_TOPIC, JSON.stringify({ event, payload }))
         onPublished?.(event)
       } catch (error) {
-        wsLogger.warn(`не удалось отправить ${event}: ${String(error)}`)
+        wsLogger.warn(`Failed to publish ${event}: ${String(error)}`)
       }
     })
   }

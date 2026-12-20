@@ -305,7 +305,7 @@ export class WeatherNotificationService {
       const sent = results.filter((r) => r.status === 'fulfilled' && r.value).length
       const failed = results.filter((r) => r.status === 'rejected').length
       this.logger.log(
-        `Погода (тик): получателей ${toSend.length}, отправлено ${sent}, ошибок ${failed}`,
+        `🌤️ Weather (tick): recipients=${toSend.length}, sent=${sent}, failed=${failed}`,
       )
     }
   }
@@ -328,7 +328,7 @@ export class WeatherNotificationService {
     const sent = results.filter((r) => r.status === 'fulfilled' && r.value).length
     const failed = results.filter((r) => r.status === 'rejected').length
     this.logger.log(
-      `Погода (catch-up): получателей ${due.length}, отправлено ${sent}, ошибок ${failed}`,
+      `🌤️ Weather (catch-up): recipients=${due.length}, sent=${sent}, failed=${failed}`,
     )
   }
 
@@ -413,7 +413,7 @@ export class WeatherNotificationService {
       (forecast ? pickDailyFocus(forecast, holidays, localDate, subscription.userId) : 'joke')
 
     if (!forecast) {
-      this.logger.warn(`Не удалось получить прогноз Open-Meteo для ${subscription.cityName}`)
+      this.logger.warn(`Failed to fetch Open-Meteo forecast for ${subscription.cityName}`)
       return { text: null, focus, holidays, llmUsed: false }
     }
 
@@ -425,7 +425,7 @@ export class WeatherNotificationService {
     })
 
     if (!this.llm.isConfigured()) {
-      this.logger.warn('LLM не настроена — будет отправлена погода без комментария')
+      this.logger.warn('LLM is not configured — sending weather without commentary')
       return { text: header, focus, holidays, llmUsed: false }
     }
 
@@ -743,7 +743,7 @@ export class WeatherNotificationService {
         String(WEATHER_PREPARED_TTL_SECONDS),
       ])
     } catch (error) {
-      this.logger.warn(`Redis недоступен при сохранении прегенерации: ${String(error)}`)
+      this.logger.warn(`Redis unavailable while saving weather pregeneration: ${String(error)}`)
     }
   }
 
@@ -752,7 +752,7 @@ export class WeatherNotificationService {
       const value = await redisSend(this.redis, 'GETDEL', [this.preparedKey(localDate, userId)])
       return typeof value === 'string' && value.length > 0 ? value : null
     } catch (error) {
-      this.logger.warn(`Redis недоступен при чтении прегенерации: ${String(error)}`)
+      this.logger.warn(`Redis unavailable while reading weather pregeneration: ${String(error)}`)
       return null
     }
   }
@@ -767,7 +767,7 @@ export class WeatherNotificationService {
       const result = await redisSend(this.redis, 'SET', [key, '1', 'EX', String(ttlSeconds), 'NX'])
       return result === 'OK'
     } catch (error) {
-      this.logger.warn(`Redis недоступен, дедуп пропущен: ${String(error)}`)
+      this.logger.warn(`Redis unavailable, deduplication skipped: ${String(error)}`)
       return true
     }
   }
@@ -776,7 +776,7 @@ export class WeatherNotificationService {
     try {
       await redisSend(this.redis, 'DEL', [key])
     } catch (error) {
-      this.logger.warn(`Redis недоступен при удалении ключа ${key}: ${String(error)}`)
+      this.logger.warn(`Redis unavailable while deleting key ${key}: ${String(error)}`)
     }
   }
 
@@ -789,7 +789,7 @@ export class WeatherNotificationService {
       }
       return count <= WEATHER_NOW_RATE_LIMIT
     } catch (error) {
-      this.logger.warn(`Redis недоступен при проверке лимита /weather now: ${String(error)}`)
+      this.logger.warn(`Redis unavailable while checking /weather now rate limit: ${String(error)}`)
       return true
     }
   }

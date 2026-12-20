@@ -18,6 +18,8 @@
         "@gmd/database": "workspace:*",
         "@gmdb/contract": "workspace:*",
         "@grammyjs/commands": "1.4.0",
+        "@logtape/logtape": "2.4.3",
+        "@logtape/pretty": "2.4.3",
         "drizzle-orm": "0.45.4",
         "elysia": "1.4.32",
         "grammy": "1.48.0",
@@ -190,6 +192,10 @@
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
+
+    "@logtape/logtape": ["@logtape/logtape@2.4.3", "", {}, "sha512-EkXZ9QjKT3yTeA3HN3eCNlMJ0heTx3+WIC1RUAH68qvkqIZRwIbRSBzM7vBXSjtf4qSON9h0j9X1gvQeIywr+w=="],
+
+    "@logtape/pretty": ["@logtape/pretty@2.4.3", "", { "peerDependencies": { "@logtape/logtape": "^2.4.3" } }, "sha512-szeQDQc2ozhnOhs/I1RN5DG7jW2fd0upHP/ewIbYO6Gy/nQMba1Ull2KMSdurQmoGWeWQTbXgc7hSfHCi9jYXQ=="],
 
     "@lucide/vue": ["@lucide/vue@1.94.0", "", { "peerDependencies": { "vue": ">=3.0.1" } }, "sha512-p5Zn9teNLyrZqF3hC5ZnynqXqOOmw+Ax5d1aZ8QgqvkU1tQ9sI+m2M3AQdz4q2JwGWnkY6sz1q0CpD2jsGIfZQ=="],
 

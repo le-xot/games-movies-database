@@ -172,15 +172,15 @@ export class TelegramBotService {
    */
   registerCommand(name: string, description: string, handler: TelegramCommandHandler): void {
     if (!COMMAND_NAME_PATTERN.test(name)) {
-      this.logger.warn(`Команда «${name}» не зарегистрирована: имя не подходит под Bot API`)
+      this.logger.warn(`Command "${name}" not registered: invalid Bot API command name`)
       return
     }
     if (description.trim().length === 0 || description.length > MAX_COMMAND_DESCRIPTION_LENGTH) {
-      this.logger.warn(`Команда «${name}» не зарегистрирована: недопустимое описание`)
+      this.logger.warn(`Command "${name}" not registered: invalid description`)
       return
     }
     if (this.registeredCommands.has(name)) {
-      this.logger.warn(`Команда «${name}» уже зарегистрирована — повтор пропущен`)
+      this.logger.warn(`Command "${name}" is already registered — skipping duplicate`)
       return
     }
 
@@ -216,7 +216,7 @@ export class TelegramBotService {
 
   async onModuleInit(): Promise<void> {
     if (!(await this.ensureInitialized())) {
-      this.logger.log('Telegram-бот не инициализирован — вебхук не регистрируется')
+      this.logger.log('Telegram bot not initialized — skipping webhook registration')
       return
     }
 
@@ -225,7 +225,7 @@ export class TelegramBotService {
 
   async onApplicationBootstrap(): Promise<void> {
     if (!this.isConfigured()) {
-      this.logger.log('Telegram-бот не настроен — меню команд не регистрируется')
+      this.logger.log('Telegram bot not configured — skipping command menu registration')
       return
     }
 
@@ -315,12 +315,12 @@ export class TelegramBotService {
           { menu_button: { type: 'web_app', text, web_app: { url } } },
           apiSignal(this.config.apiTimeoutMs ?? API_TIMEOUT_MS),
         )
-        this.logger.log(`Кнопка меню Telegram: «${text}» → ${url}`)
+        this.logger.log(`📌 Telegram menu button set: "${text}" -> ${url}`)
 
         return true
       } catch (error) {
         this.logger.warn(
-          `Telegram setChatMenuButton failed (попытка ${attempt}/${SEND_ATTEMPTS}): ${this.describeError(error)}`,
+          `Telegram setChatMenuButton failed (attempt ${attempt}/${SEND_ATTEMPTS}): ${this.describeError(error)}`,
         )
 
         if (attempt < SEND_ATTEMPTS) {
@@ -353,7 +353,7 @@ export class TelegramBotService {
 
   async ensureWebhook(): Promise<void> {
     if (!this.isConfigured()) {
-      this.logger.log('Telegram-бот не настроен — вебхук не регистрируется')
+      this.logger.log('Telegram bot not configured — skipping webhook registration')
       return
     }
 
@@ -366,7 +366,7 @@ export class TelegramBotService {
         },
         apiSignal(this.config.apiTimeoutMs ?? API_TIMEOUT_MS),
       )
-      this.logger.log('Вебхук Telegram зарегистрирован')
+      this.logger.log('🤖 Telegram webhook registered')
     } catch (error) {
       this.logger.warn(`Telegram setWebhook failed: ${this.describeError(error)}`)
     }
@@ -443,12 +443,12 @@ export class TelegramBotService {
   private logUpdateError(error: unknown): void {
     if (error instanceof BotError) {
       this.logger.warn(
-        `Апдейт ${error.ctx.update.update_id} не обработан: ${this.describeError(error.error)}`,
+        `Failed to process update ${error.ctx.update.update_id}: ${this.describeError(error.error)}`,
       )
       return
     }
 
-    this.logger.warn(`Не удалось обработать апдейт Telegram: ${this.describeError(error)}`)
+    this.logger.warn(`Failed to handle Telegram update: ${this.describeError(error)}`)
   }
 
   private describeError(error: unknown): string {

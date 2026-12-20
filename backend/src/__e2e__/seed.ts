@@ -22,7 +22,7 @@ const jwtSecret = process.env.JWT_SECRET
 const stateFile = process.env.E2E_STATE_FILE
 
 if (!datasourceUrl || !jwtSecret || !stateFile) {
-  console.error('Seed требует TEST_DATASOURCE_URL, JWT_SECRET и E2E_STATE_FILE')
+  console.error('Seed requires TEST_DATASOURCE_URL, JWT_SECRET, and E2E_STATE_FILE')
   process.exit(1)
 }
 assertTestDatabase(datasourceUrl)
@@ -113,7 +113,7 @@ try {
     }),
   )
   console.log(
-    `✅ E2E seed: ${ADMIN_ID}, ${VICTIM_ID}, ${WORDLE_PLAYER_ID}, запись «${RECORD_TITLE}» (🔥)`,
+    `✅ E2E seed: ${ADMIN_ID}, ${VICTIM_ID}, ${WORDLE_PLAYER_ID}, record "${RECORD_TITLE}" (🔥)`,
   )
 } finally {
   await sql.close()

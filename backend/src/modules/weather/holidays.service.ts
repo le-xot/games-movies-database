@@ -132,12 +132,12 @@ export class HolidaysService {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })
       if (!response.ok) {
-        this.logger.warn(`my-calend.ru вернул ${response.status} для ${day}-${monthSlug}`)
+        this.logger.warn(`my-calend.ru returned ${response.status} for ${day}-${monthSlug}`)
         return []
       }
       return parseMyCalendHtml(await response.text())
     } catch (error) {
-      this.logger.warn(`Ошибка запроса my-calend.ru: ${String(error)}`)
+      this.logger.warn(`my-calend.ru request failed: ${String(error)}`)
       return []
     }
   }
@@ -150,12 +150,12 @@ export class HolidaysService {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })
       if (!response.ok) {
-        this.logger.warn(`calend.ru вернул ${response.status} для ${localDate}`)
+        this.logger.warn(`calend.ru returned ${response.status} for ${localDate}`)
         return []
       }
       return parseCalendRuHtml(await response.text())
     } catch (error) {
-      this.logger.warn(`Ошибка запроса calend.ru: ${String(error)}`)
+      this.logger.warn(`calend.ru request failed: ${String(error)}`)
       return []
     }
   }
@@ -173,7 +173,7 @@ export class HolidaysService {
         ? parsed
         : null
     } catch (error) {
-      this.logger.warn(`Redis недоступен при чтении праздников: ${String(error)}`)
+      this.logger.warn(`Redis unavailable while reading holidays: ${String(error)}`)
       return null
     }
   }
@@ -188,7 +188,7 @@ export class HolidaysService {
         String(ttl),
       ])
     } catch (error) {
-      this.logger.warn(`Redis недоступен при кэшировании праздников: ${String(error)}`)
+      this.logger.warn(`Redis unavailable while caching holidays: ${String(error)}`)
     }
   }
 }

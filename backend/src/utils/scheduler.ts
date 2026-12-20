@@ -119,7 +119,7 @@ export class Scheduler {
     at: Date,
   ): Promise<void> {
     if (entry.inFlight) {
-      this.logger.debug(`Задача «${entry.job.name}» ещё выполняется — пропуск тика`)
+      this.logger.debug(`Job "${entry.job.name}" is still running — skipping tick`)
       return
     }
 
@@ -127,7 +127,7 @@ export class Scheduler {
     try {
       await fn(at)
     } catch (error) {
-      this.logger.error(`Задача «${entry.job.name}» завершилась с ошибкой:`, error)
+      this.logger.error(`Job "${entry.job.name}" failed:`, error)
     } finally {
       entry.inFlight = false
     }

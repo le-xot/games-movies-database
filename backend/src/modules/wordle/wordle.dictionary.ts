@@ -65,10 +65,10 @@ export class WordleDictionary {
 
     if (this.loaded) {
       this.logger.log(
-        `Словарь загружен из БД: ${nextWords.size} слов, ${nextAnswers.length} ответов, ${nextDaily.size} дневных записей`,
+        `📚 Wordle dictionary loaded from DB: ${nextWords.size} words, ${nextAnswers.length} answers, ${nextDaily.size} daily entries`,
       )
     } else {
-      this.logger.warn('Словарь Вордли в БД пуст — повторная загрузка произойдёт при обращении')
+      this.logger.warn('Wordle dictionary in DB is empty — will retry on demand')
     }
   }
 

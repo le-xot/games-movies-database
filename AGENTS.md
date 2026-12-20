@@ -5,17 +5,18 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
 
 ## КАРТА РЕПОЗИТОРИЯ
 
-| Область               | Где смотреть                                                                                                     |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Бэкенд (слои и домен) | `backend/src/AGENTS.md`, `backend/src/modules/AGENTS.md`, `backend/src/server/AGENTS.md`                         |
-| Фронтенд (SPA + SEO)  | `frontend/src/AGENTS.md`, `frontend/server/page-meta.ts`                                                         |
-| Общий контракт        | `contract/src/` (`@gmdb/contract`: enum'ы, WS-события, косметика; **без зависимостей**)                          |
-| База и миграции       | `database/src/schema/`, `database/migrations/` (только `bun db:generate`, руками не править)                     |
-| Архитектура и API     | `docs/architecture.md`, `docs/api.md`                                                                            |
-| Старт, env и деплой   | `docs/getting-started.md`, `docs/configuration.md`, `docs/deploy.md`                                             |
-| Плейбуки работы       | `docs/playbooks/` (`bugfix.md`, `feature.md`, `prove-ui.md`, `interrogate.md`, `deslop.md`, `correct.md`)        |
-| Технический бэклог    | `docs/backlog.md` (отложенные апгрейды и follow-up задачи)                                                       |
-| Секреты и K8s         | `deploy/kubernetes/` + `.sops.yaml` (Argo CD + KSOPS; правка `sops deploy/kubernetes/secrets/gmd-env.sops.yaml`) |
+| Область               | Где смотреть                                                                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Бэкенд (слои и домен) | `backend/src/AGENTS.md`, `backend/src/modules/AGENTS.md`, `backend/src/server/AGENTS.md`                                                            |
+| Фронтенд (SPA + SEO)  | `frontend/src/AGENTS.md`, `frontend/server/page-meta.ts`                                                                                            |
+| Общий контракт        | `contract/src/` (`@gmdb/contract`: enum'ы, WS-события, косметика; **без зависимостей**)                                                             |
+| База и миграции       | `database/src/schema/`, `database/migrations/` (только `bun db:generate`, руками не править)                                                        |
+| Архитектура и API     | `docs/architecture.md`, `docs/api.md`                                                                                                               |
+| Старт, env и деплой   | `docs/getting-started.md`, `docs/configuration.md`, `docs/deploy.md`                                                                                |
+| Плейбуки работы       | `docs/playbooks/` (`bugfix.md`, `feature.md`, `prove-ui.md`, `interrogate.md`, `deslop.md`, `correct.md`)                                           |
+| Технический бэклог    | `docs/backlog.md` (отложенные апгрейды и follow-up задачи)                                                                                          |
+| Секреты и K8s         | `deploy/kubernetes/` + `.sops.yaml` (Argo CD + KSOPS; правка `sops deploy/kubernetes/secrets/gmd-env.sops.yaml`)                                    |
+| Платформа K8s         | https://github.com/Satont/k8s-infra (кластерный конфиг: `AppProject/tenant-lexot`, `lexot-isolation`, Traefik, Postgres — сверяй перед правкой K8s) |
 
 ## АРХИТЕКТУРНЫЙ КОНТРАКТ
 

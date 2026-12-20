@@ -694,7 +694,7 @@ jobs:
             -H "Authorization: Bearer ${ARGOCD_AUTH_TOKEN}" \
             -H "Content-Type: application/json" \
             "${ARGOCD_SERVER}/api/v1/applications/${ARGOCD_APP}/sync" \
-            -d "{\"revision\":\"${PROD_SHA}\",\"prune\":true,\"strategy\":{\"hook\":{\"force\":false}}}")"
+            -d '{"prune":true,"strategy":{"hook":{"force":false}}}')"
           if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
             if [ "$http_code" = "400" ] && grep -qi "already in progress" "$sync_resp"; then
               echo "Argo CD sync already in progress — waiting for completion..."

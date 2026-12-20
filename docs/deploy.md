@@ -17,71 +17,43 @@ docker run -p 8080:8080 -e APP_PUBLIC_URL=https://le-xot.dev games-movies-databa
 docker build -f database/Dockerfile -t games-movies-database-migrations .
 ```
 
-## Продакшен-стеки (`docker-compose.infra.yml` + `docker-compose.yml`)
+## Продакшен в Kubernetes (`deploy/kubernetes/`)
 
-Инфраструктура и приложение разнесены в два отдельных Compose-проекта, связанных внутренней сетью `gmd-internal` и общей меткой `gmd.stack=true` (по ней Dozzle собирает логи обоих стеков):
+Приложение разворачивается в Kubernetes (неймспейс `lexot`) через **Argo CD** (`games-movies-database`, ветка `production`, путь `deploy/kubernetes`) с расшифровкой секретов через **KSOPS**:
 
-### 1. Инфраструктура (`docker-compose.infra.yml`, проект `games-movies-database`)
-
-- **postgres** (`postgres:17`) — основная БД с persistent volume `games-movies-database_pgdata`
-- **redis** (`redis:7-alpine`) — rate limiting (внутренняя сеть, без внешних портов)
-- **rustfs** (`rustfs/rustfs:latest`) — S3-совместимое хранилище изображений и аватаров (веб-консоль выключена)
-- **dbx** (`${DBX_DOMAIN}`) — веб-клиент для Postgres, Redis и RustFS (плагин S3 Browser)
-- **logs** (Dozzle, `${LOGS_DOMAIN}`) — просмотр логов всех контейнеров с меткой `gmd.stack=true`
-
-### 2. Приложение (`docker-compose.yml`, проект `games-movies-database-app`)
-
-- **migrations** — one-shot сервис: запускает `migrate-and-seed` (миграции Drizzle + бутстрап каталога коктейлей на пустой базе)
-- **backend** — API (`/api/*`) и WebSocket (`/ws`) за Traefik (`${APP_DOMAIN}`, priority `200`, порт `3000`, healthcheck `/api/health/ready`), подключён к `gmd-internal` и `traefik-public`
-- **frontend** — лёгкий Bun-сервер статики и SEO (`frontend/server/`) за Traefik (`${APP_DOMAIN}`, priority `100`, порт `8080`, healthcheck `/healthz`); подключён **только** к `traefik-public`, не получает `.env`-секретов и не имеет сетевого доступа к БД/Redis/RustFS
-
-Дополнительные требования:
-
-- Внешняя сеть `traefik-public` (attachable overlay) для Traefik.
-- `dbx` и `logs` закрыты Traefik-middleware `ipallowlist` по `ADMIN_ALLOWED_IPS` — без этой переменной роутеры не соберутся.
-- На публичных entrypoint'ах Traefik **не должно быть** `forwardedHeaders.insecure=true`, иначе клиент сможет подделывать `X-Real-Ip` / `X-Forwarded-For` и обходить `ipallowlist` и rate limits.
-- Образы тянутся из GHCR (`ghcr.io/le-xot/games-movies-database-{backend,frontend,migrations}:latest`) — на сервере нет git и ничего не собирается. Если пакеты в GHCR приватные, потребуется `docker login ghcr.io` на сервере (либо перевести пакеты в public в настройках GHCR).
-
-## Прод-переменные (`docker-compose*.yml`)
-
-Эти переменные читают compose-файлы и `scripts/render-env.sh` (все обязательны):
-
-| Переменная                                            | Описание                                                                                 |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Креды и имя БД (`POSTGRES_PASSWORD` обязателен)                                          |
-| `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`             | Креды RustFS (прокидываются в `backend` как `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`) |
-| `APP_DOMAIN`                                          | Домен основного приложения                                                               |
-| `DBX_DOMAIN`                                          | Домен веб-интерфейса DBX                                                                 |
-| `LOGS_DOMAIN`                                         | Домен веб-просмотра логов (Dozzle)                                                       |
-| `DBX_PASSWORD`                                        | Пароль веб-интерфейса DBX                                                                |
-| `ADMIN_ALLOWED_IPS`                                   | IP/CIDR для `ipallowlist` на служебных роутерах (`dbx`, `logs`)                          |
+- **migrations** (`migrations.yaml`, Argo CD `Sync` Job, `sync-wave: -1`) — one-shot `migrate-and-seed` (миграции Drizzle + бутстрап каталога коктейлей), запускается после создания секретов в wave `-2` и до обновления подов в wave `0`
+- **backend** (`backend.yaml`, порт `3000`) — API (`/api/*`) и WebSocket (`/ws`), healthcheck `/api/health/ready`, получает `Secret/gmd-env`
+- **frontend** (`frontend.yaml`, `replicas: 2` + `PDB`, порт `8080`) — лёгкий Bun-сервер статики и SEO (`frontend/server/`), healthcheck `/healthz`, секретов не получает
+- **redis** (`redis.yaml`, `redis:7-alpine`, порт `6379`) — rate limiting внутри неймспейса
+- **rustfs** (`rustfs.yaml`, порт `9000`, PVC `rustfs-data`) — S3-совместимое хранилище изображений и аватаров
+- **dbx** (`dbx.yaml`, порт `4224`, PVC `dbx-data`) — веб-клиент для Postgres, Redis и RustFS (не публикуется через Traefik; доступен приватно через Cloudflare Tunnel)
+- **cloudflared** (`cloudflared.yaml`) — Cloudflare Tunnel: направляет `le-xot.dev` в `http://traefik.traefik.svc:80` (где `IngressRoute/gmd-http` разводит `/api` и `/ws` на `backend`, остальное — на `frontend`), а `dbx.le-xot.dev` — напрямую в `http://dbx:4224`
+- **PostgreSQL** — внешний HA-кластер (`main-pg-rw.databases.svc:5432`, БД `lists`, роль `lexot`; адрес задан в `DATASOURCE_URL` внутри `gmd-env.sops.yaml`)
 
 ## Секреты
 
 ### GitHub Actions
 
-Для CI/CD в настройках репозитория нужны:
+Для автоматического деплоя через Argo CD в настройках репозитория нужен один секрет:
 
-- Секрет `SERVER_HOST` — адрес сервера
-- Секрет `SERVER_USER` — SSH-пользователь
-- Секрет `SERVER_SSH_KEY` — приватный SSH-ключ
-- Переменная `DEPLOY_DIR` — каталог деплоя на сервере (обязательна)
+- `ARGOCD_AUTH_TOKEN` — API-токен аккаунта `lexot` в Argo CD (ограничен проектом `tenant-lexot`). Если токен не задан, CI всё равно обновляет ветку `production`, а Argo CD подхватывает изменения авто-синком.
 
-### Прод-секреты на сервере
+### Прод-секреты в Kubernetes (SOPS + KSOPS)
 
-Хранятся в репозитории в зашифрованном виде с помощью **SOPS + age** ([.sops.yaml](../.sops.yaml) + `secrets/prod.enc.env`, формат `dotenv`):
+Хранятся в репозитории в зашифрованном виде с помощью **SOPS + age** ([.sops.yaml](../.sops.yaml)):
 
-- Имена переменных открыты для читаемого `git diff`, значения зашифрованы для двух `age`-ключей — личного (редактирование) и серверного (только расшифровка на VPS в `~/.config/sops/age/keys.txt`, права `600`).
-- На сервере установлен бинарь `sops` (в `PATH` или `~/.local/bin/sops`); при деплое CI загружает `secrets/prod.enc.env` в `$DEPLOY_DIR/prod.enc.env`. GitHub Actions не видит ни приватный `age`-ключ, ни расшифрованный `.env`.
-- `bash render-env.sh` (из каталога деплоя) расшифровывает `./prod.enc.env` (или `./secrets/prod.enc.env` в корне репо; переопределяется через `SOPS_FILE` / `SOPS_AGE_KEY_FILE`) и атомарно записывает `.env` с правами `600`. Руками продовый `.env` править нельзя — следующий деплой его перезапишет.
-- `render-env.sh` падает закрыто: если расшифровка не удалась, вернула пустой результат или не хватает обязательных переменных compose (`POSTGRES_PASSWORD`, `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`, `APP_DOMAIN`, `DBX_DOMAIN`, `LOGS_DOMAIN`), текущий `.env` остаётся нетронутым.
-- Правки `secrets/*.enc.env` автоматически триггерят деплой `infra` + `backend` (без пересборки Docker-образов).
+- `deploy/kubernetes/secrets/gmd-env.sops.yaml` — переменные окружения для `backend`, `migrations`, `rustfs` и `dbx` (включая `DATASOURCE_URL`, `REDIS_URL`, `S3_ENDPOINT`)
+- `deploy/kubernetes/secrets/gmd-cloudflared.sops.yaml` — `TUNNEL_TOKEN` для `cloudflared`
+
+Имена ключей открыты для читаемого `git diff`, значения (`data` / `stringData`) зашифрованы для двух `age`-ключей — личного (редактирование) и кластерного (расшифровка внутри `argocd-repo-server`).
+
+`deploy/kubernetes/secret-generator.yaml` подключён в `kustomization.yaml` как KSOPS-генератор с аннотациями `argocd.argoproj.io/sync-wave: "-2"` и `kustomize.config.k8s.io/needs-hash: "true"`: при любом изменении секрета создаётся новый `Secret/<name>-<hash>` и зависимые поды перекатываются автоматически.
 
 #### Работа с секретами
 
-- Редактирование: `sops secrets/prod.enc.env` → сохранить → commit & push в `master` → CI обновит `.env`, `infra` и выкатит `backend`.
-- Ротация/добавление ключа: обновить публичные ключи в `.sops.yaml` и выполнить `sops updatekeys secrets/prod.enc.env`.
-- Настройка нового сервера: поставить `sops`, сгенерировать новый серверный `age`-ключ в `~/.config/sops/age/keys.txt` (`chmod 600`), добавить его публичный ключ в `.sops.yaml` и прогнать `sops updatekeys secrets/prod.enc.env`.
+- Редактирование: `sops deploy/kubernetes/secrets/gmd-env.sops.yaml` → сохранить → commit & push в `master` → CI обновит ветку `production` и засинкает Argo CD.
+- Ротация/добавление ключа: обновить публичные ключи в `.sops.yaml` и выполнить `sops updatekeys deploy/kubernetes/secrets/*.sops.yaml`.
+- Файлы `**/*.sops.yaml` исключены из `bun fmt` в `.oxfmtrc.json`, чтобы форматтер не нарушал MAC-подпись SOPS.
 
 ## CI/CD (GitHub Actions)
 
@@ -94,25 +66,18 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
    - `test-frontend` — typecheck фронтенда (запускается и при правках бэкенда из-за Eden-типов) и юнит-тесты фронтенда + статик-сервера (только если тронут фронтенд/контракт);
    - `test-integration` — поднимает `postgres:17` и гоняет интеграционные тесты бэкенда (полностью пропускается на frontend-only и docs-only правках).
 3. **Сборка, smoke-тесты и публикация (`build-backend`, `build-frontend`, `build-migrations`, параллельно после зелёных тестов, только для изменившихся образов):**
-   - каждый образ собирается один раз (кэш `type=gha`), `backend` и `frontend` проходят smoke-тест через `scripts/smoke-test.sh`;
+   - каждый образ собирается один раз (кэш `type=gha`) и проходит smoke-тест через `scripts/smoke-test.sh`;
    - на `pull_request` образы не пушатся; на `master` и `workflow_dispatch` проверенный образ пушится в GHCR с тегами `latest` и `sha-<commit>`.
-4. **deploy** (только на `master` и `workflow_dispatch`, если затронута хотя бы одна деплой-цель) — копирует на сервер `docker-compose.infra.yml`, `docker-compose.yml`, `secrets/prod.enc.env`, `scripts/render-env.sh`, `scripts/rollback.sh` и `scripts/cleanup-server.sh`, затем по SSH:
-   - устанавливает/проверяет плагин `docker-rollout` (версия и sha256 закреплены в workflow);
-   - рендерит `.env` через `bash render-env.sh`;
-   - обновляет инфру при изменении `docker-compose.infra.yml` / `secrets/*.enc.env`, при ручном `workflow_dispatch` с `deploy_infra=true` или если ещё не создана сеть `gmd-internal`, и ждёт `healthy` от `postgres` и `redis` (при ручном `deploy_infra=true` перед `up -d` также запускает `docker compose -f docker-compose.infra.yml pull`, чтобы обновить плавающие теги вроде `amir20/dozzle:latest`, `postgres:17`, `redis:7-alpine`, `rustfs/rustfs:latest`);
-   - прогоняет one-shot `migrations` (если менялись `database/**`, `contract/**` или корневые зависимости) и сразу удаляет отработавший контейнер `migrations`;
-   - для изменившихся `backend` и/или `frontend` сохраняет id текущего образа в `.rollback-image-<service>` с тегом `:rollback` (защита от очистки) и выкатывает без даунтайма через `docker rollout -t 60 --wait-after-healthy 5 <service>`.
-5. **Health check и очистка** — проверяет `https://${APP_DOMAIN}/api/health/ready` (если выкатывался `backend` или обновлялась инфра при запущенном `backend`) и `https://${APP_DOMAIN}/healthz` (если выкатывался `frontend`). При успехе обоих шагов (`Deploy` и `Health check`) запускает `bash cleanup-server.sh` (удаляет остановленные контейнеры стека `gmd.stack=true`, устаревшие теги `games-movies-database*`, все dangling-образы и build-кэш старше 24 ч, не трогая тома, чужие образы и `:rollback`); при провале печатает логи и для реально выкатывавшихся сервисов приложения (`backend`/`frontend`) автоматически запускает `bash rollback.sh <service>`.
-6. **Очистка GHCR (`.github/workflows/cleanup-ghcr.yaml`)** — раз в неделю (и по `workflow_dispatch`, с поддержкой `dry_run`) запускает `scripts/cleanup-ghcr.sh`: удаляет untagged-манифесты и старые тегированные версии `backend`/`frontend`/`migrations` в GHCR, сохраняя `latest` и последние 10 тегированных версий. Для личных аккаунтов GitHub может потребовать либо роль `Admin` для репозитория в _Package settings → Manage Actions access_, либо опциональный секрет `GHCR_CLEANUP_TOKEN` (PAT с `read:packages` + `delete:packages`).
+4. **deploy** (только на `master` и `workflow_dispatch`, если затронута хотя бы одна деплой-цель) — синхронизирует `deploy/kubernetes/` в GitOps-ветку `production`, обновляя `newTag: sha-<commit>` в `kustomization.yaml` только для пересобранных образов (остальные теги сохраняются), затем триггерит sync приложения `games-movies-database` в Argo CD и ждёт статуса `Synced / Healthy`.
+5. **Очистка GHCR (`.github/workflows/cleanup-ghcr.yaml`)** — раз в неделю (и по `workflow_dispatch`, с поддержкой `dry_run`) запускает `scripts/cleanup-ghcr.sh`: удаляет untagged-манифесты и старые тегированные версии `backend`/`frontend`/`migrations` в GHCR, сохраняя `latest` и последние 10 тегированных версий. Для личных аккаунтов GitHub может потребовать либо роль `Admin` для репозитория в _Package settings → Manage Actions access_, либо опциональный секрет `GHCR_CLEANUP_TOKEN` (PAT с `read:packages` + `delete:packages`).
 
 ## Откат
 
-| Способ            | Как                                                                                                                                                  | Время    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| Автоматически     | Провал health-check в `Deploy` сам вызывает `scripts/rollback.sh backend` / `frontend`                                                               | ~1 мин   |
-| Руками на сервере | `cd <DEPLOY_DIR> && bash rollback.sh [backend\|frontend\|all]` — вернёт образ из `.rollback-image-*`                                                 | секунды  |
-| Через git         | `git revert <merge-commit>` в `master` — CI пересоберёт и выкатит                                                                                    | ~3–6 мин |
-| По SHA-тегу       | `docker tag ghcr.io/le-xot/games-movies-database-<svc>:sha-<commit> ghcr.io/le-xot/games-movies-database-<svc>:latest && docker rollout -t 60 <svc>` | минуты   |
+| Способ           | Как                                                                                     | Время    |
+| ---------------- | --------------------------------------------------------------------------------------- | -------- |
+| Через git        | `git revert <merge-commit>` в `master` — CI пересоберёт и выкатит через `production`    | ~3–6 мин |
+| Через Argo CD UI | Открыть `games-movies-database` на `argocd.twir.app` → **History and Rollback**         | секунды  |
+| По SHA-тегу      | Поменять `newTag: sha-<commit>` в `deploy/kubernetes/kustomization.yaml` в `production` | ~15 сек  |
 
 Посмотреть дайджест текущего опубликованного образа:
 
@@ -121,4 +86,4 @@ docker buildx imagetools inspect ghcr.io/le-xot/games-movies-database-backend:la
 docker buildx imagetools inspect ghcr.io/le-xot/games-movies-database-frontend:latest | head -3
 ```
 
-**Ограничение:** откатываются только `backend` и `frontend`. Образ `migrations` — one-shot, и если схема БД уже уехала вперёд, откат кода её не отменит: сначала нужно откатить миграцию, потом бэкенд. В этом случае `rollback.sh` честно сообщит, что сервис не поднялся, вместо тихой поломки.
+**Ограничение:** образ `migrations` — one-shot, и если схема БД уже уехала вперёд, откат кода её не отменит: сначала нужно откатить миграцию, потом бэкенд.

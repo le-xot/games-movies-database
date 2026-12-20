@@ -12,7 +12,7 @@ const ROOT_PREFIXES = [
   'contract/',
   'docs/',
   'scripts/',
-  'secrets/',
+  'deploy/',
   '.github/',
   '.githooks/',
   '.agents/',

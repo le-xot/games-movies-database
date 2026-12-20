@@ -12,7 +12,7 @@ dist
 .sisyphus
 .opencode
 docs
-secrets
+deploy
 .sops.yaml
 backend/images
 **/.env

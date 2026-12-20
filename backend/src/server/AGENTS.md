@@ -17,8 +17,9 @@ server/
 ├── lifecycle.ts   # реестр хуков onModuleInit / onApplicationBootstrap / onModuleDestroy
 ├── shutdown.ts    # graceful shutdown: markDraining → app.stop → ws drain → container.close
 ├── wiring/        # порты по доменам: query/body → аргументы сервиса
-├── http.ts        # Elysia: CORS, security-заголовки, /api, /ws, JSON-404
-└── __tests__/     # container/http/ws/lifecycle/shutdown/wiring-analytics
+├── metrics.ts     # Prometheus-реестр (`gmd_*`, без зависимостей)
+├── http.ts        # Elysia: CORS, security-заголовки, /api, /ws, /metrics, JSON-404
+└── __tests__/     # container/http/ws/metrics/lifecycle/shutdown/wiring-analytics
 ```
 
 ## ГЛАВНОЕ ПРАВИЛО: ФОРМА ДАННЫХ

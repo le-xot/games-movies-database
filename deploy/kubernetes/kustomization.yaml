@@ -17,6 +17,7 @@ resources:
   - backend.yaml
   - frontend.yaml
   - ingress.yaml
+  - monitoring.yaml
 
 generators:
   - secret-generator.yaml

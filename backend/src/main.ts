@@ -3,6 +3,7 @@ import { createGateway } from '@backend/gateway'
 import { bridgeWsEvents, createWsRegistry } from '@backend/gateway/ws'
 import { createContainer } from '@backend/server/container'
 import { createHttpServer } from '@backend/server/http'
+import { createMetricsCollector } from '@backend/server/metrics'
 import { createShutdownHandler } from '@backend/server/shutdown'
 import { parseCorsOrigins } from '@backend/utils/cors-origins'
 import { env } from '@backend/utils/enviroments'
@@ -23,11 +24,13 @@ configureLogger(env.LOG_LEVEL)
 const production = env.NODE_ENV === 'production'
 const container = createContainer()
 const wsRegistry = createWsRegistry()
+const metrics = createMetricsCollector({ wsConnections: () => wsRegistry.size() })
 
 const app = createHttpServer(createGateway(container.deps), {
   corsOrigins: parseCorsOrigins(env.CORS_ORIGINS),
   production,
   wsRegistry,
+  metrics,
 })
 
 const port = env.APP_PORT
@@ -40,6 +43,7 @@ app.listen({ port, hostname: '0.0.0.0', maxRequestBodySize: MAX_REQUEST_BODY_BYT
   bridgeWsEvents({
     emitter: container.emitter,
     publisher: () => app.server ?? undefined,
+    onPublished: (event) => metrics.recordWsEvent(event),
   })
 
   logger.log(`Gateway слушает http://localhost:${port}/api (WS: ws://localhost:${port}/ws)`)

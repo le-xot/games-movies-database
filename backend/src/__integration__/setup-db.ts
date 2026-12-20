@@ -20,7 +20,7 @@ const admin = new SQL(adminUrl.toString())
 try {
   if (process.argv.includes('--reset')) {
     await admin.unsafe(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`)
-    console.log(`♻️  Пересоздаю тестовую БД: ${dbName}`)
+    console.log(`♻️  Recreating test database: ${dbName}`)
   }
   const exists = await admin`select 1 from pg_database where datname = ${dbName}`
   if (exists.length === 0) {

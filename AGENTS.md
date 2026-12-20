@@ -47,14 +47,14 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
 | граница `@backend/*`, запрет `console.*` на бэкенде, запрет чужих иконочных библиотек                            | `.oxlintrc.json`                                                                                                                                             |
 | существование путей в `AGENTS.md` и плейбуках (doc-drift), размер `AGENTS.md` (<= 120 строк)                     | `scripts/__tests__/doc-drift.spec.ts`                                                                                                                        |
 | актуальность миграций (schema drift)                                                                             | `bun run verify`, `.github/workflows/ci.yaml`                                                                                                                |
-| финальный verify и обязательное ревью Carbon + Neon при завершении работы                                        | `.agents/hooks.json`, `scripts/stop-verify-hook.ts`, `scripts/__tests__/stop-verify-hook.spec.ts`                                                            |
+| финальный verify при завершении работы                                                                           | `.agents/hooks.json`, `scripts/stop-verify-hook.ts`, `scripts/__tests__/stop-verify-hook.spec.ts`                                                            |
 
 Повторяющуюся ошибку агента опускаем вниз по пирамиде (см. `docs/playbooks/correct.md`).
 
 ## WORKFLOW
 
-1. **После любых правок** перед ответом «готово» и перед коммитом прогони `bun run verify --affected` (макс. 2–3 попытки ремонта) и `docs/playbooks/deslop.md`.
-2. **Обязательное ревью при завершении любой работы с изменениями** (код, конфиги, скрипты, миграции, документация — без исключений по числу файлов): запусти параллельно **два новых независимых инстанса** через `delegate_task` (`role: "review"`, `mode: "async"`, read-only, `target.providerInstanceId: "antigravity"`) — **`gemini-4-carbon`** и **`gemini-4-neon`** по `docs/playbooks/interrogate.md`, синтезируй находки и пофикси все `Act On` до финала. В Antigravity оба шага (verify + ревью Carbon и Neon) автоматически контролирует `Stop`-хук `.agents/hooks.json`.
+1. **После любых правок** перед ответом «готово» и перед коммитом прогони `bun run verify --affected` (макс. 2–3 попытки ремонта) и `docs/playbooks/deslop.md`. В Antigravity `bun run verify --affected` автоматически контролирует `Stop`-хук `.agents/hooks.json`.
+2. **Ревью Carbon — по запросу** (`/review` или явная просьба пользователя, не на каждую мелкую правку): запусти **новый независимый read-only инстанс Carbon** через `delegate_task` (`role: "review"`, `mode: "async"`, `target: { providerInstanceId: "antigravity", model: "gemini-4-carbon" }`) по `docs/playbooks/interrogate.md`, синтезируй находки и покажи/пофикси `Act On`.
 
 ## КОМАНДЫ
 

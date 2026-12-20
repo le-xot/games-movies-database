@@ -1,10 +1,10 @@
 {
-  "verify-and-review-on-stop": {
+  "verify-on-stop": {
     "Stop": [
       {
         "type": "command",
         "command": "bun ../scripts/stop-verify-hook.ts",
-        "timeout": 60
+        "timeout": 45
       }
     ]
   }

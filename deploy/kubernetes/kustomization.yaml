@@ -18,15 +18,14 @@ resources:
   - frontend.yaml
   - ingress.yaml
   - monitoring.yaml
-  - network-policies.yaml
 
 generators:
   - secret-generator.yaml
 
 images:
   - name: ghcr.io/le-xot/games-movies-database-migrations
-    newTag: v3.4.1
+    newTag: v3.4.2
   - name: ghcr.io/le-xot/games-movies-database-backend
-    newTag: v3.4.1
+    newTag: v3.4.2
   - name: ghcr.io/le-xot/games-movies-database-frontend
-    newTag: v3.4.1
+    newTag: v3.4.2

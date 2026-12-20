@@ -51,33 +51,75 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 
 #### Работа с секретами
 
-- Редактирование: `sops deploy/kubernetes/secrets/gmd-env.sops.yaml` → сохранить → commit & push в `master` → CI обновит ветку `production` и засинкает Argo CD.
+- Редактирование: `sops deploy/kubernetes/secrets/gmd-env.sops.yaml` → сохранить → commit & push в `master` → выкатить новым релиз-тегом (`bun run release auto --push`) или вручную через `workflow_dispatch` с `deploy_infra: true` (без пересборки образов).
 - Ротация/добавление ключа: обновить публичные ключи в `.sops.yaml` и выполнить `sops updatekeys deploy/kubernetes/secrets/*.sops.yaml`.
 - Файлы `**/*.sops.yaml` исключены из `bun fmt` в `.oxfmtrc.json`, чтобы форматтер не нарушал MAC-подпись SOPS.
 
+## Релизы (SemVer-теги)
+
+Выкатка в продакшен происходит по git-тегам в формате **`vMAJOR.MINOR.PATCH`** (начиная с `v3.0.0` после переезда на Kubernetes). Коммиты в `master` прогоняют только CI (тесты, сборки и smoke-тесты) и не трогают прод.
+
+### Правила версионирования
+
+Версия хранится в git-тегах формата `vMAJOR.MINOR.PATCH` (отдельные поля `version` в `package.json` не бампаются). Стартовый релиз после переезда на Kubernetes — **`v3.0.0`**.
+
+| Компонент            | Когда повышается                                                                                                                      | Как запускать                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| **Patch** (`v3.0.1`) | Только `fix`, `perf`, `refactor`, `chore`, `docs`, обновления зависимостей, правки манифестов/секретов и реверты (`Revert "..."`)     | `bun run release auto --push` (или `patch`) |
+| **Minor** (`v3.1.0`) | Среди не-мердж коммитов с прошлого тега есть хотя бы один `feat:` / `feat(<scope>):`                                                  | `bun run release auto --push` (или `minor`) |
+| **Major** (`v4.0.0`) | Крупные вехи/архитектурные переезды — **только по явному решению владельца** (автоматически никогда не повышается, даже при `feat!:`) | `bun run release major --push` или `v4.0.0` |
+
+> Если за релизный цикл накопились только технические `feat(agents):` / `feat(ci):` коммиты без пользовательских фич, а нужен именно `patch`, можно явно передать `bun run release patch --push` вместо `auto`.
+
+### Как выпустить релиз
+
+Через скрипт `scripts/release.ts` (в режиме `--dry-run` считает превью относительно `origin/master` из любой ветки/worktree; при реальном создании проверяет чистый working tree, ветку `master`, синхронизацию с `origin/master` и наличие новых коммитов с прошлого тега, создаёт аннотированный тег `vX.Y.Z`, а при ошибке `git push` откатывает локальный тег):
+
+```bash
+# Первый релиз на Kubernetes (предпросмотр → создание и пуш)
+bun run release v3.0.0 --dry-run
+bun run release v3.0.0 --push
+
+# Последующие релизы: автоподбор minor/patch по коммитам с прошлого тега
+bun run release auto --dry-run
+bun run release auto --push
+
+# Явный бамп (major — только по запросу)
+bun run release patch --push
+bun run release minor --push
+bun run release major --push
+```
+
+Без `--push` тег создаётся только локально; публикация и деплой стартуют после `git push origin vX.Y.Z`.
+
 ## CI/CD (GitHub Actions)
 
-Пайплайн описан в одном workflow (`.github/workflows/ci.yaml`, `CI & Deploy`) и запускается на `pull_request`, на `push` в `master` и вручную через `workflow_dispatch`:
+Пайплайн описан в одном workflow (`.github/workflows/ci.yaml`, `CI & Release`) и запускается на `pull_request`, `push` в `master`, `push` тегов `v*.*.*` и вручную через `workflow_dispatch`:
 
-1. **detect** — вычисляет diff (в PR — от `base.sha`, на `master` — от последнего успешного `push`-прогона) и через `scripts/detect-changes.sh` определяет, какие цели затронуты (`infra`, `migrations`, `backend`, `frontend`, `scripts`, `typecheck_frontend`, `deploy_*`). Документация и `AGENTS.md` не триггерят сборки, деплой и тяжёлые тесты, но лёгкие проверки `doc-drift` и паритет `docs/api.md` запускаются в `lint-format` на каждом прогоне. Ручной `workflow_dispatch` позволяет выбрать цели чекбоксами.
-2. **Тесты и проверки (параллельно, только для затронутых частей):**
+1. **detect** — определяет режим запуска:
+   - на `pull_request` и `push` в `master` вычисляет diff (в PR — от `base.sha`, на `master` — от последнего успешного `push`-прогона) и через `scripts/detect-changes.sh` включает только затронутые цели (`infra`, `migrations`, `backend`, `frontend`, `scripts`, `typecheck_frontend`) с `should_deploy=false`. Документация и `AGENTS.md` не триггерят сборки и тяжёлые тесты, но `doc-drift` и паритет `docs/api.md` запускаются в `lint-format` на каждом прогоне;
+   - на `push` тега `v*.*.*` валидирует строгий SemVer `^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`, проверяет, что коммит тега входит в `origin/master`, и включает все проверки, все 3 образа и деплой с `image_tag=vX.Y.Z`;
+   - на `workflow_dispatch` (разрешён только с `master` или SemVer-тега; все чекбоксы по умолчанию `false`) позволяет вручную выбрать цели — например, выкатить только `deploy_infra` после правки SOPS-секретов без пересборки образов, либо пересобрать отдельный сервис без утечки невыкаченных правок `deploy/kubernetes/` (при `deploy_infra: false` манифесты берутся из `origin/production`).
+2. **Тесты и проверки (параллельно, только для затронутых частей; на релиз-теге — все):**
    - `lint-format` — `bun lint`, `bun format:check`, проверка doc-drift (`bun run test:doc-drift`), паритет `docs/api.md`, а также `bun run typecheck:scripts` + `bun run test:scripts` (если менялись `scripts/**`, корневые конфиги или `package.json`) и проверка drift миграций (если менялись `database/**`, `contract/**` или корневые зависимости);
-   - `test-backend` — typecheck (`contract`, `database`, `backend`), архитектурные тесты `database` и юнит-тесты бэкенда (пропускается, если `backend`/`database`/`contract` не тронуты);
-   - `test-frontend` — typecheck фронтенда (запускается и при правках бэкенда из-за Eden-типов) и юнит-тесты фронтенда + статик-сервера (только если тронут фронтенд/контракт);
-   - `test-integration` — поднимает `postgres:17` и гоняет интеграционные тесты бэкенда (полностью пропускается на frontend-only и docs-only правках).
-3. **Сборка, smoke-тесты и публикация (`build-backend`, `build-frontend`, `build-migrations`, параллельно после зелёных тестов, только для изменившихся образов):**
-   - каждый образ собирается один раз (кэш `type=gha`) и проходит smoke-тест через `scripts/smoke-test.sh`;
-   - на `pull_request` образы не пушатся; на `master` и `workflow_dispatch` проверенный образ пушится в GHCR с тегами `latest` и `sha-<commit>`.
-4. **deploy** (только на `master` и `workflow_dispatch`, если затронута хотя бы одна деплой-цель) — синхронизирует `deploy/kubernetes/` в GitOps-ветку `production`, обновляя `newTag: sha-<commit>` в `kustomization.yaml` только для пересобранных образов (остальные теги сохраняются), затем триггерит sync приложения `games-movies-database` в Argo CD и ждёт статуса `Synced / Healthy`.
-5. **Очистка GHCR (`.github/workflows/cleanup-ghcr.yaml`)** — раз в неделю (и по `workflow_dispatch`, с поддержкой `dry_run`) запускает `scripts/cleanup-ghcr.sh`: удаляет untagged-манифесты и старые тегированные версии `backend`/`frontend`/`migrations` в GHCR, сохраняя `latest` и последние 10 тегированных версий. Для личных аккаунтов GitHub может потребовать либо роль `Admin` для репозитория в _Package settings → Manage Actions access_, либо опциональный секрет `GHCR_CLEANUP_TOKEN` (PAT с `read:packages` + `delete:packages`).
+   - `test-backend` — typecheck (`contract`, `database`, `backend`), архитектурные тесты `database` и юнит-тесты бэкенда (включая AOT);
+   - `test-frontend` — typecheck фронтенда (запускается и при правках бэкенда из-за Eden-типов) и юнит-тесты фронтенда + статик-сервера (включая AOT);
+   - `test-integration` — поднимает `postgres:17` и гоняет интеграционные тесты бэкенда.
+3. **Сборка, smoke-тесты и публикация (`build-backend`, `build-frontend`, `build-migrations`, параллельно после зелёных тестов):**
+   - каждый затронутый образ собирается один раз (кэш `type=gha`, OCI-лейблы `source`/`revision`/`version`) и проходит smoke-тест через `scripts/smoke-test.sh`;
+   - на `pull_request` и `push` в `master` образы **не пушатся**;
+   - на теге `vX.Y.Z` все 3 образа пушатся в GHCR с тегами `vX.Y.Z`, `sha-<commit>` и `latest`; на `workflow_dispatch` — только выбранные образы.
+4. **deploy** (только на тегах `v*.*.*` и `workflow_dispatch`, если выбрана хотя бы одна цель) — синхронизирует `deploy/kubernetes/` в GitOps-ветку `production`, обновляя `newTag` в `kustomization.yaml` (на релиз-теге — `vX.Y.Z` для всех 3 образов; на `workflow_dispatch` — только для пересобранных, сохраняя остальные теги), затем триггерит sync приложения `games-movies-database` в Argo CD и ждёт статуса `Synced / Healthy`.
+5. **release** (только на тегах `v*.*.*` после успешного `deploy`) — идемпотентно создаёт GitHub Release `vX.Y.Z` со списком опубликованных Docker-образов и автогенерируемыми release notes (`.github/release.yml`, diff от предыдущего `v*.*.*` тега).
+6. **Очистка GHCR (`.github/workflows/cleanup-ghcr.yaml`)** — раз в неделю (и по `workflow_dispatch`, с поддержкой `dry_run`) запускает `scripts/cleanup-ghcr.sh`: удаляет untagged-манифесты и старые тегированные версии `backend`/`frontend`/`migrations` в GHCR, сохраняя `latest` и последние 10 тегированных версий. Для личных аккаунтов GitHub может потребовать либо роль `Admin` для репозитория в _Package settings → Manage Actions access_, либо опциональный секрет `GHCR_CLEANUP_TOKEN` (PAT с `read:packages` + `delete:packages`).
 
 ## Откат
 
-| Способ           | Как                                                                                     | Время    |
-| ---------------- | --------------------------------------------------------------------------------------- | -------- |
-| Через git        | `git revert <merge-commit>` в `master` — CI пересоберёт и выкатит через `production`    | ~3–6 мин |
-| Через Argo CD UI | Открыть `games-movies-database` на `argocd.twir.app` → **History and Rollback**         | секунды  |
-| По SHA-тегу      | Поменять `newTag: sha-<commit>` в `deploy/kubernetes/kustomization.yaml` в `production` | ~15 сек  |
+| Способ           | Как                                                                                                 | Время    |
+| ---------------- | --------------------------------------------------------------------------------------------------- | -------- |
+| Через Argo CD UI | Открыть `games-movies-database` на `argocd.twir.app` → **History and Rollback**                     | секунды  |
+| По релиз-тегу    | Поменять `newTag: vX.Y.Z` в `deploy/kubernetes/kustomization.yaml` в ветке `production`             | ~15 сек  |
+| Через новый тег  | `git revert <merge-commit>` в `master` → выпустить новый patch-тег (`bun run release patch --push`) | ~3–6 мин |
 
 Посмотреть дайджест текущего опубликованного образа:
 

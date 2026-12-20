@@ -71,6 +71,7 @@ bun test                       # database + backend + frontend (включая f
 bun run test:integration       # Интеграционные тесты на Postgres (нужен bun infra:start)
 bun run test:e2e               # Playwright E2E (нужны postgres + redis: bun infra:start)
 bun run test:scripts           # Тесты scripts/ + doc-drift
+bun run release auto --dry-run # Подготовка SemVer-тега vX.Y.Z (auto = minor/patch; major — только по запросу; --push деплоит прод)
 bun db:generate / bun db:migrate / bun db:baseline / bun run db:cleanup-test-dbs
 bun run hooks:install          # Включить .githooks (pre-commit: bun fmt --staged; pre-push: verify --affected)
 ```
@@ -79,4 +80,4 @@ bun run hooks:install          # Включить .githooks (pre-commit: bun fmt
 
 - **Коммитить и пушить можно только в ворктри на отдельной ветке.** На `master` — никогда.
 - `commit` и `push` в ветку ворктри — без отдельного разрешения.
-- **Требует явного подтверждения каждый раз:** merge/сквош PR в `master`, force-push, удаление ветки, всё, что попадает в задеплоенную ветку.
+- **Требует явного подтверждения каждый раз:** merge/сквош PR в `master`, push релиз-тега `vX.Y.Z` (деплоит прод), бамп `major`-версии, force-push, удаление ветки, всё, что попадает в задеплоенную ветку.

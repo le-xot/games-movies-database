@@ -33,90 +33,75 @@ assert_outputs() {
   fi
 }
 
-# 1. Только документация и AGENTS.md не триггерят сборки и деплой
+# 1. Только документация и AGENTS.md не триггерят сборки и тяжёлые тесты
 assert_outputs "docs and AGENTS.md trigger nothing" \
   $'README.md\ndocs/deploy.md\nAGENTS.md\nfrontend/src/AGENTS.md\nbackend/src/server/AGENTS.md' \
-  infra=false migrations=false backend=false frontend=false scripts=false \
-  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
+  infra=false migrations=false backend=false frontend=false scripts=false typecheck_frontend=false
 
-# 2. Только frontend: билдится и деплоится только frontend, backend и migrations не трогаются
+# 2. Только frontend: билдится только frontend, backend и migrations не трогаются
 assert_outputs "frontend-only skips backend and migrations" \
   $'frontend/src/app.vue\nfrontend/vite.config.ts' \
-  infra=false migrations=false backend=false frontend=true scripts=false \
-  typecheck_frontend=true deploy_migrations=false deploy_backend=false deploy_frontend=true
+  infra=false migrations=false backend=false frontend=true scripts=false typecheck_frontend=true
 
-# 3. Только backend: frontend не билдится и не деплоится, но его typecheck прогоняется (Eden)
+# 3. Только backend: frontend не билдится, но его typecheck прогоняется (Eden)
 assert_outputs "backend-only skips frontend build but runs frontend typecheck" \
   $'backend/src/gateway/records.ts' \
-  infra=false migrations=false backend=true frontend=false scripts=false \
-  typecheck_frontend=true deploy_migrations=false deploy_backend=true deploy_frontend=false
+  infra=false migrations=false backend=true frontend=false scripts=false typecheck_frontend=true
 
-# 4. database/*: миграции + backend + frontend typecheck, без сборки и деплоя frontend
+# 4. database/*: миграции + backend + frontend typecheck, без сборки frontend
 assert_outputs "database changes trigger migrations and backend only" \
   $'database/src/schema/records.ts' \
-  infra=false migrations=true backend=true frontend=false scripts=false \
-  typecheck_frontend=true deploy_migrations=true deploy_backend=true deploy_frontend=false
+  infra=false migrations=true backend=true frontend=false scripts=false typecheck_frontend=true
 
 # 5. contract/* и корневые зависимости: все три цели
 assert_outputs "contract changes trigger all app targets" \
   $'contract/src/enums.ts' \
-  infra=false migrations=true backend=true frontend=true scripts=false \
-  typecheck_frontend=true deploy_migrations=true deploy_backend=true deploy_frontend=true
+  infra=false migrations=true backend=true frontend=true scripts=false typecheck_frontend=true
 
 assert_outputs "bun.lock changes trigger all app targets" \
   $'bun.lock' \
-  infra=false migrations=true backend=true frontend=true scripts=false \
-  typecheck_frontend=true deploy_migrations=true deploy_backend=true deploy_frontend=true
+  infra=false migrations=true backend=true frontend=true scripts=false typecheck_frontend=true
 
 assert_outputs "package.json changes trigger all app targets and script tests" \
   $'package.json' \
-  infra=false migrations=true backend=true frontend=true scripts=true \
-  typecheck_frontend=true deploy_migrations=true deploy_backend=true deploy_frontend=true
+  infra=false migrations=true backend=true frontend=true scripts=true typecheck_frontend=true
 
 # 6. deploy/kubernetes/* (включая SOPS-секреты): только infra
 assert_outputs "deploy/kubernetes manifests trigger infra only" \
   $'deploy/kubernetes/backend.yaml' \
-  infra=true migrations=false backend=false frontend=false scripts=false \
-  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
+  infra=true migrations=false backend=false frontend=false scripts=false typecheck_frontend=false
 
 assert_outputs "deploy/kubernetes SOPS secrets trigger infra only" \
   $'deploy/kubernetes/secrets/gmd-env.sops.yaml' \
-  infra=true migrations=false backend=false frontend=false scripts=false \
-  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
+  infra=true migrations=false backend=false frontend=false scripts=false typecheck_frontend=false
 
-# 7. .sops.yaml сам по себе ничего не триггерит
-assert_outputs ".sops.yaml triggers nothing" \
-  $'.sops.yaml' \
-  infra=false migrations=false backend=false frontend=false scripts=false \
-  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
+# 7. .sops.yaml и .github/release.yml сами по себе ничего не триггерят
+assert_outputs ".sops.yaml and .github/release.yml trigger nothing" \
+  $'.sops.yaml\n.github/release.yml' \
+  infra=false migrations=false backend=false frontend=false scripts=false typecheck_frontend=false
 
-# 8. scripts/*: только тесты скриптов; scripts/smoke-test.sh ещё и сборки образов без деплоя
+# 8. scripts/*: только тесты скриптов; scripts/smoke-test.sh ещё и сборки образов
 assert_outputs "scripts/cleanup-ghcr.sh triggers scripts tests only" \
   $'scripts/cleanup-ghcr.sh' \
-  infra=false migrations=false backend=false frontend=false scripts=true \
-  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
+  infra=false migrations=false backend=false frontend=false scripts=true typecheck_frontend=false
 
 assert_outputs "root lint/format configs, githooks and .agents trigger scripts checks" \
   $'.oxlintrc.json\n.oxfmtrc.json\n.editorconfig\n.githooks/pre-push\n.agents/hooks.json' \
-  infra=false migrations=false backend=false frontend=false scripts=true \
-  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
+  infra=false migrations=false backend=false frontend=false scripts=true typecheck_frontend=false
 
-assert_outputs "scripts/smoke-test.sh triggers image builds without deploy" \
+assert_outputs "scripts/smoke-test.sh triggers image builds and script tests" \
   $'scripts/smoke-test.sh' \
-  infra=false migrations=false backend=true frontend=true scripts=true \
-  typecheck_frontend=false deploy_migrations=false deploy_backend=false deploy_frontend=false
+  infra=false migrations=true backend=true frontend=true scripts=true typecheck_frontend=false
 
-# 9. Изменения CI-воркфлоу проверяют все тесты и сборки, но не трогают прод
-assert_outputs "workflow changes verify all checks and builds without deploy" \
+# 9. Изменения CI-воркфлоу проверяют все тесты и сборки
+assert_outputs "workflow changes verify all checks and builds" \
   $'.github/workflows/ci.yaml' \
-  infra=false migrations=true backend=true frontend=true scripts=true \
-  typecheck_frontend=true deploy_migrations=false deploy_backend=false deploy_frontend=false
+  infra=false migrations=true backend=true frontend=true scripts=true typecheck_frontend=true
 
-# 10. Флаг --all включает всё (фолбэк при отсутствии базового коммита)
+# 10. Флаг --all включает всё (фолбэк и релиз-теги)
 assert_outputs "--all enables every target" \
   "--all" \
-  infra=true migrations=true backend=true frontend=true scripts=true \
-  typecheck_frontend=true deploy_migrations=true deploy_backend=true deploy_frontend=true
+  infra=true migrations=true backend=true frontend=true scripts=true typecheck_frontend=true
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures test(s) failed" >&2

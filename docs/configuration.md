@@ -12,7 +12,6 @@
 | `APP_PORT`                    | Порт backend-сервера                                                              | Нет (`3000`)                                                  |
 | `LOG_LEVEL`                   | Уровень логов: `debug` \| `info` \| `warn` \| `error`                             | Нет (`info`, dev — `debug`)                                   |
 | `CORS_ORIGINS`                | Список разрешённых origin через запятую                                           | Нет (dev: localhost)                                          |
-| `JWT_SECRET_PREVIOUS`         | Предыдущий ключ подписи JWT для бесшовной ротации без разлогина                   | Нет                                                           |
 | `REDIS_URL`                   | Строка подключения к Redis (rate limits)                                          | Нет (`redis://localhost:6379`)                                |
 | `TWITCH_CLIENT_ID`            | Twitch OAuth Client ID                                                            | Нет                                                           |
 | `TWITCH_CLIENT_SECRET`        | Twitch OAuth Client Secret                                                        | Нет                                                           |

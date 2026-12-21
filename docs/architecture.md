@@ -169,9 +169,10 @@
   (собранный SPA + лёгкий Bun-сервер статики и SEO `frontend/server/` без `node_modules`,
   порт `8080`) и `database/Dockerfile` (one-shot миграции)
 - Kubernetes-манифесты в `deploy/kubernetes/` (неймспейс `lexot`): `backend`, `frontend` (`x2` +
-  `PDB`), `migrations` (Argo CD `Sync` Job в `sync-wave: -1`), `redis`, `rustfs`, `dbx`,
+  `PDB`), `migrations` (Argo CD `Sync` Job в `sync-wave: -1`), `redis`, `dbx`,
   `cloudflared` и `IngressRoute/gmd-http` (`/api` и `/ws` → `backend`, остальное → `frontend`)
 - PostgreSQL — внешний HA-кластер (`main-pg-rw.databases.svc:5432`, БД `lists`)
+- S3-хранилище — внешний Cloudflare R2 (бакеты изображений и аватаров; в локальном dev — RustFS в `docker-compose.dev.yml`)
 - Секреты (`deploy/kubernetes/secrets/*.sops.yaml`, SOPS + age) расшифровываются KSOPS на стороне
   Argo CD в `sync-wave: -2` с суффиксом хэша (перекат подов при изменении секретов); контейнер
   `frontend` секретов не получает

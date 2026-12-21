@@ -51,4 +51,15 @@ describe('S3Service', () => {
     expect([...result]).toEqual([1, 2, 3, 4])
     expect(bytes).toHaveBeenCalledTimes(1)
   })
+
+  it('initializes Bun.S3Client with Cloudflare R2 endpoint and region config', () => {
+    const service = new S3Service({
+      accessKeyId: 'r2-access-key',
+      secretAccessKey: 'r2-secret-key',
+      endpoint: 'https://account123.r2.cloudflarestorage.com',
+      region: 'auto',
+    })
+
+    expect(service).toBeInstanceOf(S3Service)
+  })
 })

@@ -10,7 +10,6 @@ labels:
 
 resources:
   - redis.yaml
-  - rustfs.yaml
   - dbx.yaml
   - cloudflared.yaml
   - migrations.yaml

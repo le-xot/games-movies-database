@@ -25,11 +25,11 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 - **backend** (`backend.yaml`, порт `3000`) — API (`/api/*`), WebSocket (`/ws`), liveness `/api/health/live`, readiness `/api/health/ready`, внутренний Prometheus `/metrics` (вне Traefik) и опциональные OTel-трейсы (`OTEL_EXPORTER_OTLP_ENDPOINT`), получает `Secret/gmd-env`
 - **frontend** (`frontend.yaml`, `replicas: 2` + `PDB`, порт `8080` + внутренний `9090/metrics` через `METRICS_PORT`) — лёгкий Bun-сервер статики и SEO (`frontend/server/`), healthcheck `/healthz`, секретов не получает
 - **redis** (`redis.yaml`, `redis:7-alpine`, порт `6379`) — rate limiting внутри неймспейса
-- **rustfs** (`rustfs.yaml`, `rustfs/rustfs:1.1.0`, порт `9000`, PVC `rustfs-data`) — S3-совместимое хранилище изображений и аватаров
-- **dbx** (`dbx.yaml`, порт `4224`, PVC `dbx-data`) — веб-клиент для Postgres, Redis и RustFS (не публикуется через Traefik; доступен приватно через Cloudflare Tunnel)
+- **dbx** (`dbx.yaml`, порт `4224`, PVC `dbx-data`) — веб-клиент для Postgres, Redis и Cloudflare R2 (не публикуется через Traefik; доступен приватно через Cloudflare Tunnel)
 - **cloudflared** (`cloudflared.yaml`) — Cloudflare Tunnel: направляет `le-xot.dev` в `http://traefik.traefik.svc:80` (где `IngressRoute/gmd-http` разводит `/api` и `/ws` на `backend`, остальное — на `frontend`), а `dbx.le-xot.dev` — напрямую в `http://dbx:4224`; отдаёт метрики на `:2000/metrics`
 - **monitoring** (`monitoring.yaml`) — `VMServiceScrape` для `backend` (`/metrics`) и `frontend` (`:9090/metrics`) плюс `VMPodScrape` для `cloudflared` (`:2000/metrics`) под VictoriaMetrics Operator
 - **PostgreSQL** — внешний HA-кластер (`main-pg-rw.databases.svc:5432`, БД `lists`, роль `lexot`; адрес задан в `DATASOURCE_URL` внутри `gmd-env.sops.yaml`)
+- **Cloudflare R2** — внешнее S3-совместимое хранилище изображений и аватаров (эндпоинт `S3_ENDPOINT`, ключи `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` и опциональные `S3_REGION`, `S3_BUCKET_IMAGES`, `S3_BUCKET_AVATARS` задаются в `gmd-env.sops.yaml`)
 
 ## Секреты
 
@@ -43,7 +43,7 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 
 Хранятся в репозитории в зашифрованном виде с помощью **SOPS + age** ([.sops.yaml](../.sops.yaml)):
 
-- `deploy/kubernetes/secrets/gmd-env.sops.yaml` — переменные окружения для `backend`, `migrations`, `rustfs` и `dbx` (включая `DATASOURCE_URL`, `REDIS_URL`, `S3_ENDPOINT`)
+- `deploy/kubernetes/secrets/gmd-env.sops.yaml` — переменные окружения для `backend`, `migrations` и `dbx` (включая `DATASOURCE_URL`, `REDIS_URL`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`)
 - `deploy/kubernetes/secrets/gmd-cloudflared.sops.yaml` — `TUNNEL_TOKEN` для `cloudflared`
 
 Имена ключей открыты для читаемого `git diff`, значения (`data` / `stringData`) зашифрованы для двух `age`-ключей — личного (редактирование) и кластерного (расшифровка внутри `argocd-repo-server`).

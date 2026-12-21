@@ -15,6 +15,7 @@ export interface S3Config {
   accessKeyId: string
   secretAccessKey: string
   endpoint: string
+  region?: string
 }
 
 function isClientLike(input: S3Config | S3ClientLike): input is S3ClientLike {

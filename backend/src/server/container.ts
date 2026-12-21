@@ -110,6 +110,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
       accessKeyId: env.S3_ACCESS_KEY_ID,
       secretAccessKey: env.S3_SECRET_ACCESS_KEY,
       endpoint: env.S3_ENDPOINT,
+      region: env.S3_REGION,
     }),
   )
 

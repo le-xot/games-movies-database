@@ -58,6 +58,7 @@ export interface AppEnv {
   readonly ARTIFACTS_API_TOKEN: string | undefined
   readonly PROXY: string | undefined
   readonly S3_ENDPOINT: string
+  readonly S3_REGION: string
   readonly S3_ACCESS_KEY_ID: string
   readonly S3_SECRET_ACCESS_KEY: string
   readonly S3_BUCKET_IMAGES: string
@@ -184,7 +185,8 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
 
     PROXY: optionalStr('PROXY'),
 
-    S3_ENDPOINT: defaultStr('S3_ENDPOINT', 'http://rustfs:9000'),
+    S3_ENDPOINT: requiredInProdStr('S3_ENDPOINT', 'http://localhost:9000'),
+    S3_REGION: defaultStr('S3_REGION', 'auto'),
     S3_ACCESS_KEY_ID: requiredInProdStr('S3_ACCESS_KEY_ID', 'rustfsadmin'),
     S3_SECRET_ACCESS_KEY: requiredInProdStr('S3_SECRET_ACCESS_KEY', 'rustfsadmin'),
     S3_BUCKET_IMAGES: defaultStr('S3_BUCKET_IMAGES', 'images'),

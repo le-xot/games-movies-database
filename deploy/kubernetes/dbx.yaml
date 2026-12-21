@@ -1,4 +1,4 @@
-# DBX web client for Postgres (`main-pg-rw.databases.svc:5432`), Redis (`redis:6379`) and RustFS (`http://rustfs:9000`).
+# DBX web client for Postgres (`main-pg-rw.databases.svc:5432`), Redis (`redis:6379`) and Cloudflare R2 (S3).
 # Not exposed on public Traefik — accessed through lexot's cloudflared tunnel (`http://dbx:4224`).
 apiVersion: v1
 kind: PersistentVolumeClaim

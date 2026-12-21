@@ -37,7 +37,7 @@ Nest здесь больше нет: модуль — это папка с се�
 | **rating**            | 3     | Оценки записей, средние и топ по пользователям                          |
 | **record**            | 4     | Media entries (games/movies), provider integration                      |
 | **records-providers** | 2     | External metadata fetchers (Kinopoisk, Shikimori, IGDB, Steam)          |
-| **s3**                | 1     | S3/RustFS storage abstraction (upload, delete, exists)                  |
+| **s3**                | 1     | S3-compatible storage abstraction (Cloudflare R2 / RustFS)              |
 | **stats**             | 3     | Public records stats (genre/status/grade breakdowns)                    |
 | **steam**             | 2     | Steam library sync and IGDB import (admin)                              |
 | **suggestion**        | 3     | User-submitted content                                                  |

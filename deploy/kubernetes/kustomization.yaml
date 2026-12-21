@@ -10,7 +10,6 @@ labels:
 
 resources:
   - redis.yaml
-  - rustfs.yaml
   - dbx.yaml
   - cloudflared.yaml
   - migrations.yaml
@@ -24,8 +23,8 @@ generators:
 
 images:
   - name: ghcr.io/le-xot/games-movies-database-migrations
-    newTag: v3.4.4
+    newTag: v3.4.5
   - name: ghcr.io/le-xot/games-movies-database-backend
-    newTag: v3.4.4
+    newTag: v3.4.5
   - name: ghcr.io/le-xot/games-movies-database-frontend
-    newTag: v3.4.4
+    newTag: v3.4.5

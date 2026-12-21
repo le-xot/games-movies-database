@@ -139,9 +139,8 @@ export class AvatarService {
 
     for (const candidate of candidates) {
       try {
-        const exists = await this.s3Service.fileExists(candidate.key, env.S3_BUCKET_AVATARS)
-        if (!exists) continue
         const buffer = await this.s3Service.getFileBytes(candidate.key, env.S3_BUCKET_AVATARS)
+        if (!buffer) continue
         return { buffer, contentType: candidate.contentType }
       } catch (error) {
         this.logger.error(`Failed to read avatar from S3: ${candidate.key}`, error)

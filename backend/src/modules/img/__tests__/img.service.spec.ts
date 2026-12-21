@@ -61,7 +61,7 @@ describe('ImgService', () => {
   })
 
   describe('getImageContent', () => {
-    it('returns the cached image from S3 without fetching the source', async () => {
+    it('returns the cached image from S3 without fetching the source or running a HEAD check', async () => {
       const cached = Buffer.from('cached-webp-bytes')
       mockS3.fileExists = mock(() => Promise.resolve(true))
       mockS3.getFileBytes = mock(() => Promise.resolve(cached))
@@ -71,6 +71,7 @@ describe('ImgService', () => {
         const result = await service.getImageContent(toBase64('https://93.184.216.34/a.jpg'))
 
         expect(result).toEqual({ buffer: cached, contentType: 'image/webp' })
+        expect(mockS3.fileExists).not.toHaveBeenCalled()
         expect(fetchMock).not.toHaveBeenCalled()
         expect(mockS3.uploadFile).not.toHaveBeenCalled()
       } finally {
@@ -79,7 +80,7 @@ describe('ImgService', () => {
     })
 
     it('re-encodes a fetched poster to a 300x450 webp in the images bucket', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
       mockS3.uploadFile = mock(() => Promise.resolve()) as any
       const url = 'https://93.184.216.34/poster.jpg'
       const { restore } = installFetch(fixture)
@@ -103,7 +104,7 @@ describe('ImgService', () => {
     })
 
     it('encodes the poster at webp quality 65', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
       let uploaded: Buffer | undefined
       mockS3.uploadFile = mock((_key, buffer) => {
         uploaded = buffer
@@ -129,7 +130,7 @@ describe('ImgService', () => {
     })
 
     it('re-encodes a fetched avatar to a 64x64 webp', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
       mockS3.uploadFile = mock(() => Promise.resolve()) as any
       const url = 'https://93.184.216.34/avatar.jpg'
       const { restore } = installFetch(fixture)
@@ -153,7 +154,6 @@ describe('ImgService', () => {
     })
 
     it('looks up the avatar cache key', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(true))
       mockS3.getFileBytes = mock(() => Promise.resolve(Buffer.from('cached')))
       const url = 'https://93.184.216.34/avatar.jpg'
       const { restore } = installFetch(fixture)
@@ -161,7 +161,7 @@ describe('ImgService', () => {
       try {
         await service.getImageContent(toBase64(url), ImgVariant.AVATAR)
 
-        expect(mockS3.fileExists).toHaveBeenCalledWith(
+        expect(mockS3.getFileBytes).toHaveBeenCalledWith(
           `${createHash('sha256').update(url).digest('hex')}_avatar.webp`,
           env.S3_BUCKET_IMAGES,
         )
@@ -171,7 +171,7 @@ describe('ImgService', () => {
     })
 
     it('encodes avatars at webp quality 80', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
       let uploaded: Buffer | undefined
       mockS3.uploadFile = mock((_key, buffer) => {
         uploaded = buffer
@@ -196,7 +196,7 @@ describe('ImgService', () => {
     })
 
     it('rejects URLs that are not public http(s)', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
       const { restore } = installFetch(fixture)
 
       try {
@@ -212,7 +212,7 @@ describe('ImgService', () => {
     })
 
     it('rejects images larger than the size limit', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
       const { restore } = installFetch(fixture, 'image/jpeg', String(MAX_IMAGE_BYTES + 1))
 
       try {
@@ -225,7 +225,7 @@ describe('ImgService', () => {
     })
 
     it('rejects images above the pixel limit', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
       const big = makeOversizedPngHeaderFixture(5001, 5000)
       const { restore } = installFetch(big, 'image/png')
 
@@ -239,7 +239,7 @@ describe('ImgService', () => {
     })
 
     it('aborts reading a chunked stream without content-length as soon as it exceeds the limit', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
       const originalFetch = globalThis.fetch
       const chunkSize = 2 * 1024 * 1024
       let chunksPulled = 0
@@ -280,7 +280,7 @@ describe('ImgService', () => {
     })
 
     it('passes a timeout signal when fetching via PROXY', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
       mockS3.uploadFile = mock(() => Promise.resolve()) as any
       const proxiedService = new ImgService(mockS3, 'https://proxy.example.com/fetch', {
         exists: async () => true,
@@ -299,7 +299,7 @@ describe('ImgService', () => {
     })
 
     it('rejects arbitrary disallowed hosts when not present in DB', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
       const strictService = new ImgService(mockS3, undefined, { exists: async () => false })
       const { fetchMock, restore } = installFetch(fixture)
 
@@ -314,7 +314,7 @@ describe('ImgService', () => {
     })
 
     it('allows non-allowlisted public hosts when trustedCaller is true (admin poster update)', async () => {
-      mockS3.fileExists = mock(() => Promise.resolve(false))
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
       mockS3.uploadFile = mock(() => Promise.resolve()) as any
       const strictService = new ImgService(mockS3, undefined, { exists: async () => false })
       const { fetchMock, restore } = installFetch(fixture)

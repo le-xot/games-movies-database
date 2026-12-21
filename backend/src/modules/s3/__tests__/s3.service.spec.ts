@@ -48,8 +48,32 @@ describe('S3Service', () => {
 
     const result = await service.getFileBytes('a.webp', 'images')
     expect(Buffer.isBuffer(result)).toBe(true)
-    expect([...result]).toEqual([1, 2, 3, 4])
+    expect([...result!]).toEqual([1, 2, 3, 4])
     expect(bytes).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns null from getFileBytes when the object does not exist', async () => {
+    const { client, bytes } = createMockClient()
+    bytes.mockImplementationOnce(async () => {
+      const err = new Error('The specified key does not exist.') as Error & { code?: string }
+      err.code = 'NoSuchKey'
+      throw err
+    })
+    const service = new S3Service(client)
+
+    expect(await service.getFileBytes('missing.webp', 'images')).toBeNull()
+  })
+
+  it('rethrows non-404 S3 errors from getFileBytes', async () => {
+    const { client, bytes } = createMockClient()
+    bytes.mockImplementationOnce(async () => {
+      const err = new Error('Access Denied') as Error & { code?: string }
+      err.code = 'AccessDenied'
+      throw err
+    })
+    const service = new S3Service(client)
+
+    await expect(service.getFileBytes('secret.webp', 'images')).rejects.toThrow('Access Denied')
   })
 
   it('initializes Bun.S3Client with Cloudflare R2 endpoint and region config', () => {

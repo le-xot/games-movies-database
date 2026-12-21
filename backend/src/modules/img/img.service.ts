@@ -120,8 +120,8 @@ export class ImgService {
     const key = `${urlHash}${preset.keySuffix}.webp`
 
     try {
-      if (await this.s3Service.fileExists(key, env.S3_BUCKET_IMAGES)) {
-        const buffer = await this.s3Service.getFileBytes(key, env.S3_BUCKET_IMAGES)
+      const buffer = await this.s3Service.getFileBytes(key, env.S3_BUCKET_IMAGES)
+      if (buffer) {
         return { buffer, contentType: 'image/webp' }
       }
     } catch (e) {

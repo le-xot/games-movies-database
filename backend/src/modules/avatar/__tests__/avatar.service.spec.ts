@@ -122,23 +122,27 @@ describe('AvatarService.processAndStoreAvatar', () => {
 })
 
 describe('AvatarService.getAvatar', () => {
-  it('returns webp when a custom or legacy webp avatar exists', async () => {
+  it('returns webp in a single GET when a custom or legacy webp avatar exists', async () => {
     const s3 = createMock(S3Service)
     const bytes = Buffer.from('webp-bytes')
-    s3.fileExists = mock((key: string) => Promise.resolve(key === 'user-1.webp')) as any
-    s3.getFileBytes = mock(() => Promise.resolve(bytes)) as any
+    s3.fileExists = mock(() => Promise.resolve(true)) as any
+    s3.getFileBytes = mock((key: string) =>
+      Promise.resolve(key === 'user-1.webp' ? bytes : null),
+    ) as any
     const service = new AvatarService(s3)
 
     const result = await service.getAvatar('user-1')
 
     expect(result).toEqual({ buffer: bytes, contentType: 'image/webp' })
+    expect(s3.fileExists).not.toHaveBeenCalled()
   })
 
   it('falls back to svg when only a default svg avatar exists', async () => {
     const s3 = createMock(S3Service)
     const bytes = buildDefaultAvatarSvg('user-1', 'ivan')
-    s3.fileExists = mock((key: string) => Promise.resolve(key === 'user-1.svg')) as any
-    s3.getFileBytes = mock(() => Promise.resolve(bytes)) as any
+    s3.getFileBytes = mock((key: string) =>
+      Promise.resolve(key === 'user-1.svg' ? bytes : null),
+    ) as any
     const service = new AvatarService(s3)
 
     const result = await service.getAvatar('user-1')
@@ -148,7 +152,7 @@ describe('AvatarService.getAvatar', () => {
 
   it('returns null when no avatar exists in S3', async () => {
     const s3 = createMock(S3Service)
-    s3.fileExists = mock(() => Promise.resolve(false)) as any
+    s3.getFileBytes = mock(() => Promise.resolve(null)) as any
     const service = new AvatarService(s3)
 
     expect(await service.getAvatar('user-1')).toBeNull()

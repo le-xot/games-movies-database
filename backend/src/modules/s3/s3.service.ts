@@ -18,6 +18,15 @@ export interface S3Config {
   region?: string
 }
 
+const S3_NOT_FOUND_CODES = new Set(['NoSuchKey', 'NotFound', 'ERR_S3_NOT_FOUND'])
+
+function isS3NotFoundError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const candidate = error as { code?: unknown; statusCode?: unknown; status?: unknown }
+  if (typeof candidate.code === 'string' && S3_NOT_FOUND_CODES.has(candidate.code)) return true
+  return candidate.statusCode === 404 || candidate.status === 404
+}
+
 function isClientLike(input: S3Config | S3ClientLike): input is S3ClientLike {
   return 'file' in input && typeof input.file === 'function'
 }
@@ -52,9 +61,14 @@ export class S3Service {
     return await file.exists()
   }
 
-  async getFileBytes(key: string, bucket: string): Promise<Buffer> {
+  async getFileBytes(key: string, bucket: string): Promise<Buffer | null> {
     const file = this.client.file(key, { bucket })
-    const bytes = await file.bytes()
-    return Buffer.from(bytes)
+    try {
+      const bytes = await file.bytes()
+      return Buffer.from(bytes)
+    } catch (error) {
+      if (isS3NotFoundError(error)) return null
+      throw error
+    }
   }
 }

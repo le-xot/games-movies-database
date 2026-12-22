@@ -133,6 +133,7 @@ export function parseDetectOutputs(
       file === 'AGENTS.md' ||
       file.endsWith('/AGENTS.md') ||
       file.startsWith('docs/') ||
+      file.startsWith('.agents/skills/') ||
       file.startsWith('README'),
   )
   const docsApi = changedFiles.includes('docs/api.md')
@@ -293,7 +294,15 @@ export function planChecks(
     checks.push({
       name: 'test:doc-drift',
       command: ['bun', 'run', 'test:doc-drift'],
-      hint: 'Fix broken file paths in `AGENTS.md` / `docs/playbooks/`.',
+      hint: 'Fix broken file paths in `AGENTS.md`, `docs/playbooks/`, or `.agents/skills/`.',
+    })
+  }
+
+  if (full || targets.infra || targets.scripts) {
+    checks.push({
+      name: 'test:k8s',
+      command: ['bun', 'run', 'test:k8s'],
+      hint: 'Fix Kubernetes manifest invariants in `deploy/kubernetes/` (see `scripts/__tests__/k8s-manifests.spec.ts`).',
     })
   }
 

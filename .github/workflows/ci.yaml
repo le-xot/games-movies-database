@@ -244,6 +244,10 @@ jobs:
         if: needs.detect.outputs.scripts == 'true'
         run: bun run test:scripts
 
+      - name: Kubernetes manifest invariants
+        if: needs.detect.outputs.infra == 'true' || needs.detect.outputs.scripts == 'true'
+        run: bun run test:k8s
+
       - name: Check migrations are up to date
         if: needs.detect.outputs.migrations == 'true'
         env:

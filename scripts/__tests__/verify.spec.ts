@@ -83,6 +83,10 @@ describe('scripts/verify', () => {
         lintConfig: true,
       })
     })
+
+    it('marks docs=true when .agents/skills/ changes', () => {
+      expect(parseDetectOutputs('', ['.agents/skills/verify-gmd/SKILL.md']).docs).toBe(true)
+    })
   })
 
   describe('parseDotEnv', () => {
@@ -114,6 +118,7 @@ SINGLE='value'
         'test:backend',
         'test:frontend',
         'test:doc-drift',
+        'test:k8s',
         'test:scripts',
         'db:drift',
       ])
@@ -137,6 +142,7 @@ SINGLE='value'
         'format',
         'typecheck:scripts',
         'test:doc-drift',
+        'test:k8s',
         'test:scripts',
       ])
     })
@@ -161,6 +167,12 @@ SINGLE='value'
       expect(names).toContain('typecheck:frontend')
       expect(names).not.toContain('test:frontend')
       expect(names).not.toContain('test:scripts')
+    })
+
+    it('plans test:k8s when deploy/kubernetes manifests change', () => {
+      const targets = classifyChangedFiles(['deploy/kubernetes/backend.yaml'], REPO_ROOT)
+      const names = planChecks(targets, 'affected', true).map((c) => c.name)
+      expect(names).toEqual(['format', 'test:k8s'])
     })
   })
 

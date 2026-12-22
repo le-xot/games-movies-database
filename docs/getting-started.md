@@ -100,7 +100,8 @@ bun dev
 | `bun run test:database`            | Архитектурные тесты схемы БД и безопасности миграций (`database/src/__tests__/`)                  |
 | `cd backend && bun test`           | Unit-тесты backend (без БД и внешних сервисов)                                                    |
 | `bun --filter=./frontend run test` | Unit-тесты frontend (`bun test src` + `frontend/server/`: коалесцер WS, палитра, статистика, SEO) |
-| `bun run test:doc-drift`           | Проверка существования путей в `AGENTS.md` и `docs/playbooks/`                                    |
+| `bun run test:doc-drift`           | Проверка существования путей в `AGENTS.md`, `docs/playbooks/` и `.agents/skills/`                 |
+| `bun run test:k8s`                 | Инварианты манифестов `deploy/kubernetes/` (Argo CD `tenant-lexot`, PodSecurity `baseline`, SOPS) |
 | `bun run test:integration`         | Интеграционные тесты репозиториев на реальном Postgres (см. ниже)                                 |
 | `bun run test:e2e`                 | E2E (Playwright, Chromium): гости + админ на изолированных портах `3100`/`5273`                   |
 | `bun run test:scripts`             | Тесты `verify.ts`, `release.ts` и скриптов CI (`detect-changes`, `cleanup-ghcr`)                  |

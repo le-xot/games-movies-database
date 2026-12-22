@@ -37,6 +37,7 @@
     "verify": "bun scripts/verify.ts",
     "release": "bun scripts/release.ts",
     "test:doc-drift": "bun test scripts/__tests__/doc-drift.spec.ts",
+    "test:k8s": "bun test scripts/__tests__/k8s-manifests.spec.ts",
     "test:scripts": "bun test scripts/__tests__/verify.spec.ts scripts/__tests__/worktree-env.spec.ts scripts/__tests__/weekly-hygiene.spec.ts scripts/__tests__/stop-verify-hook.spec.ts scripts/__tests__/release.spec.ts && bash scripts/__tests__/detect-changes.test.sh && bash scripts/__tests__/cleanup-ghcr.test.sh",
     "hooks:install": "git config core.hooksPath .githooks",
     "infra:start": "docker compose -f docker-compose.dev.yml up -d",

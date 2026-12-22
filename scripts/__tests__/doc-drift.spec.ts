@@ -54,6 +54,27 @@ async function collectPlaybookDocs(): Promise<string[]> {
     .map((entry) => `docs/playbooks/${entry.name}`)
 }
 
+async function collectAgentSkillDocs(): Promise<string[]> {
+  const skillsDir = join(REPO_ROOT, '.agents/skills')
+  if (!existsSync(skillsDir)) return []
+  const docs: string[] = []
+
+  async function walk(dir: string): Promise<void> {
+    const entries = await readdir(dir, { withFileTypes: true })
+    for (const entry of entries) {
+      const fullPath = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        await walk(fullPath)
+      } else if (entry.isFile() && entry.name.endsWith('.md')) {
+        docs.push(relative(REPO_ROOT, fullPath))
+      }
+    }
+  }
+
+  await walk(skillsDir)
+  return docs
+}
+
 /**
  * Извлекает локальные файловые пути в обратных кавычках, пропуская шаблоны с
  * `{placeholder}`, глобы `*`, URL и аргументы команд.
@@ -107,11 +128,12 @@ const ALLOWED_ABSENT = new Set([
   'frontend/dist',
 ])
 
-describe('doc-drift: AGENTS.md и плейбуки', () => {
+describe('doc-drift: AGENTS.md, плейбуки и .agents/skills', () => {
   it('содержат только существующие файлы и директории', async () => {
     const docFiles = [
       ...(await collectAgentAndPlaybookDocs(REPO_ROOT)),
       ...(await collectPlaybookDocs()),
+      ...(await collectAgentSkillDocs()),
     ].sort()
 
     expect(docFiles.length).toBeGreaterThan(0)

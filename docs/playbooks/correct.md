@@ -10,7 +10,8 @@
    - Бэкенд: `backend/src/__tests__/architecture.spec.ts`
    - База: `database/src/__tests__/schema-architecture.spec.ts`
    - Фронтенд: `frontend/src/__tests__/architecture.spec.ts` и `frontend/server/__tests__/page-meta.spec.ts`
-   - Документация: `scripts/__tests__/doc-drift.spec.ts`
+   - Документация и скиллы: `scripts/__tests__/doc-drift.spec.ts`
+   - Kubernetes-манифесты: `scripts/__tests__/k8s-manifests.spec.ts`
 4. **Текст в `AGENTS.md` — в самую последнюю очередь**, только для решений вкуса и суждения.
 
 ## Шаги

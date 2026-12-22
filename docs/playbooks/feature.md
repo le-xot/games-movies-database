@@ -20,5 +20,5 @@
    - Убедись, что тест упадёт, если ключевая функция вернёт `undefined` / пустой результат.
 4. **Финальный гейт.**
    - `bun run verify --affected` (или полный `bun run verify` при правках контракта/схемы).
-   - Если пользователь просит проверить UI в браузере — пройди `docs/playbooks/prove-ui.md`.
-   - По завершении работы — `docs/playbooks/deslop.md`; по запросу пользователя (`/review`) — ревью новым инстансом Carbon по `docs/playbooks/interrogate.md`.
+   - Для живой runtime-проверки API/WS/БД — `.agents/skills/verify-gmd/SKILL.md`; если пользователь просит проверить UI в браузере — `docs/playbooks/prove-ui.md`.
+   - По завершении работы — скилл `$deslop`; по запросу пользователя — `$review` (или `$review --adversarial` / `$blast-radius` для рискованных изменений).

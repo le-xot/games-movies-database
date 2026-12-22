@@ -13,7 +13,7 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
 | База и миграции       | `database/src/schema/`, `database/migrations/` (только `bun db:generate`, руками не править)                                                        |
 | Архитектура и API     | `docs/architecture.md`, `docs/api.md`                                                                                                               |
 | Старт, env и деплой   | `docs/getting-started.md`, `docs/configuration.md`, `docs/deploy.md`                                                                                |
-| Плейбуки работы       | `docs/playbooks/` (`bugfix.md`, `feature.md`, `prove-ui.md`, `interrogate.md`, `deslop.md`, `correct.md`)                                           |
+| Плейбуки и скиллы     | `docs/playbooks/` (`bugfix.md`, `feature.md`, `prove-ui.md`, `correct.md`), `.agents/skills/verify-gmd/SKILL.md`                                    |
 | Технический бэклог    | `docs/backlog.md` (отложенные апгрейды и follow-up задачи)                                                                                          |
 | Секреты и K8s         | `deploy/kubernetes/` + `.sops.yaml` (Argo CD + KSOPS; правка `sops deploy/kubernetes/secrets/gmd-env.sops.yaml`)                                    |
 | Платформа K8s         | https://github.com/Satont/k8s-infra (кластерный конфиг: `AppProject/tenant-lexot`, `lexot-isolation`, Traefik, Postgres — сверяй перед правкой K8s) |
@@ -46,7 +46,8 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
 | нейминг `.vue`/`.ts`, orphan-файлы `src/`, нет `defineStore` в корневом `composables/`, нет подавлений           | `frontend/src/__tests__/architecture.spec.ts`                                                                                                                |
 | паритет `ROUTER_PATHS` ↔ `page-meta.ts`, маршруты и заголовки, словари, ключи storage, WS-хендлеры               | `frontend/server/__tests__/page-meta.spec.ts`, `frontend/src/router/*.spec.ts`, `frontend/src/lib/*.spec.ts`, `frontend/src/composables/ws-handlers.spec.ts` |
 | граница `@backend/*`, запрет `console.*` и `ilike` (локаль `C`) на бэкенде, чужие иконки                         | `.oxlintrc.json`                                                                                                                                             |
-| существование путей в `AGENTS.md` и плейбуках (doc-drift), размер `AGENTS.md` (<= 120 строк)                     | `scripts/__tests__/doc-drift.spec.ts`                                                                                                                        |
+| существование путей в `AGENTS.md`, плейбуках и `.agents/skills/` (doc-drift), размер `AGENTS.md` (<= 120 строк)  | `scripts/__tests__/doc-drift.spec.ts`                                                                                                                        |
+| инварианты `deploy/kubernetes/` (Argo CD `tenant-lexot`, PodSecurity `baseline`, SOPS-шифрование, kustomization) | `scripts/__tests__/k8s-manifests.spec.ts`                                                                                                                    |
 | актуальность миграций (schema drift)                                                                             | `bun run verify`, `.github/workflows/ci.yaml`                                                                                                                |
 | финальный verify при завершении работы                                                                           | `.agents/hooks.json`, `scripts/stop-verify-hook.ts`, `scripts/__tests__/stop-verify-hook.spec.ts`                                                            |
 
@@ -54,8 +55,9 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
 
 ## WORKFLOW
 
-1. **После любых правок** перед ответом «готово» и перед коммитом прогони `bun run verify --affected` (макс. 2–3 попытки ремонта) и `docs/playbooks/deslop.md`. В Antigravity `bun run verify --affected` автоматически контролирует `Stop`-хук `.agents/hooks.json`.
-2. **Ревью Carbon — по запросу** (`/review` или явная просьба пользователя, не на каждую мелкую правку): запусти **новый независимый read-only инстанс Carbon** через `delegate_task` (`role: "review"`, `mode: "async"`, `target: { providerInstanceId: "antigravity", model: "gemini-4-carbon" }`) по `docs/playbooks/interrogate.md`, синтезируй находки и покажи/пофикси `Act On`.
+1. **Нетривиальные задачи:** используй глобальный роутер `$work` (подбирает плейбук, грузит шаги в `update_steps`) + проектные `docs/playbooks/` и `.agents/skills/verify-gmd/SKILL.md` для живой проверки.
+2. **После любых правок** перед ответом «готово» и перед коммитом прогони `bun run verify --affected` (макс. 2–3 попытки ремонта) и `$deslop`. В Antigravity `bun run verify --affected` автоматически контролирует `Stop`-хук `.agents/hooks.json`.
+3. **Ревью Carbon — по запросу** (`$review` / `/review`, не на каждую мелкую правку): новый независимый read-only инстанс Carbon (`delegate_task`, `gemini-4-carbon`); для сложных/рискованных PR — `$review --adversarial` (доказанные в worktree находки) или `$blast-radius`. После тяжёлых задач — `$reflect`.
 
 ## КОМАНДЫ
 

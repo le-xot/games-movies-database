@@ -59,19 +59,19 @@ async function saveNickname() {
       "
     >
       <div class="min-w-0">
-        <div class="text-sm font-medium text-foreground">Никнейм</div>
-        <div class="text-xs text-muted-foreground">В советах, оценках и Вордли</div>
+        <div class="text-foreground text-sm font-medium">Никнейм</div>
+        <div class="text-muted-foreground text-xs">В советах, оценках и Вордли</div>
       </div>
 
       <div v-if="!isEditing" class="flex min-w-0 shrink-0 items-center gap-1">
-        <span class="max-w-36 truncate text-sm text-muted-foreground sm:max-w-44">
+        <span class="text-muted-foreground max-w-36 truncate text-sm sm:max-w-44">
           {{ userStore.user?.login }}
         </span>
         <Button
           variant="ghost"
           size="icon"
           aria-label="Изменить никнейм"
-          class="size-8 shrink-0 text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+          class="text-muted-foreground hover:text-foreground size-8 shrink-0 hover:bg-white/[0.06]"
           @click="startEdit"
         >
           <Pencil class="size-3.5" aria-hidden="true" />
@@ -101,7 +101,7 @@ async function saveNickname() {
           variant="ghost"
           size="icon"
           aria-label="Отменить"
-          class="size-8 shrink-0 text-muted-foreground hover:bg-white/[0.08] hover:text-foreground"
+          class="text-muted-foreground hover:text-foreground size-8 shrink-0 hover:bg-white/[0.08]"
           :disabled="isSaving"
           @click="cancelEdit"
         >

@@ -27,7 +27,7 @@ function createService() {
       sent.push(button ? [chatId, text, button] : [chatId, text])
       return true
     },
-  ) as unknown as TelegramBotService['sendMessage']
+  )
 
   return { service, sent }
 }

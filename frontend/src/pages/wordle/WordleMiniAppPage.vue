@@ -39,7 +39,7 @@ async function retry() {
 
     <div v-else-if="!isPending" class="wordle-fallback">
       <p class="text-base font-medium">Не удалось подтвердить вход через Telegram</p>
-      <p class="text-sm text-muted-foreground">
+      <p class="text-muted-foreground text-sm">
         Открой игру из бота — или продолжи на сайте, там всё то же самое.
       </p>
       <div class="flex flex-wrap justify-center gap-2">

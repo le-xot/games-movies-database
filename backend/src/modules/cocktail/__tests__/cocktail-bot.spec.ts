@@ -59,16 +59,16 @@ function createService(
       sent.push(button ? { chatId, text, button } : { chatId, text })
       return true
     },
-  ) as unknown as TelegramBotService['sendMessage']
+  )
   users.getUserByPlatformId = mock(() =>
     Promise.resolve((options.user === undefined ? { id: 'user-1' } : options.user) as never),
   )
   cocktails.getBar = mock(() => Promise.resolve({ ingredientIds: options.bar ?? ['gin'] }))
   cocktails.match = mock(() => Promise.resolve(options.results ?? [makeCocktail()]))
 
-  new CocktailBotService(telegram, cocktails, users, CONFIG)
+  const bot = new CocktailBotService(telegram, cocktails, users, CONFIG)
 
-  return { telegram, cocktails, users, sent }
+  return { bot, telegram, cocktails, users, sent }
 }
 
 function handler(telegram: TelegramBotService): TelegramCommandHandler {

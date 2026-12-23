@@ -162,21 +162,21 @@ function isMe(userId: string): boolean {
         type="button"
         role="tab"
         :aria-selected="activeTab === 'today'"
-        class="relative flex h-full cursor-pointer items-center gap-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="focus-visible:ring-ring relative flex h-full cursor-pointer items-center gap-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
         :class="
           activeTab === 'today'
-            ? 'font-semibold text-foreground'
-            : 'font-medium text-muted-foreground hover:text-foreground/80'
+            ? 'text-foreground font-semibold'
+            : 'text-muted-foreground hover:text-foreground/80 font-medium'
         "
         @click="setTab('today')"
       >
         <span>Сегодня</span>
-        <span class="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+        <span class="text-muted-foreground font-mono text-[0.6875rem] tabular-nums">
           {{ dailySummary.total }}
         </span>
         <span
           v-if="activeTab === 'today'"
-          class="absolute inset-x-0 -bottom-px h-0.5 bg-foreground"
+          class="bg-foreground absolute inset-x-0 -bottom-px h-0.5"
         />
       </button>
 
@@ -185,18 +185,18 @@ function isMe(userId: string): boolean {
         type="button"
         role="tab"
         :aria-selected="activeTab === 'stats'"
-        class="relative flex h-full cursor-pointer items-center text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="focus-visible:ring-ring relative flex h-full cursor-pointer items-center text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
         :class="
           activeTab === 'stats'
-            ? 'font-semibold text-foreground'
-            : 'font-medium text-muted-foreground hover:text-foreground/80'
+            ? 'text-foreground font-semibold'
+            : 'text-muted-foreground hover:text-foreground/80 font-medium'
         "
         @click="setTab('stats')"
       >
         <span>Статистика</span>
         <span
           v-if="activeTab === 'stats'"
-          class="absolute inset-x-0 -bottom-px h-0.5 bg-foreground"
+          class="bg-foreground absolute inset-x-0 -bottom-px h-0.5"
         />
       </button>
 
@@ -204,18 +204,18 @@ function isMe(userId: string): boolean {
         type="button"
         role="tab"
         :aria-selected="activeTab === 'leaders'"
-        class="relative flex h-full cursor-pointer items-center text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="focus-visible:ring-ring relative flex h-full cursor-pointer items-center text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
         :class="
           activeTab === 'leaders'
-            ? 'font-semibold text-foreground'
-            : 'font-medium text-muted-foreground hover:text-foreground/80'
+            ? 'text-foreground font-semibold'
+            : 'text-muted-foreground hover:text-foreground/80 font-medium'
         "
         @click="setTab('leaders')"
       >
         <span>Лидеры</span>
         <span
           v-if="activeTab === 'leaders'"
-          class="absolute inset-x-0 -bottom-px h-0.5 bg-foreground"
+          class="bg-foreground absolute inset-x-0 -bottom-px h-0.5"
         />
       </button>
     </div>
@@ -227,16 +227,16 @@ function isMe(userId: string): boolean {
       class="flex min-h-0 flex-1 flex-col px-5 py-4"
     >
       <div v-if="dailySummary.total > 0" class="mb-4 flex flex-col gap-2">
-        <div class="flex items-baseline justify-between text-xs text-muted-foreground">
+        <div class="text-muted-foreground flex items-baseline justify-between text-xs">
           <span>
-            <strong class="font-mono font-semibold tabular-nums text-foreground">
+            <strong class="text-foreground font-mono font-semibold tabular-nums">
               {{ dailySummary.winRate }}%
             </strong>
             угадали
           </span>
           <span v-if="dailySummary.avgAttempts > 0">
             ср.
-            <strong class="font-mono font-semibold tabular-nums text-foreground">
+            <strong class="text-foreground font-mono font-semibold tabular-nums">
               {{ dailySummary.avgAttempts }}
             </strong>
             попытки
@@ -265,18 +265,18 @@ function isMe(userId: string): boolean {
       </ul>
 
       <div v-else class="flex flex-1 flex-col items-center justify-center gap-1 py-10 text-center">
-        <p class="text-sm font-medium text-foreground/85">Сегодня ещё никто не доиграл</p>
-        <p class="text-xs text-muted-foreground">Угадай слово дня и открой список первым</p>
+        <p class="text-foreground/85 text-sm font-medium">Сегодня ещё никто не доиграл</p>
+        <p class="text-muted-foreground text-xs">Угадай слово дня и открой список первым</p>
       </div>
 
       <div
-        class="mt-4 flex shrink-0 items-center justify-between border-t border-white/[0.08] pt-3 text-xs text-muted-foreground"
+        class="text-muted-foreground mt-4 flex shrink-0 items-center justify-between border-t border-white/[0.08] pt-3 text-xs"
       >
         <template v-if="isGuest">
           <span>Войди, чтобы попасть в список</span>
           <button
             type="button"
-            class="cursor-pointer font-medium text-foreground transition-opacity hover:opacity-80"
+            class="text-foreground cursor-pointer font-medium transition-opacity hover:opacity-80"
             @click="loginDialog.open()"
           >
             Войти →
@@ -285,13 +285,13 @@ function isMe(userId: string): boolean {
         <template v-else>
           <span>
             Ранг
-            <strong class="font-mono font-semibold tabular-nums text-foreground/90">
+            <strong class="text-foreground/90 font-mono font-semibold tabular-nums">
               {{ stats?.rank ? `№${stats.rank} / ${stats.totalPlayers}` : '—' }}
             </strong>
           </span>
           <span v-if="yesterdayAnswer">
             Вчера:
-            <strong class="font-mono font-semibold tracking-wider text-foreground/90">
+            <strong class="text-foreground/90 font-mono font-semibold tracking-wider">
               {{ yesterdayAnswer }}
             </strong>
           </span>
@@ -308,28 +308,28 @@ function isMe(userId: string): boolean {
       <!-- 4 крупные цифры без рамок -->
       <div class="grid grid-cols-4 gap-2 border-b border-white/[0.08] pb-4">
         <div class="flex flex-col gap-0.5">
-          <span class="font-mono text-xl font-bold leading-tight tabular-nums text-foreground">
+          <span class="text-foreground font-mono text-xl leading-tight font-bold tabular-nums">
             {{ stats?.played ?? 0 }}
           </span>
-          <span class="text-[0.6875rem] text-muted-foreground">игр</span>
+          <span class="text-muted-foreground text-[0.6875rem]">игр</span>
         </div>
         <div class="flex flex-col gap-0.5">
-          <span class="font-mono text-xl font-bold leading-tight tabular-nums text-[#68b062]">
+          <span class="font-mono text-xl leading-tight font-bold text-[#68b062] tabular-nums">
             {{ stats?.winRate ?? 0 }}%
           </span>
-          <span class="text-[0.6875rem] text-muted-foreground">побед</span>
+          <span class="text-muted-foreground text-[0.6875rem]">побед</span>
         </div>
         <div class="flex flex-col gap-0.5">
-          <span class="font-mono text-xl font-bold leading-tight tabular-nums text-foreground">
+          <span class="text-foreground font-mono text-xl leading-tight font-bold tabular-nums">
             {{ stats?.currentStreak ?? 0 }}
           </span>
-          <span class="text-[0.6875rem] text-muted-foreground">серия</span>
+          <span class="text-muted-foreground text-[0.6875rem]">серия</span>
         </div>
         <div class="flex flex-col gap-0.5">
-          <span class="font-mono text-xl font-bold leading-tight tabular-nums text-foreground">
+          <span class="text-foreground font-mono text-xl leading-tight font-bold tabular-nums">
             {{ stats?.avgAttempts ? stats.avgAttempts.toFixed(1) : '—' }}
           </span>
-          <span class="text-[0.6875rem] text-muted-foreground">средн.</span>
+          <span class="text-muted-foreground text-[0.6875rem]">средн.</span>
         </div>
       </div>
 
@@ -342,13 +342,13 @@ function isMe(userId: string): boolean {
           <button
             v-if="isFrameUnlocked"
             type="button"
-            class="inline-flex shrink-0 cursor-pointer items-center gap-0.5 text-xs font-medium text-foreground transition-colors hover:text-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="text-foreground focus-visible:ring-ring inline-flex shrink-0 cursor-pointer items-center gap-0.5 text-xs font-medium transition-colors hover:text-amber-300 focus-visible:ring-2 focus-visible:outline-none"
             @click="accountDialog.open()"
           >
             <span>Надеть</span>
             <ArrowUpRight class="size-3.5" aria-hidden="true" />
           </button>
-          <span v-else class="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+          <span v-else class="text-muted-foreground font-mono text-[0.6875rem] tabular-nums">
             {{ Math.min(bestStreak, frameTarget) }} / {{ frameTarget }} дн.
           </span>
         </div>
@@ -358,21 +358,21 @@ function isMe(userId: string): boolean {
             :style="{ width: `${frameProgress}%` }"
           />
         </div>
-        <p v-if="!isFrameUnlocked" class="text-[0.6875rem] text-muted-foreground">
+        <p v-if="!isFrameUnlocked" class="text-muted-foreground text-[0.6875rem]">
           Золотая рамка аватара за {{ frameTarget }} дней подряд
         </p>
       </div>
 
       <!-- Распределение попыток 1–6 (нативный CSS без @unovis/d3) -->
       <div class="flex flex-col gap-2">
-        <h3 class="text-xs font-medium text-muted-foreground">Распределение попыток</h3>
+        <h3 class="text-muted-foreground text-xs font-medium">Распределение попыток</h3>
         <div class="flex flex-col gap-1.5">
           <div
             v-for="row in distributionRows"
             :key="row.attempt"
             class="flex items-center gap-2.5 font-mono text-xs tabular-nums"
           >
-            <span class="w-3 text-right text-muted-foreground">{{ row.attempt }}</span>
+            <span class="text-muted-foreground w-3 text-right">{{ row.attempt }}</span>
             <div class="flex flex-1 items-center gap-2">
               <div
                 v-if="row.count > 0"
@@ -393,10 +393,10 @@ function isMe(userId: string): boolean {
 
       <!-- 14-дневный календарь -->
       <div v-if="history.length > 0" class="flex flex-col gap-2">
-        <h3 class="text-xs font-medium text-muted-foreground">
+        <h3 class="text-muted-foreground text-xs font-medium">
           Последние {{ history.length }} дней
         </h3>
-        <div class="grid grid-cols-7 gap-1.5 text-center text-[0.625rem] text-muted-foreground">
+        <div class="text-muted-foreground grid grid-cols-7 gap-1.5 text-center text-[0.625rem]">
           <span v-for="(label, idx) in weekdayHeaders" :key="`${label}-${idx}`">{{ label }}</span>
         </div>
         <div class="grid grid-cols-7 gap-1.5">
@@ -407,13 +407,13 @@ function isMe(userId: string): boolean {
             :title="historyDayTooltip(day)"
             :aria-label="historyDayTooltip(day)"
             :aria-pressed="selectedHistoryKey === toWordleDateKey(day.date)"
-            class="flex aspect-square cursor-pointer items-center justify-center rounded-[3px] border font-mono text-[0.6875rem] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="focus-visible:ring-ring flex aspect-square cursor-pointer items-center justify-center rounded-[3px] border font-mono text-[0.6875rem] tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none"
             :class="[
               historyCellClass(day.status),
               selectedHistoryKey === toWordleDateKey(day.date)
-                ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-background'
+                ? 'ring-offset-background ring-2 ring-amber-400 ring-offset-1'
                 : index === history.length - 1
-                  ? 'ring-1 ring-foreground/80 ring-offset-1 ring-offset-background'
+                  ? 'ring-foreground/80 ring-offset-background ring-1 ring-offset-1'
                   : '',
             ]"
             @click="toggleHistoryDay(day.date)"
@@ -421,7 +421,7 @@ function isMe(userId: string): boolean {
             {{ historyDayNumber(day.date) }}
           </button>
         </div>
-        <div class="min-h-4 text-[0.6875rem] text-muted-foreground">
+        <div class="text-muted-foreground min-h-4 text-[0.6875rem]">
           <span v-if="selectedHistoryDay" class="text-foreground/85">
             {{ historyDayTooltip(selectedHistoryDay) }}
           </span>
@@ -443,17 +443,17 @@ function isMe(userId: string): boolean {
       </div>
 
       <div
-        class="mt-auto flex shrink-0 items-center justify-between border-t border-white/[0.08] pt-3 text-xs text-muted-foreground"
+        class="text-muted-foreground mt-auto flex shrink-0 items-center justify-between border-t border-white/[0.08] pt-3 text-xs"
       >
         <span>
           Рекорд серии
-          <strong class="font-mono font-semibold tabular-nums text-foreground/90">
+          <strong class="text-foreground/90 font-mono font-semibold tabular-nums">
             {{ stats?.maxStreak ?? 0 }} дн.
           </strong>
         </span>
         <span>
           Ранг
-          <strong class="font-mono font-semibold tabular-nums text-foreground/90">
+          <strong class="text-foreground/90 font-mono font-semibold tabular-nums">
             {{ stats?.rank ? `№${stats.rank}` : '—' }}
           </strong>
         </span>
@@ -467,10 +467,10 @@ function isMe(userId: string): boolean {
           <button
             type="button"
             :aria-pressed="leaderSort === 'wins'"
-            class="cursor-pointer rounded-md px-2 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="focus-visible:ring-ring cursor-pointer rounded-md px-2 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
             :class="
               leaderSort === 'wins'
-                ? 'bg-white/[0.08] font-semibold text-foreground'
+                ? 'text-foreground bg-white/[0.08] font-semibold'
                 : 'text-muted-foreground hover:text-foreground/80'
             "
             @click="leaderSort = 'wins'"
@@ -480,10 +480,10 @@ function isMe(userId: string): boolean {
           <button
             type="button"
             :aria-pressed="leaderSort === 'streak'"
-            class="cursor-pointer rounded-md px-2 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="focus-visible:ring-ring cursor-pointer rounded-md px-2 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
             :class="
               leaderSort === 'streak'
-                ? 'bg-white/[0.08] font-semibold text-foreground'
+                ? 'text-foreground bg-white/[0.08] font-semibold'
                 : 'text-muted-foreground hover:text-foreground/80'
             "
             @click="leaderSort = 'streak'"
@@ -491,7 +491,7 @@ function isMe(userId: string): boolean {
             По серии
           </button>
         </div>
-        <span class="pr-0.5 text-[0.6875rem] text-muted-foreground">
+        <span class="text-muted-foreground pr-0.5 text-[0.6875rem]">
           {{ leaderSort === 'streak' ? 'Текущая серия' : 'Побед' }}
         </span>
       </div>
@@ -525,17 +525,17 @@ function isMe(userId: string): boolean {
             >
               {{ sanitizeDisplayLogin(entry.login) }}
             </p>
-            <p class="text-xs text-muted-foreground">
+            <p class="text-muted-foreground text-xs">
               <template v-if="entry.wins > 0">
                 ср. {{ entry.avgAttempts }} · {{ entry.winRate }}% побед
               </template>
               <template v-else>побед пока нет</template>
             </p>
           </div>
-          <span class="shrink-0 pr-0.5 font-mono text-sm font-bold tabular-nums text-foreground">
+          <span class="text-foreground shrink-0 pr-0.5 font-mono text-sm font-bold tabular-nums">
             <template v-if="leaderSort === 'streak'">
               {{ entry.currentStreak
-              }}<span class="ml-0.5 text-[0.6875rem] font-normal text-muted-foreground">дн.</span>
+              }}<span class="text-muted-foreground ml-0.5 text-[0.6875rem] font-normal">дн.</span>
             </template>
             <template v-else>
               {{ entry.wins }}
@@ -544,20 +544,20 @@ function isMe(userId: string): boolean {
         </li>
       </ul>
 
-      <p v-else class="py-10 text-center text-sm text-muted-foreground">Пока никто не сыграл</p>
+      <p v-else class="text-muted-foreground py-10 text-center text-sm">Пока никто не сыграл</p>
 
       <div
-        class="mt-4 flex shrink-0 items-center justify-between border-t border-white/[0.08] pt-3 text-xs text-muted-foreground"
+        class="text-muted-foreground mt-4 flex shrink-0 items-center justify-between border-t border-white/[0.08] pt-3 text-xs"
       >
         <span>
           Игроков
-          <strong class="font-mono font-semibold tabular-nums text-foreground/90">
+          <strong class="text-foreground/90 font-mono font-semibold tabular-nums">
             {{ leaderboard?.totalPlayers ?? 0 }}
           </strong>
         </span>
         <span>
           Партий
-          <strong class="font-mono font-semibold tabular-nums text-foreground/90">
+          <strong class="text-foreground/90 font-mono font-semibold tabular-nums">
             {{ leaderboard?.totalGames ?? 0 }}
           </strong>
         </span>

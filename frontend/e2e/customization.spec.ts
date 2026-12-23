@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { ADMIN_STATE_FILE } from './helpers/env'
 
 test.use({ storageState: ADMIN_STATE_FILE })
 
-async function openAccountDialog(page: import('@playwright/test').Page) {
+async function openAccountDialog(page: Page) {
   await page.goto('/db/games')
   await page.getByText('e2e-admin').first().click()
   const dialog = page.getByRole('dialog')

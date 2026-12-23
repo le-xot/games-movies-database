@@ -1,4 +1,4 @@
-import { UserRole } from '@backend/enums'
+import type { UserRole } from '@backend/enums'
 
 export class UserEntity {
   id!: string

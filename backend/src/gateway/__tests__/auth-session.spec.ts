@@ -43,10 +43,9 @@ function build(options: { user?: GatewayUser | null; session?: AuthSessionPort }
 }
 
 function request(path: string, init: RequestInit = {}, cookie = true) {
-  return new Request(`http://localhost${path}`, {
-    ...init,
-    headers: { ...(cookie ? { cookie: 'token=jwt' } : {}), ...(init.headers ?? {}) },
-  })
+  const headers = new Headers(init.headers)
+  if (cookie && !headers.has('cookie')) headers.set('cookie', 'token=jwt')
+  return new Request(`http://localhost${path}`, { ...init, headers })
 }
 
 describe('auth session', () => {

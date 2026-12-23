@@ -73,13 +73,13 @@ function retry() {
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="flex flex-col gap-1">
         <h1 class="text-2xl font-semibold tracking-tight">Друзья</h1>
-        <p class="text-sm text-muted-foreground">{{ participantsLabel }}</p>
+        <p class="text-muted-foreground text-sm">{{ participantsLabel }}</p>
       </div>
 
       <div v-if="items.length" class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div class="relative">
           <Search
-            class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
           />
           <Input
             v-model="query"
@@ -133,11 +133,11 @@ function retry() {
       </li>
     </ul>
 
-    <div v-else-if="items.length === 0" class="py-16 text-center text-muted-foreground">
+    <div v-else-if="items.length === 0" class="text-muted-foreground py-16 text-center">
       Пока никто не голосовал — стань первым
     </div>
 
-    <div v-else-if="visible.length === 0" class="py-16 text-center text-muted-foreground">
+    <div v-else-if="visible.length === 0" class="text-muted-foreground py-16 text-center">
       Никого не нашли по запросу «{{ query }}»
     </div>
 
@@ -145,7 +145,7 @@ function retry() {
       <li v-for="member in visible" :key="member.userId" class="flex">
         <RouterLink
           :to="{ name: 'user-ratings', params: { id: member.userId } }"
-          class="group relative flex w-full flex-col gap-5 overflow-hidden rounded-xl border p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="group focus-visible:ring-ring relative flex w-full flex-col gap-5 overflow-hidden rounded-xl border p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/40 focus-visible:ring-2 focus-visible:outline-none"
           :class="isSelf(member) ? 'border-white/40' : 'border-white/10'"
           :style="{
             backgroundImage: `linear-gradient(160deg, ${favoriteColor(member)}55 0%, transparent 60%)`,
@@ -153,11 +153,11 @@ function retry() {
         >
           <span
             v-if="rankOf(member)"
-            class="absolute right-4 top-4 rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums"
+            class="absolute top-4 right-4 rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums"
             :class="
               rankOf(member) === 1
                 ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
-                : 'border-white/15 text-muted-foreground'
+                : 'text-muted-foreground border-white/15'
             "
           >
             #{{ rankOf(member) }}
@@ -181,12 +181,12 @@ function retry() {
                 <span class="truncate text-lg font-semibold">{{ member.login }}</span>
                 <span
                   v-if="isSelf(member)"
-                  class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[0.625rem] uppercase tracking-wider"
+                  class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[0.625rem] tracking-wider uppercase"
                 >
                   ты
                 </span>
               </div>
-              <span class="text-sm text-muted-foreground">{{ ratingsLabel(member.total) }}</span>
+              <span class="text-muted-foreground text-sm">{{ ratingsLabel(member.total) }}</span>
             </div>
           </div>
 

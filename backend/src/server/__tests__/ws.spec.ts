@@ -12,7 +12,7 @@ afterEach(async () => {
 async function startServer(corsOrigins: string[] = []) {
   const wsRegistry = createWsRegistry()
   const app = createHttpServer(createTestGateway(), { corsOrigins, production: false, wsRegistry })
-  const server = await app.listen({ port: 0, hostname: '127.0.0.1' })
+  const server = app.listen({ port: 0, hostname: '127.0.0.1' })
 
   servers.push({
     stop: async () => {

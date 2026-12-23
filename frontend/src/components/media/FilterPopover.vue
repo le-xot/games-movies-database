@@ -52,15 +52,15 @@ const selectedCount = computed(() => props.value?.length ?? 0)
         class="relative h-9 gap-1.5 text-xs transition-colors"
         :class="
           selectedCount > 0
-            ? 'border-white/25 bg-white/[0.08] text-foreground hover:bg-white/[0.12]'
-            : 'border-white/[0.1] bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08] hover:text-foreground'
+            ? 'text-foreground border-white/25 bg-white/[0.08] hover:bg-white/[0.12]'
+            : 'text-muted-foreground hover:text-foreground border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08]'
         "
       >
         <component :is="props.icon ?? ListFilter" class="size-3.5" />
         <span v-if="props.label" class="hidden md:inline">{{ props.label }}</span>
         <span
           v-if="selectedCount > 0"
-          class="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.6875rem] font-semibold tabular-nums text-primary-foreground"
+          class="bg-primary text-primary-foreground ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.6875rem] font-semibold tabular-nums"
         >
           {{ selectedCount }}
         </span>
@@ -73,10 +73,10 @@ const selectedCount = computed(() => props.value?.length ?? 0)
           v-for="option in options"
           :key="option.value"
           type="button"
-          class="relative flex h-9 cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-medium text-white/95! transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring whitespace-nowrap"
+          class="focus-visible:ring-ring relative flex h-9 cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-medium whitespace-nowrap text-white/95! transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none"
           :class="[
             option.class,
-            isSelected(option.value) && 'ring-2 ring-white ring-offset-1 ring-offset-background',
+            isSelected(option.value) && 'ring-offset-background ring-2 ring-white ring-offset-1',
           ]"
           @click="toggleItem(option.value)"
         >
@@ -91,10 +91,10 @@ const selectedCount = computed(() => props.value?.length ?? 0)
           />
         </button>
       </div>
-      <div v-if="selectedCount > 0" class="mt-2 border-t border-border pt-2">
+      <div v-if="selectedCount > 0" class="border-border mt-2 border-t pt-2">
         <button
           type="button"
-          class="flex h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-md text-xs text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+          class="text-muted-foreground hover:text-foreground flex h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-md text-xs transition-colors hover:bg-white/[0.06]"
           @click="resetFilter"
         >
           <X class="size-3.5" />

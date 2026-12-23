@@ -1,4 +1,4 @@
-import { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@backend/enums'
+import type { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@backend/enums'
 import type { RecordFriendsView } from '@backend/modules/rating/entities/rating-domain.entity'
 import type { SelectRow } from '@gmd/database'
 

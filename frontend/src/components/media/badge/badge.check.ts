@@ -1,5 +1,5 @@
-import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
-import { RecordStatus } from '@/lib/api'
+import type { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
+import type { RecordStatus } from '@/lib/api'
 
 type Equals<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 

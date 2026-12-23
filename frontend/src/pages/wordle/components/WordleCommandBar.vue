@@ -258,16 +258,16 @@ function selectMode(next: WordleMode) {
         type="button"
         role="tab"
         :aria-selected="mode === 'daily'"
-        class="relative flex h-full cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="focus-visible:ring-ring relative flex h-full cursor-pointer items-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none"
         :class="
           mode === 'daily'
-            ? 'font-semibold text-foreground'
-            : 'font-medium text-muted-foreground hover:text-foreground/80'
+            ? 'text-foreground font-semibold'
+            : 'text-muted-foreground hover:text-foreground/80 font-medium'
         "
         @click="selectMode('daily')"
       >
         <span>Слово дня</span>
-        <Lock v-if="isGuest" class="size-3 text-muted-foreground" aria-label="Требуется вход" />
+        <Lock v-if="isGuest" class="text-muted-foreground size-3" aria-label="Требуется вход" />
         <span
           v-else-if="dailyBadge"
           class="font-mono text-xs font-semibold tabular-nums"
@@ -284,11 +284,11 @@ function selectMode(next: WordleMode) {
         type="button"
         role="tab"
         :aria-selected="mode === 'practice'"
-        class="relative flex h-full cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="focus-visible:ring-ring relative flex h-full cursor-pointer items-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none"
         :class="
           mode === 'practice'
-            ? 'font-semibold text-foreground'
-            : 'font-medium text-muted-foreground hover:text-foreground/80'
+            ? 'text-foreground font-semibold'
+            : 'text-muted-foreground hover:text-foreground/80 font-medium'
         "
         @click="selectMode('practice')"
       >
@@ -296,7 +296,7 @@ function selectMode(next: WordleMode) {
         <span
           v-if="practiceStreak > 0"
           title="Серия побед в тренировке"
-          class="inline-flex items-center gap-0.5 font-mono text-xs font-semibold tabular-nums text-[#68b062]"
+          class="inline-flex items-center gap-0.5 font-mono text-xs font-semibold text-[#68b062] tabular-nums"
         >
           <Flame class="size-3" aria-hidden="true" />
           <span class="sr-only">Серия: </span>{{ practiceStreak }}
@@ -317,7 +317,7 @@ function selectMode(next: WordleMode) {
             :class="
               pendingAction === 'give-up'
                 ? 'bg-amber-500/15 text-amber-300'
-                : 'text-muted-foreground hover:bg-white/[0.06] hover:text-foreground'
+                : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
             "
             :disabled="isGivingUpPractice"
             @click="handleGiveUp"
@@ -331,7 +331,7 @@ function selectMode(next: WordleMode) {
             :class="
               pendingAction === 'next'
                 ? 'bg-amber-500/15 text-amber-300'
-                : 'text-foreground/85 hover:bg-white/[0.06] hover:text-foreground'
+                : 'text-foreground/85 hover:text-foreground hover:bg-white/[0.06]'
             "
             :disabled="isStartingPractice || isPracticeLoading"
             @click="handleNextPractice"
@@ -352,10 +352,10 @@ function selectMode(next: WordleMode) {
       </template>
 
       <template v-else-if="!isGuest && countdown">
-        <div class="hidden items-baseline gap-2 text-xs text-muted-foreground sm:flex">
+        <div class="text-muted-foreground hidden items-baseline gap-2 text-xs sm:flex">
           <span v-if="dateLabel" class="hidden md:inline">{{ dateLabel }} ·</span>
           <span>Новое слово</span>
-          <span class="font-mono font-medium tabular-nums text-foreground/85">{{ countdown }}</span>
+          <span class="text-foreground/85 font-mono font-medium tabular-nums">{{ countdown }}</span>
         </div>
         <span class="hidden h-3.5 w-px bg-white/[0.08] sm:block" aria-hidden="true" />
       </template>
@@ -366,7 +366,7 @@ function selectMode(next: WordleMode) {
             <Button
               variant="ghost"
               size="icon"
-              class="size-10 text-muted-foreground hover:bg-white/[0.06] hover:text-foreground sm:size-8"
+              class="text-muted-foreground hover:text-foreground size-10 hover:bg-white/[0.06] sm:size-8"
               aria-label="Правила игры"
             >
               <HelpCircle class="size-4" />
@@ -377,8 +377,8 @@ function selectMode(next: WordleMode) {
             :side-offset="8"
             class="w-72 rounded-xl border-zinc-800 bg-[#111114] p-4 shadow-2xl"
           >
-            <div class="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
-              <p class="text-sm font-semibold text-foreground">Как играть</p>
+            <div class="text-muted-foreground flex flex-col gap-3 text-xs leading-relaxed">
+              <p class="text-foreground text-sm font-semibold">Как играть</p>
               <p>Угадай слово из 5 русских букв за 6 попыток. Буква «ё» считается за «е».</p>
               <div class="flex flex-col gap-2">
                 <div class="flex items-center gap-2.5">
@@ -427,13 +427,13 @@ function selectMode(next: WordleMode) {
             <Button
               variant="ghost"
               size="icon"
-              class="relative size-10 text-muted-foreground hover:bg-white/[0.06] hover:text-foreground sm:size-8"
+              class="text-muted-foreground hover:text-foreground relative size-10 hover:bg-white/[0.06] sm:size-8"
               aria-label="Уведомления в Telegram"
             >
               <Bell class="size-4" />
               <span
                 v-if="isTgActive"
-                class="absolute right-2 top-2 size-1.5 rounded-full bg-[#68b062] sm:right-1.5 sm:top-1.5"
+                class="absolute top-2 right-2 size-1.5 rounded-full bg-[#68b062] sm:top-1.5 sm:right-1.5"
               />
             </Button>
           </PopoverTrigger>
@@ -444,11 +444,11 @@ function selectMode(next: WordleMode) {
           >
             <div class="flex flex-col gap-2.5">
               <div class="flex items-center justify-between gap-2">
-                <p class="text-xs font-semibold text-foreground">Напоминания в Telegram</p>
+                <p class="text-foreground text-xs font-semibold">Напоминания в Telegram</p>
                 <button
                   v-if="notifStatus?.available && notifStatus.connected"
                   type="button"
-                  class="cursor-pointer text-[0.6875rem] text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
+                  class="text-muted-foreground hover:text-destructive cursor-pointer text-[0.6875rem] transition-colors disabled:opacity-50"
                   :disabled="isNotifDisconnecting"
                   @click="disconnectTelegram"
                 >
@@ -456,14 +456,14 @@ function selectMode(next: WordleMode) {
                 </button>
               </div>
 
-              <p v-if="isNotifLoading" class="text-xs text-muted-foreground">Загрузка…</p>
+              <p v-if="isNotifLoading" class="text-muted-foreground text-xs">Загрузка…</p>
 
-              <p v-else-if="!notifStatus?.available" class="text-xs text-muted-foreground">
+              <p v-else-if="!notifStatus?.available" class="text-muted-foreground text-xs">
                 Уведомления в Telegram сейчас недоступны
               </p>
 
               <template v-else-if="!notifStatus.connected">
-                <p class="text-xs leading-relaxed text-muted-foreground">
+                <p class="text-muted-foreground text-xs leading-relaxed">
                   {{
                     pollHint
                       ? 'Нажми Start в открывшемся чате с ботом'
@@ -472,7 +472,7 @@ function selectMode(next: WordleMode) {
                 </p>
                 <Button
                   size="sm"
-                  class="h-8 w-full bg-foreground text-xs font-semibold text-background hover:bg-foreground/90"
+                  class="bg-foreground text-background hover:bg-foreground/90 h-8 w-full text-xs font-semibold"
                   :disabled="isNotifConnecting"
                   @click="connectTelegram"
                 >
@@ -482,7 +482,7 @@ function selectMode(next: WordleMode) {
 
               <template v-else>
                 <div
-                  class="-mt-1 flex items-center justify-between gap-2 text-[0.6875rem] text-muted-foreground"
+                  class="text-muted-foreground -mt-1 flex items-center justify-between gap-2 text-[0.6875rem]"
                 >
                   <span v-if="notifStatus.telegramUsername" class="truncate">
                     @{{ notifStatus.telegramUsername }}
@@ -491,7 +491,7 @@ function selectMode(next: WordleMode) {
                   <span class="shrink-0 font-mono tabular-nums">{{ localUtcOffset }}</span>
                 </div>
                 <div class="flex items-center justify-between gap-3 py-1">
-                  <span class="text-xs tabular-nums text-foreground">
+                  <span class="text-foreground text-xs tabular-nums">
                     Утром ({{ morningLocalTime }})
                   </span>
                   <Switch
@@ -503,7 +503,7 @@ function selectMode(next: WordleMode) {
                 </div>
                 <div class="h-px bg-white/[0.08]" />
                 <div class="flex items-center justify-between gap-3 py-1">
-                  <span class="text-xs tabular-nums text-foreground">
+                  <span class="text-foreground text-xs tabular-nums">
                     Вечером ({{ eveningLocalTime }})
                   </span>
                   <Switch

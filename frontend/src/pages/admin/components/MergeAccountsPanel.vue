@@ -50,7 +50,7 @@ const {
         @clear="clearTarget"
       />
 
-      <ArrowRightIcon class="mx-auto hidden size-5 shrink-0 text-muted-foreground lg:block" />
+      <ArrowRightIcon class="text-muted-foreground mx-auto hidden size-5 shrink-0 lg:block" />
 
       <MergeUserPicker
         v-model:query="sourceQuery"
@@ -67,9 +67,9 @@ const {
     <div v-if="targetUser && sourceUser" class="mt-4 flex flex-col gap-3">
       <div
         v-if="conflictingAccounts.length"
-        class="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
+        class="border-destructive/40 bg-destructive/5 flex gap-2 rounded-lg border p-3 text-sm"
       >
-        <TriangleAlertIcon class="mt-0.5 size-4 shrink-0 text-destructive" />
+        <TriangleAlertIcon class="text-destructive mt-0.5 size-4 shrink-0" />
         <div>
           <div class="font-medium">Конфликт привязок</div>
           <div class="text-muted-foreground">
@@ -80,7 +80,7 @@ const {
         </div>
       </div>
 
-      <p class="text-sm text-muted-foreground">
+      <p class="text-muted-foreground text-sm">
         Лайки и игры Wordle, которые уже есть у основного, останутся его версией.
       </p>
     </div>

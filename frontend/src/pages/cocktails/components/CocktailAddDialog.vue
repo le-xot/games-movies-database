@@ -67,11 +67,11 @@ const visibleShelves = computed(() =>
 <template>
   <Dialog :open="open" @update:open="emit('update:open', $event)">
     <DialogContent
-      class="inset-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-4 rounded-none p-4 max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[85dvh] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:p-6"
+      class="max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 inset-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-4 rounded-none p-4 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[85dvh] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:p-6"
     >
       <DialogHeader class="flex-row items-baseline justify-between gap-3 pr-8 text-left">
         <DialogTitle>Мой бар</DialogTitle>
-        <span class="text-xs tabular-nums text-muted-foreground">
+        <span class="text-muted-foreground text-xs tabular-nums">
           выбрано: {{ selectedIds.length }}
         </span>
       </DialogHeader>
@@ -82,7 +82,7 @@ const visibleShelves = computed(() =>
 
       <div class="relative">
         <Search
-          class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
         />
         <Input
           v-model="query"
@@ -100,7 +100,7 @@ const visibleShelves = computed(() =>
 
         <template v-else>
           <section v-for="shelf in visibleShelves" :key="shelf.id" class="mb-3 flex flex-col gap-2">
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
               {{ shelf.title }}
             </h3>
 
@@ -113,7 +113,7 @@ const visibleShelves = computed(() =>
                 :class="
                   selected.has(ingredient.id)
                     ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-white/15 text-muted-foreground hover:border-white/30 hover:text-foreground'
+                    : 'text-muted-foreground hover:text-foreground border-white/15 hover:border-white/30'
                 "
                 :aria-pressed="selected.has(ingredient.id)"
                 @click="emit('toggle', ingredient.id)"
@@ -126,7 +126,7 @@ const visibleShelves = computed(() =>
 
           <p
             v-if="visibleShelves.length === 0"
-            class="py-10 text-center text-sm text-muted-foreground"
+            class="text-muted-foreground py-10 text-center text-sm"
           >
             Ничего не нашлось
           </p>

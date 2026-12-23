@@ -1,9 +1,9 @@
 import { records, suggestionRules } from '@gmd/database/schema'
 import { and, eq } from 'drizzle-orm'
-import { DrizzleService } from '@backend/database/drizzle.service'
-import { RecordGenre } from '@backend/enums'
-import { RecordDomain } from '@backend/modules/record/entities/record-domain.entity'
-import { SuggestionRulesDomain } from '@backend/modules/suggestion/entities/suggestion-rules.entity'
+import type { DrizzleService } from '@backend/database/drizzle.service'
+import type { RecordGenre } from '@backend/enums'
+import type { RecordDomain } from '@backend/modules/record/entities/record-domain.entity'
+import type { SuggestionRulesDomain } from '@backend/modules/suggestion/entities/suggestion-rules.entity'
 
 export class DrizzleRecordsProvidersRepository {
   constructor(private readonly drizzle: DrizzleService) {}

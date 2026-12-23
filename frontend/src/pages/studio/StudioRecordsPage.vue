@@ -124,14 +124,14 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
       <div class="flex flex-col gap-1">
         <div class="flex items-baseline gap-2.5">
           <h1 class="text-2xl font-semibold tracking-tight">Записи</h1>
-          <span v-if="countLabel" class="text-sm text-muted-foreground">{{ countLabel }}</span>
+          <span v-if="countLabel" class="text-muted-foreground text-sm">{{ countLabel }}</span>
           <Loader2
             v-if="isFetching"
-            class="size-3.5 animate-spin text-muted-foreground"
+            class="text-muted-foreground size-3.5 animate-spin"
             aria-label="Обновление списка"
           />
         </div>
-        <p class="text-sm text-muted-foreground">
+        <p class="text-muted-foreground text-sm">
           Управление каталогом: актуальные записи в работе и быстрый поиск по всему архиву.
         </p>
       </div>
@@ -163,7 +163,7 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
       @reset="resetFilters"
     />
 
-    <Card v-if="isLoading" class="divide-y divide-border/60 overflow-hidden">
+    <Card v-if="isLoading" class="divide-border/60 divide-y overflow-hidden">
       <div v-for="n in 8" :key="n" class="flex items-center gap-3 px-3 py-2.5">
         <Skeleton class="h-11 w-8 shrink-0 rounded" />
         <div class="flex flex-1 flex-col gap-1.5">
@@ -186,7 +186,7 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
       v-else-if="records.length === 0"
       class="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center"
     >
-      <p class="text-sm text-muted-foreground">
+      <p class="text-muted-foreground text-sm">
         <template v-if="preset === 'active' && !hasCustomFilters">
           Сейчас в процессе и очереди пусто — отличное время выбрать следующий тайтл.
         </template>

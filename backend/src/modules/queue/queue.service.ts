@@ -1,5 +1,5 @@
 import { RecordGenre, RecordType } from '@backend/enums'
-import { DrizzleQueueRepository } from './repositories/drizzle-queue.repository'
+import type { DrizzleQueueRepository } from './repositories/drizzle-queue.repository'
 import type { Queue, QueueItem } from '@backend/modules/queue/queue.entity'
 
 export class QueueService {

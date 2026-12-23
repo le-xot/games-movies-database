@@ -101,17 +101,17 @@ function buttonAriaLabel(grade: RecordGrade, label: string): string {
   <div class="flex flex-col gap-2">
     <div v-if="profileVote" class="flex min-h-6 items-center justify-between gap-1.5">
       <span class="flex min-w-0 items-center gap-1.5 text-xs text-zinc-300">
-        <User class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <User class="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
         <span class="truncate font-medium">{{ profileVote.login }}</span>
       </span>
       <MediaGradePill :grade="profileVote.grade" />
     </div>
 
     <div class="flex min-h-6 items-center justify-between gap-1.5">
-      <span class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+      <span class="text-muted-foreground flex shrink-0 items-center gap-1 text-xs">
         <Users class="size-3.5 shrink-0" aria-hidden="true" />
         <span>Зрители</span>
-        <span v-if="friendsTotalCount > 0" class="text-[0.6875rem] tabular-nums text-zinc-400">
+        <span v-if="friendsTotalCount > 0" class="text-[0.6875rem] text-zinc-400 tabular-nums">
           ·{{ friendsTotalCount }}
         </span>
       </span>
@@ -148,7 +148,7 @@ function buttonAriaLabel(grade: RecordGrade, label: string): string {
         "
         :aria-label="buttonAriaLabel(btn.grade, btn.label)"
         :aria-pressed="myGrade === btn.grade"
-        class="group/vote flex h-7 cursor-pointer items-center justify-center gap-1 rounded-md border border-transparent px-1 text-xs font-medium tabular-nums transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7"
+        class="group/vote focus-visible:ring-ring flex h-7 cursor-pointer items-center justify-center gap-1 rounded-md border border-transparent px-1 text-xs font-medium tabular-nums transition-all duration-150 focus-visible:ring-2 focus-visible:outline-none sm:h-7"
         :class="
           myGrade === btn.grade
             ? 'text-white'

@@ -1,11 +1,12 @@
 import { limits, records, suggestionOwnerships } from '@gmd/database/schema'
 import { and, count, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
-import { DrizzleService } from '@backend/database/drizzle.service'
-import { LimitType, RecordGenre, RecordStatus, RecordType } from '@backend/enums'
-import { LimitDomain } from '@backend/modules/limit/entities/limit.entity'
-import { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
-import { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
+import { RecordStatus, RecordType } from '@backend/enums'
 import { BadRequestError } from '@backend/utils/errors'
+import type { DrizzleService } from '@backend/database/drizzle.service'
+import type { LimitType, RecordGenre } from '@backend/enums'
+import type { LimitDomain } from '@backend/modules/limit/entities/limit.entity'
+import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
+import type { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
 
 const MAX_SUGGESTIONS_LIST = 500
 

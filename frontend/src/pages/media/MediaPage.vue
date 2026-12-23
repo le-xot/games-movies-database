@@ -119,7 +119,7 @@ function resetAllFilters() {
     <header class="flex flex-col gap-3">
       <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div class="flex items-baseline gap-2.5">
-          <h1 class="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 class="text-foreground text-2xl font-semibold tracking-tight">
             {{ media.entry.label }}
           </h1>
           <Skeleton
@@ -127,7 +127,7 @@ function resetAllFilters() {
             class="h-4 w-16"
             aria-hidden="true"
           />
-          <span v-else class="text-sm tabular-nums text-muted-foreground">
+          <span v-else class="text-muted-foreground text-sm tabular-nums">
             {{ totalLabel }}
           </span>
         </div>
@@ -148,7 +148,7 @@ function resetAllFilters() {
           v-for="status in activeStatuses"
           :key="`status-${status}`"
           type="button"
-          class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-white/[0.12]"
+          class="text-foreground inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs transition-colors hover:bg-white/[0.12]"
           @click="removeStatus(status)"
         >
           <span
@@ -157,24 +157,24 @@ function resetAllFilters() {
             aria-hidden="true"
           />
           <span>{{ STATUS_VOCABULARY[status].name }}</span>
-          <X class="size-3 text-muted-foreground" />
+          <X class="text-muted-foreground size-3" />
         </button>
 
         <button
           v-for="grade in activeGrades"
           :key="`grade-${grade}`"
           type="button"
-          class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-white/[0.12]"
+          class="text-foreground inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs transition-colors hover:bg-white/[0.12]"
           @click="removeGrade(grade)"
         >
           <span>{{ GRADE_VOCABULARY[grade].name }}</span>
           <span>{{ GRADE_VOCABULARY[grade].label }}</span>
-          <X class="size-3 text-muted-foreground" />
+          <X class="text-muted-foreground size-3" />
         </button>
 
         <button
           type="button"
-          class="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          class="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-xs transition-colors"
           @click="resetAllFilters"
         >
           <RotateCcw class="size-3" />

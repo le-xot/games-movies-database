@@ -22,9 +22,12 @@ describe('LlmService', () => {
     let capturedBody: Record<string, unknown> = {}
 
     const fetchMock = mock(async (url: string | URL | Request, init?: RequestInit) => {
-      capturedUrl = String(url)
+      capturedUrl = url instanceof Request ? url.url : url.toString()
       capturedHeaders = (init?.headers ?? {}) as Record<string, string>
-      capturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+      if (typeof init?.body !== 'string') {
+        throw new Error(`Expected string JSON request body, got ${typeof init?.body}`)
+      }
+      capturedBody = JSON.parse(init.body) as Record<string, unknown>
       return new Response(
         JSON.stringify({
           choices: [{ message: { content: '  Екб: −4°, снег, бери шапку!  ' } }],

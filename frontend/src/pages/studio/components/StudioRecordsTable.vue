@@ -36,7 +36,7 @@ function hasEpisodeColumn(genre: RecordGenre | null): boolean {
     :class="isFetching ? 'opacity-65' : 'opacity-100'"
   >
     <div
-      class="hidden grid-cols-[minmax(0,1fr)_136px_112px_84px] items-center gap-3 border-b border-border/80 bg-white/[0.02] px-3 py-2 text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground md:grid"
+      class="border-border/80 text-muted-foreground hidden grid-cols-[minmax(0,1fr)_136px_112px_84px] items-center gap-3 border-b bg-white/[0.02] px-3 py-2 text-[0.6875rem] font-medium tracking-wider uppercase md:grid"
     >
       <span>Запись</span>
       <span>Статус</span>
@@ -44,7 +44,7 @@ function hasEpisodeColumn(genre: RecordGenre | null): boolean {
       <span class="text-right">Действия</span>
     </div>
 
-    <div class="divide-y divide-border/60">
+    <div class="divide-border/60 divide-y">
       <div
         v-for="item in records"
         :key="item.id"
@@ -54,7 +54,7 @@ function hasEpisodeColumn(genre: RecordGenre | null): boolean {
         <div class="flex min-w-0 items-center gap-3">
           <button
             type="button"
-            class="shrink-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="focus-visible:ring-ring shrink-0 cursor-pointer rounded focus-visible:ring-2 focus-visible:outline-none"
             title="Открыть редактор записи"
             @click="emit('edit', item)"
           >
@@ -76,7 +76,7 @@ function hasEpisodeColumn(genre: RecordGenre | null): boolean {
               >
                 {{ item.title }}
               </a>
-              <ExternalLink class="size-3 shrink-0 text-muted-foreground/70" />
+              <ExternalLink class="text-muted-foreground/70 size-3 shrink-0" />
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
@@ -119,7 +119,7 @@ function hasEpisodeColumn(genre: RecordGenre | null): boolean {
             <Button
               variant="ghost"
               size="icon"
-              class="size-8 text-muted-foreground hover:text-foreground"
+              class="text-muted-foreground hover:text-foreground size-8"
               title="Редактировать запись"
               data-testid="record-action-edit"
               @click="emit('edit', item)"
@@ -129,7 +129,7 @@ function hasEpisodeColumn(genre: RecordGenre | null): boolean {
             <Button
               variant="ghost"
               size="icon"
-              class="size-8 text-muted-foreground hover:text-destructive"
+              class="text-muted-foreground hover:text-destructive size-8"
               title="Удалить запись"
               data-testid="record-action-delete"
               @click="emit('delete', item)"

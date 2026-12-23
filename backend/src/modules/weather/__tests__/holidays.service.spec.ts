@@ -62,7 +62,8 @@ describe('HolidaysService', () => {
   it('falls back to calend.ru when my-calend.ru fails', async () => {
     const redis = { send: mock(() => Promise.resolve(null)) }
     const fetchMock = mock((url: string | URL | Request) => {
-      if (String(url).includes('my-calend.ru')) {
+      const target = url instanceof Request ? url.url : url.toString()
+      if (target.includes('my-calend.ru')) {
         return Promise.resolve(new Response('blocked', { status: 503 }))
       }
       return Promise.resolve(new Response(CALEND_RU_HTML, { status: 200 }))

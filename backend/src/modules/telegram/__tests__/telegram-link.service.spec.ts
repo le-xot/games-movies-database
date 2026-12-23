@@ -38,7 +38,7 @@ function createService() {
   telegram.sendMessage = mock(async (chatId: string, text: string) => {
     sent.push([chatId, text])
     return true
-  }) as unknown as TelegramBotService['sendMessage']
+  })
 
   const chats = createMock(DrizzleTelegramChatRepository)
   chats.upsert = mock((data) =>

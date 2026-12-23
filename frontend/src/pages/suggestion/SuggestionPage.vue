@@ -62,7 +62,7 @@ function handleMarkAllAsViewed() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 h-full">
+  <div class="flex h-full flex-col gap-4">
     <ErrorRetry
       v-if="suggestion.error"
       message="Не удалось загрузить советы"
@@ -75,7 +75,7 @@ function handleMarkAllAsViewed() {
           <div class="flex items-baseline gap-2">
             <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">Советы</h1>
             <Skeleton v-if="suggestion.isLoading" class="h-4 w-8" aria-hidden="true" />
-            <span v-else class="text-sm text-muted-foreground">
+            <span v-else class="text-muted-foreground text-sm">
               {{ suggestion.suggestions?.length ?? 0 }}
             </span>
           </div>
@@ -123,13 +123,13 @@ function handleMarkAllAsViewed() {
       class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
     >
       <div
-        class="flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-muted-foreground"
+        class="text-muted-foreground flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"
       >
         <HandPlatter class="size-5" aria-hidden="true" />
       </div>
       <div class="flex flex-col gap-1">
-        <p class="text-sm font-medium text-foreground">Пока советов нет</p>
-        <p class="text-xs text-muted-foreground">
+        <p class="text-foreground text-sm font-medium">Пока советов нет</p>
+        <p class="text-muted-foreground text-xs">
           Предложи игру, фильм, сериал или аниме — оно появится здесь
         </p>
       </div>

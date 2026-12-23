@@ -44,10 +44,9 @@ function build(options: { user?: GatewayUser | null; likes?: LikesService; allow
 }
 
 function request(path: string, init: RequestInit = {}) {
-  return new Request(`http://localhost${path}`, {
-    ...init,
-    headers: { cookie: 'token=valid-jwt', ...(init.headers ?? {}) },
-  })
+  const headers = new Headers(init.headers)
+  if (!headers.has('cookie')) headers.set('cookie', 'token=valid-jwt')
+  return new Request(`http://localhost${path}`, { ...init, headers })
 }
 
 describe('likes routes', () => {

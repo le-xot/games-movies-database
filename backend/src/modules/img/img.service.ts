@@ -8,12 +8,12 @@ import {
   MAX_IMAGE_BYTES,
 } from '@backend/modules/img/img-url-safety'
 import { ImgVariant } from '@backend/modules/img/img-variant'
-import { S3Service } from '@backend/modules/s3/s3.service'
 import { env } from '@backend/utils/enviroments'
 import { BadRequestError } from '@backend/utils/errors'
 import { assertPixelLimit, getImageErrorCode, MAX_IMAGE_PIXELS } from '@backend/utils/image-limits'
 import { Logger } from '@backend/utils/logger'
 import type { KnownImageUrlChecker } from '@backend/modules/img/repositories/drizzle-img-url.repository'
+import type { S3Service } from '@backend/modules/s3/s3.service'
 
 const ALLOWED_IMAGE_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif'])
 const MAX_CONCURRENT_IMAGE_JOBS = 6

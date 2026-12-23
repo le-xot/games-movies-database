@@ -1,10 +1,4 @@
-import { LlmService } from '@backend/modules/llm/llm.service'
-import { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
-import { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
-import { HolidaysService } from '@backend/modules/weather/holidays.service'
-import { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
 import {
-  DrizzleWeatherNotificationRepository,
   type WeatherNotificationSubscriptionRecord,
   type WeatherNotificationSubscriptionWithChat,
 } from '@backend/modules/weather/repositories/drizzle-weather-notification.repository'
@@ -31,11 +25,14 @@ import { BadRequestError, NotFoundError, TooManyRequestsError } from '@backend/u
 import { Logger } from '@backend/utils/logger'
 import { hitRateLimit } from '@backend/utils/rate-limit'
 import { redisSend } from '@backend/utils/redis'
+import type { LlmService } from '@backend/modules/llm/llm.service'
 import type { TelegramNotificationChatRecord } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
+import type { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
 import type {
   TelegramCallbackContext,
   TelegramCommandContext,
 } from '@backend/modules/telegram/telegram-bot.types'
+import type { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
 import type {
   WeatherCity,
   WeatherNotificationStatus,
@@ -44,6 +41,9 @@ import type {
   WeatherPreviewInput,
   WeatherPreviewResult,
 } from '@backend/modules/weather/entities/weather-notification.entity'
+import type { HolidaysService } from '@backend/modules/weather/holidays.service'
+import type { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
+import type { DrizzleWeatherNotificationRepository } from '@backend/modules/weather/repositories/drizzle-weather-notification.repository'
 import type { RedisClient } from 'bun'
 
 export const WEATHER_DEDUP_KEY_PREFIX = 'weather:notify'

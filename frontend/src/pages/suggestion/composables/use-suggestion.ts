@@ -2,11 +2,12 @@ import { defineQuery, useMutation, useQuery } from '@pinia/colada'
 import { reactive, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { SUGGESTION_QUERY_KEY } from '@/composables/query-keys'
-import { RecordEntity, RecordStatus, RecordType, unwrap } from '@/lib/api'
+import { RecordStatus, RecordType, unwrap } from '@/lib/api'
 import { assertOk } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import { useNewRecords } from '@/stores/use-new-records'
 import { parseApiError } from '@/utils/api-error'
+import type { RecordEntity } from '@/lib/api'
 
 export const useSuggestion = defineQuery(() => {
   const api = useApi()

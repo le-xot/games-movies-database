@@ -27,11 +27,11 @@ function clearSearch() {
     <div class="relative min-w-0 flex-1">
       <Search
         aria-hidden="true"
-        class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
       />
       <Input
         v-model:model-value="searchValue"
-        class="h-9 bg-white/[0.03] pl-9 pr-9 border-white/[0.1] placeholder:text-muted-foreground/80 focus-visible:border-white/25"
+        class="placeholder:text-muted-foreground/80 h-9 border-white/[0.1] bg-white/[0.03] pr-9 pl-9 focus-visible:border-white/25"
         placeholder="Искать по названию"
         aria-label="Искать по названию"
       />
@@ -39,7 +39,7 @@ function clearSearch() {
         v-if="searchValue.length > 0"
         type="button"
         aria-label="Очистить поиск"
-        class="absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center px-2.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:text-foreground"
+        class="text-muted-foreground hover:text-foreground focus-visible:text-foreground absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center px-2.5 transition-colors focus-visible:outline-none"
         @click="clearSearch"
       >
         <X class="size-4" />

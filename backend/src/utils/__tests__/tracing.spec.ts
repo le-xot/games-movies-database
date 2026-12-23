@@ -31,6 +31,13 @@ function collectSpans(payloads: ExportedPayload[]) {
   return payloads.flatMap((p) => p.resourceSpans[0]?.scopeSpans[0]?.spans ?? [])
 }
 
+function parseJsonBody(body: RequestInit['body']): ExportedPayload {
+  if (typeof body !== 'string') {
+    throw new Error(`Expected string JSON request body, got ${typeof body}`)
+  }
+  return JSON.parse(body) as ExportedPayload
+}
+
 describe('tracing', () => {
   it('parses and formats valid W3C traceparent headers and rejects invalid ones', () => {
     const valid = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'
@@ -78,7 +85,7 @@ describe('tracing', () => {
       serviceName: 'gmd-test',
       flushIntervalMs: 0,
       fetchImpl: async (url, init) => {
-        requests.push({ url, payload: JSON.parse(String(init.body)) as ExportedPayload })
+        requests.push({ url, payload: parseJsonBody(init.body) })
         return new Response(null, { status: 200 })
       },
     })
@@ -163,7 +170,7 @@ describe('tracing', () => {
         const myCall = ++callIndex
         activeFetches += 1
         maxConcurrentFetches = Math.max(maxConcurrentFetches, activeFetches)
-        const payload = JSON.parse(String(init.body)) as ExportedPayload
+        const payload = parseJsonBody(init.body)
 
         if (myCall === 1) {
           releaseFirstBatch()
@@ -211,7 +218,7 @@ describe('tracing', () => {
       endpoint: 'http://traces.local/v1/traces',
       flushIntervalMs: 0,
       fetchImpl: async (_url, init) => {
-        payloads.push(JSON.parse(String(init.body)) as ExportedPayload)
+        payloads.push(parseJsonBody(init.body))
         return new Response(null, { status: 200 })
       },
     })
@@ -257,7 +264,7 @@ describe('tracing', () => {
       endpoint: 'http://traces.local/v1/traces',
       flushIntervalMs: 0,
       fetchImpl: async (_url, init) => {
-        payloads.push(JSON.parse(String(init.body)) as ExportedPayload)
+        payloads.push(parseJsonBody(init.body))
         return new Response(null, { status: 200 })
       },
     })

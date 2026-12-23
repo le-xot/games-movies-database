@@ -1,5 +1,5 @@
-import { api } from '@/lib/api'
 import type { ParamsStoreReturn } from '@/composables/factories/create-records-store'
+import type { api } from '@/lib/api'
 
 type Equals<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 type Expect<T extends true> = T

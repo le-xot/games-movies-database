@@ -1,18 +1,7 @@
 import { Buffer } from 'node:buffer'
-import { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@backend/enums'
+import { RecordStatus, RecordType } from '@backend/enums'
 import { ImgVariant } from '@backend/modules/img/img-variant'
-import { ImgService } from '@backend/modules/img/img.service'
 import { emptyFriendsCounts } from '@backend/modules/rating/entities/rating-domain.entity'
-import { DrizzleRatingRepository } from '@backend/modules/rating/repositories/drizzle-rating.repository'
-import {
-  CreateRecordFromLinkInput,
-  RecordWithFriends,
-  RecordWithRelations,
-  UpdateRecordData,
-} from '@backend/modules/record/entities/record-domain.entity'
-import { RecordEntity } from '@backend/modules/record/record.entity'
-import { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
-import { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
 import {
   WsEvents,
   emitWs,
@@ -20,9 +9,21 @@ import {
   type UpdateRecordsPayload,
   type UpdateSuggestionsPayload,
 } from '@backend/modules/websocket/websocket.events'
-import { DomainEvents } from '@backend/utils/domain-events'
 import { NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
+import type { RecordGenre, RecordGrade } from '@backend/enums'
+import type { ImgService } from '@backend/modules/img/img.service'
+import type { DrizzleRatingRepository } from '@backend/modules/rating/repositories/drizzle-rating.repository'
+import type {
+  CreateRecordFromLinkInput,
+  RecordWithFriends,
+  RecordWithRelations,
+  UpdateRecordData,
+} from '@backend/modules/record/entities/record-domain.entity'
+import type { RecordEntity } from '@backend/modules/record/record.entity'
+import type { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
+import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
+import type { DomainEvents } from '@backend/utils/domain-events'
 
 export class RecordService {
   private readonly logger = new Logger(RecordService.name)

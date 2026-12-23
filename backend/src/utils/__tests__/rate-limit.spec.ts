@@ -4,7 +4,7 @@ import { hitRateLimit, type RateLimitClient } from '../rate-limit'
 const CONFIG = { limit: 5, ttl: 60_000 }
 
 function client(send: () => Promise<unknown>): RateLimitClient {
-  return { send } as unknown as RateLimitClient
+  return { send }
 }
 
 describe('hitRateLimit', () => {

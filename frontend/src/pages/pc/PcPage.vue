@@ -66,14 +66,14 @@ async function copyText(text: string) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-background font-mono text-foreground">
+  <div class="bg-background text-foreground min-h-screen font-mono">
     <div
       class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 sm:gap-8 sm:px-6 sm:py-6 lg:px-8"
     >
       <button
         v-if="canGoBack"
         type="button"
-        class="inline-flex w-fit cursor-pointer items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        class="text-muted-foreground hover:text-foreground inline-flex w-fit cursor-pointer items-center gap-2 text-sm transition-colors"
         @click="goBack"
       >
         <span class="text-primary">←</span>
@@ -82,7 +82,7 @@ async function copyText(text: string) {
       <RouterLink
         v-else
         :to="ROUTER_PATHS.home"
-        class="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        class="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-2 text-sm transition-colors"
       >
         <span class="text-primary">←</span>
         На главную
@@ -96,14 +96,14 @@ async function copyText(text: string) {
         <article
           v-for="card in categoryCards"
           :key="card.name"
-          class="flex flex-col rounded-md border border-border/50 bg-muted/30"
+          class="border-border/50 bg-muted/30 flex flex-col rounded-md border"
         >
-          <div class="border-b border-border/50 px-3 py-3 sm:px-5 sm:py-4">
+          <div class="border-border/50 border-b px-3 py-3 sm:px-5 sm:py-4">
             <div class="flex items-baseline gap-3">
-              <span class="text-lg font-semibold text-primary sm:text-xl"
+              <span class="text-primary text-lg font-semibold sm:text-xl"
                 >&gt; {{ card.name }}_</span
               >
-              <span class="text-xs tracking-widest text-muted-foreground uppercase sm:text-sm">
+              <span class="text-muted-foreground text-xs tracking-widest uppercase sm:text-sm">
                 {{ card.kicker }}
               </span>
             </div>
@@ -114,17 +114,17 @@ async function copyText(text: string) {
               v-for="(part, index) in card.parts"
               :key="part.name"
               type="button"
-              class="group flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-3 sm:px-3 sm:py-2 sm:text-base"
+              class="group hover:bg-accent/30 focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none sm:gap-3 sm:px-3 sm:py-2 sm:text-base"
               :aria-label="`Скопировать ${part.name}`"
               @click="copyText(part.name)"
             >
-              <span class="hidden w-7 shrink-0 text-center text-lg text-muted-foreground sm:inline">
+              <span class="text-muted-foreground hidden w-7 shrink-0 text-center text-lg sm:inline">
                 {{ index === card.parts.length - 1 ? '└──' : '├──' }}
               </span>
               <component
                 :is="typeof part.icon === 'string' ? 'img' : part.icon"
                 :src="typeof part.icon === 'string' ? part.icon : undefined"
-                class="size-4 shrink-0 text-muted-foreground sm:size-5"
+                class="text-muted-foreground size-4 shrink-0 sm:size-5"
               />
               <span class="truncate">{{ part.name }}</span>
             </button>

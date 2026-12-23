@@ -34,7 +34,7 @@ const {
 
     <ErrorRetry v-if="error" variant="block" :message="error" @retry="refetch()" />
 
-    <div v-else-if="!isLoading && total === 0" class="py-16 text-center text-muted-foreground">
+    <div v-else-if="!isLoading && total === 0" class="text-muted-foreground py-16 text-center">
       {{ isMine ? 'Ты пока ничего не оценил' : 'У пользователя пока нет оценок' }}
     </div>
 

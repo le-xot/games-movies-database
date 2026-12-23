@@ -52,10 +52,9 @@ function build(options: { user?: GatewayUser | null; records?: RecordsService } 
 }
 
 function request(path: string, init: RequestInit = {}, cookie = true) {
-  return new Request(`http://localhost${path}`, {
-    ...init,
-    headers: { ...(cookie ? { cookie: 'token=valid-jwt' } : {}), ...(init.headers ?? {}) },
-  })
+  const headers = new Headers(init.headers)
+  if (cookie && !headers.has('cookie')) headers.set('cookie', 'token=valid-jwt')
+  return new Request(`http://localhost${path}`, { ...init, headers })
 }
 
 describe('records routes', () => {

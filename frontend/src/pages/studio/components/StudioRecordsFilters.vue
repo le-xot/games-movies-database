@@ -70,7 +70,7 @@ function handleSortChange(value: unknown) {
     <div
       role="tablist"
       aria-label="Быстрые подборки записей"
-      class="inline-flex w-full flex-wrap gap-1 rounded-lg border border-border bg-card/60 p-1 sm:w-fit"
+      class="border-border bg-card/60 inline-flex w-full flex-wrap gap-1 rounded-lg border p-1 sm:w-fit"
     >
       <button
         v-for="item in STUDIO_PRESETS"
@@ -82,7 +82,7 @@ function handleSortChange(value: unknown) {
         :class="
           preset === item.id
             ? 'bg-secondary text-foreground shadow-xs'
-            : 'text-muted-foreground hover:bg-white/[0.04] hover:text-foreground'
+            : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.04]'
         "
         @click="emit('select-preset', item.id)"
       >
@@ -93,7 +93,7 @@ function handleSortChange(value: unknown) {
           :class="
             preset === item.id
               ? 'bg-background/70 text-foreground'
-              : 'bg-white/[0.05] text-muted-foreground'
+              : 'text-muted-foreground bg-white/[0.05]'
           "
         >
           {{ presetCounts[item.id] }}
@@ -111,7 +111,7 @@ function handleSortChange(value: unknown) {
         <span>Все жанры</span>
         <span
           v-if="genreCounts.total !== null"
-          class="text-[0.6875rem] tabular-nums text-muted-foreground"
+          class="text-muted-foreground text-[0.6875rem] tabular-nums"
         >
           {{ genreCounts.total }}
         </span>
@@ -133,7 +133,7 @@ function handleSortChange(value: unknown) {
         <span>{{ entry.label }}</span>
         <span
           v-if="genrePillCount(entry.genre) !== null"
-          class="text-[0.6875rem] tabular-nums text-muted-foreground"
+          class="text-muted-foreground text-[0.6875rem] tabular-nums"
         >
           {{ genrePillCount(entry.genre) }}
         </span>
@@ -155,7 +155,7 @@ function handleSortChange(value: unknown) {
       <div class="flex items-center gap-2">
         <Select :model-value="sort" @update:model-value="handleSortChange">
           <SelectTrigger class="h-10 w-full gap-1.5 sm:w-[190px]">
-            <ArrowUpDown class="size-3.5 shrink-0 text-muted-foreground" />
+            <ArrowUpDown class="text-muted-foreground size-3.5 shrink-0" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -169,7 +169,7 @@ function handleSortChange(value: unknown) {
           v-if="hasCustomFilters"
           variant="ghost"
           size="icon"
-          class="size-10 shrink-0 text-muted-foreground hover:text-foreground"
+          class="text-muted-foreground hover:text-foreground size-10 shrink-0"
           title="Сбросить фильтры"
           @click="emit('reset')"
         >

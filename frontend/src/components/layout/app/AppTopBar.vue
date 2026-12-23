@@ -38,7 +38,7 @@ function prefetchWorkspace(path: string) {
 </script>
 
 <template>
-  <header class="z-40 shrink-0 border-b border-border bg-black">
+  <header class="border-border z-40 shrink-0 border-b bg-black">
     <div class="flex h-12 items-center justify-between gap-2 px-3 sm:px-4">
       <div class="flex min-w-0 items-center gap-1.5 sm:gap-2">
         <Sheet v-if="hasSidebar" v-model:open="isSheetOpen">
@@ -54,7 +54,7 @@ function prefetchWorkspace(path: string) {
 
           <SheetContent side="left" class="flex w-[272px] flex-col bg-black p-4">
             <SheetHeader class="text-left">
-              <SheetTitle class="flex select-none items-center gap-2 text-base">
+              <SheetTitle class="flex items-center gap-2 text-base select-none">
                 <component
                   :is="activeWorkspace.icon"
                   class="size-4 shrink-0"
@@ -68,7 +68,7 @@ function prefetchWorkspace(path: string) {
               <div v-for="(section, i) in sidebarSections" :key="i" class="flex flex-col gap-1">
                 <p
                   v-if="section.label"
-                  class="px-2.5 pb-1 text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground/70"
+                  class="text-muted-foreground/70 px-2.5 pb-1 text-[0.6875rem] font-medium tracking-wider uppercase"
                 >
                   {{ section.label }}
                 </p>
@@ -104,7 +104,7 @@ function prefetchWorkspace(path: string) {
           <TooltipContent side="bottom">На главную</TooltipContent>
         </Tooltip>
 
-        <span class="select-none text-muted-foreground/40" aria-hidden="true">/</span>
+        <span class="text-muted-foreground/40 select-none" aria-hidden="true">/</span>
 
         <Popover v-model:open="isSwitcherOpen">
           <PopoverTrigger as-child>
@@ -121,14 +121,14 @@ function prefetchWorkspace(path: string) {
                 :class="activeWorkspace.accentIconClass"
               />
               <span class="truncate">{{ activeWorkspace.label }}</span>
-              <ChevronsUpDown class="size-3.5 shrink-0 text-muted-foreground" />
+              <ChevronsUpDown class="text-muted-foreground size-3.5 shrink-0" />
             </Button>
           </PopoverTrigger>
 
           <PopoverContent align="start" :side-offset="6" class="w-72 p-1.5">
             <nav aria-label="Разделы сайта" class="flex flex-col gap-0.5">
               <p
-                class="px-2.5 pb-1 pt-1 text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground/70"
+                class="text-muted-foreground/70 px-2.5 pt-1 pb-1 text-[0.6875rem] font-medium tracking-wider uppercase"
               >
                 Разделы
               </p>
@@ -140,8 +140,8 @@ function prefetchWorkspace(path: string) {
                 class="flex items-start gap-2.5 rounded-md px-2.5 py-2 transition-colors"
                 :class="
                   activeWorkspace.id === workspace.id
-                    ? 'bg-white/[0.08] text-foreground'
-                    : 'text-muted-foreground hover:bg-white/[0.06] hover:text-foreground'
+                    ? 'text-foreground bg-white/[0.08]'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
                 "
                 @mouseenter="prefetchWorkspace(workspace.entryPath)"
                 @focusin="prefetchWorkspace(workspace.entryPath)"
@@ -153,16 +153,16 @@ function prefetchWorkspace(path: string) {
                   :class="workspace.accentIconClass"
                 />
                 <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="text-sm font-medium leading-tight text-foreground">
+                  <span class="text-foreground text-sm leading-tight font-medium">
                     {{ workspace.label }}
                   </span>
-                  <span class="truncate text-xs text-muted-foreground">
+                  <span class="text-muted-foreground truncate text-xs">
                     {{ workspace.description }}
                   </span>
                 </span>
                 <Check
                   v-if="activeWorkspace.id === workspace.id"
-                  class="mt-0.5 size-4 shrink-0 text-foreground"
+                  class="text-foreground mt-0.5 size-4 shrink-0"
                 />
               </RouterLink>
             </nav>
@@ -174,13 +174,13 @@ function prefetchWorkspace(path: string) {
         <Button
           variant="outline"
           size="sm"
-          class="hidden h-8 items-center gap-2 border-border bg-white/[0.03] px-2.5 text-xs text-muted-foreground hover:bg-white/[0.08] hover:text-foreground md:inline-flex"
+          class="border-border text-muted-foreground hover:text-foreground hidden h-8 items-center gap-2 bg-white/[0.03] px-2.5 text-xs hover:bg-white/[0.08] md:inline-flex"
           data-testid="palette-trigger"
           @click="openPalette"
         >
           <Search class="size-3.5 shrink-0" />
           <span>Поиск</span>
-          <kbd class="rounded border border-border bg-black/60 px-1.5 py-0.5 text-[0.625rem]">
+          <kbd class="border-border rounded border bg-black/60 px-1.5 py-0.5 text-[0.625rem]">
             {{ PALETTE_SHORTCUT_HINT }}
           </kbd>
         </Button>
@@ -201,7 +201,7 @@ function prefetchWorkspace(path: string) {
             v-if="activeWorkspace.id === 'studio'"
             :to="WORKSPACE_REGISTRY.db.entryPath"
             data-testid="studio-exit-link"
-            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-white/[0.03] px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-white/[0.08]"
+            class="border-border text-foreground inline-flex h-8 items-center gap-1.5 rounded-md border bg-white/[0.03] px-2.5 text-xs font-medium transition-colors hover:bg-white/[0.08]"
             @mouseenter="prefetchWorkspace(WORKSPACE_REGISTRY.db.entryPath)"
           >
             <ArrowLeft class="size-3.5 shrink-0" />
@@ -211,7 +211,7 @@ function prefetchWorkspace(path: string) {
             v-else
             :to="studioWorkspace.entryPath"
             data-testid="studio-link"
-            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-white/[0.03] px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-white/[0.08]"
+            class="border-border text-foreground inline-flex h-8 items-center gap-1.5 rounded-md border bg-white/[0.03] px-2.5 text-xs font-medium transition-colors hover:bg-white/[0.08]"
             @mouseenter="prefetchWorkspace(studioWorkspace.entryPath)"
             @focusin="prefetchWorkspace(studioWorkspace.entryPath)"
           >

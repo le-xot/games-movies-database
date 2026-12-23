@@ -12,16 +12,17 @@ import {
   wordleNotificationSubscriptions,
 } from '@gmd/database/schema'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
-import { DrizzleService } from '@backend/database/drizzle.service'
-import { AccountPlatform, UserRole } from '@backend/enums'
-import {
+import { UserRole } from '@backend/enums'
+import { BadRequestError } from '@backend/utils/errors'
+import type { DrizzleService } from '@backend/database/drizzle.service'
+import type { AccountPlatform } from '@backend/enums'
+import type {
   CreateUserData,
   LinkPlatformData,
   MergeUsersResult,
   UpdateUserData,
   UserDomain,
 } from '@backend/modules/user/entities/user-domain.entity'
-import { BadRequestError } from '@backend/utils/errors'
 
 export class DrizzleUserRepository {
   constructor(private readonly drizzle: DrizzleService) {}

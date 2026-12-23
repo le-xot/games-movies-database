@@ -4,8 +4,8 @@ import {
   wordleNotificationSubscriptions,
 } from '@gmd/database/schema'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
-import { DrizzleService } from '@backend/database/drizzle.service'
 import { WordleGameStatus } from '@backend/enums'
+import type { DrizzleService } from '@backend/database/drizzle.service'
 import type { WordleGameRecord } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
 import type { SelectRow } from '@gmd/database'
 

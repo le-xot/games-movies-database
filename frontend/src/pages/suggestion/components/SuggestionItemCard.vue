@@ -115,7 +115,7 @@ function adminActions(item: RecordEntity) {
               :href="generateWatchLink(item.link) || toSafeHttpUrl(item.link) || undefined"
               target="_blank"
               rel="noopener noreferrer"
-              class="line-clamp-2 text-base font-semibold leading-snug text-foreground hover:underline sm:text-lg"
+              class="text-foreground line-clamp-2 text-base leading-snug font-semibold hover:underline sm:text-lg"
             >
               {{ item.title }}
             </a>
@@ -123,7 +123,7 @@ function adminActions(item: RecordEntity) {
             <transition name="fade">
               <Badge
                 v-if="isNew"
-                class="shrink-0 px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide"
+                class="shrink-0 px-1.5 py-0.5 text-[0.6875rem] font-semibold tracking-wide uppercase"
               >
                 Новое
               </Badge>
@@ -134,7 +134,7 @@ function adminActions(item: RecordEntity) {
             :href="toSafeHttpUrl(item.link) || undefined"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex w-fit max-w-full items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            class="text-muted-foreground hover:text-foreground inline-flex w-fit max-w-full items-center gap-1 text-xs transition-colors"
           >
             <ExternalLink class="size-3 shrink-0" />
             <span class="truncate">{{ sourceDomain }}</span>
@@ -150,7 +150,7 @@ function adminActions(item: RecordEntity) {
                 :frame-id="item.suggestionOwnership.user.avatarFrameId"
                 size="size-6"
               />
-              <span class="truncate text-xs font-medium text-muted-foreground sm:text-sm">
+              <span class="text-muted-foreground truncate text-xs font-medium sm:text-sm">
                 {{ item.suggestionOwnership.user.login }}
               </span>
             </div>
@@ -161,7 +161,7 @@ function adminActions(item: RecordEntity) {
                 v-if="isOwnSuggestion"
                 variant="ghost"
                 size="icon"
-                class="size-8 text-muted-foreground hover:text-destructive"
+                class="text-muted-foreground hover:text-destructive size-8"
                 title="Удалить свой совет"
                 @click="suggestion.handleDeleteOwnSuggestion(item.id)"
               >
@@ -220,7 +220,7 @@ function adminActions(item: RecordEntity) {
             </div>
           </div>
 
-          <div v-if="isAdmin" class="flex items-center gap-1.5 border-t border-border/60 pt-2">
+          <div v-if="isAdmin" class="border-border/60 flex items-center gap-1.5 border-t pt-2">
             <Button
               v-for="action in adminActions(item)"
               :key="action.key"

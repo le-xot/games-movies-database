@@ -1,6 +1,6 @@
-import { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
 import { Logger } from '@backend/utils/logger'
 import type { WeatherSnapshot } from '@backend/modules/weather/entities/weather.entity'
+import type { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
 
 export interface WeatherWidgetConfig {
   lat: string | undefined

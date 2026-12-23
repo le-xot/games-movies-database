@@ -42,8 +42,8 @@ watch(
       !hasSidebar
         ? 'pointer-events-none w-0 border-r-0 opacity-0'
         : collapsed
-          ? 'w-16 border-r border-border opacity-100'
-          : 'w-60 border-r border-border opacity-100'
+          ? 'border-border w-16 border-r opacity-100'
+          : 'border-border w-60 border-r opacity-100'
     "
   >
     <div
@@ -58,7 +58,7 @@ watch(
           <div class="flex flex-col gap-0.5 px-3">
             <p
               v-if="section.label && !collapsed"
-              class="truncate px-2.5 pb-1 text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground/85"
+              class="text-muted-foreground/85 truncate px-2.5 pb-1 text-[0.6875rem] font-medium tracking-wider uppercase"
             >
               {{ section.label }}
             </p>
@@ -74,13 +74,13 @@ watch(
         </template>
       </nav>
 
-      <div class="border-t border-border p-3">
+      <div class="border-border border-t p-3">
         <Tooltip :disabled="!collapsed" :delay-duration="100">
           <TooltipTrigger as-child>
             <Button
               variant="ghost"
               size="sm"
-              class="h-8 w-full text-xs text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+              class="text-muted-foreground hover:text-foreground h-8 w-full text-xs hover:bg-white/[0.06]"
               :class="collapsed ? 'justify-center px-0' : 'justify-start gap-2 px-2.5'"
               :aria-label="collapsed ? 'Развернуть меню' : 'Свернуть меню'"
               @click="collapsed = !collapsed"

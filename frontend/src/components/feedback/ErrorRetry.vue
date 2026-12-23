@@ -23,7 +23,7 @@ const emit = defineEmits<{ retry: [] }>()
 
 <template>
   <div v-if="variant === 'block'" class="flex flex-col items-center gap-3 py-8 text-center">
-    <p class="text-sm text-destructive">{{ message }}</p>
+    <p class="text-destructive text-sm">{{ message }}</p>
     <Button variant="outline" size="sm" @click="emit('retry')">
       <RotateCw class="size-4" />
       Повторить
@@ -33,7 +33,7 @@ const emit = defineEmits<{ retry: [] }>()
     v-else
     class="flex items-center justify-between gap-3 rounded-lg border border-white/10 px-4 py-3"
   >
-    <span class="text-sm text-destructive">{{ message }}</span>
+    <span class="text-destructive text-sm">{{ message }}</span>
     <Button variant="outline" size="sm" @click="emit('retry')">
       <RotateCw class="size-4" />
       Повторить

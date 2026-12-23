@@ -45,10 +45,7 @@ function makeService(session?: {
   const dictionary = {
     isValidWord: mock(async (word: string) => [ANSWER, ...WRONG_GUESSES].includes(word)),
     getScheduledAnswersFrom: mock(async (date: string) => [`ответ-${date}`]),
-    getRandomAnswer: mock(async (exclude: readonly string[]) => {
-      void exclude
-      return ANSWER
-    }),
+    getRandomAnswer: mock(async (_exclude: readonly string[]) => ANSWER),
   }
 
   const service = new WordlePracticeService(

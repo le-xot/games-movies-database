@@ -6,6 +6,8 @@
   "trailingComma": "all",
   "useTabs": false,
   "semi": false,
+  "sortTailwindcss": {},
+  "sortPackageJson": true,
   "sortImports": {
     "groups": [
       "builtin",

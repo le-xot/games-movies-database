@@ -150,7 +150,7 @@ describe('records query lifecycle (defineQuery + WS invalidation)', () => {
     // Имитируем удаление записи из кэша по истечении gcTime (5 минут в простое).
     const entry = queryCache.getEntries({ key: ['movie'] })[0]
     expect(entry).toBeDefined()
-    queryCache.remove(entry!)
+    queryCache.remove(entry)
     expect(queryCache.getEntries({ key: ['movie'] })).toHaveLength(0)
 
     serverStatus = 'DONE'

@@ -1,25 +1,13 @@
-import { AccountPlatform, UserRole } from '@backend/enums'
-import { AvatarService } from '@backend/modules/avatar/avatar.service'
+import { UserRole } from '@backend/enums'
 import {
   earnedAvatarFrames,
   mergeUnlockedFrames,
 } from '@backend/modules/user/customization.achievements'
 import {
-  LinkPlatformData,
-  MergeUsersResult,
-  OwnerProfileDomain,
-  UpdateCustomizationData,
-  UserCustomization,
-  UserDomain,
-} from '@backend/modules/user/entities/user-domain.entity'
-import { DrizzleCustomizationStatsRepository } from '@backend/modules/user/repositories/drizzle-customization-stats.repository'
-import { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
-import {
   WsEvents,
   emitWs,
   type UpdateUsersPayload,
 } from '@backend/modules/websocket/websocket.events'
-import { DomainEvents } from '@backend/utils/domain-events'
 import {
   BadRequestError,
   ConflictError,
@@ -27,6 +15,19 @@ import {
   NotFoundError,
 } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
+import type { AccountPlatform } from '@backend/enums'
+import type { AvatarService } from '@backend/modules/avatar/avatar.service'
+import type {
+  LinkPlatformData,
+  MergeUsersResult,
+  OwnerProfileDomain,
+  UpdateCustomizationData,
+  UserCustomization,
+  UserDomain,
+} from '@backend/modules/user/entities/user-domain.entity'
+import type { DrizzleCustomizationStatsRepository } from '@backend/modules/user/repositories/drizzle-customization-stats.repository'
+import type { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
+import type { DomainEvents } from '@backend/utils/domain-events'
 
 export class UserService {
   private readonly logger = new Logger(UserService.name)

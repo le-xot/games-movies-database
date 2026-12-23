@@ -44,11 +44,11 @@ async function handleDevLogin() {
 <template>
   <Dialog v-model:open="loginDialog.isOpen">
     <DialogContent
-      class="w-[calc(100vw-2rem)] gap-0 overflow-hidden rounded-xl border border-white/[0.1] bg-background p-0 shadow-2xl sm:max-w-[23.75rem]"
+      class="bg-background w-[calc(100vw-2rem)] gap-0 overflow-hidden rounded-xl border border-white/[0.1] p-0 shadow-2xl sm:max-w-[23.75rem]"
     >
       <div class="border-b border-white/[0.08] bg-black px-5 py-4 pr-12">
-        <DialogTitle class="text-sm font-semibold tracking-tight text-foreground">Вход</DialogTitle>
-        <DialogDescription class="mt-0.5 text-xs text-muted-foreground">
+        <DialogTitle class="text-foreground text-sm font-semibold tracking-tight">Вход</DialogTitle>
+        <DialogDescription class="text-muted-foreground mt-0.5 text-xs">
           Выбери сервис, через который хочешь войти
         </DialogDescription>
       </div>
@@ -59,7 +59,7 @@ async function handleDevLogin() {
           :key="item.slug"
           type="button"
           :disabled="loadingPlatform !== null"
-          class="group flex h-11 w-full cursor-pointer items-center gap-3 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 text-left transition-colors hover:border-white/[0.18] hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60"
+          class="group focus-visible:ring-ring flex h-11 w-full cursor-pointer items-center gap-3 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 text-left transition-colors hover:border-white/[0.18] hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default disabled:opacity-60"
           @click="handleLogin(item.slug)"
         >
           <span
@@ -70,9 +70,9 @@ async function handleDevLogin() {
             <Loader2 v-if="loadingPlatform === item.slug" class="size-3.5 animate-spin" />
             <component :is="item.icon" v-else :class="item.iconClass" />
           </span>
-          <span class="text-sm font-medium text-foreground">{{ item.label }}</span>
+          <span class="text-foreground text-sm font-medium">{{ item.label }}</span>
           <ChevronRight
-            class="ml-auto size-4 text-muted-foreground/50 transition-colors group-hover:text-muted-foreground"
+            class="text-muted-foreground/50 group-hover:text-muted-foreground ml-auto size-4 transition-colors"
             aria-hidden="true"
           />
         </button>
@@ -83,17 +83,17 @@ async function handleDevLogin() {
             type="button"
             data-testid="dev-login-btn"
             :disabled="loadingPlatform !== null"
-            class="group flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg border border-dashed border-white/[0.12] bg-transparent px-3 text-left transition-colors hover:border-white/25 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60"
+            class="group focus-visible:ring-ring flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg border border-dashed border-white/[0.12] bg-transparent px-3 text-left transition-colors hover:border-white/25 hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default disabled:opacity-60"
             @click="handleDevLogin"
           >
             <span
-              class="flex size-7 shrink-0 items-center justify-center rounded-md bg-white/[0.06] text-muted-foreground"
+              class="text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md bg-white/[0.06]"
               aria-hidden="true"
             >
               <Loader2 v-if="loadingPlatform === 'dev'" class="size-3.5 animate-spin" />
               <Shield v-else class="size-3.5" />
             </span>
-            <span class="text-xs font-medium text-muted-foreground group-hover:text-foreground">
+            <span class="text-muted-foreground group-hover:text-foreground text-xs font-medium">
               Войти как админ (dev)
             </span>
           </button>

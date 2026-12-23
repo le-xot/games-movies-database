@@ -52,8 +52,8 @@ async function deleteAccount() {
       class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
     >
       <div class="min-w-0">
-        <h3 class="text-sm font-medium text-foreground">Удаление аккаунта</h3>
-        <p class="text-xs text-muted-foreground">
+        <h3 class="text-foreground text-sm font-medium">Удаление аккаунта</h3>
+        <p class="text-muted-foreground text-xs">
           Необратимо — удалятся профиль, оценки и настройки.
         </p>
       </div>
@@ -72,9 +72,9 @@ async function deleteAccount() {
       v-else
       class="flex flex-col gap-3 rounded-lg border border-red-500/25 bg-red-500/[0.05] p-3.5"
     >
-      <p class="text-xs leading-relaxed text-muted-foreground">
+      <p class="text-muted-foreground text-xs leading-relaxed">
         Напиши
-        <span class="font-medium text-foreground">{{ DELETE_PHRASE }}</span>
+        <span class="text-foreground font-medium">{{ DELETE_PHRASE }}</span>
         , чтобы подтвердить удаление.
       </p>
       <Input
@@ -95,7 +95,7 @@ async function deleteAccount() {
         <Button
           variant="ghost"
           size="sm"
-          class="text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+          class="text-muted-foreground hover:text-foreground hover:bg-white/[0.06]"
           :disabled="isDeleting"
           @click="cancelConfirm"
         >

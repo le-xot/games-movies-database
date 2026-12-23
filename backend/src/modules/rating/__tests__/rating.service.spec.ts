@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import { RecordGrade } from '@backend/enums'
 import { NotFoundError } from '@backend/utils/errors'
 import { RatingService } from '../rating.service'
-import { DrizzleRatingRepository } from '../repositories/drizzle-rating.repository'
+import type { DrizzleRatingRepository } from '../repositories/drizzle-rating.repository'
 
 const makeRating = (
   overrides?: Partial<{ id: string; userId: string; recordId: number; grade: RecordGrade }>,

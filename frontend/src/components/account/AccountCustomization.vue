@@ -76,8 +76,8 @@ onMounted(loadCustomization)
 <template>
   <div class="flex flex-col gap-3">
     <div class="flex items-baseline justify-between gap-2">
-      <span class="text-sm font-medium text-foreground">Рамка аватара</span>
-      <span class="text-xs text-muted-foreground">
+      <span class="text-foreground text-sm font-medium">Рамка аватара</span>
+      <span class="text-muted-foreground text-xs">
         {{ AVATAR_FRAMES.find((frame) => frame.id === frameId)?.title ?? 'Без рамки' }}
       </span>
     </div>
@@ -90,7 +90,7 @@ onMounted(loadCustomization)
         :disabled="isSaving || isLoading"
         :class="
           cn(
-            'flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60',
+            'focus-visible:ring-ring flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default disabled:opacity-60',
             frameId === null
               ? 'border-white/30 bg-white/[0.09]'
               : 'border-white/[0.08] bg-white/[0.02] hover:border-white/[0.16] hover:bg-white/[0.05]',
@@ -100,12 +100,12 @@ onMounted(loadCustomization)
       >
         <UserAvatar :profile-image-url="user.profileImageUrl" :login="user.login" size="size-8" />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="text-xs font-medium leading-tight text-foreground">Без рамки</span>
-          <span class="text-[0.6875rem] leading-tight text-muted-foreground">Аватар как есть</span>
+          <span class="text-foreground text-xs leading-tight font-medium">Без рамки</span>
+          <span class="text-muted-foreground text-[0.6875rem] leading-tight">Аватар как есть</span>
         </span>
         <Check
           v-if="frameId === null"
-          class="size-3.5 shrink-0 text-foreground"
+          class="text-foreground size-3.5 shrink-0"
           aria-hidden="true"
         />
       </button>
@@ -121,7 +121,7 @@ onMounted(loadCustomization)
         :title="unlockedFrames.has(frame.id) ? frame.description : frame.requirement"
         :class="
           cn(
-            'flex items-center gap-2 rounded-lg border px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'focus-visible:ring-ring flex items-center gap-2 rounded-lg border px-2.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
             unlockedFrames.has(frame.id)
               ? frameId === frame.id
                 ? 'cursor-pointer border-white/30 bg-white/[0.09] disabled:opacity-60'
@@ -140,19 +140,19 @@ onMounted(loadCustomization)
           />
           <Lock
             v-if="!unlockedFrames.has(frame.id)"
-            class="absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full bg-background p-[1px] text-muted-foreground"
+            class="bg-background text-muted-foreground absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full p-[1px]"
             aria-hidden="true"
           />
         </span>
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="text-xs font-medium leading-tight text-foreground">{{ frame.title }}</span>
-          <span class="line-clamp-2 text-[0.6875rem] leading-tight text-muted-foreground">
+          <span class="text-foreground text-xs leading-tight font-medium">{{ frame.title }}</span>
+          <span class="text-muted-foreground line-clamp-2 text-[0.6875rem] leading-tight">
             {{ unlockedFrames.has(frame.id) ? frame.description : frame.requirement }}
           </span>
         </span>
         <Check
           v-if="frameId === frame.id"
-          class="size-3.5 shrink-0 text-foreground"
+          class="text-foreground size-3.5 shrink-0"
           aria-hidden="true"
         />
       </button>

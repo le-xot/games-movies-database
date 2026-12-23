@@ -12,7 +12,7 @@ const meta = computed(() => PLATFORM_REGISTRY[props.account.platform])
 
 <template>
   <span
-    class="inline-flex h-6 max-w-full items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] pr-2 pl-0.5 text-xs text-foreground/90"
+    class="text-foreground/90 inline-flex h-6 max-w-full items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] pr-2 pl-0.5 text-xs"
     :title="`${meta.label}: ${account.platformLogin}`"
   >
     <span

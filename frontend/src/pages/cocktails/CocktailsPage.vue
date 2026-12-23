@@ -168,7 +168,7 @@ function retry() {
     <header class="flex flex-col gap-4">
       <div class="flex flex-col gap-1">
         <h1 class="text-2xl font-semibold tracking-tight">Бар</h1>
-        <p class="text-sm text-muted-foreground">
+        <p class="text-muted-foreground text-sm">
           Отметьте, что стоит у вас на полке, и посмотрите, какие коктейли можно смешать.
         </p>
       </div>
@@ -177,8 +177,8 @@ function retry() {
         <CocktailModeSwitch :model-value="mode" @update:model-value="switchMode" />
 
         <div v-if="isSaving || saveError" class="flex flex-col items-start gap-1 sm:items-end">
-          <span v-if="isSaving" class="text-xs text-muted-foreground">Сохраняем…</span>
-          <span v-else-if="saveError" class="text-xs text-destructive">{{ saveError }}</span>
+          <span v-if="isSaving" class="text-muted-foreground text-xs">Сохраняем…</span>
+          <span v-else-if="saveError" class="text-destructive text-xs">{{ saveError }}</span>
         </div>
       </div>
     </header>
@@ -208,16 +208,16 @@ function retry() {
 
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h2 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
             Что можно смешать
           </h2>
-          <span class="text-xs text-muted-foreground">{{ resultsSummary }}</span>
+          <span class="text-muted-foreground text-xs">{{ resultsSummary }}</span>
         </div>
 
         <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
           <div class="relative sm:w-44">
             <Search
-              class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
             />
             <Input
               v-model="query"

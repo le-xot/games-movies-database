@@ -95,7 +95,7 @@ function getInitials(title: string): string {
           data-testid="record-action-edit"
           title="Редактировать запись"
           aria-label="Редактировать запись"
-          class="absolute right-2 top-2 z-10 size-7 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 sm:size-8"
+          class="absolute top-2 right-2 z-10 size-7 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 sm:size-8"
           :class="overlayButtonClass"
           @click.stop="recordEditor.open(item)"
         >
@@ -110,7 +110,7 @@ function getInitials(title: string): string {
           title="Открыть источник"
           aria-label="Открыть источник"
           class="absolute z-10 flex items-center justify-center"
-          :class="layout === 'horizontal' ? 'left-2 top-2' : 'bottom-2 left-2'"
+          :class="layout === 'horizontal' ? 'top-2 left-2' : 'bottom-2 left-2'"
         >
           <Button
             type="button"
@@ -126,7 +126,7 @@ function getInitials(title: string): string {
 
         <span
           v-if="statusMeta"
-          class="absolute bottom-2 right-2 z-10 inline-flex items-center rounded-full border px-2.5 py-1 text-[0.6875rem] font-medium leading-none text-white/95 backdrop-blur-md select-none"
+          class="absolute right-2 bottom-2 z-10 inline-flex items-center rounded-full border px-2.5 py-1 text-[0.6875rem] leading-none font-medium text-white/95 backdrop-blur-md select-none"
           :class="layout === 'horizontal' ? 'max-w-[calc(100%-1rem)]' : 'max-w-[calc(100%-3.5rem)]'"
           :style="statusPillStyle"
         >
@@ -140,13 +140,13 @@ function getInitials(title: string): string {
             <Tooltip :delay-duration="300">
               <TooltipTrigger as-child>
                 <CardTitle
-                  class="line-clamp-2 overflow-hidden text-[0.9375rem] font-semibold leading-snug tracking-[-0.01em] text-foreground"
+                  class="text-foreground line-clamp-2 overflow-hidden text-[0.9375rem] leading-snug font-semibold tracking-[-0.01em]"
                 >
                   <a
                     :href="generateWatchLink(item.link) || toSafeHttpUrl(item.link) || undefined"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="transition-colors hover:text-white hover:underline underline-offset-4"
+                    class="underline-offset-4 transition-colors hover:text-white hover:underline"
                   >
                     {{ item.title }}
                   </a>
@@ -160,7 +160,7 @@ function getInitials(title: string): string {
 
           <div
             v-if="hasEpisodeColumn && item.episode"
-            class="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground"
+            class="text-muted-foreground flex items-center gap-1.5 text-[0.6875rem]"
           >
             <span>Серии</span>
             <span class="font-mono tabular-nums">
@@ -176,7 +176,7 @@ function getInitials(title: string): string {
 
         <div class="mt-auto flex flex-col gap-2 border-t border-white/[0.07] pt-2.5">
           <div class="flex min-h-6 items-center justify-between gap-1.5">
-            <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <span class="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
               <UserAvatar
                 :profile-image-url="authorProfileImageUrl"
                 :login="authorLogin"

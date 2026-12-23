@@ -115,7 +115,7 @@ describe('SuggestionService', () => {
         types: [RecordType.SUGGESTION, RecordType.WRITTEN],
         statuses: [RecordStatus.QUEUE, RecordStatus.PROGRESS],
       })
-      expect(result).toEqual(suggestions as any)
+      expect(result).toEqual(suggestions)
     })
   })
 

@@ -54,23 +54,23 @@ function toggleGenreCollapse(genre: string) {
         <div v-if="genre === 'queued'" class="mb-3 flex items-center gap-2">
           <Crown class="size-4 text-amber-400" />
           <h2 class="text-base font-semibold text-amber-400">В очереди</h2>
-          <span class="text-xs text-muted-foreground">{{ groupItems.length }}</span>
+          <span class="text-muted-foreground text-xs">{{ groupItems.length }}</span>
         </div>
         <button
           v-else
           type="button"
-          class="mb-3 flex cursor-pointer items-center gap-2 text-base font-semibold text-foreground select-none transition-opacity"
+          class="text-foreground mb-3 flex cursor-pointer items-center gap-2 text-base font-semibold transition-opacity select-none"
           :class="{ 'opacity-60': collapsedGenres.has(genre) }"
           @click="toggleGenreCollapse(genre)"
         >
-          <component :is="genreIcons[genre as GenreValue]" class="size-4 text-muted-foreground" />
+          <component :is="genreIcons[genre as GenreValue]" class="text-muted-foreground size-4" />
           <span>{{ getGroupTitle(genre as GenreValue) }}</span>
-          <span class="text-xs font-normal text-muted-foreground">{{ groupItems.length }}</span>
+          <span class="text-muted-foreground text-xs font-normal">{{ groupItems.length }}</span>
         </button>
         <transition name="collapse">
           <div
             v-if="genre === 'queued' || !collapsedGenres.has(genre)"
-            class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 sm:gap-4"
+            class="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3"
           >
             <SuggestionItemCard
               v-for="item in groupItems"

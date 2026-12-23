@@ -1,4 +1,4 @@
-import { RecordGrade, RecordStatus } from '@backend/enums'
+import type { RecordGrade, RecordStatus } from '@backend/enums'
 
 /** Игра из Steam, как её отдаёт GetOwnedGames (уже с абсолютными URL картинок). */
 export interface SteamGame {

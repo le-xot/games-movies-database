@@ -1,14 +1,14 @@
 import { UserRole } from '@gmdb/contract'
 import { SignJWT } from 'jose'
-import { GitHubService } from '@backend/modules/github/github.service'
-import { KickService } from '@backend/modules/kick/kick.service'
 import { formatTelegramLogin } from '@backend/modules/telegram/telegram.utils'
-import { TwitchService } from '@backend/modules/twitch/twitch.service'
-import { UserService } from '@backend/modules/user/user.service'
 import { NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
+import type { GitHubService } from '@backend/modules/github/github.service'
+import type { KickService } from '@backend/modules/kick/kick.service'
 import type { TelegramProfile } from '@backend/modules/telegram/telegram.types'
+import type { TwitchService } from '@backend/modules/twitch/twitch.service'
 import type { UserDomain } from '@backend/modules/user/entities/user-domain.entity'
+import type { UserService } from '@backend/modules/user/user.service'
 
 const TOKEN_TTL = '30d'
 

@@ -258,7 +258,7 @@ async function disconnect() {
       </div>
     </div>
 
-    <p v-else-if="!available" class="text-sm text-muted-foreground">
+    <p v-else-if="!available" class="text-muted-foreground text-sm">
       Уведомления в Telegram сейчас недоступны.
     </p>
 
@@ -267,8 +267,8 @@ async function disconnect() {
         class="flex flex-col gap-3 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between"
       >
         <div class="min-w-0">
-          <div class="text-sm font-medium text-foreground">Telegram-бот</div>
-          <div class="text-xs text-muted-foreground">
+          <div class="text-foreground text-sm font-medium">Telegram-бот</div>
+          <div class="text-muted-foreground text-xs">
             Напоминания про Вордли и ежедневный прогноз погоды в личку
           </div>
         </div>
@@ -278,7 +278,7 @@ async function disconnect() {
       </div>
       <p
         v-if="pollHint"
-        class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs text-muted-foreground"
+        class="text-muted-foreground rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs"
       >
         Нажми Start в открывшемся чате с ботом — статус обновится сам.
       </p>
@@ -289,16 +289,16 @@ async function disconnect() {
         <div class="flex min-w-0 items-center gap-2.5">
           <span class="size-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
           <div class="min-w-0">
-            <div class="truncate text-sm font-medium text-foreground">
+            <div class="text-foreground truncate text-sm font-medium">
               {{ telegramUsername ? `@${telegramUsername}` : 'Telegram подключён' }}
             </div>
-            <div class="text-xs text-muted-foreground">Личные сообщения от бота</div>
+            <div class="text-muted-foreground text-xs">Личные сообщения от бота</div>
           </div>
         </div>
         <Button
           variant="ghost"
           size="sm"
-          class="h-8 shrink-0 px-2.5 text-xs text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
+          class="text-muted-foreground h-8 shrink-0 px-2.5 text-xs hover:bg-red-500/10 hover:text-red-400"
           :disabled="isDisconnecting"
           @click="disconnect"
         >
@@ -312,17 +312,17 @@ async function disconnect() {
         <section class="flex flex-col gap-2">
           <div class="flex items-baseline justify-between gap-2">
             <div class="min-w-0">
-              <h3 class="text-sm font-medium text-foreground">Напоминания про Вордли</h3>
-              <div class="text-xs text-muted-foreground">По вашему времени</div>
+              <h3 class="text-foreground text-sm font-medium">Напоминания про Вордли</h3>
+              <div class="text-muted-foreground text-xs">По вашему времени</div>
             </div>
-            <span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+            <span class="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
               {{ localUtcOffset }}
             </span>
           </div>
 
           <div class="divide-y divide-white/[0.06]">
             <div class="flex items-center justify-between gap-3 py-2.5">
-              <label :for="MORNING_INPUT_ID" class="min-w-0 text-sm text-foreground">Утром</label>
+              <label :for="MORNING_INPUT_ID" class="text-foreground min-w-0 text-sm">Утром</label>
               <div class="flex shrink-0 items-center gap-3">
                 <TimeInput24
                   :id="MORNING_INPUT_ID"
@@ -342,7 +342,7 @@ async function disconnect() {
             </div>
 
             <div class="flex items-center justify-between gap-3 py-2.5">
-              <label :for="EVENING_INPUT_ID" class="min-w-0 text-sm text-foreground">Вечером</label>
+              <label :for="EVENING_INPUT_ID" class="text-foreground min-w-0 text-sm">Вечером</label>
               <div class="flex shrink-0 items-center gap-3">
                 <TimeInput24
                   :id="EVENING_INPUT_ID"

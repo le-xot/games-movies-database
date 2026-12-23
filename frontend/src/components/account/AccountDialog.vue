@@ -97,13 +97,13 @@ async function logout() {
 <template>
   <Dialog v-model:open="accountDialog.isOpen">
     <DialogContent
-      class="inset-0 flex h-auto max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-[35rem] sm:max-h-[85dvh] sm:w-[calc(100vw-2rem)] sm:max-w-[43.75rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:flex-row sm:rounded-xl sm:border sm:border-white/[0.1] sm:shadow-2xl"
+      class="bg-background max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 inset-0 flex h-auto max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-[35rem] sm:max-h-[85dvh] sm:w-[calc(100vw-2rem)] sm:max-w-[43.75rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:flex-row sm:rounded-xl sm:border sm:border-white/[0.1] sm:shadow-2xl"
     >
       <aside
         class="flex shrink-0 flex-col border-b border-white/[0.08] bg-black sm:w-[200px] sm:border-r sm:border-b-0"
       >
         <div class="flex h-12 shrink-0 items-center px-4 pr-12 sm:pr-4">
-          <DialogTitle class="text-sm font-semibold tracking-tight text-foreground">
+          <DialogTitle class="text-foreground text-sm font-semibold tracking-tight">
             Аккаунт
           </DialogTitle>
           <DialogDescription class="sr-only">
@@ -126,11 +126,11 @@ async function logout() {
             :aria-selected="activeTab === tab.id"
             :aria-controls="`account-panel-${tab.id}`"
             :tabindex="activeTab === tab.id ? 0 : -1"
-            class="relative flex h-11 cursor-pointer items-center gap-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-full sm:justify-start sm:gap-2.5 sm:rounded-md sm:px-2.5 sm:text-sm"
+            class="focus-visible:ring-ring relative flex h-11 cursor-pointer items-center gap-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none sm:h-9 sm:w-full sm:justify-start sm:gap-2.5 sm:rounded-md sm:px-2.5 sm:text-sm"
             :class="
               activeTab === tab.id
-                ? 'font-semibold text-foreground sm:bg-white/12 sm:font-medium'
-                : 'font-medium text-muted-foreground hover:text-foreground/85 sm:font-normal sm:hover:bg-white/[0.06] sm:hover:text-foreground'
+                ? 'text-foreground font-semibold sm:bg-white/12 sm:font-medium'
+                : 'text-muted-foreground hover:text-foreground/85 sm:hover:text-foreground font-medium sm:font-normal sm:hover:bg-white/[0.06]'
             "
             @click="selectTab(tab.id)"
             @keydown="handleTabKeydown($event, index)"
@@ -139,7 +139,7 @@ async function logout() {
             <span>{{ tab.label }}</span>
             <span
               v-if="activeTab === tab.id"
-              class="absolute inset-x-0 -bottom-px h-0.5 bg-foreground sm:hidden"
+              class="bg-foreground absolute inset-x-0 -bottom-px h-0.5 sm:hidden"
             />
           </button>
         </div>
@@ -148,7 +148,7 @@ async function logout() {
           <button
             v-if="isRealAdmin"
             type="button"
-            class="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:outline-none"
             @click="goToStudio"
           >
             <component :is="studioIcon" class="size-4 shrink-0" aria-hidden="true" />
@@ -157,7 +157,7 @@ async function logout() {
 
           <button
             type="button"
-            class="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:outline-none"
             @click="logout"
           >
             <LogOutIcon class="size-4 shrink-0" aria-hidden="true" />
@@ -166,18 +166,18 @@ async function logout() {
         </div>
       </aside>
 
-      <div class="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+      <div class="bg-background flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           class="hidden h-12 shrink-0 items-center border-b border-white/[0.08] px-6 pr-12 sm:flex"
         >
-          <h2 class="text-sm font-semibold tracking-tight text-foreground">
+          <h2 class="text-foreground text-sm font-semibold tracking-tight">
             {{ activeTabMeta.label }}
           </h2>
         </div>
 
         <div
           ref="contentRef"
-          class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-5 sm:px-6 sm:py-5"
+          class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-6 sm:px-6 sm:py-5"
         >
           <div
             v-if="accountDialog.isOpen"
@@ -225,7 +225,7 @@ async function logout() {
           <button
             v-if="isRealAdmin"
             type="button"
-            class="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm font-medium text-foreground transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="text-foreground focus-visible:ring-ring inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm font-medium transition-colors hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:outline-none"
             @click="goToStudio"
           >
             <component :is="studioIcon" class="size-4 shrink-0" aria-hidden="true" />
@@ -234,7 +234,7 @@ async function logout() {
 
           <button
             type="button"
-            class="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm font-medium transition-colors hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:outline-none"
             @click="logout"
           >
             <LogOutIcon class="size-4 shrink-0" aria-hidden="true" />

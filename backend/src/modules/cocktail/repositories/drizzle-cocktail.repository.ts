@@ -1,8 +1,8 @@
 import { cocktailBarItems, cocktailIngredients } from '@gmd/database/schema'
 import { asc, eq } from 'drizzle-orm'
-import { DrizzleService } from '@backend/database/drizzle.service'
 import type { CocktailRepository } from '../cocktail.service'
 import type { CatalogCocktail, CatalogIngredient } from '../cocktail.types'
+import type { DrizzleService } from '@backend/database/drizzle.service'
 
 export class DrizzleCocktailRepository implements CocktailRepository {
   constructor(private readonly drizzle: DrizzleService) {}

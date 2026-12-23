@@ -1,5 +1,6 @@
-import { GENRES } from '@/lib/genre-registry'
-import { ROUTE_NAMES_USED, router } from '@/router/router'
+import { router } from '@/router/router'
+import type { GENRES } from '@/lib/genre-registry'
+import type { ROUTE_NAMES_USED } from '@/router/router'
 import type { RouteName } from '@/router/router-paths'
 import type { RouteMap } from 'vue-router'
 

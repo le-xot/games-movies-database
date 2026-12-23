@@ -23,10 +23,9 @@ function build(user: GatewayUser | null, overrides = {}) {
 }
 
 function request(path: string, init: RequestInit = {}, cookie = true) {
-  return new Request(`http://localhost${path}`, {
-    ...init,
-    headers: { ...(cookie ? { cookie: 'token=jwt' } : {}), ...(init.headers ?? {}) },
-  })
+  const headers = new Headers(init.headers)
+  if (cookie && !headers.has('cookie')) headers.set('cookie', 'token=jwt')
+  return new Request(`http://localhost${path}`, { ...init, headers })
 }
 
 describe('health', () => {
@@ -170,7 +169,7 @@ describe('users', () => {
         getById: async () => null,
         getAccounts: async () => [],
         remove: async () => {},
-        merge: merge as never,
+        merge: merge,
       },
     })
 
@@ -314,7 +313,7 @@ describe('suggestions', () => {
       auth: { resolve: async () => USER },
       suggestions: {
         list: async () => [],
-        create: create as never,
+        create: create,
         remove: async () => {},
       },
     })

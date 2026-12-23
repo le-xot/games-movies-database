@@ -221,8 +221,8 @@ const emptyText = computed(() => {
         Начните вводить название или выберите страницу
       </DialogDescription>
 
-      <div class="flex items-center gap-2 border-b border-border px-4">
-        <Search class="size-4 shrink-0 text-muted-foreground" />
+      <div class="border-border flex items-center gap-2 border-b px-4">
+        <Search class="text-muted-foreground size-4 shrink-0" />
         <Input
           ref="inputRef"
           v-model="query"
@@ -236,11 +236,11 @@ const emptyText = computed(() => {
       <div ref="listRef" class="max-h-[min(60vh,28rem)] overflow-y-auto p-2">
         <template v-if="visibleRecentSearches.length">
           <div class="flex items-center justify-between px-2 pt-2 pb-1">
-            <p class="text-xs font-medium text-muted-foreground">Недавние запросы</p>
+            <p class="text-muted-foreground text-xs font-medium">Недавние запросы</p>
             <button
               type="button"
               data-testid="palette-recent-clear"
-              class="cursor-pointer rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              class="text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer rounded px-1.5 py-0.5 text-xs transition-colors"
               @click="handleClearRecent"
             >
               Очистить
@@ -260,7 +260,7 @@ const emptyText = computed(() => {
               class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-2 py-2 text-left"
               @click="selectAt(index)"
             >
-              <History class="size-4 shrink-0 text-muted-foreground" />
+              <History class="text-muted-foreground size-4 shrink-0" />
               <span class="truncate">{{ recentQuery }}</span>
             </button>
 
@@ -269,7 +269,7 @@ const emptyText = computed(() => {
               data-testid="palette-recent-remove"
               :aria-label="`Удалить запрос ${recentQuery}`"
               title="Удалить из истории"
-              class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-60 transition-colors hover:bg-white/[0.08] hover:text-foreground group-hover:opacity-100"
+              class="text-muted-foreground hover:text-foreground flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-60 transition-colors group-hover:opacity-100 hover:bg-white/[0.08]"
               @click.stop="handleRemoveRecent(recentQuery)"
             >
               <X class="size-3.5" />
@@ -279,7 +279,7 @@ const emptyText = computed(() => {
 
         <template v-if="commandResults.length">
           <p
-            class="px-2 pb-1 text-xs font-medium text-muted-foreground"
+            class="text-muted-foreground px-2 pb-1 text-xs font-medium"
             :class="visibleRecentSearches.length ? 'pt-3' : 'pt-2'"
           >
             Страницы
@@ -294,11 +294,11 @@ const emptyText = computed(() => {
             @click="selectAt(commandOffset + index)"
             @mousemove="activeIndex = commandOffset + index"
           >
-            <component :is="command.icon" class="size-4 shrink-0 text-muted-foreground" />
+            <component :is="command.icon" class="text-muted-foreground size-4 shrink-0" />
             <span class="truncate">{{ command.name }}</span>
             <span
               v-if="command.workspaceLabel"
-              class="ml-auto shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground"
+              class="text-muted-foreground ml-auto shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[0.6875rem]"
             >
               {{ command.workspaceLabel }}
             </span>
@@ -306,7 +306,7 @@ const emptyText = computed(() => {
         </template>
 
         <template v-if="records.length">
-          <p class="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
+          <p class="text-muted-foreground px-2 pt-3 pb-1 text-xs font-medium">
             {{ isSearching ? 'Записи' : 'Недавно добавленное' }}
           </p>
           <div
@@ -331,13 +331,13 @@ const emptyText = computed(() => {
               />
               <span
                 v-else
-                class="flex h-10 w-7 shrink-0 items-center justify-center rounded bg-muted text-[0.625rem] font-semibold"
+                class="bg-muted flex h-10 w-7 shrink-0 items-center justify-center rounded text-[0.625rem] font-semibold"
               >
                 {{ initials(record.title) }}
               </span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate">{{ record.title }}</span>
-                <span class="block truncate text-xs text-muted-foreground">
+                <span class="text-muted-foreground block truncate text-xs">
                   {{ recordGenreLabel(record.genre) }}
                   <template v-if="record.episode"> · {{ record.episode }}</template>
                 </span>
@@ -357,7 +357,7 @@ const emptyText = computed(() => {
               type="button"
               data-testid="palette-record-edit"
               title="Редактировать запись (Alt+Enter)"
-              class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
+              class="text-muted-foreground hover:text-foreground flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-white/[0.08]"
               @click.stop="editRecord(record)"
             >
               <Pencil class="size-3.5" />
@@ -365,20 +365,20 @@ const emptyText = computed(() => {
           </div>
         </template>
 
-        <p v-if="!items.length" class="px-2 py-6 text-center text-sm text-muted-foreground">
+        <p v-if="!items.length" class="text-muted-foreground px-2 py-6 text-center text-sm">
           {{ emptyText }}
         </p>
       </div>
 
       <div
-        class="flex items-center justify-between border-t border-border px-4 py-2 text-[0.6875rem] text-muted-foreground"
+        class="border-border text-muted-foreground flex items-center justify-between border-t px-4 py-2 text-[0.6875rem]"
       >
         <span>
           ↑↓ — навигация · Enter — открыть
           <template v-if="user.isRealAdmin"> · Alt+Enter — править</template>
           · Esc — закрыть
         </span>
-        <kbd class="rounded border border-border px-1.5 py-0.5">{{ PALETTE_SHORTCUT_HINT }}</kbd>
+        <kbd class="border-border rounded border px-1.5 py-0.5">{{ PALETTE_SHORTCUT_HINT }}</kbd>
       </div>
     </DialogContent>
   </Dialog>

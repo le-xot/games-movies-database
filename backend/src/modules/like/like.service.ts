@@ -1,8 +1,8 @@
 import { WsEvents, emitWs } from '@backend/modules/websocket/websocket.events'
-import { DomainEvents } from '@backend/utils/domain-events'
 import { BadRequestError, NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
-import { DrizzleLikeRepository } from './repositories/drizzle-like.repository'
+import type { DrizzleLikeRepository } from './repositories/drizzle-like.repository'
+import type { DomainEvents } from '@backend/utils/domain-events'
 
 export class LikeService {
   private readonly logger = new Logger(LikeService.name)

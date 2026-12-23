@@ -35,10 +35,15 @@ describe('TelegramBotService', () => {
   })
 
   function calls(): Array<{ url: string; body: Record<string, unknown> }> {
-    return fetchMock.mock.calls.map(([url, init]) => ({
-      url: String(url),
-      body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>,
-    }))
+    return fetchMock.mock.calls.map(([url, init]) => {
+      if (init?.body !== undefined && typeof init.body !== 'string') {
+        throw new Error(`Expected string JSON request body, got ${typeof init.body}`)
+      }
+      return {
+        url,
+        body: JSON.parse(init?.body ?? '{}') as Record<string, unknown>,
+      }
+    })
   }
 
   it('sends a message with an inline URL button', async () => {
@@ -214,7 +219,7 @@ describe('TelegramBotService', () => {
   it('keeps the update handler alive after a failed init', async () => {
     let failInit = true
     fetchMock = mock((url: string) => {
-      if (failInit && String(url).endsWith('/getMe')) {
+      if (failInit && url.endsWith('/getMe')) {
         return Promise.reject(new Error('телеграм недоступен'))
       }
       return Promise.resolve(jsonResponse({ ok: true, result: { id: 1, username: 'wordle_bot' } }))

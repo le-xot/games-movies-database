@@ -1,4 +1,4 @@
-import { RecordGenre, RecordGrade, RecordStatus } from '@backend/enums'
+import type { RecordGenre, RecordGrade, RecordStatus } from '@backend/enums'
 
 export interface GenreCount {
   genre: RecordGenre

@@ -1,4 +1,4 @@
-import { DrizzleStatsRepository } from '@backend/modules/stats/repositories/drizzle-stats.repository'
+import type { DrizzleStatsRepository } from '@backend/modules/stats/repositories/drizzle-stats.repository'
 import type { RecordsStats } from '@backend/modules/stats/stats.entity'
 
 export class StatsService {

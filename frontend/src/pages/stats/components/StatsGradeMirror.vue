@@ -52,19 +52,19 @@ function toggleMobileGrade(grade: RecordGrade) {
 </script>
 
 <template>
-  <section class="flex flex-col gap-3.5 border-b border-border pb-5 sm:gap-4 sm:pb-6">
+  <section class="border-border flex flex-col gap-3.5 border-b pb-5 sm:gap-4 sm:pb-6">
     <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-      <h2 class="text-[15px] font-semibold tracking-tight text-foreground">Оценки: мои и друзей</h2>
-      <p class="hidden text-xs text-muted-foreground sm:block">
+      <h2 class="text-foreground text-[15px] font-semibold tracking-tight">Оценки: мои и друзей</h2>
+      <p class="text-muted-foreground hidden text-xs sm:block">
         Доли внутри каждой группы — мои
-        <span class="font-mono tabular-nums text-foreground/80">{{ myTotal }}</span>
+        <span class="text-foreground/80 font-mono tabular-nums">{{ myTotal }}</span>
         {{ pluralRu(myTotal, RECORD_FORMS) }} и
-        <span class="font-mono tabular-nums text-foreground/80">{{ friendsTotal }}</span>
+        <span class="text-foreground/80 font-mono tabular-nums">{{ friendsTotal }}</span>
         {{ pluralRu(friendsTotal, VOTE_FORMS) }} друзей
       </p>
     </div>
 
-    <p v-if="!hasData" class="py-4 text-sm text-muted-foreground">Пока нет оценок</p>
+    <p v-if="!hasData" class="text-muted-foreground py-4 text-sm">Пока нет оценок</p>
 
     <template v-else>
       <!-- Десктоп: расходящееся зеркало с фиксированными внешними колонками цифр -->
@@ -72,17 +72,17 @@ function toggleMobileGrade(grade: RecordGrade) {
         class="hidden items-center gap-x-3.5 gap-y-2.5 sm:grid sm:grid-cols-[6.75rem_1fr_9.5rem_1fr_6.75rem]"
       >
         <div
-          class="col-span-2 border-b border-border pb-1.5 text-right text-[11px] font-medium text-muted-foreground"
+          class="border-border text-muted-foreground col-span-2 border-b pb-1.5 text-right text-[11px] font-medium"
         >
           Мои оценки · <span class="font-mono tabular-nums">{{ myTotal }}</span>
         </div>
         <div
-          class="border-b border-border pb-1.5 text-center text-[11px] font-medium text-muted-foreground"
+          class="border-border text-muted-foreground border-b pb-1.5 text-center text-[11px] font-medium"
         >
           Оценка
         </div>
         <div
-          class="col-span-2 border-b border-border pb-1.5 text-left text-[11px] font-medium text-muted-foreground"
+          class="border-border text-muted-foreground col-span-2 border-b pb-1.5 text-left text-[11px] font-medium"
         >
           Голоса друзей · <span class="font-mono tabular-nums">{{ friendsTotal }}</span>
         </div>
@@ -94,14 +94,14 @@ function toggleMobileGrade(grade: RecordGrade) {
             @mouseenter="emit('update:hoveredGrade', row.grade)"
             @mouseleave="emit('update:hoveredGrade', null)"
           >
-            <span class="text-xs text-muted-foreground">{{ row.myCount }}</span>
-            <span class="text-[13px] font-semibold text-foreground">
+            <span class="text-muted-foreground text-xs">{{ row.myCount }}</span>
+            <span class="text-foreground text-[13px] font-semibold">
               {{ toPercent(row.myCount, myTotal) }}
             </span>
           </div>
 
           <div
-            class="flex h-6 cursor-default justify-end overflow-hidden rounded bg-secondary/65 transition-opacity duration-150"
+            class="bg-secondary/65 flex h-6 cursor-default justify-end overflow-hidden rounded transition-opacity duration-150"
             :class="isDimmed(row.grade) ? 'opacity-25' : ''"
             :title="`Мои · ${row.label}: ${row.myCount} (${toPercent(row.myCount, myTotal)})`"
             @mouseenter="emit('update:hoveredGrade', row.grade)"
@@ -117,7 +117,7 @@ function toggleMobileGrade(grade: RecordGrade) {
           </div>
 
           <div
-            class="mx-auto flex w-[8.75rem] cursor-default items-center justify-start gap-2 text-[13px] font-medium whitespace-nowrap text-foreground transition-opacity duration-150"
+            class="text-foreground mx-auto flex w-[8.75rem] cursor-default items-center justify-start gap-2 text-[13px] font-medium whitespace-nowrap transition-opacity duration-150"
             :class="isDimmed(row.grade) ? 'opacity-30' : ''"
             @mouseenter="emit('update:hoveredGrade', row.grade)"
             @mouseleave="emit('update:hoveredGrade', null)"
@@ -127,7 +127,7 @@ function toggleMobileGrade(grade: RecordGrade) {
           </div>
 
           <div
-            class="flex h-6 cursor-default justify-start overflow-hidden rounded bg-secondary/65 transition-opacity duration-150"
+            class="bg-secondary/65 flex h-6 cursor-default justify-start overflow-hidden rounded transition-opacity duration-150"
             :class="isDimmed(row.grade) ? 'opacity-25' : ''"
             :title="`Друзья · ${row.label}: ${row.friendsCount} (${toPercent(row.friendsCount, friendsTotal)})`"
             @mouseenter="emit('update:hoveredGrade', row.grade)"
@@ -148,10 +148,10 @@ function toggleMobileGrade(grade: RecordGrade) {
             @mouseenter="emit('update:hoveredGrade', row.grade)"
             @mouseleave="emit('update:hoveredGrade', null)"
           >
-            <span class="text-[13px] font-semibold text-foreground">
+            <span class="text-foreground text-[13px] font-semibold">
               {{ toPercent(row.friendsCount, friendsTotal) }}
             </span>
-            <span class="text-xs text-muted-foreground">{{ row.friendsCount }}</span>
+            <span class="text-muted-foreground text-xs">{{ row.friendsCount }}</span>
           </div>
         </template>
       </div>
@@ -160,8 +160,8 @@ function toggleMobileGrade(grade: RecordGrade) {
       <div class="flex flex-col gap-3.5 sm:hidden">
         <div class="flex flex-col gap-2">
           <div class="grid grid-cols-[3.5rem_1fr] items-center gap-2.5">
-            <span class="text-xs font-medium text-muted-foreground">Мои</span>
-            <div class="flex h-6 gap-0.5 overflow-hidden rounded-[5px] bg-secondary/60">
+            <span class="text-muted-foreground text-xs font-medium">Мои</span>
+            <div class="bg-secondary/60 flex h-6 gap-0.5 overflow-hidden rounded-[5px]">
               <button
                 v-for="row in rows"
                 v-show="row.myCount > 0"
@@ -184,8 +184,8 @@ function toggleMobileGrade(grade: RecordGrade) {
           </div>
 
           <div v-if="friendsTotal > 0" class="grid grid-cols-[3.5rem_1fr] items-center gap-2.5">
-            <span class="text-xs font-medium text-muted-foreground">Друзья</span>
-            <div class="flex h-6 gap-0.5 overflow-hidden rounded-[5px] bg-secondary/60">
+            <span class="text-muted-foreground text-xs font-medium">Друзья</span>
+            <div class="bg-secondary/60 flex h-6 gap-0.5 overflow-hidden rounded-[5px]">
               <button
                 v-for="row in rows"
                 v-show="row.friendsCount > 0"
@@ -210,7 +210,7 @@ function toggleMobileGrade(grade: RecordGrade) {
 
         <table class="w-full border-collapse text-xs">
           <thead>
-            <tr class="border-b border-border text-[11px] text-muted-foreground">
+            <tr class="border-border text-muted-foreground border-b text-[11px]">
               <th class="pb-1.5 text-left font-medium">Оценка</th>
               <th class="pb-1.5 text-right font-medium">
                 Мои <span class="font-mono tabular-nums">({{ myTotal }})</span>
@@ -220,7 +220,7 @@ function toggleMobileGrade(grade: RecordGrade) {
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-border/50">
+          <tbody class="divide-border/50 divide-y">
             <tr
               v-for="row in rows"
               :key="row.grade"
@@ -229,7 +229,7 @@ function toggleMobileGrade(grade: RecordGrade) {
               @click="toggleMobileGrade(row.grade)"
             >
               <td class="py-2 pr-2">
-                <span class="inline-flex items-center gap-1.5 font-medium text-foreground">
+                <span class="text-foreground inline-flex items-center gap-1.5 font-medium">
                   <span
                     class="inline-flex h-[18px] w-5 shrink-0 items-center justify-center rounded text-[11px] leading-none"
                     :style="{ backgroundColor: row.color }"
@@ -244,10 +244,10 @@ function toggleMobileGrade(grade: RecordGrade) {
                 <span
                   class="inline-grid grid-cols-[2.75rem_1.75rem] items-baseline gap-1.5 text-right"
                 >
-                  <strong class="font-semibold text-foreground">
+                  <strong class="text-foreground font-semibold">
                     {{ toPercent(row.myCount, myTotal) }}
                   </strong>
-                  <span class="text-[11px] text-muted-foreground">{{ row.myCount }}</span>
+                  <span class="text-muted-foreground text-[11px]">{{ row.myCount }}</span>
                 </span>
               </td>
               <td
@@ -257,10 +257,10 @@ function toggleMobileGrade(grade: RecordGrade) {
                 <span
                   class="inline-grid grid-cols-[2.75rem_1.75rem] items-baseline gap-1.5 text-right"
                 >
-                  <strong class="font-semibold text-foreground">
+                  <strong class="text-foreground font-semibold">
                     {{ toPercent(row.friendsCount, friendsTotal) }}
                   </strong>
-                  <span class="text-[11px] text-muted-foreground">{{ row.friendsCount }}</span>
+                  <span class="text-muted-foreground text-[11px]">{{ row.friendsCount }}</span>
                 </span>
               </td>
             </tr>

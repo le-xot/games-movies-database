@@ -1,6 +1,6 @@
-import { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@backend/enums'
-import { LikeEntity } from '@backend/modules/like/like.entity'
-import { UserEntity } from '@backend/modules/user/user.entity'
+import type { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@backend/enums'
+import type { LikeEntity } from '@backend/modules/like/like.entity'
+import type { UserEntity } from '@backend/modules/user/user.entity'
 
 export class SuggestionOwnershipEntity {
   id!: number

@@ -70,10 +70,9 @@ function build(
 }
 
 function request(path: string, init: RequestInit = {}, cookie?: string) {
-  return new Request(`http://localhost${path}`, {
-    ...init,
-    headers: { ...(cookie ? { cookie } : {}), ...(init.headers ?? {}) },
-  })
+  const headers = new Headers(init.headers)
+  if (cookie && !headers.has('cookie')) headers.set('cookie', cookie)
+  return new Request(`http://localhost${path}`, { ...init, headers })
 }
 
 describe('OAuth: twitch', () => {

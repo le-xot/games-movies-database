@@ -1,4 +1,4 @@
-import { RecordGenre, RecordGrade, RecordStatus } from '@/lib/api'
+import { RecordStatus } from '@/lib/api'
 import { GENRES } from '@/lib/genre-registry'
 import {
   GRADE_REPORT_ORDER,
@@ -6,6 +6,7 @@ import {
   STATUS_REPORT_ORDER,
   STATUS_VOCABULARY,
 } from '@/lib/record-vocabulary'
+import type { RecordGenre, RecordGrade } from '@/lib/api'
 
 /** Порядок и подписи жанров — из единого реестра. */
 export const GENRE_ORDER: RecordGenre[] = GENRES.map((entry) => entry.genre)

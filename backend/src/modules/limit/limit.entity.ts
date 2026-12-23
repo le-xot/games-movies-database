@@ -1,4 +1,4 @@
-import { LimitType } from '@backend/enums'
+import type { LimitType } from '@backend/enums'
 
 /** Входные данные изменения лимита. */
 export interface ChangeLimitInput {

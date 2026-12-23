@@ -1,4 +1,4 @@
-import { UserEntity } from '@backend/modules/user/user.entity'
+import type { UserEntity } from '@backend/modules/user/user.entity'
 
 export class LikeEntity {
   id!: string

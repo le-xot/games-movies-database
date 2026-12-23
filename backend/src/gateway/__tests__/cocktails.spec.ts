@@ -1,7 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
 import type { GatewayUser } from '@backend/gateway/auth'
-import type { CocktailsPort } from '@backend/gateway/cocktails'
 import type { CocktailCatalog } from '@backend/modules/cocktail/cocktail.types'
 import type { MatchedCocktail } from '@backend/modules/cocktail/cocktail.types'
 
@@ -54,7 +53,7 @@ function build(options: { user?: GatewayUser | null } = {}) {
       getCatalog,
       match,
       getBar,
-      setBar: setBar as CocktailsPort['setBar'],
+      setBar: setBar,
     },
   })
 
@@ -62,10 +61,9 @@ function build(options: { user?: GatewayUser | null } = {}) {
 }
 
 function request(path: string, init: RequestInit = {}, cookie = true) {
-  return new Request(`http://localhost${path}`, {
-    ...init,
-    headers: { ...(cookie ? { cookie: 'token=jwt' } : {}), ...(init.headers ?? {}) },
-  })
+  const headers = new Headers(init.headers)
+  if (cookie && !headers.has('cookie')) headers.set('cookie', 'token=jwt')
+  return new Request(`http://localhost${path}`, { ...init, headers })
 }
 
 function jsonRequest(path: string, method: string, body: unknown, cookie = true) {

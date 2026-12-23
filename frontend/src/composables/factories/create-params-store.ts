@@ -1,14 +1,8 @@
 import { refDebounced } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import {
-  RecordDirection,
-  RecordOrderBy,
-  RecordGenre,
-  RecordGrade,
-  RecordStatus,
-  RecordType,
-} from '@/lib/api'
+import { RecordDirection, RecordOrderBy, RecordType } from '@/lib/api'
+import type { RecordGenre, RecordGrade, RecordStatus } from '@/lib/api'
 
 export type RecordsQueryParams = {
   genre?: RecordGenre

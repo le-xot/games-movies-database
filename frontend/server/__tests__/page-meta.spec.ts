@@ -119,8 +119,8 @@ describe('page meta', () => {
     const source = readFileSync(routerPathsFile, 'utf8')
     const block = source.match(/export const ROUTER_PATHS = \{([\s\S]*?)\} as const/)?.[1] ?? ''
     const routerEntries = [...block.matchAll(/(\w+):\s*'([^']+)'/g)].map((match) => ({
-      key: match[1]!,
-      path: match[2]!,
+      key: match[1],
+      path: match[2],
     }))
     expect(routerEntries.length).toBeGreaterThan(0)
 

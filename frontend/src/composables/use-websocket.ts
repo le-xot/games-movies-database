@@ -37,7 +37,9 @@ export function useWebSocket() {
     invalidate: (key) => {
       void queryCache.invalidateQueries({ key })
     },
-    refetchUser: () => userStore.refetchUser(),
+    refetchUser: () => {
+      void userStore.refetchUser()
+    },
   })
 
   const coalescer = createEventCoalescer<CoalescerKey>({ handlers })

@@ -79,7 +79,7 @@ describe('RecordService', () => {
       mockRecordsProvider.prepareData = mock(() => Promise.resolve(preparedData))
       mockRepo.create = mock(() => Promise.resolve(created))
 
-      await service.createRecordFromLink({ link: 'https://example.com' } as any)
+      await service.createRecordFromLink({ link: 'https://example.com' })
 
       expect(mockEventEmitter.emit).toHaveBeenCalledWith(
         'update-suggestions',
@@ -99,7 +99,7 @@ describe('RecordService', () => {
       mockRecordsProvider.prepareData = mock(() => Promise.resolve(preparedData))
       mockRepo.create = mock(() => Promise.resolve(created))
 
-      await service.createRecordFromLink({ link: 'https://on.kinohub.vip/movie/123' } as any)
+      await service.createRecordFromLink({ link: 'https://on.kinohub.vip/movie/123' })
 
       expect(mockRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ link: 'https://www.kinopoisk.ru/film/123' }),
@@ -122,7 +122,7 @@ describe('RecordService', () => {
       mockRecordsProvider.prepareData = mock(() => Promise.resolve(preparedData))
       mockRepo.create = mock(() => Promise.resolve(created))
 
-      await service.createRecordFromLink({ link: 'https://example.com/fresh' } as any)
+      await service.createRecordFromLink({ link: 'https://example.com/fresh' })
 
       expect(mockEventEmitter.emit).toHaveBeenCalledWith(
         'update-records',
@@ -147,7 +147,7 @@ describe('RecordService', () => {
       mockRepo.update = mock(() => Promise.resolve(updated))
 
       const updateData = { status: RecordStatus.DONE }
-      await service.patchRecord(5, updateData as any)
+      await service.patchRecord(5, updateData)
 
       expect(mockRepo.update).toHaveBeenCalledTimes(1)
       expect(mockRepo.update).toHaveBeenCalledWith(5, updateData)
@@ -165,7 +165,7 @@ describe('RecordService', () => {
       mockRepo.update = mock(() => Promise.resolve(updated))
 
       const updateData = { type: RecordType.WRITTEN }
-      await service.patchRecord(5, updateData as any)
+      await service.patchRecord(5, updateData)
 
       expect(mockRepo.update).toHaveBeenCalledWith(5, updateData)
       expect(mockEventEmitter.emit).toHaveBeenCalledWith(
@@ -213,7 +213,7 @@ describe('RecordService', () => {
         'update-records',
         expect.objectContaining({ id: 8, genre: RecordGenre.ANIME, action: 'updated' }),
       )
-      expect(result).toEqual(updated as any)
+      expect(result).toEqual(updated)
     })
 
     it('encodes non-ASCII poster URLs as UTF-8 base64', async () => {

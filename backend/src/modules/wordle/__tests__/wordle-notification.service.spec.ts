@@ -143,7 +143,7 @@ function createRoutedService() {
       sent.push(button ? [chatId, text, button] : [chatId, text])
       return true
     },
-  ) as unknown as TelegramBotService['sendMessage']
+  )
 
   const notifications = createMock(DrizzleWordleNotificationRepository)
   notifications.findAllWithChats = mock(() => Promise.resolve([]))

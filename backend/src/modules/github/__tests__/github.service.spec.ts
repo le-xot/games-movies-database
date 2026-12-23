@@ -42,7 +42,7 @@ describe('GitHubService', () => {
     expect((init.headers as Record<string, string>)['Accept']).toBe('application/json')
     expect((init.headers as Record<string, string>)['User-Agent']).toBeTruthy()
     expect(init.signal).toBeInstanceOf(AbortSignal)
-    const body = new URLSearchParams(String(init.body))
+    const body = new URLSearchParams(typeof init.body === 'string' ? init.body : '')
     expect(body.get('client_id')).toBe('github-id')
     expect(body.get('client_secret')).toBe('github-secret')
     expect(body.get('code')).toBe('auth-code')
@@ -129,7 +129,7 @@ describe('GitHubService', () => {
     await noCallback.getAuthorizationCode('auth-code', 'pkce-verifier')
 
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    const body = new URLSearchParams(String(init.body))
+    const body = new URLSearchParams(typeof init.body === 'string' ? init.body : '')
     expect(body.has('redirect_uri')).toBe(false)
   })
 

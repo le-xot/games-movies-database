@@ -1,10 +1,11 @@
-import { LimitType, RecordGenre, RecordStatus, RecordType } from '@backend/enums'
-import { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
-import { DrizzleSuggestionRepository } from '@backend/modules/suggestion/repositories/drizzle-suggestion.repository'
+import { LimitType, RecordStatus, RecordType } from '@backend/enums'
 import { WsEvents, emitWs } from '@backend/modules/websocket/websocket.events'
-import { DomainEvents } from '@backend/utils/domain-events'
 import { BadRequestError, ForbiddenError, NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
+import type { RecordGenre } from '@backend/enums'
+import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
+import type { DrizzleSuggestionRepository } from '@backend/modules/suggestion/repositories/drizzle-suggestion.repository'
+import type { DomainEvents } from '@backend/utils/domain-events'
 
 export class SuggestionService {
   private readonly logger = new Logger(SuggestionService.name)

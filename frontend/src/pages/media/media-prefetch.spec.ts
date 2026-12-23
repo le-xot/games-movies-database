@@ -64,7 +64,7 @@ describe('warmStorePosters', () => {
       })
     })
 
-    const store = app.runWithContext(() => useAnimeQuery())!
+    const store = app.runWithContext(() => useAnimeQuery())
     const preloaded: string[] = []
     const recordPreload = (url?: string | null) => {
       if (url) preloaded.push(url)

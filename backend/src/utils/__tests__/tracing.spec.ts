@@ -78,7 +78,10 @@ describe('tracing', () => {
       serviceName: 'gmd-test',
       flushIntervalMs: 0,
       fetchImpl: async (url, init) => {
-        requests.push({ url, payload: JSON.parse(String(init.body)) as ExportedPayload })
+        requests.push({
+          url,
+          payload: JSON.parse(typeof init.body === 'string' ? init.body : '{}') as ExportedPayload,
+        })
         return new Response(null, { status: 200 })
       },
     })
@@ -163,7 +166,9 @@ describe('tracing', () => {
         const myCall = ++callIndex
         activeFetches += 1
         maxConcurrentFetches = Math.max(maxConcurrentFetches, activeFetches)
-        const payload = JSON.parse(String(init.body)) as ExportedPayload
+        const payload = JSON.parse(
+          typeof init.body === 'string' ? init.body : '{}',
+        ) as ExportedPayload
 
         if (myCall === 1) {
           releaseFirstBatch()
@@ -211,7 +216,9 @@ describe('tracing', () => {
       endpoint: 'http://traces.local/v1/traces',
       flushIntervalMs: 0,
       fetchImpl: async (_url, init) => {
-        payloads.push(JSON.parse(String(init.body)) as ExportedPayload)
+        payloads.push(
+          JSON.parse(typeof init.body === 'string' ? init.body : '{}') as ExportedPayload,
+        )
         return new Response(null, { status: 200 })
       },
     })
@@ -257,7 +264,9 @@ describe('tracing', () => {
       endpoint: 'http://traces.local/v1/traces',
       flushIntervalMs: 0,
       fetchImpl: async (_url, init) => {
-        payloads.push(JSON.parse(String(init.body)) as ExportedPayload)
+        payloads.push(
+          JSON.parse(typeof init.body === 'string' ? init.body : '{}') as ExportedPayload,
+        )
         return new Response(null, { status: 200 })
       },
     })

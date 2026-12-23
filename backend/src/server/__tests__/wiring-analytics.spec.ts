@@ -7,12 +7,12 @@ import type { WeatherService } from '@backend/modules/weather/weather.service'
 
 function build(
   queue: QueueService,
-  weatherNotifications: WeatherNotificationService = {} as WeatherNotificationService,
+  weatherNotifications: WeatherNotificationService = {} as unknown as WeatherNotificationService,
 ) {
   return analyticsPorts({
-    weather: {} as WeatherService,
+    weather: {} as unknown as WeatherService,
     weatherNotifications,
-    stats: {} as StatsService,
+    stats: {} as unknown as StatsService,
     queue,
   })
 }
@@ -57,10 +57,10 @@ describe('analyticsPorts', () => {
       updateSettings,
       preview,
     } as unknown as WeatherNotificationService
-    const ports = build({} as QueueService, weatherNotifications)
+    const ports = build({} as unknown as QueueService, weatherNotifications)
 
-    expect(ports.weather).toEqual({} as WeatherService)
-    expect(ports.stats).toEqual({} as StatsService)
+    expect(ports.weather).toEqual({} as unknown as WeatherService)
+    expect(ports.stats).toEqual({} as unknown as StatsService)
     expect(ports.weatherNotifications).toBe(weatherNotifications)
 
     await ports.weatherNotifications.updateSettings('user-1', { extended: true })

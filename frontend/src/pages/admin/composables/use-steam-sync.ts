@@ -2,10 +2,10 @@ import { useLocalStorage } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
-import { RecordGrade, RecordStatus, unwrap } from '@/lib/api'
+import { RecordStatus, unwrap } from '@/lib/api'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
 import { useApi } from '@/stores/use-api'
-import type { SteamGameDto } from '@/lib/api'
+import type { SteamGameDto, RecordGrade } from '@/lib/api'
 
 /** Steam library row shared with the generated API client. */
 export type SteamGame = SteamGameDto

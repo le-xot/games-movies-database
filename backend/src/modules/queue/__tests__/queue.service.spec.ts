@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { makeRecordRow } from '@backend/__tests__/helpers/record-fixture'
 import { RecordGenre, RecordType } from '@backend/enums'
-import { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
 import { QueueService } from '../queue.service'
 import { DrizzleQueueRepository } from '../repositories/drizzle-queue.repository'
+import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
 
 describe('QueueService', () => {
   let service: QueueService
@@ -18,7 +18,7 @@ describe('QueueService', () => {
   it('getQueue calls repository and maps records into queue dto', async () => {
     const createdAt = '2026-01-02T03:04:05.000Z'
     let receivedType: RecordType | undefined
-    mockRepo.findQueueRecords = ((type: RecordType): Promise<RecordWithRelations[]> => {
+    mockRepo.findQueueRecords = (type: RecordType): Promise<RecordWithRelations[]> => {
       receivedType = type
       return Promise.resolve([
         makeRecordRow({
@@ -40,7 +40,7 @@ describe('QueueService', () => {
           createdAt,
         }),
       ])
-    }) as any
+    }
 
     const result = await service.getQueue()
 

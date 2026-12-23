@@ -1,7 +1,7 @@
-import { SuggestionService } from '@backend/modules/suggestion/suggestion.service'
-import { UserService } from '@backend/modules/user/user.service'
 import { NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
+import type { SuggestionService } from '@backend/modules/suggestion/suggestion.service'
+import type { UserService } from '@backend/modules/user/user.service'
 
 export class TwirService {
   private readonly logger = new Logger(TwirService.name)

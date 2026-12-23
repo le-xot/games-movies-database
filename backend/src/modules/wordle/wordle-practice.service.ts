@@ -1,17 +1,14 @@
-import { RedisClient } from 'bun'
 import { WordleGameStatus } from '@backend/enums'
 import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
-import {
-  WordleDictionary,
-  WORD_PATTERN,
-  normalizeWord,
-} from '@backend/modules/wordle/wordle.dictionary'
+import { WORD_PATTERN, normalizeWord } from '@backend/modules/wordle/wordle.dictionary'
 import { scoreGuess } from '@backend/modules/wordle/wordle.scoring'
 import { MAX_ATTEMPTS, WORD_LENGTH } from '@backend/modules/wordle/wordle.stats'
 import { BadRequestError, ServiceUnavailableError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import { redisSend } from '@backend/utils/redis'
 import type { WordlePracticeState } from '@backend/modules/wordle/entities/wordle.entity'
+import type { WordleDictionary } from '@backend/modules/wordle/wordle.dictionary'
+import type { RedisClient } from 'bun'
 
 export const PRACTICE_KEY_PREFIX = 'wordle:practice'
 export const PRACTICE_TTL_SECONDS = 86_400

@@ -66,7 +66,7 @@ describe('preloadImage', () => {
     preloadImage(url)
 
     expect(FakeImage.instances).toHaveLength(1)
-    const img = FakeImage.instances[0]!
+    const img = FakeImage.instances[0]
     expect(img.src).toBe(getImageUrl(url))
 
     img.onload?.()
@@ -84,7 +84,7 @@ describe('preloadImage', () => {
     preloadImage(url)
     expect(FakeImage.instances).toHaveLength(1)
 
-    FakeImage.instances[0]!.onerror?.()
+    FakeImage.instances[0].onerror?.()
 
     preloadImage(url)
     expect(FakeImage.instances).toHaveLength(2)

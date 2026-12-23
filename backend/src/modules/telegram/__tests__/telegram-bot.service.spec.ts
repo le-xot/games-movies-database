@@ -36,8 +36,11 @@ describe('TelegramBotService', () => {
 
   function calls(): Array<{ url: string; body: Record<string, unknown> }> {
     return fetchMock.mock.calls.map(([url, init]) => ({
-      url: String(url),
-      body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>,
+      url,
+      body: JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<
+        string,
+        unknown
+      >,
     }))
   }
 
@@ -214,7 +217,7 @@ describe('TelegramBotService', () => {
   it('keeps the update handler alive after a failed init', async () => {
     let failInit = true
     fetchMock = mock((url: string) => {
-      if (failInit && String(url).endsWith('/getMe')) {
+      if (failInit && url.endsWith('/getMe')) {
         return Promise.reject(new Error('телеграм недоступен'))
       }
       return Promise.resolve(jsonResponse({ ok: true, result: { id: 1, username: 'wordle_bot' } }))

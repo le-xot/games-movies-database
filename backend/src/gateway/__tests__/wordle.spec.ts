@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
 import type { GatewayUser } from '@backend/gateway/auth'
-import type { WordleGuessState, WordleServicePort } from '@backend/gateway/wordle'
+import type { WordleGuessState } from '@backend/gateway/wordle'
 
 const USER: GatewayUser = {
   id: 'user-1',
@@ -54,7 +54,7 @@ function build(options: { user?: GatewayUser | null; practice?: unknown } = {}) 
     auth: { resolve: async () => options.user ?? null },
     wordle: {
       getState: async () => STATE,
-      makeGuess: makeGuess as WordleServicePort['makeGuess'],
+      makeGuess: makeGuess,
       getStats: async () => {
         throw new Error('getStats не заглушен')
       },
@@ -62,9 +62,9 @@ function build(options: { user?: GatewayUser | null; practice?: unknown } = {}) 
         throw new Error('getLeaderboard не заглушен')
       },
       getPracticeState: async () => (options.practice ?? null) as never,
-      startPractice: startPractice as WordleServicePort['startPractice'],
+      startPractice: startPractice,
       makePracticeGuess: async () => PRACTICE,
-      giveUpPractice: giveUpPractice as WordleServicePort['giveUpPractice'],
+      giveUpPractice: giveUpPractice,
     },
   })
 
@@ -72,10 +72,9 @@ function build(options: { user?: GatewayUser | null; practice?: unknown } = {}) 
 }
 
 function request(path: string, init: RequestInit = {}, cookie = true) {
-  return new Request(`http://localhost${path}`, {
-    ...init,
-    headers: { ...(cookie ? { cookie: 'token=jwt' } : {}), ...(init.headers ?? {}) },
-  })
+  const headers = new Headers(init.headers)
+  if (cookie && !headers.has('cookie')) headers.set('cookie', 'token=jwt')
+  return new Request(`http://localhost${path}`, { ...init, headers })
 }
 
 describe('wordle', () => {

@@ -7,9 +7,9 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '@backend/utils/errors'
-import { UserDomain } from '../entities/user-domain.entity'
 import { DrizzleUserRepository } from '../repositories/drizzle-user.repository'
 import { UserService } from '../user.service'
+import type { UserDomain } from '../entities/user-domain.entity'
 
 describe('UserService', () => {
   let service: UserService

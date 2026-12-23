@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["eslint", "typescript", "import"],
+  "plugins": ["eslint", "typescript", "import", "vue", "promise"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn"
@@ -12,13 +12,19 @@
     "node": true
   },
   "rules": {
+    "eslint/eqeqeq": ["error", "smart"],
     "eslint/require-await": "error",
     "eslint/no-unused-vars": "warn",
     "eslint/no-console": "off",
     "eslint/no-alert": "off",
+    "promise/always-return": "off",
+    "typescript/consistent-type-imports": "error",
     "typescript/no-explicit-any": "warn",
     "typescript/no-extraneous-class": "warn",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
     "typescript/no-unsafe-type-assertion": "off",
+    "typescript/switch-exhaustiveness-check": "error",
     "import/no-unassigned-import": [
       "warn",
       {
@@ -26,17 +32,30 @@
       }
     ]
   },
-  "ignorePatterns": ["dist", "node_modules", "coverage", "**/__tests__/**", "**/*.spec.ts"],
+  "ignorePatterns": ["dist", "node_modules", "coverage"],
   "overrides": [
     {
       "files": ["backend/src/**/*.ts"],
       "excludeFiles": [
         "backend/src/__e2e__/**",
         "backend/src/__integration__/**",
+        "backend/src/**/__tests__/**",
+        "backend/src/**/*.spec.ts",
         "backend/src/utils/logger.ts"
       ],
       "rules": {
         "eslint/no-console": "error"
+      }
+    },
+    {
+      "files": [
+        "backend/src/**/*.ts",
+        "database/src/**/*.ts",
+        "contract/src/**/*.ts",
+        "scripts/**/*.ts"
+      ],
+      "rules": {
+        "typescript/no-deprecated": "error"
       }
     },
     {
@@ -118,6 +137,14 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": ["**/__tests__/**/*.ts", "**/*.spec.ts"],
+      "rules": {
+        "eslint/require-await": "off",
+        "typescript/no-explicit-any": "off",
+        "typescript/unbound-method": "off"
       }
     },
     {

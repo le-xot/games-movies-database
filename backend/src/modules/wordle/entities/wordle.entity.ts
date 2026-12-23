@@ -1,6 +1,6 @@
-import { WordleGameStatus } from '@backend/enums'
-import { WordleLetterState } from '@backend/modules/wordle/wordle.scoring'
-import { WordleHistoryStatus } from '@backend/modules/wordle/wordle.stats'
+import type { WordleGameStatus } from '@backend/enums'
+import type { WordleLetterState } from '@backend/modules/wordle/wordle.scoring'
+import type { WordleHistoryStatus } from '@backend/modules/wordle/wordle.stats'
 
 /**
  * Доменные типы Wordle: их отдают сервисы и на них же типизированы порты

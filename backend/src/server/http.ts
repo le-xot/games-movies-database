@@ -267,8 +267,8 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
 
         return undefined
       })
-      .onAfterResponse({ as: 'global' }, ({ request, route, set, response }) => {
-        finishRequest(request, route, set.status, response)
+      .onAfterResponse({ as: 'global' }, ({ request, route, set, responseValue }) => {
+        finishRequest(request, route, set.status, responseValue)
       })
       .get(METRICS_PATH, () => {
         return new Response(metrics.render(), {

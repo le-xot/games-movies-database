@@ -1,9 +1,9 @@
 import crypto from 'node:crypto'
-import { S3Service } from '@backend/modules/s3/s3.service'
 import { env } from '@backend/utils/enviroments'
 import { BadRequestError } from '@backend/utils/errors'
 import { assertPixelLimit, getImageErrorCode, MAX_IMAGE_PIXELS } from '@backend/utils/image-limits'
 import { Logger } from '@backend/utils/logger'
+import type { S3Service } from '@backend/modules/s3/s3.service'
 
 const AVATAR_SIZE = 256
 const AVATAR_QUALITY = 80

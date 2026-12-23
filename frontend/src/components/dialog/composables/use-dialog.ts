@@ -6,7 +6,7 @@ export interface DialogState<T extends Component = Component> {
   title: string
   description?: string
   customContent?: Component
-  onSubmit: (formData?: unknown) => void
+  onSubmit: (formData?: unknown) => void | Promise<void>
   onCancel?: () => void
   component?: T
 }
@@ -26,9 +26,12 @@ export const useDialog = defineStore('dialog', () => {
 
   function submitDialog(formData?: unknown) {
     if (!dialogState.value) return
-    dialogState.value.onSubmit(formData)
+    const { onSubmit } = dialogState.value
     isOpen.value = false
     dialogState.value = null
+    void Promise.resolve(onSubmit(formData)).catch((err) => {
+      console.error('Dialog submit failed:', err)
+    })
   }
 
   function closeDialog() {

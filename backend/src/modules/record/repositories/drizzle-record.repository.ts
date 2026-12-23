@@ -1,7 +1,7 @@
 import { likes, recordRatings, records, suggestionOwnerships } from '@gmd/database/schema'
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
-import { DrizzleService } from '@backend/database/drizzle.service'
-import {
+import type { DrizzleService } from '@backend/database/drizzle.service'
+import type {
   CreateRecordData,
   RecordFilterOptions,
   RecordSortOptions,

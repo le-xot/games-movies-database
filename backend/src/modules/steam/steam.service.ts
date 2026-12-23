@@ -1,12 +1,12 @@
 import { RecordGenre, RecordType } from '@backend/enums'
-import { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
-import { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
 import { WsEvents, emitWs } from '@backend/modules/websocket/websocket.events'
-import { DomainEvents } from '@backend/utils/domain-events'
 import { env } from '@backend/utils/enviroments'
 import { Logger } from '@backend/utils/logger'
 import type { SteamGame, SteamImportGame } from './steam.entity'
 import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
+import type { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
+import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
+import type { DomainEvents } from '@backend/utils/domain-events'
 
 interface SteamOwnedGamesResponse {
   response: {

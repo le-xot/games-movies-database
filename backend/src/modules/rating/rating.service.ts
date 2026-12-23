@@ -1,13 +1,11 @@
-import { RecordGrade } from '@backend/enums'
-import {
-  FriendsCounts,
-  emptyFriendsCounts,
-} from '@backend/modules/rating/entities/rating-domain.entity'
+import { emptyFriendsCounts } from '@backend/modules/rating/entities/rating-domain.entity'
 import { WsEvents, emitWs } from '@backend/modules/websocket/websocket.events'
-import { DomainEvents } from '@backend/utils/domain-events'
 import { NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
-import { DrizzleRatingRepository } from './repositories/drizzle-rating.repository'
+import type { DrizzleRatingRepository } from './repositories/drizzle-rating.repository'
+import type { RecordGrade } from '@backend/enums'
+import type { FriendsCounts } from '@backend/modules/rating/entities/rating-domain.entity'
+import type { DomainEvents } from '@backend/utils/domain-events'
 
 export class RatingService {
   private readonly logger = new Logger(RatingService.name)

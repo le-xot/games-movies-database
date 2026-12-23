@@ -130,11 +130,11 @@ function createHarness() {
   telegram.sendMessage = mock(async (chatId: string, text: string, buttons?: unknown) => {
     sent.push({ chatId, text, buttons })
     return true
-  }) as unknown as TelegramBotService['sendMessage']
+  })
   telegram.editMessageText = mock(async (chatId: string, messageId: number, text: string) => {
     edited.push({ chatId, messageId, text })
     return true
-  }) as unknown as TelegramBotService['editMessageText']
+  })
 
   const telegramLink = createMock(TelegramLinkService)
   telegramLink.isAvailable = mock(() => true)

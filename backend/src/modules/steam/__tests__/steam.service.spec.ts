@@ -129,7 +129,7 @@ describe('SteamService', () => {
       mockRecordRepo.update = mock(() => Promise.resolve(created))
 
       await service.importGames(
-        [{ appId: 777, status: RecordStatus.DONE, grade: 'LIKE' as any }],
+        [{ appId: 777, status: RecordStatus.DONE, grade: 'LIKE' }],
         'user-1',
       )
 

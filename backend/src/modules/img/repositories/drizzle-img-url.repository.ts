@@ -1,6 +1,6 @@
 import { records, userAccounts, users } from '@gmd/database/schema'
 import { eq, sql } from 'drizzle-orm'
-import { DrizzleService } from '@backend/database/drizzle.service'
+import type { DrizzleService } from '@backend/database/drizzle.service'
 
 export interface KnownImageUrlChecker {
   exists(url: string): Promise<boolean>

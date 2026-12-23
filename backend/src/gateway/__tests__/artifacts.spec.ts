@@ -20,10 +20,9 @@ function build(user: GatewayUser | null, overrides = {}) {
 }
 
 function request(path: string, init: RequestInit = {}, cookie = true) {
-  return new Request(`http://localhost${path}`, {
-    ...init,
-    headers: { ...(cookie ? { cookie: 'token=jwt' } : {}), ...(init.headers ?? {}) },
-  })
+  const headers = new Headers(init.headers)
+  if (cookie && !headers.has('cookie')) headers.set('cookie', 'token=jwt')
+  return new Request(`http://localhost${path}`, { ...init, headers })
 }
 
 describe('artifacts gateway', () => {

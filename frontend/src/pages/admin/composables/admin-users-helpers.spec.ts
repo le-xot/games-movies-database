@@ -113,7 +113,7 @@ describe('admin-users-helpers', () => {
   it('counts unique users per platform', () => {
     const duplicatedAccounts: Record<string, UserAccount[]> = {
       ...accounts,
-      'u-old': [...accounts['u-old']!, makeAccount('u-old', AccountPlatform.KICK, 'SatontAlt', 99)],
+      'u-old': [...accounts['u-old'], makeAccount('u-old', AccountPlatform.KICK, 'SatontAlt', 99)],
     }
 
     expect(computePlatformUserCounts(users, duplicatedAccounts)).toEqual({

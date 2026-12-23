@@ -86,7 +86,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           :aria-expanded="isOpen"
-          class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left focus-visible:ring-2 focus-visible:outline-none"
           @mouseenter="handleRowEnter"
           @mouseleave="handleRowLeave"
         >
@@ -118,14 +118,14 @@ onBeforeUnmount(() => {
                 ? entry.attempts <= 3
                   ? 'text-[#68b062]'
                   : 'text-foreground'
-                : 'font-medium text-muted-foreground'
+                : 'text-muted-foreground font-medium'
             "
           >
             {{ isWin ? entry.attempts : '×' }}
           </span>
           <ChevronDown
             v-if="previewMode === 'inline'"
-            class="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150"
+            class="text-muted-foreground size-3.5 shrink-0 transition-transform duration-150"
             :class="isOpen ? 'rotate-180' : ''"
             aria-hidden="true"
           />
@@ -145,15 +145,15 @@ onBeforeUnmount(() => {
       >
         <div class="flex flex-col gap-2.5">
           <div class="flex items-baseline justify-between gap-3">
-            <span class="text-sm font-semibold text-foreground">{{ displayLogin }}</span>
-            <span class="text-xs text-muted-foreground">{{ resultLabel }}</span>
+            <span class="text-foreground text-sm font-semibold">{{ displayLogin }}</span>
+            <span class="text-muted-foreground text-xs">{{ resultLabel }}</span>
           </div>
           <WordleGuessGrid :guesses="entry.guesses" />
         </div>
       </PopoverContent>
     </Popover>
 
-    <div v-if="previewMode === 'inline' && isOpen" class="px-2.5 pb-2.5 pt-1">
+    <div v-if="previewMode === 'inline' && isOpen" class="px-2.5 pt-1 pb-2.5">
       <WordleGuessGrid :guesses="entry.guesses" />
     </div>
   </li>

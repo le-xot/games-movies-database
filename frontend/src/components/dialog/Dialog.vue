@@ -17,7 +17,7 @@ const dialog = useDialog()
   <AlertDialog v-model:open="dialog.isOpen">
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle class="text-center w-full">
+        <AlertDialogTitle class="w-full text-center">
           {{ dialog.dialogState?.title }}
         </AlertDialogTitle>
         <div

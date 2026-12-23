@@ -200,8 +200,8 @@ async function sendTest() {
         class="min-w-0 flex-1 select-none"
         :class="hasCity ? 'cursor-pointer' : 'cursor-default'"
       >
-        <h3 class="text-sm font-medium text-foreground">Ежедневная погода</h3>
-        <div class="text-xs text-muted-foreground">Прогноз погоды раз в день</div>
+        <h3 class="text-foreground text-sm font-medium">Ежедневная погода</h3>
+        <div class="text-muted-foreground text-xs">Прогноз погоды раз в день</div>
       </label>
       <Switch
         :id="ENABLED_SWITCH_ID"
@@ -214,8 +214,8 @@ async function sendTest() {
 
     <div class="flex flex-col gap-1.5">
       <div class="flex items-baseline justify-between gap-2">
-        <label :for="CITY_INPUT_ID" class="text-xs font-medium text-muted-foreground">Город</label>
-        <span v-if="status.utcOffset" class="font-mono text-xs tabular-nums text-muted-foreground">
+        <label :for="CITY_INPUT_ID" class="text-muted-foreground text-xs font-medium">Город</label>
+        <span v-if="status.utcOffset" class="text-muted-foreground font-mono text-xs tabular-nums">
           {{ status.utcOffset }}
         </span>
       </div>
@@ -233,7 +233,7 @@ async function sendTest() {
         />
         <Loader2
           v-if="isSearching"
-          class="pointer-events-none absolute right-2.5 top-2.5 size-4 animate-spin text-muted-foreground"
+          class="text-muted-foreground pointer-events-none absolute top-2.5 right-2.5 size-4 animate-spin"
         />
       </div>
 
@@ -241,7 +241,7 @@ async function sendTest() {
         v-if="showResults && (searchResults.length > 0 || (hasSearched && !isSearching))"
         class="divide-y divide-white/[0.06] overflow-hidden rounded-lg border border-white/[0.12] bg-black shadow-lg"
       >
-        <div v-if="searchResults.length === 0" class="px-3 py-2 text-xs text-muted-foreground">
+        <div v-if="searchResults.length === 0" class="text-muted-foreground px-3 py-2 text-xs">
           Город не найден
         </div>
         <button
@@ -251,25 +251,25 @@ async function sendTest() {
           class="flex w-full cursor-pointer items-start gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-white/[0.07]"
           @mousedown.prevent="selectCity(city)"
         >
-          <MapPin class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <MapPin class="text-muted-foreground mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span class="min-w-0 flex-1">
-            <span class="block truncate font-medium text-foreground">{{ city.name }}</span>
-            <span class="block truncate text-muted-foreground">
+            <span class="text-foreground block truncate font-medium">{{ city.name }}</span>
+            <span class="text-muted-foreground block truncate">
               {{ [city.region, city.utcOffset].filter(Boolean).join(' · ') }}
             </span>
           </span>
         </button>
       </div>
 
-      <p v-if="citySubtitle" class="text-xs text-muted-foreground">{{ citySubtitle }}</p>
+      <p v-if="citySubtitle" class="text-muted-foreground text-xs">{{ citySubtitle }}</p>
     </div>
 
     <div
       class="flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between"
     >
       <div class="min-w-0">
-        <label :for="TIME_INPUT_ID" class="block text-sm text-foreground">Время отправки</label>
-        <div class="text-xs tabular-nums text-muted-foreground">
+        <label :for="TIME_INPUT_ID" class="text-foreground block text-sm">Время отправки</label>
+        <div class="text-muted-foreground text-xs tabular-nums">
           {{ localTimeHint ? `По времени города · ${localTimeHint}` : 'По времени города' }}
         </div>
       </div>
@@ -302,8 +302,8 @@ async function sendTest() {
         class="min-w-0 flex-1 select-none"
         :class="hasCity ? 'cursor-pointer' : 'cursor-default'"
       >
-        <div class="text-sm text-foreground">Расширенный прогноз</div>
-        <div class="text-xs text-muted-foreground">Утро, день, вечер, осадки и ветер</div>
+        <div class="text-foreground text-sm">Расширенный прогноз</div>
+        <div class="text-muted-foreground text-xs">Утро, день, вечер, осадки и ветер</div>
       </label>
       <Switch
         :id="EXTENDED_SWITCH_ID"

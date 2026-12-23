@@ -61,7 +61,7 @@ const emit = defineEmits<{
     </div>
 
     <label
-      class="flex items-center gap-2 select-none transition-opacity"
+      class="flex items-center gap-2 transition-opacity select-none"
       :class="[disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer']"
       :title="disabled ? DISABLED_HINT : STRICT_EXTRAS_HINT"
       :aria-disabled="disabled ? 'true' : undefined"
@@ -72,7 +72,7 @@ const emit = defineEmits<{
         :aria-label="disabled ? DISABLED_HINT : STRICT_EXTRAS_HINT"
         @update:model-value="emit('update:strictExtras', $event)"
       />
-      <span class="text-xs text-muted-foreground">по желанию</span>
+      <span class="text-muted-foreground text-xs">по желанию</span>
     </label>
   </div>
 </template>

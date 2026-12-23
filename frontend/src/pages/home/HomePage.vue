@@ -42,7 +42,7 @@ function prefetch(path: string, external?: boolean) {
             v-if="!heroError"
             ref="heroImage"
             data-hero
-            class="relative aspect-square w-full object-cover transition-opacity duration-300 ease-out lg:aspect-auto lg:h-full motion-reduce:transition-none"
+            class="relative aspect-square w-full object-cover transition-opacity duration-300 ease-out motion-reduce:transition-none lg:aspect-auto lg:h-full"
             :class="heroLoaded ? 'opacity-100' : 'opacity-0'"
             src="/images/lexot.webp"
             width="666"
@@ -64,7 +64,7 @@ function prefetch(path: string, external?: boolean) {
               ? { href: item.path, target: '_blank', rel: 'noopener noreferrer' }
               : { to: item.path }
           "
-          class="group relative flex min-h-[156px] cursor-pointer select-none flex-col gap-4 overflow-hidden rounded-xl border-2 border-white/20 p-4 text-white transition-transform duration-150 after:pointer-events-none after:absolute after:inset-0 after:bg-white/0 after:transition-colors after:duration-150 hover:-translate-y-0.5 hover:border-white/45 hover:after:bg-white/[0.08] active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+          class="group relative flex min-h-[156px] cursor-pointer flex-col gap-4 overflow-hidden rounded-xl border-2 border-white/20 p-4 text-white transition-transform duration-150 select-none after:pointer-events-none after:absolute after:inset-0 after:bg-white/0 after:transition-colors after:duration-150 hover:-translate-y-0.5 hover:border-white/45 hover:after:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
           :style="{ backgroundColor: item.color }"
           @mouseenter="prefetch(item.path, item.external)"
           @focusin="prefetch(item.path, item.external)"
@@ -75,7 +75,7 @@ function prefetch(path: string, external?: boolean) {
               {{ item.title }}
             </h2>
           </div>
-          <p class="relative text-xl font-bold leading-snug text-white/95">
+          <p class="relative text-xl leading-snug font-bold text-white/95">
             {{ item.description }}
           </p>
         </component>

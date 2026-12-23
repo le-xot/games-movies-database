@@ -152,33 +152,33 @@ function handleSelectSegment(payload: { genre: RecordGenre; key: string }) {
 <template>
   <div class="flex flex-col gap-6">
     <template v-if="isLoading">
-      <div class="flex flex-col gap-4 border-b border-border pb-6">
+      <div class="border-border flex flex-col gap-4 border-b pb-6">
         <div class="flex items-baseline justify-between gap-4">
-          <div class="h-10 w-48 animate-pulse rounded bg-secondary" />
-          <div class="h-4 w-44 animate-pulse rounded bg-secondary" />
+          <div class="bg-secondary h-10 w-48 animate-pulse rounded" />
+          <div class="bg-secondary h-4 w-44 animate-pulse rounded" />
         </div>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-[1fr_14rem]">
-          <div class="h-7 animate-pulse rounded-md bg-secondary" />
-          <div class="h-7 animate-pulse rounded-md bg-secondary" />
+          <div class="bg-secondary h-7 animate-pulse rounded-md" />
+          <div class="bg-secondary h-7 animate-pulse rounded-md" />
         </div>
-        <div class="h-4 w-80 animate-pulse rounded bg-secondary/70" />
+        <div class="bg-secondary/70 h-4 w-80 animate-pulse rounded" />
       </div>
 
-      <div class="flex flex-col gap-3 border-b border-border pb-6">
-        <div class="h-5 w-44 animate-pulse rounded bg-secondary" />
-        <div v-for="n in 4" :key="n" class="h-6 animate-pulse rounded bg-secondary/60" />
+      <div class="border-border flex flex-col gap-3 border-b pb-6">
+        <div class="bg-secondary h-5 w-44 animate-pulse rounded" />
+        <div v-for="n in 4" :key="n" class="bg-secondary/60 h-6 animate-pulse rounded" />
       </div>
 
       <div class="flex flex-col gap-3">
-        <div class="h-5 w-32 animate-pulse rounded bg-secondary" />
-        <div class="h-10 animate-pulse rounded-lg bg-secondary/45" />
-        <div v-for="n in 5" :key="n" class="h-8 animate-pulse rounded bg-secondary/50" />
+        <div class="bg-secondary h-5 w-32 animate-pulse rounded" />
+        <div class="bg-secondary/45 h-10 animate-pulse rounded-lg" />
+        <div v-for="n in 5" :key="n" class="bg-secondary/50 h-8 animate-pulse rounded" />
       </div>
     </template>
 
     <ErrorRetry v-else-if="error" variant="block" :message="error" @retry="statsStore.refetch()" />
 
-    <div v-else-if="isEmpty" class="py-16 text-center text-muted-foreground">
+    <div v-else-if="isEmpty" class="text-muted-foreground py-16 text-center">
       Пока нечего считать — в кладовке нет записей
     </div>
 
@@ -207,7 +207,7 @@ function handleSelectSegment(payload: { genre: RecordGenre; key: string }) {
         @select-segment="handleSelectSegment"
       />
 
-      <p class="text-xs text-muted-foreground">
+      <p class="text-muted-foreground text-xs">
         Оценки друзей считаются без записей «Не интересно» и советов.
       </p>
     </template>

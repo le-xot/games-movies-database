@@ -160,14 +160,14 @@ watch([() => props.items.length, () => props.hasNextPage, () => props.isLoadingN
       />
     </div>
 
-    <div v-else-if="items.length" ref="listRef" class="w-full data-fade-in">
+    <div v-else-if="items.length" ref="listRef" class="data-fade-in w-full">
       <div :style="{ height: `${totalSize}px`, position: 'relative', width: '100%' }">
         <div
           v-for="virtualRow in virtualRows"
           :key="String(virtualRow.key)"
           :data-index="virtualRow.index"
           :ref="measureRow"
-          class="absolute left-0 top-0 w-full pb-5"
+          class="absolute top-0 left-0 w-full pb-5"
           :style="{ transform: `translateY(${virtualRow.start - scrollMargin}px)` }"
         >
           <div v-if="virtualRow.index < rows.length" :class="rowGridClass">
@@ -192,13 +192,13 @@ watch([() => props.items.length, () => props.hasNextPage, () => props.isLoadingN
       class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
     >
       <div
-        class="flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-muted-foreground"
+        class="text-muted-foreground flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"
       >
         <SearchX class="size-5" aria-hidden="true" />
       </div>
       <div class="flex flex-col gap-1">
-        <p class="text-sm font-medium text-foreground">Ничего не нашлось</p>
-        <p class="text-xs text-muted-foreground">
+        <p class="text-foreground text-sm font-medium">Ничего не нашлось</p>
+        <p class="text-muted-foreground text-xs">
           {{
             hasActiveFilters
               ? 'Попробуй изменить запрос или сбросить активные фильтры'

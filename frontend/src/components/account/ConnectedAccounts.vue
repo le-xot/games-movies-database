@@ -63,8 +63,8 @@ async function unlinkAccount(platform: AccountPlatform) {
 <template>
   <section class="flex flex-col gap-3">
     <div>
-      <h3 class="text-sm font-medium text-foreground">Сервисы входа</h3>
-      <p class="text-xs text-muted-foreground">Привяжи несколько, чтобы заходить с любого</p>
+      <h3 class="text-foreground text-sm font-medium">Сервисы входа</h3>
+      <p class="text-muted-foreground text-xs">Привяжи несколько, чтобы заходить с любого</p>
     </div>
 
     <div v-if="isLoading" class="flex items-center gap-3 py-2">
@@ -75,7 +75,7 @@ async function unlinkAccount(platform: AccountPlatform) {
       </div>
     </div>
 
-    <p v-else-if="!accounts.length" class="py-1 text-sm text-muted-foreground">
+    <p v-else-if="!accounts.length" class="text-muted-foreground py-1 text-sm">
       Нет привязанных аккаунтов
     </p>
 
@@ -97,17 +97,17 @@ async function unlinkAccount(platform: AccountPlatform) {
         </div>
 
         <div class="min-w-0 flex-1">
-          <div class="truncate text-sm font-medium text-foreground">
+          <div class="text-foreground truncate text-sm font-medium">
             {{ account.platformLogin }}
           </div>
-          <div class="text-xs text-muted-foreground">
+          <div class="text-muted-foreground text-xs">
             {{ PLATFORM_REGISTRY[account.platform].label }}
           </div>
         </div>
 
         <div v-if="canUnlink" class="ml-auto flex shrink-0 items-center gap-1.5">
           <template v-if="confirmingUnlink === account.platform">
-            <span class="text-xs text-muted-foreground">Отвязать?</span>
+            <span class="text-muted-foreground text-xs">Отвязать?</span>
             <Button
               variant="destructive"
               size="sm"
@@ -120,7 +120,7 @@ async function unlinkAccount(platform: AccountPlatform) {
             <Button
               variant="ghost"
               size="sm"
-              class="h-7 px-2 text-xs text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+              class="text-muted-foreground hover:text-foreground h-7 px-2 text-xs hover:bg-white/[0.06]"
               :disabled="isUnlinking"
               @click="confirmingUnlink = null"
             >
@@ -132,7 +132,7 @@ async function unlinkAccount(platform: AccountPlatform) {
             variant="ghost"
             size="icon"
             :aria-label="`Отвязать ${PLATFORM_REGISTRY[account.platform].label}`"
-            class="size-8 text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
+            class="text-muted-foreground size-8 hover:bg-red-500/10 hover:text-red-400"
             @click="confirmingUnlink = account.platform"
           >
             <Unlink class="size-3.5" aria-hidden="true" />

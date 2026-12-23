@@ -50,14 +50,14 @@ function handleImageError() {
 </script>
 
 <template>
-  <div class="relative flex-shrink-0 bg-gradient-to-br from-zinc-700 to-zinc-800 overflow-hidden">
+  <div class="relative flex-shrink-0 overflow-hidden bg-gradient-to-br from-zinc-700 to-zinc-800">
     <img
       v-if="url && !hasError"
       ref="image"
       :src="getImageUrl(url)"
       loading="lazy"
       decoding="async"
-      class="w-full h-full object-cover"
+      class="h-full w-full object-cover"
       :class="[
         skipFade ? '' : 'transition-opacity duration-300 ease-out',
         isLoaded ? 'opacity-100' : 'opacity-0',
@@ -67,7 +67,7 @@ function handleImageError() {
       @error="handleImageError"
     />
     <div v-else class="absolute inset-0 flex items-center justify-center p-2">
-      <span class="text-white text-center font-bold opacity-40">{{ label }}</span>
+      <span class="text-center font-bold text-white opacity-40">{{ label }}</span>
     </div>
     <slot />
   </div>

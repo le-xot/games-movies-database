@@ -146,7 +146,7 @@ function pickMinute(minute: string) {
   <div
     :class="
       cn(
-        'inline-flex h-8 w-[5.75rem] items-center rounded-md border border-white/[0.12] bg-white/[0.03] transition-colors focus-within:border-white/25 focus-within:ring-1 focus-within:ring-ring',
+        'focus-within:ring-ring inline-flex h-8 w-[5.75rem] items-center rounded-md border border-white/[0.12] bg-white/[0.03] transition-colors focus-within:border-white/25 focus-within:ring-1',
         dimmed && 'opacity-50',
         disabled && 'cursor-not-allowed opacity-50',
       )
@@ -163,7 +163,7 @@ function pickMinute(minute: string) {
       autocomplete="off"
       :aria-label="label"
       :disabled="disabled"
-      class="h-full min-w-0 flex-1 bg-transparent pl-2.5 pr-0.5 text-sm tabular-nums text-foreground outline-none placeholder:text-muted-foreground/50 disabled:cursor-not-allowed"
+      class="text-foreground placeholder:text-muted-foreground/50 h-full min-w-0 flex-1 bg-transparent pr-0.5 pl-2.5 text-sm tabular-nums outline-none disabled:cursor-not-allowed"
       @input="onInput"
       @blur="finalizeAndCommit"
       @keydown="onKeydown"
@@ -175,7 +175,7 @@ function pickMinute(minute: string) {
           type="button"
           :disabled="disabled"
           :aria-label="`Выбрать время: ${label}`"
-          class="flex h-full w-7 shrink-0 cursor-pointer items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed"
+          class="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex h-full w-7 shrink-0 cursor-pointer items-center justify-center rounded-r-md transition-colors focus-visible:ring-1 focus-visible:outline-none disabled:cursor-not-allowed"
         >
           <Clock class="size-3.5" aria-hidden="true" />
         </button>
@@ -188,7 +188,7 @@ function pickMinute(minute: string) {
       >
         <div class="grid grid-cols-2 gap-1">
           <div class="flex flex-col">
-            <div class="pb-1 text-center text-[0.6875rem] font-medium text-muted-foreground">
+            <div class="text-muted-foreground pb-1 text-center text-[0.6875rem] font-medium">
               Часы
             </div>
             <div
@@ -203,8 +203,8 @@ function pickMinute(minute: string) {
                 class="flex h-7 shrink-0 cursor-pointer items-center justify-center rounded text-xs tabular-nums transition-colors"
                 :class="
                   parsedParts.hour === hour
-                    ? 'bg-white/15 font-medium text-foreground'
-                    : 'text-muted-foreground hover:bg-white/[0.06] hover:text-foreground'
+                    ? 'text-foreground bg-white/15 font-medium'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
                 "
                 @click="pickHour(hour)"
               >
@@ -214,7 +214,7 @@ function pickMinute(minute: string) {
           </div>
 
           <div class="flex flex-col border-l border-white/[0.08] pl-1">
-            <div class="pb-1 text-center text-[0.6875rem] font-medium text-muted-foreground">
+            <div class="text-muted-foreground pb-1 text-center text-[0.6875rem] font-medium">
               Мин
             </div>
             <div
@@ -229,8 +229,8 @@ function pickMinute(minute: string) {
                 class="flex h-7 shrink-0 cursor-pointer items-center justify-center rounded text-xs tabular-nums transition-colors"
                 :class="
                   parsedParts.minute === minute
-                    ? 'bg-white/15 font-medium text-foreground'
-                    : 'text-muted-foreground hover:bg-white/[0.06] hover:text-foreground'
+                    ? 'text-foreground bg-white/15 font-medium'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
                 "
                 @click="pickMinute(minute)"
               >

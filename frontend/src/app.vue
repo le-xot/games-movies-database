@@ -18,7 +18,7 @@ const paletteMounted = useLazyMount(() => palette.isOpen)
 
 <template>
   <TooltipProvider :delay-duration="200">
-    <div class="h-screen flex flex-col">
+    <div class="flex h-screen flex-col">
       <Toaster />
       <RouterView />
       <CommandPalette v-if="paletteMounted" />

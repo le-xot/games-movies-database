@@ -41,7 +41,7 @@ function handleLimitChange(value: unknown) {
 
 <template>
   <div v-if="total > 0" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <div class="flex items-center gap-2.5 text-xs text-muted-foreground">
+    <div class="text-muted-foreground flex items-center gap-2.5 text-xs">
       <span class="tabular-nums">Показано {{ rangeStart }}–{{ rangeEnd }} из {{ total }}</span>
       <Select :model-value="String(limit)" @update:model-value="handleLimitChange">
         <SelectTrigger class="h-8 w-[108px] text-xs">
@@ -70,7 +70,7 @@ function handleLimitChange(value: unknown) {
       <template v-for="(entry, idx) in pageRange" :key="`${entry}-${idx}`">
         <span
           v-if="entry === 'ellipsis'"
-          class="flex size-8 items-center justify-center text-xs text-muted-foreground"
+          class="text-muted-foreground flex size-8 items-center justify-center text-xs"
         >
           …
         </span>

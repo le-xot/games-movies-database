@@ -70,7 +70,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
       <button
         type="button"
         aria-label="Закрыть погоду"
-        class="absolute top-2 right-2 flex size-10 cursor-pointer items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+        class="absolute top-2 right-2 flex size-10 cursor-pointer items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
         @click.stop="close"
       >
         <X class="size-5" aria-hidden="true" />
@@ -79,7 +79,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
       <component :is="icon" class="hidden size-10 shrink-0 md:block" aria-hidden="true" />
       <span class="text-base font-semibold md:text-xl">{{ city }}</span>
       <span class="text-2xl font-bold tabular-nums md:text-4xl">{{ formattedTemp }}</span>
-      <span class="text-sm capitalize text-white/90 md:text-base">{{ description }}</span>
+      <span class="text-sm text-white/90 capitalize md:text-base">{{ description }}</span>
 
       <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 px-1 text-xs sm:text-sm md:gap-x-5">
         <div class="flex items-center gap-1.5">
@@ -123,7 +123,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
       data-testid="weather-badge"
       :aria-expanded="false"
       :aria-label="`Подробнее о погоде: ${city}, ${formattedTemp}`"
-      class="absolute top-3 left-3 flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 bg-zinc-950/70 px-3.5 py-2 text-base font-semibold text-white backdrop-blur-md transition-colors hover:border-white/30 hover:bg-zinc-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+      class="absolute top-3 left-3 flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 bg-zinc-950/70 px-3.5 py-2 text-base font-semibold text-white backdrop-blur-md transition-colors hover:border-white/30 hover:bg-zinc-950/85 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
       @click="open"
     >
       <component :is="icon" class="size-5 shrink-0" aria-hidden="true" />

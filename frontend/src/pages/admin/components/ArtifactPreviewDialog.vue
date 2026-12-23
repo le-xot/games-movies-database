@@ -124,14 +124,14 @@ async function copyUrl() {
     <DialogContent class="flex h-[90vh] w-[96vw] max-w-[1400px] flex-col gap-0 overflow-hidden p-0">
       <DialogHeader
         v-if="displayedArtifact"
-        class="flex flex-col gap-3 border-b border-border/80 px-5 py-3.5 pr-12 sm:flex-row sm:items-center sm:justify-between"
+        class="border-border/80 flex flex-col gap-3 border-b px-5 py-3.5 pr-12 sm:flex-row sm:items-center sm:justify-between"
       >
         <div class="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
           <DialogTitle class="truncate text-base font-semibold">
             {{ displayedArtifact.title || displayedArtifact.id }}
           </DialogTitle>
           <DialogDescription class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
-            <span class="font-mono text-muted-foreground">{{ displayedArtifact.id }}</span>
+            <span class="text-muted-foreground font-mono">{{ displayedArtifact.id }}</span>
             <span aria-hidden="true">·</span>
             <span class="tabular-nums">{{ formatArtifactSize(displayedArtifact.sizeBytes) }}</span>
             <template v-if="displayedArtifact.updatedAt || displayedArtifact.createdAt">
@@ -181,7 +181,7 @@ async function copyUrl() {
       <div class="relative flex-1 bg-zinc-950">
         <div
           v-if="isFrameLoading"
-          class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-zinc-950/80 text-sm text-muted-foreground"
+          class="text-muted-foreground pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-zinc-950/80 text-sm"
         >
           <Loader2 class="mr-2 size-4 animate-spin" aria-hidden="true" />
           Загружаем артефакт…
@@ -201,7 +201,7 @@ async function copyUrl() {
 
         <div
           v-else-if="artifact"
-          class="flex h-full items-center justify-center p-6 text-sm text-muted-foreground"
+          class="text-muted-foreground flex h-full items-center justify-center p-6 text-sm"
         >
           Некорректная ссылка артефакта — предпросмотр недоступен.
         </div>

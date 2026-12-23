@@ -123,7 +123,7 @@ const canMobileGiveUp = computed(
     <!-- 1. Живой inline-фидбек ошибки / подсказки ввода -->
     <p
       v-if="feedbackMessage"
-      class="rounded-md bg-white/[0.07] px-3 py-1.5 text-center text-xs font-medium text-foreground"
+      class="text-foreground rounded-md bg-white/[0.07] px-3 py-1.5 text-center text-xs font-medium"
     >
       {{ feedbackMessage }}
     </p>
@@ -135,7 +135,7 @@ const canMobileGiveUp = computed(
       :class="isPracticeWon ? 'border-[#538d4e]/50' : 'border-white/[0.08]'"
     >
       <div class="flex min-w-0 flex-col gap-0.5">
-        <p class="text-sm text-muted-foreground">
+        <p class="text-muted-foreground text-sm">
           Слово:
           <span
             class="font-mono font-bold tracking-[0.12em]"
@@ -144,11 +144,11 @@ const canMobileGiveUp = computed(
             {{ practiceAnswer }}
           </span>
         </p>
-        <p class="text-xs text-muted-foreground">{{ practiceVerdictSub }}</p>
+        <p class="text-muted-foreground text-xs">{{ practiceVerdictSub }}</p>
       </div>
       <Button
         size="sm"
-        class="h-9 shrink-0 gap-1.5 bg-foreground px-3.5 text-xs font-semibold text-background hover:bg-foreground/90 sm:h-8"
+        class="bg-foreground text-background hover:bg-foreground/90 h-9 shrink-0 gap-1.5 px-3.5 text-xs font-semibold sm:h-8"
         :disabled="isStartingPractice"
         @click="wordle.startNewPracticeRound()"
       >
@@ -171,13 +171,13 @@ const canMobileGiveUp = computed(
         >
           {{ dailyAnswer }}
         </span>
-        <span class="truncate text-xs text-muted-foreground">{{ dailyVerdictSub }}</span>
+        <span class="text-muted-foreground truncate text-xs">{{ dailyVerdictSub }}</span>
       </div>
 
       <div class="flex shrink-0 items-center gap-3">
         <button
           type="button"
-          class="hidden cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
+          class="text-muted-foreground hover:text-foreground hidden cursor-pointer items-center gap-1 text-xs font-medium transition-colors sm:inline-flex"
           @click="wordle.setMode('practice')"
         >
           Тренировка
@@ -185,7 +185,7 @@ const canMobileGiveUp = computed(
         </button>
         <Button
           size="sm"
-          class="h-9 gap-1.5 bg-foreground px-3.5 text-xs font-semibold text-background hover:bg-foreground/90 sm:h-8"
+          class="bg-foreground text-background hover:bg-foreground/90 h-9 gap-1.5 px-3.5 text-xs font-semibold sm:h-8"
           :disabled="isSharing"
           @click="shareResult"
         >

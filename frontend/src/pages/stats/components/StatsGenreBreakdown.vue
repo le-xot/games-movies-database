@@ -168,7 +168,7 @@ function onScaleUpdate(value: string | number) {
     <!-- Шапка: на мобилке масштаб в одной строке с заголовком, а вкладки на всю ширину ниже -->
     <div class="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
       <div class="flex items-center justify-between gap-2">
-        <h2 class="text-[15px] font-semibold tracking-tight text-foreground">По жанрам</h2>
+        <h2 class="text-foreground text-[15px] font-semibold tracking-tight">По жанрам</h2>
 
         <Tabs :model-value="scale" class="md:hidden" @update:model-value="onScaleUpdate">
           <TabsList class="h-8">
@@ -199,7 +199,7 @@ function onScaleUpdate(value: string | number) {
     <!-- Легенда: на мобилке ровная сетка 2×2 без десктопной фразы про hover -->
     <div
       v-if="rows.length"
-      class="flex flex-col gap-2 rounded-lg border border-border bg-secondary/35 px-3 py-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:py-2"
+      class="border-border bg-secondary/35 flex flex-col gap-2 rounded-lg border px-3 py-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:py-2"
     >
       <ul
         class="grid grid-cols-2 gap-x-3 gap-y-2 text-xs md:flex md:flex-wrap md:items-center md:gap-x-4 md:gap-y-1.5"
@@ -207,7 +207,7 @@ function onScaleUpdate(value: string | number) {
         <li v-for="category in categories" :key="category.key">
           <button
             type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-left text-foreground transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="text-foreground focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-left transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none"
             :class="hoveredKey && hoveredKey !== category.key ? 'opacity-30' : ''"
             @mouseenter="onLegendEnter(category.key)"
             @mouseleave="onLegendLeave"
@@ -233,11 +233,11 @@ function onScaleUpdate(value: string | number) {
         </li>
       </ul>
 
-      <div class="hidden text-xs text-muted-foreground md:block">
+      <div class="text-muted-foreground hidden text-xs md:block">
         <template v-if="hoveredCell">
-          <strong class="font-medium text-foreground">{{ hoveredCell.genreLabel }}</strong>
+          <strong class="text-foreground font-medium">{{ hoveredCell.genreLabel }}</strong>
           · {{ hoveredCell.emoji ? `${hoveredCell.emoji} ` : '' }}{{ hoveredCell.categoryLabel }}:
-          <strong class="font-mono font-semibold tabular-nums text-foreground">
+          <strong class="text-foreground font-mono font-semibold tabular-nums">
             {{ hoveredCell.count }}
           </strong>
           из
@@ -246,7 +246,7 @@ function onScaleUpdate(value: string | number) {
         </template>
         <template v-else-if="hoveredCategory">
           Подсвечено:
-          <strong class="font-medium text-foreground">
+          <strong class="text-foreground font-medium">
             {{ hoveredCategory.emoji ? `${hoveredCategory.emoji} ` : ''
             }}{{ hoveredCategory.label }}
           </strong>
@@ -255,13 +255,13 @@ function onScaleUpdate(value: string | number) {
       </div>
     </div>
 
-    <p v-if="!rows.length" class="py-8 text-center text-sm text-muted-foreground">Нет данных</p>
+    <p v-if="!rows.length" class="text-muted-foreground py-8 text-center text-sm">Нет данных</p>
 
     <template v-else>
       <!-- Десктоп: выровненное табло с фиксированными колонками -->
       <table class="hidden w-full border-collapse md:table">
         <thead>
-          <tr class="border-b border-border text-[11px] font-medium text-muted-foreground">
+          <tr class="border-border text-muted-foreground border-b text-[11px] font-medium">
             <th class="w-36 py-2 pr-3 text-left font-medium">Жанр</th>
             <th class="w-28 py-2 pr-4 text-right font-medium">{{ countColumnTitle }}</th>
             <th class="py-2 pr-4 text-left font-medium">{{ barColumnTitle }}</th>
@@ -272,17 +272,17 @@ function onScaleUpdate(value: string | number) {
           <tr
             v-for="row in rows"
             :key="row.genre"
-            class="border-b border-border/60 transition-colors duration-150 last:border-b-0 hover:bg-secondary/25"
+            class="border-border/60 hover:bg-secondary/25 border-b transition-colors duration-150 last:border-b-0"
           >
             <td class="py-2.5 pr-3">
               <button
                 type="button"
-                class="inline-flex cursor-pointer items-center gap-2 rounded-sm text-[13px] font-medium text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="text-foreground hover:text-primary focus-visible:ring-ring inline-flex cursor-pointer items-center gap-2 rounded-sm text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 @click="emit('select-genre', row.genre)"
               >
                 <component
                   :is="GENRE_REGISTRY[row.genre].icon"
-                  class="size-3.5 shrink-0 text-muted-foreground"
+                  class="text-muted-foreground size-3.5 shrink-0"
                 />
                 <span>{{ row.label }}</span>
               </button>
@@ -290,8 +290,8 @@ function onScaleUpdate(value: string | number) {
 
             <td class="py-2.5 pr-4 text-right font-mono text-[13px] whitespace-nowrap tabular-nums">
               <span class="inline-grid grid-cols-[2.5rem_2.25rem] items-baseline gap-2 text-right">
-                <span class="font-medium text-foreground">{{ rowTotal(row) }}</span>
-                <span class="text-[11px] text-muted-foreground">
+                <span class="text-foreground font-medium">{{ rowTotal(row) }}</span>
+                <span class="text-muted-foreground text-[11px]">
                   {{ toWholePercent(rowTotal(row), grandTotal) }}
                 </span>
               </span>
@@ -300,14 +300,14 @@ function onScaleUpdate(value: string | number) {
             <td class="py-2.5 pr-4">
               <div class="flex w-full items-center">
                 <div
-                  class="flex h-6 gap-0.5 overflow-hidden rounded-[5px] bg-secondary/50 transition-[width] duration-200 ease-out"
+                  class="bg-secondary/50 flex h-6 gap-0.5 overflow-hidden rounded-[5px] transition-[width] duration-200 ease-out"
                   :style="{ width: barWidth(row) }"
                 >
                   <button
                     v-for="segment in segmentsFor(row)"
                     :key="segment.key"
                     type="button"
-                    class="flex h-full cursor-pointer items-center justify-center overflow-hidden font-mono text-[11px] font-semibold whitespace-nowrap text-white/95 transition-[opacity,filter] duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="focus-visible:ring-ring flex h-full cursor-pointer items-center justify-center overflow-hidden font-mono text-[11px] font-semibold whitespace-nowrap text-white/95 transition-[opacity,filter] duration-150 focus-visible:z-10 focus-visible:ring-2 focus-visible:outline-none"
                     :class="
                       hoveredKey && hoveredKey !== segment.key
                         ? 'opacity-25'
@@ -332,7 +332,7 @@ function onScaleUpdate(value: string | number) {
             </td>
 
             <td
-              class="py-2.5 text-right font-mono text-[13px] font-semibold whitespace-nowrap tabular-nums text-foreground"
+              class="text-foreground py-2.5 text-right font-mono text-[13px] font-semibold whitespace-nowrap tabular-nums"
             >
               {{ summaryMetric(row) }}
             </td>
@@ -341,33 +341,33 @@ function onScaleUpdate(value: string | number) {
       </table>
 
       <!-- Мобилка: touch-friendly строки с понятными подписями без скрытых колонок -->
-      <div class="flex flex-col divide-y divide-border/60 md:hidden">
+      <div class="divide-border/60 flex flex-col divide-y md:hidden">
         <div v-for="row in rows" :key="row.genre" class="flex flex-col gap-2 py-3 first:pt-1">
           <div class="flex items-center justify-between gap-2">
             <button
               type="button"
-              class="inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm font-medium text-foreground active:opacity-75"
+              class="text-foreground inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm font-medium active:opacity-75"
               @click="emit('select-genre', row.genre)"
             >
               <component
                 :is="GENRE_REGISTRY[row.genre].icon"
-                class="size-4 shrink-0 text-muted-foreground"
+                class="text-muted-foreground size-4 shrink-0"
               />
               <span>{{ row.label }}</span>
-              <ChevronRight class="size-3.5 text-muted-foreground/70" />
+              <ChevronRight class="text-muted-foreground/70 size-3.5" />
             </button>
 
             <div class="flex items-baseline gap-2.5 font-mono text-xs tabular-nums">
               <span>
-                <strong class="font-medium text-foreground">{{ rowTotal(row) }}</strong>
-                <span class="ml-1 text-[11px] text-muted-foreground">
+                <strong class="text-foreground font-medium">{{ rowTotal(row) }}</strong>
+                <span class="text-muted-foreground ml-1 text-[11px]">
                   {{ toWholePercent(rowTotal(row), grandTotal) }}
                 </span>
               </span>
               <span class="text-muted-foreground/40">·</span>
-              <span class="text-[11px] text-muted-foreground">
+              <span class="text-muted-foreground text-[11px]">
                 {{ summaryColumnTitle }}
-                <strong class="ml-0.5 font-semibold text-foreground">
+                <strong class="text-foreground ml-0.5 font-semibold">
                   {{ summaryMetric(row) }}
                 </strong>
               </span>
@@ -375,7 +375,7 @@ function onScaleUpdate(value: string | number) {
           </div>
 
           <div
-            class="flex h-7 gap-0.5 overflow-hidden rounded-md bg-secondary/50 transition-[width] duration-200 ease-out"
+            class="bg-secondary/50 flex h-7 gap-0.5 overflow-hidden rounded-md transition-[width] duration-200 ease-out"
             :style="{ width: barWidth(row) }"
           >
             <button

@@ -103,11 +103,11 @@ async function saveSuggestionLimit() {
         <div class="flex items-baseline gap-2.5">
           <h1 class="text-2xl font-semibold tracking-tight">Разбор советов</h1>
           <Skeleton v-if="suggestion.isLoading" class="h-4 w-12" aria-hidden="true" />
-          <span v-else class="text-sm text-muted-foreground">
+          <span v-else class="text-muted-foreground text-sm">
             {{ suggestion.suggestions?.length ?? 0 }}
           </span>
         </div>
-        <p class="text-sm text-muted-foreground">
+        <p class="text-muted-foreground text-sm">
           Одобрение предложек зрителей в каталог, отклонение и настройка лимита.
         </p>
       </div>
@@ -128,7 +128,7 @@ async function saveSuggestionLimit() {
       <CardContent class="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-col gap-0.5">
           <span class="text-sm font-medium">Лимит предложек</span>
-          <span class="text-xs text-muted-foreground">
+          <span class="text-muted-foreground text-xs">
             Сколько активных советов доступно зрителям
           </span>
         </div>
@@ -180,7 +180,7 @@ async function saveSuggestionLimit() {
       editable
     />
 
-    <div v-else-if="!suggestion.isLoading" class="py-16 text-center text-muted-foreground">
+    <div v-else-if="!suggestion.isLoading" class="text-muted-foreground py-16 text-center">
       Входящих советов пока нет
     </div>
   </div>

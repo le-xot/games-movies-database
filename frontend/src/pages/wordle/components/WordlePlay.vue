@@ -184,29 +184,29 @@ function openSheet(tab: WordleRailTab) {
             class="flex flex-1 flex-col items-center justify-center gap-5 px-4 text-center"
           >
             <div class="flex max-w-sm flex-col gap-2">
-              <h2 class="text-xl font-semibold tracking-tight text-foreground">Слово дня</h2>
+              <h2 class="text-foreground text-xl font-semibold tracking-tight">Слово дня</h2>
               <p
                 v-if="dailySummary.total > 0"
-                class="text-sm leading-relaxed text-muted-foreground"
+                class="text-muted-foreground text-sm leading-relaxed"
               >
                 Сегодня уже сыграли
-                <strong class="font-mono font-semibold tabular-nums text-foreground">
+                <strong class="text-foreground font-mono font-semibold tabular-nums">
                   {{ dailySummary.total }}
                 </strong>
                 чел. ·
-                <strong class="font-mono font-semibold tabular-nums text-[#68b062]">
+                <strong class="font-mono font-semibold text-[#68b062] tabular-nums">
                   {{ dailySummary.winRate }}%
                 </strong>
                 угадали. Войди, чтобы тоже попасть в таблицу и копить серию.
               </p>
-              <p v-else class="text-sm leading-relaxed text-muted-foreground">
+              <p v-else class="text-muted-foreground text-sm leading-relaxed">
                 Войди в аккаунт, чтобы угадать общее слово дня первым, собирать серию и попадать в
                 таблицу лидеров.
               </p>
             </div>
             <div class="flex flex-wrap items-center justify-center gap-3">
               <Button
-                class="gap-2 bg-foreground text-background hover:bg-foreground/90"
+                class="bg-foreground text-background hover:bg-foreground/90 gap-2"
                 @click="loginDialog.open()"
               >
                 <LogIn class="size-4" aria-hidden="true" />
@@ -224,7 +224,7 @@ function openSheet(tab: WordleRailTab) {
             v-else-if="isPractice && practiceError"
             class="flex flex-1 flex-col items-center justify-center gap-3"
           >
-            <p class="text-sm text-muted-foreground">Не удалось загрузить тренировку</p>
+            <p class="text-muted-foreground text-sm">Не удалось загрузить тренировку</p>
             <Button variant="secondary" @click="wordle.refetchPractice()">Повторить</Button>
           </div>
 
@@ -257,18 +257,18 @@ function openSheet(tab: WordleRailTab) {
 
           <!-- Нижняя панель на мобилке / планшете / Mini App (тач-цели >= 44px) -->
           <div
-            class="flex w-full max-w-[var(--wordle-keyboard-width,580px)] items-center justify-between border-t border-white/[0.08] text-xs text-muted-foreground"
+            class="text-muted-foreground flex w-full max-w-[var(--wordle-keyboard-width,580px)] items-center justify-between border-t border-white/[0.08] text-xs"
             :class="props.miniApp ? '' : 'lg:hidden'"
           >
             <div class="flex items-center gap-1">
               <button
                 type="button"
-                class="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2 transition-colors hover:text-foreground"
+                class="hover:text-foreground inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2 transition-colors"
                 @click="openSheet('today')"
               >
-                <ChevronUp class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <ChevronUp class="text-muted-foreground size-3.5" aria-hidden="true" />
                 <span>Сегодня</span>
-                <strong class="font-mono font-semibold tabular-nums text-foreground">
+                <strong class="text-foreground font-mono font-semibold tabular-nums">
                   {{ todayCount }}
                 </strong>
               </button>
@@ -276,13 +276,13 @@ function openSheet(tab: WordleRailTab) {
               <button
                 v-if="!isGuest"
                 type="button"
-                class="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2 transition-colors hover:text-foreground"
+                class="hover:text-foreground inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2 transition-colors"
                 @click="openSheet('stats')"
               >
                 <span>Статистика</span>
                 <strong
                   v-if="stats?.rank"
-                  class="font-mono font-semibold tabular-nums text-foreground"
+                  class="text-foreground font-mono font-semibold tabular-nums"
                 >
                   №{{ stats.rank }}
                 </strong>
@@ -290,7 +290,7 @@ function openSheet(tab: WordleRailTab) {
 
               <button
                 type="button"
-                class="inline-flex min-h-11 cursor-pointer items-center rounded-md px-2 transition-colors hover:text-foreground"
+                class="hover:text-foreground inline-flex min-h-11 cursor-pointer items-center rounded-md px-2 transition-colors"
                 @click="openSheet('leaders')"
               >
                 Лидеры
@@ -299,7 +299,7 @@ function openSheet(tab: WordleRailTab) {
 
             <span
               v-if="!isGuest && countdown"
-              class="pr-1 font-mono text-xs tabular-nums text-muted-foreground sm:hidden"
+              class="text-muted-foreground pr-1 font-mono text-xs tabular-nums sm:hidden"
             >
               {{ countdown }}
             </span>
@@ -317,7 +317,7 @@ function openSheet(tab: WordleRailTab) {
     <Sheet v-model:open="isMobileSheetOpen">
       <SheetContent
         side="bottom"
-        class="rounded-t-2xl border-white/[0.1] bg-background p-0 pb-[calc(12px+env(safe-area-inset-bottom))]"
+        class="bg-background rounded-t-2xl border-white/[0.1] p-0 pb-[calc(12px+env(safe-area-inset-bottom))]"
       >
         <SheetHeader class="sr-only">
           <SheetTitle>Статистика и лидеры Вордли</SheetTitle>

@@ -91,13 +91,13 @@ async function resetAvatar() {
         </div>
 
         <div class="flex min-w-0 flex-col items-start gap-1">
-          <div class="max-w-full truncate text-base font-semibold tracking-tight text-foreground">
+          <div class="text-foreground max-w-full truncate text-base font-semibold tracking-tight">
             {{ user.login }}
           </div>
           <span
             class="inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium"
             :class="
-              isAdmin ? 'bg-red-500/15 text-red-300' : 'bg-white/[0.07] text-muted-foreground'
+              isAdmin ? 'bg-red-500/15 text-red-300' : 'text-muted-foreground bg-white/[0.07]'
             "
           >
             {{ roleLabel }}
@@ -110,11 +110,11 @@ async function resetAvatar() {
           <button
             type="button"
             :disabled="isUploading || isResetting"
-            class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 font-medium text-foreground/85 transition-colors hover:border-white/[0.16] hover:bg-white/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
+            class="text-foreground/85 hover:text-foreground focus-visible:ring-ring inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 font-medium transition-colors hover:border-white/[0.16] hover:bg-white/[0.07] focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default disabled:opacity-50"
             @click="triggerFileInput"
           >
             <Loader2 v-if="isUploading" class="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
-            <Camera v-else class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <Camera v-else class="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
             <span>
               {{
                 isUploading ? 'Загружаем…' : user.hasCustomAvatar ? 'Заменить' : 'Загрузить фото'
@@ -128,7 +128,7 @@ async function resetAvatar() {
             title="Удалить аватар"
             aria-label="Удалить аватар"
             :disabled="isUploading || isResetting"
-            class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03] text-muted-foreground transition-colors hover:border-red-500/25 hover:bg-red-500/[0.08] hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
+            class="text-muted-foreground focus-visible:ring-ring inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03] transition-colors hover:border-red-500/25 hover:bg-red-500/[0.08] hover:text-red-400 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default disabled:opacity-50"
             @click="isConfirmingReset = true"
           >
             <Trash2 class="size-3.5" aria-hidden="true" />
@@ -143,7 +143,7 @@ async function resetAvatar() {
           <button
             type="button"
             :disabled="isResetting"
-            class="cursor-pointer font-medium text-red-400 transition-colors hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            class="focus-visible:ring-ring cursor-pointer font-medium text-red-400 transition-colors hover:text-red-300 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
             @click="resetAvatar"
           >
             Да
@@ -151,7 +151,7 @@ async function resetAvatar() {
           <button
             type="button"
             :disabled="isResetting"
-            class="cursor-pointer text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring cursor-pointer transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
             @click="isConfirmingReset = false"
           >
             Нет

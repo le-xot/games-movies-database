@@ -40,15 +40,15 @@ const {
 <template>
   <div class="flex flex-col">
     <div
-      class="mb-4 flex items-center justify-between gap-4 rounded-xl border border-border bg-white/[0.02] p-4"
+      class="border-border mb-4 flex items-center justify-between gap-4 rounded-xl border bg-white/[0.02] p-4"
     >
       <div class="flex items-center gap-3">
-        <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary">
-          <Gamepad2Icon class="size-5 text-muted-foreground" />
+        <span class="bg-secondary flex size-9 shrink-0 items-center justify-center rounded-lg">
+          <Gamepad2Icon class="text-muted-foreground size-5" />
         </span>
         <div class="flex flex-col">
           <span class="text-sm font-medium">Библиотека Steam</span>
-          <span class="text-xs text-muted-foreground">
+          <span class="text-muted-foreground text-xs">
             {{
               steamLoaded
                 ? 'Выберите игры для импорта и укажите статус'
@@ -64,16 +64,16 @@ const {
       </Button>
     </div>
 
-    <div v-if="importResult" class="mb-4 p-3 rounded-md bg-muted text-sm">
+    <div v-if="importResult" class="bg-muted mb-4 rounded-md p-3 text-sm">
       Добавлено: {{ importResult.created }}, Ошибок: {{ importResult.failed }}
     </div>
 
     <template v-if="steamLoaded">
-      <div class="flex gap-2 mb-4">
+      <div class="mb-4 flex gap-2">
         <button
           v-for="option in filters"
           :key="option.key"
-          class="px-3 py-1.5 text-sm rounded-md transition-colors"
+          class="rounded-md px-3 py-1.5 text-sm transition-colors"
           :class="
             filter === option.key
               ? 'bg-primary text-primary-foreground'
@@ -87,12 +87,12 @@ const {
 
       <div
         v-if="selectedCount > 0"
-        class="sticky top-0 z-10 flex items-center justify-between p-3 mb-4 bg-background border rounded-lg shadow-sm"
+        class="bg-background sticky top-0 z-10 mb-4 flex items-center justify-between rounded-lg border p-3 shadow-sm"
       >
         <span class="text-sm font-medium">Выбрано: {{ selectedCount }}</span>
         <Button :disabled="isImporting" @click="importSelected">
-          <Loader2Icon v-if="isImporting" class="size-4 mr-2 animate-spin" />
-          <DownloadIcon v-else class="size-4 mr-2" />
+          <Loader2Icon v-if="isImporting" class="mr-2 size-4 animate-spin" />
+          <DownloadIcon v-else class="mr-2 size-4" />
           Добавить выбранные
         </Button>
       </div>
@@ -101,16 +101,16 @@ const {
         <div
           v-for="game in filteredGames"
           :key="game.appid"
-          class="flex items-center gap-3 p-3 border rounded-lg transition-colors min-w-0"
+          class="flex min-w-0 items-center gap-3 rounded-lg border p-3 transition-colors"
           :class="{
-            'opacity-50 bg-muted/50': existingAppIds.has(String(game.appid)),
+            'bg-muted/50 opacity-50': existingAppIds.has(String(game.appid)),
             'hover:bg-accent/50 cursor-pointer': !existingAppIds.has(String(game.appid)),
           }"
           @click="toggleGame(game.appid)"
         >
           <button
             v-if="!existingAppIds.has(String(game.appid)) && !isHidden(game.appid)"
-            class="shrink-0 p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            class="hover:bg-muted text-muted-foreground hover:text-foreground shrink-0 rounded p-1 transition-colors"
             title="Скрыть"
             @click.stop="hideGame(game.appid)"
           >
@@ -119,7 +119,7 @@ const {
 
           <button
             v-if="isHidden(game.appid) && !existingAppIds.has(String(game.appid))"
-            class="shrink-0 p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            class="hover:bg-muted text-muted-foreground hover:text-foreground shrink-0 rounded p-1 transition-colors"
             title="Показать"
             @click.stop="unhideGame(game.appid)"
           >
@@ -133,11 +133,11 @@ const {
             class="size-4 shrink-0 cursor-pointer disabled:cursor-not-allowed"
           />
 
-          <img :src="game.img_icon_url" :alt="game.name" class="size-8 rounded shrink-0" />
+          <img :src="game.img_icon_url" :alt="game.name" class="size-8 shrink-0 rounded" />
 
-          <div class="flex-1 min-w-0">
-            <div class="font-medium truncate">{{ game.name }}</div>
-            <div class="text-xs text-muted-foreground">
+          <div class="min-w-0 flex-1">
+            <div class="truncate font-medium">{{ game.name }}</div>
+            <div class="text-muted-foreground text-xs">
               {{ formatPlaytime(game.playtime_forever) }}
             </div>
           </div>
@@ -148,7 +148,7 @@ const {
 
           <div
             v-if="selected.has(game.appid) && !existingAppIds.has(String(game.appid))"
-            class="flex items-center gap-2 shrink-0"
+            class="flex shrink-0 items-center gap-2"
             @click.stop
           >
             <!-- reka-ui SelectRoot эмитит AcceptableValue, поэтому нужен узкий каст на границе UI-библиотеки -->
@@ -156,7 +156,7 @@ const {
               :model-value="selected.get(game.appid)?.status ?? RecordStatus.DONE"
               @update:model-value="(v) => updateStatus(game.appid, v as RecordStatus)"
             >
-              <SelectTrigger class="w-28 h-8 text-xs shrink-0">
+              <SelectTrigger class="h-8 w-28 shrink-0 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -175,7 +175,7 @@ const {
               :model-value="selected.get(game.appid)?.grade ?? '__none__'"
               @update:model-value="(v) => updateGrade(game.appid, v as RecordGrade | '__none__')"
             >
-              <SelectTrigger class="w-28 h-8 text-xs shrink-0">
+              <SelectTrigger class="h-8 w-28 shrink-0 text-xs">
                 <SelectValue placeholder="Нет оценки" />
               </SelectTrigger>
               <SelectContent>

@@ -148,7 +148,7 @@ function confirmDelete() {
       class="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-md"
     >
       <template v-if="record">
-        <SheetHeader class="border-b border-border p-5 pr-12 text-left">
+        <SheetHeader class="border-border border-b p-5 pr-12 text-left">
           <div class="flex items-start gap-3.5">
             <MediaPoster
               :url="record.posterUrl"
@@ -170,7 +170,7 @@ function confirmDelete() {
                 >
                   {{ record.episode }}
                 </Badge>
-                <span class="text-xs text-muted-foreground">#{{ record.id }}</span>
+                <span class="text-muted-foreground text-xs">#{{ record.id }}</span>
               </SheetDescription>
 
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
@@ -179,7 +179,7 @@ function confirmDelete() {
                   :href="toSafeHttpUrl(record.link) ?? undefined"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+                  class="border-border text-muted-foreground hover:text-foreground inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs transition-colors hover:bg-white/[0.06]"
                 >
                   <ExternalLink class="size-3" />
                   <span>Источник</span>
@@ -189,7 +189,7 @@ function confirmDelete() {
                   :href="watchLink"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+                  class="border-border text-muted-foreground hover:text-foreground inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs transition-colors hover:bg-white/[0.06]"
                 >
                   <Play class="size-3" />
                   <span>Смотреть</span>
@@ -203,8 +203,8 @@ function confirmDelete() {
           <!-- Статус -->
           <section class="flex flex-col gap-2">
             <div class="flex items-center justify-between">
-              <Label class="text-xs uppercase tracking-wider text-muted-foreground">Статус</Label>
-              <Loader2 v-if="isSavingStatus" class="size-3.5 animate-spin text-muted-foreground" />
+              <Label class="text-muted-foreground text-xs tracking-wider uppercase">Статус</Label>
+              <Loader2 v-if="isSavingStatus" class="text-muted-foreground size-3.5 animate-spin" />
             </div>
             <div class="grid grid-cols-2 gap-2">
               <button
@@ -229,14 +229,14 @@ function confirmDelete() {
           <!-- Оценка -->
           <section class="flex flex-col gap-2">
             <div class="flex items-center justify-between">
-              <Label class="text-xs uppercase tracking-wider text-muted-foreground">Оценка</Label>
+              <Label class="text-muted-foreground text-xs tracking-wider uppercase">Оценка</Label>
               <div class="flex items-center gap-2">
-                <Loader2 v-if="isSavingGrade" class="size-3.5 animate-spin text-muted-foreground" />
+                <Loader2 v-if="isSavingGrade" class="text-muted-foreground size-3.5 animate-spin" />
                 <button
                   v-if="record.grade"
                   type="button"
                   :disabled="isSavingGrade"
-                  class="inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                  class="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs"
                   @click="setGrade(null)"
                 >
                   <X class="size-3" />
@@ -269,7 +269,7 @@ function confirmDelete() {
           <section v-if="hasEpisode" class="flex flex-col gap-2">
             <Label
               for="record-edit-episode"
-              class="text-xs uppercase tracking-wider text-muted-foreground"
+              class="text-muted-foreground text-xs tracking-wider uppercase"
             >
               Серии
             </Label>
@@ -297,7 +297,7 @@ function confirmDelete() {
           <section class="flex flex-col gap-2">
             <Label
               for="record-edit-poster"
-              class="text-xs uppercase tracking-wider text-muted-foreground"
+              class="text-muted-foreground text-xs tracking-wider uppercase"
             >
               Заменить постер по URL
             </Label>
@@ -328,7 +328,7 @@ function confirmDelete() {
             <Button
               variant="ghost"
               size="sm"
-              class="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              class="text-destructive hover:bg-destructive/10 hover:text-destructive gap-1.5"
               @click="confirmDelete"
             >
               <Trash2 class="size-4" />

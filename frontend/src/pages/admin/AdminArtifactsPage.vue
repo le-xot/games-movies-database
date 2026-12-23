@@ -113,11 +113,11 @@ async function copyUrl(artifact: ArtifactItemDto) {
       <div class="flex flex-col gap-1">
         <div class="flex items-baseline gap-2.5">
           <h1 class="text-2xl font-semibold tracking-tight">Артефакты</h1>
-          <span v-if="countLabel" class="text-sm tabular-nums text-muted-foreground">
+          <span v-if="countLabel" class="text-muted-foreground text-sm tabular-nums">
             {{ countLabel }}
           </span>
         </div>
-        <p class="text-sm text-muted-foreground">
+        <p class="text-muted-foreground text-sm">
           HTML-артефакты, опубликованные на Cloudflare Workers.
         </p>
       </div>
@@ -125,7 +125,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
       <Button
         variant="outline"
         size="sm"
-        class="h-9 self-start gap-2"
+        class="h-9 gap-2 self-start"
         :disabled="isLoading || isRefreshing || isLoadingMore"
         @click="fetchArtifacts({ silent: true })"
       >
@@ -144,7 +144,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
     >
       <div class="relative w-full sm:w-80">
         <Search
-          class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
           aria-hidden="true"
         />
         <Input
@@ -157,7 +157,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
       </div>
     </div>
 
-    <Card v-if="isLoading" class="divide-y divide-border/60 overflow-hidden">
+    <Card v-if="isLoading" class="divide-border/60 divide-y overflow-hidden">
       <div v-for="n in 6" :key="n" class="flex items-center gap-4 px-4 py-3.5">
         <Skeleton class="size-9 shrink-0 rounded-lg" />
         <div class="flex flex-1 flex-col gap-1.5">
@@ -174,9 +174,9 @@ async function copyUrl(artifact: ArtifactItemDto) {
 
     <Card
       v-else-if="artifacts.length === 0"
-      class="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center text-sm text-muted-foreground"
+      class="text-muted-foreground flex flex-col items-center justify-center gap-2 px-6 py-14 text-center text-sm"
     >
-      <FileCode2 class="size-8 text-muted-foreground/50" aria-hidden="true" />
+      <FileCode2 class="text-muted-foreground/50 size-8" aria-hidden="true" />
       <span>Артефактов пока нет</span>
     </Card>
 
@@ -184,7 +184,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
       v-else-if="filteredArtifacts.length === 0"
       class="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center"
     >
-      <p class="text-sm text-muted-foreground">
+      <p class="text-muted-foreground text-sm">
         <template v-if="hasMore">
           Среди загруженных ничего не нашли по запросу «{{ query.trim() }}»
         </template>
@@ -207,7 +207,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
 
     <Card v-else class="overflow-hidden">
       <div
-        class="hidden grid-cols-[minmax(0,1fr)_96px_124px_140px] items-center gap-4 border-b border-border/80 bg-white/[0.02] px-4 py-2.5 text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground md:grid"
+        class="border-border/80 text-muted-foreground hidden grid-cols-[minmax(0,1fr)_96px_124px_140px] items-center gap-4 border-b bg-white/[0.02] px-4 py-2.5 text-[0.6875rem] font-medium tracking-wider uppercase md:grid"
       >
         <span>Артефакт</span>
         <span>Размер</span>
@@ -215,7 +215,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
         <span class="text-right">Действия</span>
       </div>
 
-      <div class="divide-y divide-border/60">
+      <div class="divide-border/60 divide-y">
         <div
           v-for="artifact in filteredArtifacts"
           :key="artifact.id"
@@ -224,25 +224,25 @@ async function copyUrl(artifact: ArtifactItemDto) {
         >
           <button
             type="button"
-            class="flex min-w-0 cursor-pointer items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="focus-visible:ring-ring flex min-w-0 cursor-pointer items-center gap-3 rounded-md text-left focus-visible:ring-2 focus-visible:outline-none"
             @click="openPreview(artifact)"
           >
             <span
-              class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-white/[0.03] text-muted-foreground"
+              class="border-border/70 text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg border bg-white/[0.03]"
             >
               <FileCode2 class="size-4" aria-hidden="true" />
             </span>
 
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span
-                class="truncate text-sm font-medium text-foreground"
+                class="text-foreground truncate text-sm font-medium"
                 :title="artifact.title || artifact.id"
               >
                 {{ artifact.title || artifact.id }}
               </span>
 
               <div
-                class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.6875rem] text-muted-foreground"
+                class="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.6875rem]"
               >
                 <span class="truncate font-mono">{{ artifact.id }}</span>
                 <span
@@ -258,7 +258,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
           </button>
 
           <div
-            class="flex items-center gap-3 pl-12 text-xs tabular-nums text-muted-foreground md:contents"
+            class="text-muted-foreground flex items-center gap-3 pl-12 text-xs tabular-nums md:contents"
           >
             <span>{{ formatArtifactSize(artifact.sizeBytes) }}</span>
             <span aria-hidden="true" class="md:hidden">·</span>
@@ -271,7 +271,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
             <Button
               variant="ghost"
               size="icon"
-              class="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+              class="text-muted-foreground hover:text-foreground size-8 shrink-0"
               :aria-label="`Предпросмотр ${artifact.title || artifact.id}`"
               title="Просмотреть"
               @click="openPreview(artifact)"
@@ -282,7 +282,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
             <Button
               variant="ghost"
               size="icon"
-              class="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+              class="text-muted-foreground hover:text-foreground size-8 shrink-0"
               :aria-label="`Скопировать ссылку на ${artifact.title || artifact.id}`"
               :title="copiedId === artifact.id ? 'Скопировано' : 'Скопировать ссылку'"
               @click="copyUrl(artifact)"
@@ -296,7 +296,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
               as-child
               variant="ghost"
               size="icon"
-              class="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+              class="text-muted-foreground hover:text-foreground size-8 shrink-0"
               :aria-label="`Открыть ${artifact.title || artifact.id} в новой вкладке`"
               title="Открыть в новой вкладке"
             >
@@ -309,7 +309,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
               variant="ghost"
               size="icon"
               data-testid="artifact-delete"
-              class="size-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8 shrink-0"
               :disabled="isDeleting(artifact.id)"
               :aria-label="`Удалить артефакт ${artifact.title || artifact.id}`"
               title="Удалить артефакт"

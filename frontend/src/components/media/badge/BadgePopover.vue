@@ -53,8 +53,8 @@ function handleSelect(value: string) {
     <Popover v-if="editable">
       <PopoverTrigger as-child>
         <div
-          class="inline-flex cursor-pointer h-6 px-2 text-[0.625rem] sm:h-7 sm:px-3 sm:text-xs items-center justify-center font-semibold text-white/80! select-none rounded-full w-fit"
-          :class="data.tag?.class ?? 'border border-input'"
+          class="inline-flex h-6 w-fit cursor-pointer items-center justify-center rounded-full px-2 text-[0.625rem] font-semibold text-white/80! select-none sm:h-7 sm:px-3 sm:text-xs"
+          :class="data.tag?.class ?? 'border-input border'"
         >
           <span class="whitespace-nowrap">{{ placeholder }}</span>
         </div>
@@ -64,7 +64,7 @@ function handleSelect(value: string) {
           <button
             v-for="option in data.options"
             :key="option.value"
-            class="h-8 px-4 flex items-center justify-center text-xs font-semibold text-white/80! rounded-md border hover:opacity-80 transition-opacity cursor-pointer whitespace-nowrap"
+            class="flex h-8 cursor-pointer items-center justify-center rounded-md border px-4 text-xs font-semibold whitespace-nowrap text-white/80! transition-opacity hover:opacity-80"
             :class="option.class"
             @click="handleSelect(option.value)"
           >
@@ -75,8 +75,8 @@ function handleSelect(value: string) {
     </Popover>
     <div
       v-else
-      class="inline-flex cursor-default h-6 px-2 text-[0.625rem] sm:h-7 sm:px-3 sm:text-xs items-center justify-center font-semibold select-none rounded-full w-fit"
-      :class="data.tag?.class ?? 'border border-input'"
+      class="inline-flex h-6 w-fit cursor-default items-center justify-center rounded-full px-2 text-[0.625rem] font-semibold select-none sm:h-7 sm:px-3 sm:text-xs"
+      :class="data.tag?.class ?? 'border-input border'"
     >
       <span class="whitespace-nowrap text-white/80!">{{ placeholder }}</span>
     </div>
@@ -87,10 +87,10 @@ function handleSelect(value: string) {
     <Popover v-if="editable">
       <PopoverTrigger as-child>
         <div
-          class="w-full cursor-pointer relative h-9 flex items-center justify-center text-xs font-semibold text-white/80! min-w-28 select-none rounded-md"
-          :class="data.tag?.class ?? 'border border-input'"
+          class="relative flex h-9 w-full min-w-28 cursor-pointer items-center justify-center rounded-md text-xs font-semibold text-white/80! select-none"
+          :class="data.tag?.class ?? 'border-input border'"
         >
-          <span class="w-full absolute inset-0 flex items-center justify-center">
+          <span class="absolute inset-0 flex w-full items-center justify-center">
             {{ placeholder }}
           </span>
         </div>
@@ -100,7 +100,7 @@ function handleSelect(value: string) {
           <button
             v-for="option in data.options"
             :key="option.value"
-            class="h-8 px-4 flex items-center justify-center text-xs font-semibold text-white/80! rounded-md border hover:opacity-80 transition-opacity cursor-pointer whitespace-nowrap"
+            class="flex h-8 cursor-pointer items-center justify-center rounded-md border px-4 text-xs font-semibold whitespace-nowrap text-white/80! transition-opacity hover:opacity-80"
             :class="option.class"
             @click="handleSelect(option.value)"
           >
@@ -111,10 +111,10 @@ function handleSelect(value: string) {
     </Popover>
     <div
       v-else
-      class="w-full cursor-default relative h-9 flex items-center justify-center text-xs font-semibold min-w-28 select-none rounded-md"
-      :class="data.tag?.class ?? 'border border-input'"
+      class="relative flex h-9 w-full min-w-28 cursor-default items-center justify-center rounded-md text-xs font-semibold select-none"
+      :class="data.tag?.class ?? 'border-input border'"
     >
-      <span class="w-full absolute inset-0 flex items-center justify-center text-white/80!">
+      <span class="absolute inset-0 flex w-full items-center justify-center text-white/80!">
         {{ placeholder }}
       </span>
     </div>

@@ -109,11 +109,11 @@ async function copyId(id: string) {
     <header class="flex flex-col gap-1">
       <div class="flex items-baseline gap-2.5">
         <h1 class="text-2xl font-semibold tracking-tight">Пользователи</h1>
-        <span v-if="usersCountLabel" class="text-sm tabular-nums text-muted-foreground">
+        <span v-if="usersCountLabel" class="text-muted-foreground text-sm tabular-nums">
           {{ usersCountLabel }}
         </span>
       </div>
-      <p class="text-sm text-muted-foreground">
+      <p class="text-muted-foreground text-sm">
         Роли, привязанные платформы и управление учётными записями.
       </p>
     </header>
@@ -130,7 +130,7 @@ async function copyId(id: string) {
           @click="platformFilter = 'all'"
         >
           <span>Все</span>
-          <span class="text-[0.6875rem] tabular-nums text-muted-foreground">
+          <span class="text-muted-foreground text-[0.6875rem] tabular-nums">
             {{ platformCounts.all }}
           </span>
         </Button>
@@ -150,7 +150,7 @@ async function copyId(id: string) {
         >
           <component :is="item.icon" class="size-3.5" :class="item.textClass" aria-hidden="true" />
           <span>{{ item.label }}</span>
-          <span class="text-[0.6875rem] tabular-nums text-muted-foreground">
+          <span class="text-muted-foreground text-[0.6875rem] tabular-nums">
             {{ platformCounts.byPlatform[item.platform] }}
           </span>
         </Button>
@@ -158,7 +158,7 @@ async function copyId(id: string) {
 
       <div class="relative sm:w-64 lg:w-72">
         <Search
-          class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
           aria-hidden="true"
         />
         <Input
@@ -171,7 +171,7 @@ async function copyId(id: string) {
       </div>
     </div>
 
-    <Card v-if="isLoading" class="divide-y divide-border/60 overflow-hidden">
+    <Card v-if="isLoading" class="divide-border/60 divide-y overflow-hidden">
       <div v-for="n in 6" :key="n" class="flex items-center gap-4 px-4 py-3">
         <Skeleton class="size-9 shrink-0 rounded-full" />
         <div class="flex flex-1 flex-col gap-1.5">
@@ -190,7 +190,7 @@ async function copyId(id: string) {
 
     <Card
       v-else-if="users.length === 0"
-      class="flex flex-col items-center justify-center px-6 py-14 text-center text-sm text-muted-foreground"
+      class="text-muted-foreground flex flex-col items-center justify-center px-6 py-14 text-center text-sm"
     >
       Пользователей пока нет
     </Card>
@@ -199,7 +199,7 @@ async function copyId(id: string) {
       v-else-if="filteredUsers.length === 0"
       class="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center"
     >
-      <p class="text-sm text-muted-foreground">
+      <p class="text-muted-foreground text-sm">
         <template v-if="query.trim()">Никого не нашли по запросу «{{ query.trim() }}»</template>
         <template v-else>Пользователей с выбранной платформой нет</template>
       </p>
@@ -208,7 +208,7 @@ async function copyId(id: string) {
 
     <Card v-else class="overflow-hidden">
       <div
-        class="hidden grid-cols-[minmax(0,1.25fr)_minmax(0,1.55fr)_116px_44px] items-center gap-4 border-b border-border/80 bg-white/[0.02] px-4 py-2.5 text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground md:grid"
+        class="border-border/80 text-muted-foreground hidden grid-cols-[minmax(0,1.25fr)_minmax(0,1.55fr)_116px_44px] items-center gap-4 border-b bg-white/[0.02] px-4 py-2.5 text-[0.6875rem] font-medium tracking-wider uppercase md:grid"
       >
         <span>Пользователь</span>
         <span>Платформы</span>
@@ -216,7 +216,7 @@ async function copyId(id: string) {
         <span class="sr-only">Действия</span>
       </div>
 
-      <div class="divide-y divide-border/60">
+      <div class="divide-border/60 divide-y">
         <div
           v-for="user in filteredUsers"
           :key="user.id"
@@ -233,7 +233,7 @@ async function copyId(id: string) {
 
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
               <div class="flex min-w-0 items-center gap-2">
-                <span class="truncate text-sm font-medium text-foreground" :title="user.login">
+                <span class="text-foreground truncate text-sm font-medium" :title="user.login">
                   {{ user.login }}
                 </span>
                 <span
@@ -244,21 +244,21 @@ async function copyId(id: string) {
                 </span>
               </div>
 
-              <div class="flex min-w-0 items-center gap-1 text-[0.6875rem] text-muted-foreground">
+              <div class="text-muted-foreground flex min-w-0 items-center gap-1 text-[0.6875rem]">
                 <button
                   type="button"
-                  class="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded text-left font-mono transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  class="hover:text-foreground focus-visible:ring-ring inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded text-left font-mono transition-colors focus-visible:ring-2 focus-visible:outline-none"
                   :aria-pressed="revealedIds.has(user.id)"
                   :title="revealedIds.has(user.id) ? 'Скрыть ID' : 'Показать ID'"
                   @click="toggleId(user.id)"
                 >
-                  <span class="shrink-0 font-sans text-muted-foreground/70">ID</span>
+                  <span class="text-muted-foreground/70 shrink-0 font-sans">ID</span>
                   <span
                     class="truncate transition-[filter] duration-150"
                     :class="
                       revealedIds.has(user.id)
-                        ? 'select-all text-foreground/80'
-                        : 'select-none blur-[3px] hover:blur-[2px]'
+                        ? 'text-foreground/80 select-all'
+                        : 'blur-[3px] select-none hover:blur-[2px]'
                     "
                   >
                     {{ user.id }}
@@ -267,7 +267,7 @@ async function copyId(id: string) {
 
                 <button
                   type="button"
-                  class="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  class="text-muted-foreground/70 hover:text-foreground focus-visible:ring-ring inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:outline-none"
                   :title="copiedId === user.id ? 'Скопировано' : 'Скопировать ID'"
                   :aria-label="`Скопировать ID пользователя ${user.login}`"
                   @click="copyId(user.id)"
@@ -287,14 +287,14 @@ async function copyId(id: string) {
             />
             <span
               v-if="!sortedAccountsByUser[user.id]?.length"
-              class="text-xs text-muted-foreground/70"
+              class="text-muted-foreground/70 text-xs"
             >
               Нет привязок
             </span>
           </div>
 
           <div
-            class="pl-12 text-xs tabular-nums text-muted-foreground md:pl-0"
+            class="text-muted-foreground pl-12 text-xs tabular-nums md:pl-0"
             :title="formatUserFullDate(user.createdAt)"
           >
             <span class="md:hidden">Регистрация: </span>
@@ -306,7 +306,7 @@ async function copyId(id: string) {
               variant="ghost"
               size="icon"
               data-testid="user-delete"
-              class="size-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8 shrink-0"
               :aria-label="`Удалить пользователя ${user.login}`"
               title="Удалить пользователя"
               @click="deleteUser(user.id, user.login)"

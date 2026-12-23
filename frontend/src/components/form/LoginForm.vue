@@ -15,8 +15,8 @@ const { user, isInitialized } = storeToRefs(userStore)
 
 <template>
   <div v-if="!isInitialized" class="flex h-8 items-center gap-2 px-1">
-    <span class="hidden h-3.5 w-16 animate-pulse rounded bg-secondary lg:block" />
-    <span class="size-7 animate-pulse rounded-full bg-secondary" />
+    <span class="bg-secondary hidden h-3.5 w-16 animate-pulse rounded lg:block" />
+    <span class="bg-secondary size-7 animate-pulse rounded-full" />
   </div>
 
   <Button

@@ -27,10 +27,10 @@ const query = defineModel<string>('query', { required: true })
 <template>
   <div class="flex flex-col gap-2">
     <div class="flex items-baseline justify-between gap-2">
-      <span class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <span class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
         {{ label }}
       </span>
-      <span class="text-xs text-muted-foreground">{{ hint }}</span>
+      <span class="text-muted-foreground text-xs">{{ hint }}</span>
     </div>
 
     <div v-if="selected" class="flex items-center gap-3 rounded-lg border px-3 py-2">
@@ -48,7 +48,7 @@ const query = defineModel<string>('query', { required: true })
             :key="account.id"
             :account="account"
           />
-          <span v-if="!accounts[selected.id]?.length" class="text-xs text-muted-foreground">
+          <span v-if="!accounts[selected.id]?.length" class="text-muted-foreground text-xs">
             Нет привязок
           </span>
         </div>
@@ -56,7 +56,7 @@ const query = defineModel<string>('query', { required: true })
       <Button
         variant="ghost"
         size="icon"
-        class="size-7 shrink-0 text-muted-foreground"
+        class="text-muted-foreground size-7 shrink-0"
         title="Убрать"
         @click="emit('clear')"
       >
@@ -67,7 +67,7 @@ const query = defineModel<string>('query', { required: true })
     <template v-else>
       <div class="relative">
         <SearchIcon
-          class="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+          class="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
         />
         <Input
           v-model="query"
@@ -76,14 +76,14 @@ const query = defineModel<string>('query', { required: true })
         />
       </div>
       <div class="max-h-56 overflow-y-auto rounded-lg border">
-        <div v-if="!results.length" class="px-3 py-3 text-sm text-muted-foreground">
+        <div v-if="!results.length" class="text-muted-foreground px-3 py-3 text-sm">
           Никого не найдено
         </div>
         <button
           v-for="user in results"
           :key="user.id"
           type="button"
-          class="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-accent"
+          class="hover:bg-accent flex w-full items-center gap-3 px-3 py-2 text-left transition-colors"
           @click="emit('select', user.id)"
         >
           <UserAvatar
@@ -97,7 +97,7 @@ const query = defineModel<string>('query', { required: true })
               <span class="truncate text-sm font-medium">{{ user.login }}</span>
               <span
                 v-if="user.role === 'ADMIN'"
-                class="text-[0.625rem] font-semibold uppercase text-destructive"
+                class="text-destructive text-[0.625rem] font-semibold uppercase"
               >
                 admin
               </span>
@@ -108,7 +108,7 @@ const query = defineModel<string>('query', { required: true })
                 :key="account.id"
                 :account="account"
               />
-              <span v-if="!accounts[user.id]?.length" class="text-xs text-muted-foreground">
+              <span v-if="!accounts[user.id]?.length" class="text-muted-foreground text-xs">
                 Нет привязок
               </span>
             </span>

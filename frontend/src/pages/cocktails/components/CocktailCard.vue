@@ -50,7 +50,7 @@ const summaryLine = computed(() =>
   >
     <header class="flex flex-col gap-1">
       <div class="flex items-start justify-between gap-3">
-        <h3 class="text-lg font-semibold leading-tight">{{ cocktail.name }}</h3>
+        <h3 class="text-lg leading-tight font-semibold">{{ cocktail.name }}</h3>
         <div class="flex shrink-0 items-center gap-2">
           <span
             v-if="missingCount > 0"
@@ -59,12 +59,12 @@ const summaryLine = computed(() =>
           >
             не хватает {{ missingCount }}
           </span>
-          <span class="text-xs uppercase tracking-wide text-muted-foreground">
+          <span class="text-muted-foreground text-xs tracking-wide uppercase">
             {{ methodLabel }}
           </span>
         </div>
       </div>
-      <p class="text-xs text-muted-foreground">{{ summaryLine }}</p>
+      <p class="text-muted-foreground text-xs">{{ summaryLine }}</p>
     </header>
 
     <ul class="flex flex-col gap-1">
@@ -81,7 +81,7 @@ const summaryLine = computed(() =>
         <span :class="ingredient.present ? 'text-foreground' : 'text-muted-foreground'">
           {{ ingredient.name }}
         </span>
-        <span class="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
+        <span class="text-muted-foreground ml-auto shrink-0 text-xs tabular-nums">
           {{ ingredient.amount }}
         </span>
       </li>
@@ -90,22 +90,22 @@ const summaryLine = computed(() =>
     <div v-if="missingCoreLabel" class="text-xs text-amber-400">
       Не хватает: {{ missingCoreLabel }}
     </div>
-    <div v-if="missingExtraLabel" class="text-xs text-muted-foreground">
+    <div v-if="missingExtraLabel" class="text-muted-foreground text-xs">
       По желанию: {{ missingExtraLabel }}
     </div>
-    <p v-if="cocktail.garnish" class="text-xs text-muted-foreground">
+    <p v-if="cocktail.garnish" class="text-muted-foreground text-xs">
       Украшение: {{ cocktail.garnish }}
     </p>
-    <p v-if="cocktail.note" class="text-xs italic text-muted-foreground">{{ cocktail.note }}</p>
+    <p v-if="cocktail.note" class="text-muted-foreground text-xs italic">{{ cocktail.note }}</p>
 
-    <footer class="mt-auto border-t border-white/10 pt-2 text-xs text-muted-foreground">
+    <footer class="text-muted-foreground mt-auto border-t border-white/10 pt-2 text-xs">
       Источник:
       <a
         v-if="toSafeHttpUrl(cocktail.sourceUrl)"
         :href="toSafeHttpUrl(cocktail.sourceUrl) ?? undefined"
         target="_blank"
         rel="noreferrer noopener"
-        class="underline underline-offset-2 transition-colors hover:text-foreground"
+        class="hover:text-foreground underline underline-offset-2 transition-colors"
       >
         {{ cocktail.sourceName }}
       </a>

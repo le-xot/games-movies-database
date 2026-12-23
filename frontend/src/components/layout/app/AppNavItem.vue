@@ -45,8 +45,8 @@ function prefetch(path: string) {
           :class="[
             collapsed ? 'justify-center px-0' : 'justify-start gap-2.5 px-2.5',
             isActive
-              ? 'bg-white/12 font-medium text-foreground hover:bg-white/15 hover:text-foreground'
-              : 'text-muted-foreground hover:bg-white/[0.06] hover:text-foreground',
+              ? 'text-foreground hover:text-foreground bg-white/12 font-medium hover:bg-white/15'
+              : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]',
           ]"
           @click="$emit('select', item.name)"
         >

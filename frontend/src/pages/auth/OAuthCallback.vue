@@ -121,7 +121,7 @@ onMounted(async () => {
 
 <template>
   <div v-if="isLoading" class="flex h-screen items-center justify-center">
-    <Loader2 class="size-8 animate-spin text-muted-foreground" />
+    <Loader2 class="text-muted-foreground size-8 animate-spin" />
   </div>
   <div v-else-if="error" class="flex h-screen items-center justify-center bg-zinc-800">
     {{ error }}

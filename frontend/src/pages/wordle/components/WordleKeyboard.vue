@@ -60,7 +60,7 @@ function handleKey(key: string) {
         v-for="key in row"
         :key="key"
         type="button"
-        class="flex h-[var(--wordle-key,48px)] min-w-0 flex-1 select-none items-center justify-center rounded text-[length:var(--wordle-key-text,0.875rem)] font-semibold uppercase transition-colors active:opacity-70 disabled:opacity-50"
+        class="flex h-[var(--wordle-key,48px)] min-w-0 flex-1 items-center justify-center rounded text-[length:var(--wordle-key-text,0.875rem)] font-semibold uppercase transition-colors select-none active:opacity-70 disabled:opacity-50"
         :class="[keyClass(key), key.length > 1 ? 'grow-[1.5]' : 'touch-none']"
         :aria-label="key === 'enter' ? 'Ввод' : key === 'backspace' ? 'Удалить' : undefined"
         :disabled="disabled"

@@ -6,7 +6,7 @@ import SteamSyncPanel from '@/pages/admin/components/SteamSyncPanel.vue'
   <div class="flex flex-col gap-6">
     <header class="flex flex-col gap-1">
       <h1 class="text-2xl font-semibold tracking-tight">Steam Sync</h1>
-      <p class="text-sm text-muted-foreground">
+      <p class="text-muted-foreground text-sm">
         Загрузка библиотеки Steam и массовый импорт игр в Кладовку.
       </p>
     </header>

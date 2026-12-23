@@ -34,7 +34,7 @@ const OPTIONS = [
         {{ option.label }}
       </Button>
     </div>
-    <p class="text-xs text-muted-foreground">
+    <p class="text-muted-foreground text-xs">
       {{ OPTIONS.find((option) => option.value === modelValue)?.hint }}
     </p>
   </div>

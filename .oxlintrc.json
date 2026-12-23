@@ -19,6 +19,7 @@
     "eslint/no-alert": "off",
     "promise/always-return": "off",
     "typescript/consistent-type-imports": "error",
+    "typescript/no-deprecated": "error",
     "typescript/no-explicit-any": "warn",
     "typescript/no-extraneous-class": "warn",
     "typescript/no-floating-promises": "error",
@@ -48,14 +49,9 @@
       }
     },
     {
-      "files": [
-        "backend/src/**/*.ts",
-        "database/src/**/*.ts",
-        "contract/src/**/*.ts",
-        "scripts/**/*.ts"
-      ],
+      "files": ["frontend/src/router/router.ts"],
       "rules": {
-        "typescript/no-deprecated": "error"
+        "typescript/no-deprecated": "off"
       }
     },
     {

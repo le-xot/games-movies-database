@@ -35,13 +35,15 @@ describe('TelegramBotService', () => {
   })
 
   function calls(): Array<{ url: string; body: Record<string, unknown> }> {
-    return fetchMock.mock.calls.map(([url, init]) => ({
-      url,
-      body: JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<
-        string,
-        unknown
-      >,
-    }))
+    return fetchMock.mock.calls.map(([url, init]) => {
+      if (init?.body !== undefined && typeof init.body !== 'string') {
+        throw new Error(`Expected string JSON request body, got ${typeof init.body}`)
+      }
+      return {
+        url,
+        body: JSON.parse(init?.body ?? '{}') as Record<string, unknown>,
+      }
+    })
   }
 
   it('sends a message with an inline URL button', async () => {

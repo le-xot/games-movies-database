@@ -4,16 +4,17 @@
 
 ## Заменить `oxlint` + `tsrs` на встроенный `bun lint --type-aware`
 
-**Статус:** ждём релиз Bun с поддержкой `--runExternalCode` в `bun lint`.
+**Статус:** ждём релиз Bun с поддержкой `--runExternalCode` и плагина `vue` в `bun lint`.
 
 ### Почему пока нельзя (проверено на Bun 1.5.0)
 
-- Встроенный `bun lint --no-script --type-aware --max-warnings=0` уже читает `.oxlintrc.json` и поддерживает все наши правила нативно, но падает на `frontend/tsconfig.json` (`"contentMappers": [{ "package": "@vue/content-mapper", ... }]`) с ошибкой:
+- Встроенный `bun lint --no-script --type-aware --max-warnings=0` читает `.oxlintrc.json`, но падает на `frontend/tsconfig.json` (`"contentMappers": [{ "package": "@vue/content-mapper", ... }]`) с ошибкой:
   ```text
   error: Invalid tsconfig typescript/tsconfig-error
   note: Content mappers require the '--runExternalCode' command line flag to be enabled.
   ```
 - Флаг `--runExternalCode` сейчас работает только в `bun check`, а `bun lint` его пока не принимает (`Invalid option '--runExternalCode'`; передача `bun --runExternalCode lint ...` тоже не пробрасывает его в линтер).
+- Встроенный `bun lint` пока не включает плагин `vue` (`note: bun lint has no "vue" rules, so none of them ran`), поэтому переезд без него молча отключил бы 33 `vue/*` правила из `.oxlintrc.json`.
 
 ### Как проверить после обновления Bun
 

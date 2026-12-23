@@ -8,6 +8,12 @@ function stubFetch(handler: () => Promise<Response>) {
   return fetchMock
 }
 
+function readFormBody(body: RequestInit['body']): URLSearchParams {
+  if (body instanceof URLSearchParams) return body
+  if (typeof body === 'string') return new URLSearchParams(body)
+  throw new Error(`Expected string or URLSearchParams request body, got ${typeof body}`)
+}
+
 describe('GitHubService', () => {
   let service: GitHubService
   const originalFetch = globalThis.fetch
@@ -42,7 +48,7 @@ describe('GitHubService', () => {
     expect((init.headers as Record<string, string>)['Accept']).toBe('application/json')
     expect((init.headers as Record<string, string>)['User-Agent']).toBeTruthy()
     expect(init.signal).toBeInstanceOf(AbortSignal)
-    const body = new URLSearchParams(typeof init.body === 'string' ? init.body : '')
+    const body = readFormBody(init.body)
     expect(body.get('client_id')).toBe('github-id')
     expect(body.get('client_secret')).toBe('github-secret')
     expect(body.get('code')).toBe('auth-code')
@@ -129,7 +135,8 @@ describe('GitHubService', () => {
     await noCallback.getAuthorizationCode('auth-code', 'pkce-verifier')
 
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    const body = new URLSearchParams(typeof init.body === 'string' ? init.body : '')
+    const body = readFormBody(init.body)
+    expect(body.get('code')).toBe('auth-code')
     expect(body.has('redirect_uri')).toBe(false)
   })
 

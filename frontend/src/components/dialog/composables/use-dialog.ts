@@ -29,7 +29,9 @@ export const useDialog = defineStore('dialog', () => {
     const { onSubmit } = dialogState.value
     isOpen.value = false
     dialogState.value = null
-    void Promise.resolve(onSubmit(formData)).catch((err) => {
+    void (async () => {
+      await onSubmit(formData)
+    })().catch((err) => {
       console.error('Dialog submit failed:', err)
     })
   }

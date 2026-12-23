@@ -10,6 +10,7 @@ import {
   HdmiPort,
   Headphones,
   Keyboard,
+  LayoutGrid,
   MemoryStick,
   Mic,
   Microchip,
@@ -171,6 +172,10 @@ const DEVICES: PartLink[] = [
   {
     name: 'Fifine V3 RGB',
     icon: HdmiPort,
+  },
+  {
+    name: 'Fifine AmpliGame D6',
+    icon: LayoutGrid,
   },
   {
     name: 'Thundeal TD92 Pro',

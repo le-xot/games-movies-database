@@ -83,8 +83,8 @@ export class WordleMiniAppService {
     if (!context.chatId && !context.fromId) return buildMiniAppText(null)
 
     try {
-      const chat = await this.telegramLink.resolveOrBindUser(context)
-      const user = chat ? await this.users.getUserById(chat.userId) : null
+      const userId = await this.telegramLink.resolveUserId(context)
+      const user = userId ? await this.users.getUserById(userId) : null
       if (!user) return buildMiniAppText(null)
 
       return buildMiniAppText(await this.wordle.getState(user.id))

@@ -61,8 +61,8 @@ export class CocktailBotService {
       return
     }
 
-    const chat = await this.telegramLink.resolveOrBindUser(context)
-    const user = chat ? await this.users.getUserById(chat.userId) : null
+    const userId = await this.telegramLink.resolveUserId(context)
+    const user = userId ? await this.users.getUserById(userId) : null
     if (!user) {
       await this.telegram.sendMessage(context.chatId, buildConnectRequiredText(), {
         text: OPEN_SITE_BUTTON_TEXT,

@@ -32,6 +32,7 @@ const {
   isGuest,
   isPractice,
   state,
+  stateError,
   stats,
   leaderboard,
   practiceState,
@@ -217,6 +218,15 @@ function openSheet(tab: WordleRailTab) {
                 <ArrowRight class="size-4" aria-hidden="true" />
               </Button>
             </div>
+          </div>
+
+          <!-- Ошибка загрузки слова дня -->
+          <div
+            v-else-if="!isPractice && stateError && !state"
+            class="flex flex-1 flex-col items-center justify-center gap-3"
+          >
+            <p class="text-muted-foreground text-sm">Не удалось загрузить игру</p>
+            <Button variant="secondary" @click="wordle.refetchState()">Повторить</Button>
           </div>
 
           <!-- Ошибка загрузки тренировки -->

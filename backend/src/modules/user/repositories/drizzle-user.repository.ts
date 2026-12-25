@@ -362,38 +362,20 @@ export class DrizzleUserRepository {
           .update(telegramNotificationChats)
           .set({ userId: targetId })
           .where(eq(telegramNotificationChats.id, sourceChat.id))
-      }
-
-      if (!targetChat) {
-        const [targetWordleSub] = await tx
-          .select({ id: wordleNotificationSubscriptions.id })
-          .from(wordleNotificationSubscriptions)
+        await tx
+          .delete(wordleNotificationSubscriptions)
           .where(eq(wordleNotificationSubscriptions.userId, targetId))
-        const [sourceWordleSub] = await tx
-          .select({ id: wordleNotificationSubscriptions.id })
-          .from(wordleNotificationSubscriptions)
+        await tx
+          .update(wordleNotificationSubscriptions)
+          .set({ userId: targetId })
           .where(eq(wordleNotificationSubscriptions.userId, sourceId))
-        if (sourceWordleSub && !targetWordleSub) {
-          await tx
-            .update(wordleNotificationSubscriptions)
-            .set({ userId: targetId })
-            .where(eq(wordleNotificationSubscriptions.id, sourceWordleSub.id))
-        }
-
-        const [targetWeatherSub] = await tx
-          .select({ id: weatherNotificationSubscriptions.id })
-          .from(weatherNotificationSubscriptions)
+        await tx
+          .delete(weatherNotificationSubscriptions)
           .where(eq(weatherNotificationSubscriptions.userId, targetId))
-        const [sourceWeatherSub] = await tx
-          .select({ id: weatherNotificationSubscriptions.id })
-          .from(weatherNotificationSubscriptions)
+        await tx
+          .update(weatherNotificationSubscriptions)
+          .set({ userId: targetId })
           .where(eq(weatherNotificationSubscriptions.userId, sourceId))
-        if (sourceWeatherSub && !targetWeatherSub) {
-          await tx
-            .update(weatherNotificationSubscriptions)
-            .set({ userId: targetId })
-            .where(eq(weatherNotificationSubscriptions.id, sourceWeatherSub.id))
-        }
       }
 
       const mergedFrames = Array.from(

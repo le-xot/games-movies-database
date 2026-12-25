@@ -52,6 +52,7 @@ export const useWordle = defineQuery(() => {
   const { isLoggedIn, currentUserId } = storeToRefs(useUser())
   const stateQueryKey = () => [WORDLE_STATE_KEY, currentUserId.value ?? 'guest'] as const
   const statsQueryKey = () => [WORDLE_STATS_KEY, currentUserId.value ?? 'guest'] as const
+  const practiceQueryKey = () => [WORDLE_PRACTICE_KEY, currentUserId.value ?? 'guest'] as const
 
   const isGuest = computed(() => !isLoggedIn.value)
   const mode = ref<WordleMode>(isLoggedIn.value ? 'daily' : 'practice')
@@ -122,7 +123,7 @@ export const useWordle = defineQuery(() => {
     error: practiceError,
     refetch: refetchPractice,
   } = useQuery<WordlePracticeStateDTO | null>({
-    key: [WORDLE_PRACTICE_KEY],
+    key: practiceQueryKey,
     query: () => unwrap(api.wordle.practice.get()),
     enabled: () => mode.value === 'practice',
     gcTime: false,
@@ -132,7 +133,7 @@ export const useWordle = defineQuery(() => {
     key: [WORDLE_PRACTICE_KEY, 'start'],
     mutation: () => unwrap(api.wordle.practice.post()),
     onSuccess: (data) => {
-      queryCache.setQueryData([WORDLE_PRACTICE_KEY], data)
+      queryCache.setQueryData(practiceQueryKey(), data)
     },
   })
 
@@ -140,7 +141,7 @@ export const useWordle = defineQuery(() => {
     key: [WORDLE_PRACTICE_KEY, 'guess'],
     mutation: (word: string) => unwrap(api.wordle.practice.guess.post({ word })),
     onSuccess: (data) => {
-      queryCache.setQueryData([WORDLE_PRACTICE_KEY], data)
+      queryCache.setQueryData(practiceQueryKey(), data)
     },
   })
 
@@ -148,7 +149,7 @@ export const useWordle = defineQuery(() => {
     key: [WORDLE_PRACTICE_KEY, 'give-up'],
     mutation: () => unwrap(api.wordle.practice['give-up'].post()),
     onSuccess: (data) => {
-      queryCache.setQueryData([WORDLE_PRACTICE_KEY], data)
+      queryCache.setQueryData(practiceQueryKey(), data)
     },
   })
 
@@ -175,7 +176,7 @@ export const useWordle = defineQuery(() => {
       isSubmitting.value ||
       isFinished.value ||
       isStateLoading.value ||
-      (!isPractice.value && isGuest.value),
+      (!isPractice.value && (isGuest.value || !state.value)),
   )
 
   const letterStates = computed<Partial<Record<string, WordleLetterState>>>(() => {
@@ -252,7 +253,12 @@ export const useWordle = defineQuery(() => {
   }
 
   async function submitCurrentGuess() {
-    if (isSubmitting.value || isFinished.value || (!isPractice.value && isGuest.value)) return
+    if (
+      isSubmitting.value ||
+      isFinished.value ||
+      (!isPractice.value && (isGuest.value || !state.value))
+    )
+      return
     const word = guessCells.value.map((cell) => cell ?? '').join('')
     if (word.length < WORDLE_WORD_LENGTH) {
       shake()

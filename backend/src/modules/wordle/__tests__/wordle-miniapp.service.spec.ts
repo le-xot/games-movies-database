@@ -54,9 +54,7 @@ interface ServiceOptions {
 function createService(options: ServiceOptions = {}) {
   const { bot, commands, sent, menu } = createBot(options.configured ?? true)
   const resolvedUser = options.user ?? null
-  const resolveOrBindUser = mock(async () =>
-    resolvedUser ? { userId: resolvedUser.id, chatId: '42' } : null,
-  )
+  const resolveUserId = mock(async () => resolvedUser?.id ?? null)
   const getUserById = mock(async () => resolvedUser)
   const getState = mock(async () => {
     if (options.stateThrows) throw new Error('db down')
@@ -66,7 +64,7 @@ function createService(options: ServiceOptions = {}) {
 
   const service = new WordleMiniAppService(
     bot,
-    { resolveOrBindUser } as unknown as TelegramLinkService,
+    { resolveUserId } as unknown as TelegramLinkService,
     { getUserById } as unknown as UserService,
     { getState } as unknown as WordleService,
     { appPublicUrl: options.appPublicUrl ?? 'https://le-xot.dev' },
@@ -78,7 +76,7 @@ function createService(options: ServiceOptions = {}) {
     await handler(CONTEXT)
   }
 
-  return { service, bot, commands, sent, menu, play, resolveOrBindUser, getUserById, getState }
+  return { service, bot, commands, sent, menu, play, resolveUserId, getUserById, getState }
 }
 
 describe('WordleMiniAppService', () => {
@@ -89,11 +87,11 @@ describe('WordleMiniAppService', () => {
   })
 
   it('answers a player without an account with the generic text', async () => {
-    const { play, sent, resolveOrBindUser, getState } = createService()
+    const { play, sent, resolveUserId, getState } = createService()
 
     await play()
 
-    expect(resolveOrBindUser).toHaveBeenCalledWith(CONTEXT)
+    expect(resolveUserId).toHaveBeenCalledWith(CONTEXT)
     expect(getState).not.toHaveBeenCalled()
     expect(sent[0]).toEqual({
       chatId: '42',

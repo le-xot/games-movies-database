@@ -181,4 +181,58 @@ describe('SteamService', () => {
       expect(mockRecordRepo.create).toHaveBeenCalledTimes(1)
     })
   })
+
+  describe('getOwnedGames', () => {
+    it('normalizes delisted games missing name/playtime and returns [] on fetch failure', async () => {
+      const originalFetch = globalThis.fetch
+      const configured = new SteamService(
+        mockRecordsProviders as any,
+        mockRecordRepo,
+        mockEventEmitter as any,
+        { apiKey: 'key', steamId: '76561198000000000' },
+      )
+
+      try {
+        globalThis.fetch = mock(() =>
+          Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                response: {
+                  games: [
+                    { appid: 620, name: 'Portal 2', playtime_forever: 120, img_icon_url: 'abc' },
+                    { appid: 999 },
+                    { invalid: true },
+                  ],
+                },
+              }),
+          }),
+        ) as any
+
+        const games = await configured.getOwnedGames()
+        expect(games).toEqual([
+          {
+            appid: 620,
+            name: 'Portal 2',
+            playtime_forever: 120,
+            header_image: 'https://cdn.akamai.steamstatic.com/steam/apps/620/header.jpg',
+            img_icon_url:
+              'https://media.steampowered.com/steamcommunity/public/images/apps/620/abc.jpg',
+          },
+          {
+            appid: 999,
+            name: 'App 999',
+            playtime_forever: 0,
+            header_image: 'https://cdn.akamai.steamstatic.com/steam/apps/999/header.jpg',
+            img_icon_url: '',
+          },
+        ])
+
+        globalThis.fetch = mock(() => Promise.reject(new Error('timeout'))) as any
+        expect(await configured.getOwnedGames()).toEqual([])
+      } finally {
+        globalThis.fetch = originalFetch
+      }
+    })
+  })
 })

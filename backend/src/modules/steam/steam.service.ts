@@ -9,18 +9,6 @@ import type { DrizzleRecordRepository } from '@backend/modules/record/repositori
 import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
 import type { DomainEvents } from '@backend/utils/domain-events'
 
-interface SteamOwnedGamesResponse {
-  response: {
-    game_count: number
-    games: {
-      appid: number
-      name: string
-      playtime_forever: number
-      img_icon_url?: string
-    }[]
-  }
-}
-
 export class SteamService {
   private readonly logger = new Logger(SteamService.name)
 
@@ -28,17 +16,20 @@ export class SteamService {
     private readonly recordsProvidersService: RecordsProvidersService,
     private readonly recordRepository: DrizzleRecordRepository,
     private readonly eventEmitter: DomainEvents,
+    private readonly config: { apiKey?: string | undefined; steamId?: string | undefined } = {},
   ) {}
 
   async getOwnedGames(): Promise<SteamGame[]> {
-    if (!env.STEAM_API_KEY || !env.STEAM_ID) {
+    const apiKey = this.config.apiKey ?? env.STEAM_API_KEY
+    const steamId = this.config.steamId ?? env.STEAM_ID
+    if (!apiKey || !steamId) {
       this.logger.warn('STEAM_API_KEY or STEAM_ID not configured')
       return []
     }
 
     const url = new URL('https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/')
-    url.searchParams.set('key', env.STEAM_API_KEY)
-    url.searchParams.set('steamid', env.STEAM_ID)
+    url.searchParams.set('key', apiKey)
+    url.searchParams.set('steamid', steamId)
     url.searchParams.set('include_appinfo', '1')
     url.searchParams.set('include_played_free_games', '1')
     url.searchParams.set('format', 'json')
@@ -61,13 +52,25 @@ export class SteamService {
       return []
     }
 
-    return (data.response.games as SteamOwnedGamesResponse['response']['games']).map((game) => ({
-      ...game,
-      header_image: `https://cdn.akamai.steamstatic.com/steam/apps/${game.appid}/header.jpg`,
-      img_icon_url: game.img_icon_url
-        ? `https://media.steampowered.com/steamcommunity/public/images/apps/${game.appid}/${game.img_icon_url}.jpg`
-        : '',
-    }))
+    const games: SteamGame[] = []
+    for (const game of data.response.games) {
+      if (!isRecord(game) || typeof game.appid !== 'number') continue
+      const iconHash = typeof game.img_icon_url === 'string' ? game.img_icon_url : ''
+      games.push({
+        appid: game.appid,
+        name:
+          typeof game.name === 'string' && game.name.trim().length > 0
+            ? game.name
+            : `App ${game.appid}`,
+        playtime_forever: typeof game.playtime_forever === 'number' ? game.playtime_forever : 0,
+        header_image: `https://cdn.akamai.steamstatic.com/steam/apps/${game.appid}/header.jpg`,
+        img_icon_url: iconHash
+          ? `https://media.steampowered.com/steamcommunity/public/images/apps/${game.appid}/${iconHash}.jpg`
+          : '',
+      })
+    }
+
+    return games
   }
 
   async findDuplicateGames(): Promise<RecordWithRelations[]> {

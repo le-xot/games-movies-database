@@ -358,16 +358,22 @@ export class WordleNotificationService {
   }
 
   private async handleUnsubscribe(context: TelegramCommandContext): Promise<void> {
-    const chat = await this.telegramLink.resolveOrBindUser(context)
-    const existing = chat ? await this.notifications.findByUserId(chat.userId) : null
-    if (!chat || !existing || (!existing.morningEnabled && !existing.eveningEnabled)) {
+    const [chat, userId] = await Promise.all([
+      this.telegramLink.getChatByChatId(context.chatId),
+      this.telegramLink.resolveUserId(context),
+    ])
+    const existing = userId ? await this.notifications.findByUserId(userId) : null
+    const wasActive = Boolean(existing && (existing.morningEnabled || existing.eveningEnabled))
+    if (userId && wasActive) {
+      await this.notifications.updateSettings(userId, {
+        morningEnabled: false,
+        eveningEnabled: false,
+      })
+    }
+    if (!chat || !wasActive) {
       await this.telegram.sendMessage(context.chatId, 'Напоминания про Вордли и так выключены.')
       return
     }
-    await this.notifications.updateSettings(chat.userId, {
-      morningEnabled: false,
-      eveningEnabled: false,
-    })
     await this.telegram.sendMessage(
       context.chatId,
       'Напоминания про Вордли отключены. Включить снова — командой /wordle_notification или в настройках аккаунта.',

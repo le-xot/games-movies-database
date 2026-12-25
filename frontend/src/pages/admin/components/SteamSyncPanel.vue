@@ -136,9 +136,9 @@ const {
 
           <img
             v-if="game.img_icon_url"
-            :src="getImageUrl(game.img_icon_url)"
+            :src="getImageUrl(game.img_icon_url, 'avatar')"
             :alt="game.name"
-            class="size-8 shrink-0 rounded"
+            class="size-8 shrink-0 rounded object-cover"
           />
           <div
             v-else

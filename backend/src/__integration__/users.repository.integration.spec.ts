@@ -7,9 +7,12 @@ import {
   recordRatings,
   records,
   suggestionOwnerships,
+  telegramNotificationChats,
   userAccounts,
   users,
+  weatherNotificationSubscriptions,
   wordleGames,
+  wordleNotificationSubscriptions,
 } from '@gmd/database/schema'
 import { SQL } from 'bun'
 import { eq, sql } from 'drizzle-orm'
@@ -321,5 +324,97 @@ setupIntegrationSuite('DrizzleUserRepository (integration)', ({ db }) => {
     expect((await db.select().from(users)).map((user) => user.id).sort()).toEqual(
       [source.id, target.id].sort(),
     )
+  })
+
+  it('preserves moved rating updatedAt and does not cross-wire telegram subscriptions', async () => {
+    const oldTimestamp = '2024-05-01T10:00:00.000Z'
+    const [record] = await db
+      .insert(records)
+      .values(seedRecord({ title: 'Hist' }))
+      .returning()
+    if (!record) throw new Error('seed failed')
+
+    // Case 1: target already has a chat -> source subscriptions must not move onto target's chat.
+    const targetWithChat = await seedUser(db, 'tg-target-1')
+    const sourceWithChat = await seedUser(db, 'tg-source-1')
+    await db.insert(recordRatings).values({
+      id: crypto.randomUUID(),
+      userId: sourceWithChat.id,
+      recordId: record.id,
+      grade: RecordGrade.RECOMMEND,
+      updatedAt: oldTimestamp,
+    })
+    await db.insert(telegramNotificationChats).values([
+      { userId: targetWithChat.id, chatId: '101', telegramUsername: 't1' },
+      { userId: sourceWithChat.id, chatId: '102', telegramUsername: 's1' },
+    ])
+    await db.insert(wordleNotificationSubscriptions).values({
+      userId: sourceWithChat.id,
+      morningEnabled: true,
+      eveningEnabled: true,
+    })
+    await db.insert(weatherNotificationSubscriptions).values({
+      userId: sourceWithChat.id,
+      cityId: 1,
+      cityName: 'Moscow',
+      latitude: 55.75,
+      longitude: 37.61,
+      timezone: 'Europe/Moscow',
+      sendTime: '09:00',
+      enabled: true,
+    })
+
+    await repository.mergeUsers(targetWithChat.id, sourceWithChat.id)
+
+    const [movedRating] = await db
+      .select()
+      .from(recordRatings)
+      .where(eq(recordRatings.userId, targetWithChat.id))
+    expect(movedRating?.updatedAt).toBe(oldTimestamp)
+    expect(
+      await db
+        .select()
+        .from(wordleNotificationSubscriptions)
+        .where(eq(wordleNotificationSubscriptions.userId, targetWithChat.id)),
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select()
+        .from(weatherNotificationSubscriptions)
+        .where(eq(weatherNotificationSubscriptions.userId, targetWithChat.id)),
+    ).toHaveLength(0)
+
+    // Case 2: target has no chat (dormant enabled sub) and source has a chat -> source state wins.
+    const targetNoChat = await seedUser(db, 'tg-target-2')
+    const sourceHasChat = await seedUser(db, 'tg-source-2')
+    await db.insert(wordleNotificationSubscriptions).values({
+      userId: targetNoChat.id,
+      morningEnabled: true,
+      eveningEnabled: true,
+    })
+    await db.insert(telegramNotificationChats).values({
+      userId: sourceHasChat.id,
+      chatId: '202',
+      telegramUsername: 's2',
+    })
+    await db.insert(wordleNotificationSubscriptions).values({
+      userId: sourceHasChat.id,
+      morningEnabled: false,
+      eveningEnabled: true,
+    })
+
+    await repository.mergeUsers(targetNoChat.id, sourceHasChat.id)
+
+    const [movedChat] = await db
+      .select()
+      .from(telegramNotificationChats)
+      .where(eq(telegramNotificationChats.userId, targetNoChat.id))
+    expect(movedChat?.chatId).toBe('202')
+    const [survivingSub] = await db
+      .select()
+      .from(wordleNotificationSubscriptions)
+      .where(eq(wordleNotificationSubscriptions.userId, targetNoChat.id))
+    expect(survivingSub?.morningEnabled).toBe(false)
+    expect(survivingSub?.eveningEnabled).toBe(true)
   })
 })

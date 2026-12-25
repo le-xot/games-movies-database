@@ -55,7 +55,7 @@ const initial = computed(() => props.login.charAt(0).toUpperCase())
 const avatarSrc = computed(() => {
   const url = props.profileImageUrl
   if (!url) return ''
-  if (/^https?:\/\//i.test(url)) return getImageUrl(url)
+  if (/^https?:\/\//i.test(url)) return getImageUrl(url, 'avatar')
   return url
 })
 </script>

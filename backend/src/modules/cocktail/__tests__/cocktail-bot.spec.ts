@@ -62,9 +62,7 @@ function createService(
       return true
     },
   )
-  telegramLink.resolveOrBindUser = mock(() =>
-    Promise.resolve(resolvedUser ? ({ userId: resolvedUser.id, chatId: '42' } as never) : null),
-  )
+  telegramLink.resolveUserId = mock(() => Promise.resolve(resolvedUser?.id ?? null))
   users.getUserById = mock(() => Promise.resolve(resolvedUser as never))
   cocktails.getBar = mock(() => Promise.resolve({ ingredientIds: options.bar ?? ['gin'] }))
   cocktails.match = mock(() => Promise.resolve(options.results ?? [makeCocktail()]))
@@ -98,13 +96,14 @@ describe('CocktailBotService /bar', () => {
 
     await runBar(telegram, null)
 
-    expect(telegramLink.resolveOrBindUser).toHaveBeenCalledWith({
+    expect(telegramLink.resolveUserId).toHaveBeenCalledWith({
       command: 'bar',
       payload: null,
       chatId: '42',
       fromId: '7',
       username: 'ivan',
     })
+    expect(telegramLink.resolveOrBindUser).not.toHaveBeenCalled()
     expect(cocktails.getBar).not.toHaveBeenCalled()
     expect(sent).toEqual([
       {

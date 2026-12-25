@@ -180,11 +180,13 @@ describe('WordleNotificationService через настоящий роутинг
 
   it('выключает напоминания по /wordle_notification_off, не отвязывая общий чат', async () => {
     const { telegram, telegramLink, notifications } = createRoutedService()
-    telegramLink.resolveOrBindUser = mock(() => Promise.resolve(makeChat() as never))
+    telegramLink.getChatByChatId = mock(() => Promise.resolve(makeChat() as never))
+    telegramLink.resolveUserId = mock(() => Promise.resolve('user-1'))
     notifications.findByUserId = mock(() => Promise.resolve(makeSubscription() as never))
 
     await telegram.handleUpdate(textUpdate('/wordle_notification_off'))
 
+    expect(telegramLink.resolveOrBindUser).not.toHaveBeenCalled()
     expect(notifications.updateSettings).toHaveBeenCalledWith('user-1', {
       morningEnabled: false,
       eveningEnabled: false,
@@ -520,9 +522,10 @@ describe('WordleNotificationService commands & settings', () => {
     expect(await service['claimSend']('wordle:notify:morning:2026-01-01:user-1')).toBe(false)
   })
 
-  it('disables slots on wordle_notification_off and reports when already disabled', async () => {
+  it('disables slots on wordle_notification_off without re-binding a disconnected chat', async () => {
     const { service, telegram, telegramLink, notifications } = createService()
-    telegramLink.resolveOrBindUser = mock(() => Promise.resolve(makeChat() as never))
+    telegramLink.getChatByChatId = mock(() => Promise.resolve(makeChat() as never))
+    telegramLink.resolveUserId = mock(() => Promise.resolve('user-1'))
     notifications.findByUserId = mock(() => Promise.resolve(makeSubscription() as never))
     const context = {
       command: 'wordle_notification_off',
@@ -534,15 +537,21 @@ describe('WordleNotificationService commands & settings', () => {
 
     await service['handleUnsubscribe'](context)
 
+    expect(telegramLink.resolveOrBindUser).not.toHaveBeenCalled()
     expect(notifications.updateSettings).toHaveBeenCalledWith('user-1', {
       morningEnabled: false,
       eveningEnabled: false,
     })
 
-    notifications.findByUserId = mock(() =>
-      Promise.resolve(makeSubscription({ morningEnabled: false, eveningEnabled: false }) as never),
-    )
+    telegramLink.getChatByChatId = mock(() => Promise.resolve(null))
+    notifications.findByUserId = mock(() => Promise.resolve(makeSubscription() as never))
+    notifications.updateSettings = mock(() => Promise.resolve(makeSubscription() as never))
     await service['handleUnsubscribe'](context)
+    expect(telegramLink.resolveOrBindUser).not.toHaveBeenCalled()
+    expect(notifications.updateSettings).toHaveBeenCalledWith('user-1', {
+      morningEnabled: false,
+      eveningEnabled: false,
+    })
     const texts = sentCalls(telegram).map((call) => call[1])
     expect(texts.some((text) => text.includes('и так выключены'))).toBe(true)
   })

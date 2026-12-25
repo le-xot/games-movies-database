@@ -100,6 +100,19 @@ describe('TelegramLinkService', () => {
     expect(sent[0]?.[1]).toContain('устарела')
   })
 
+  it('resolves chat-bound and Telegram OIDC users without mutating chats in resolveUserId', async () => {
+    const { service, chats, users } = createService()
+    chats.findByChatId = mock(() => Promise.resolve(null))
+    users.getUserByPlatformId = mock(() => Promise.resolve({ id: 'user-9' } as never))
+
+    expect(await service.resolveUserId({ chatId: '42', fromId: '777' })).toBe('user-9')
+    expect(chats.upsert).not.toHaveBeenCalled()
+
+    chats.findByChatId = mock(() => Promise.resolve({ userId: 'user-1' } as never))
+    expect(await service.resolveUserId({ chatId: '42', fromId: '777' })).toBe('user-1')
+    expect(chats.upsert).not.toHaveBeenCalled()
+  })
+
   it('auto-binds Telegram OIDC users in resolveOrBindUser', async () => {
     const { service, chats, users } = createService()
     chats.findByChatId = mock(() => Promise.resolve(null))

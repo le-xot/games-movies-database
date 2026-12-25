@@ -64,7 +64,7 @@
 6. Доменный сервис работает с репозиторием и эмитит событие в `DomainEvents`
 7. Ответ проверяется схемой TypeBox; несоответствие — 500 и запись в лог (это баг сервера,
    а не клиента)
-8. Ошибки собираются в одном месте — `onError` в `gateway/index.ts` — и превращаются в конверт
+8. Ошибки собираются в одном месте — `onError` в `backend/src/gateway/index.ts` — и превращаются в конверт
    `ApiErrorDto`
 
 Порядок «лимит → auth → роли» зафиксирован тестами: сначала дешёвая проверка, потом работа.
@@ -82,16 +82,16 @@
 - **`null` в ответе** Elysia отдаёт пустым телом; для nullable нужен явный `Response('null')`.
 - **Прямые схемы TypeBox**: в роутах используются прямые ссылки на TypeBox-константы без `t.Ref` и
   реестров `.model(...)`, поэтому Elysia сама приводит query-параметры к числам и массивам.
-- **Enum'ы — из `@gmdb/contract`.** TypeBox-схемы собираются штатным `t.Enum` (`gateway/models.ts`),
-  `pgEnum` — те же константы; совпадение множеств проверяет `gateway/__tests__/enum-sources.spec.ts`.
+- **Enum'ы — из `@gmdb/contract`.** TypeBox-схемы собираются штатным `t.Enum` (`backend/src/gateway/models.ts`),
+  `pgEnum` — те же константы; совпадение множеств проверяет `backend/src/gateway/__tests__/enum-sources.spec.ts`.
   Порядок значений в БД исторический, порядок отображения задаёт контракт.
 
 ## Аутентификация и роли
 
-- JWT в httpOnly cookie `token`, подпись — `modules/auth/auth.service.ts`, проверка —
-  `gateway/jwt-authenticator.ts`
+- JWT в httpOnly cookie `token`, подпись — `backend/src/modules/auth/auth.service.ts`, проверка —
+  `backend/src/gateway/jwt-authenticator.ts`
 - Провайдеры: Twitch (OAuth), Kick (OAuth + PKCE), GitHub (OAuth + PKCE), Telegram (OpenID Connect + PKCE, cookie
-  `tg_oidc_*`). Роуты — `gateway/auth-oauth.ts`, сессия — `gateway/auth-session.ts`
+  `tg_oidc_*`). Роуты — `backend/src/gateway/auth-oauth.ts`, сессия — `backend/src/gateway/auth-session.ts`
 - Роли: `ADMIN`, `USER_ROLES` (обычный пользователь + админ), `RATER_ROLES`. Глобального
   guard'а нет — каждый роут вызывает `requireRole` явно
 - Публичные роуты не вызывают `requireUser`, но могут звать `resolveUser` ради персонализации
@@ -105,8 +105,8 @@
 { "statusCode": 404, "message": "Not Found", "error": "Not Found" }
 ```
 
-- Домен и гейтвей бросают `HttpError`-подклассы из `utils/errors.ts` (`BadRequestError`,
-  `NotFoundError`, …); `onError` в `gateway/index.ts` превращает их в конверт. Generic `Error`
+- Домен и гейтвей бросают `HttpError`-подклассы из `backend/src/utils/errors.ts` (`BadRequestError`,
+  `NotFoundError`, …); `onError` в `backend/src/gateway/index.ts` превращает их в конверт. Generic `Error`
   на клиентских ветках запрещён — он станет 500.
 - `standardErrors()` — для защищённых роутов (400/401/403/404/409/429/500),
   `publicErrors()` — без 401/403
@@ -119,13 +119,13 @@
   задаётся один раз в `main.ts` через `configureLogger`.
 - `console.*` вне логгера разрешён только в `main.ts`, скриптах и тестовых харнессах —
   это проверяет oxlint (`eslint/no-console`) в `.oxlintrc.json`.
-- `process.env` читается только в `utils/env.ts`, а сам `utils/env.ts` импортируется только в
-  `main.ts` и `server/container.ts` — сервисы получают типизированный конфиг через конструктор.
+- `process.env` читается только в `backend/src/utils/env.ts`, а сам `backend/src/utils/env.ts` импортируется только в
+  `backend/src/main.ts` и `backend/src/server/container.ts` — сервисы получают типизированный конфиг через конструктор.
   Нарушение ловит `backend/src/__tests__/architecture.spec.ts`.
 
 ## WebSocket
 
-- Нативный WS на Bun, путь `/ws` (`gateway/ws.ts`), одна комната, Socket.IO нет
+- Нативный WS на Bun, путь `/ws` (`backend/src/gateway/ws.ts`), одна комната, Socket.IO нет
 - Сервисы эмитят доменные события в `DomainEvents`; `bridgeWsEvents` подписывается на них и
   рассылает кадры `{ event, payload }` всем клиентам
 - Клиент ничего не отправляет на сервер; после реконнекта фронт догоняет состояние
@@ -182,6 +182,7 @@
 - Секреты (`deploy/kubernetes/secrets/*.sops.yaml`, SOPS + age) расшифровываются KSOPS на стороне
   Argo CD в `sync-wave: -2` с суффиксом хэша (перекат подов при изменении секретов); контейнер
   `frontend` секретов не получает
+- Трейсинг: `backend` экспортирует OTLP/HTTP JSON (`OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy.observability.svc:4318`) в общий Grafana Alloy DaemonSet, который подставляет проверенный `k8s.namespace.name` по IP пира и пересылает спаны в VictoriaTraces
 - Деплой: релизы по SemVer-тегам `vX.Y.Z` (`master` гоняет только CI) — сборка и публикация всех
   3 GHCR-образов с тегом `vX.Y.Z` → GitOps через ветку `production` → Argo CD sync (`Synced /
   Healthy`) → автогенерация GitHub Release

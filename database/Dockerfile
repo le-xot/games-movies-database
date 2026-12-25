@@ -20,7 +20,7 @@ FROM alpine:3.24
 WORKDIR /app
 ENV NODE_ENV=production
 ENV MIGRATIONS_DIR=/app/migrations
-RUN apk add --no-cache libstdc++ libgcc && \
+RUN apk add --no-cache libstdc++ libgcc ca-certificates && \
     adduser -D -u 1000 bun
 COPY --from=builder /app/migrate /app/migrate
 COPY database/migrations ./migrations

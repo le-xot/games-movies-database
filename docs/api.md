@@ -257,7 +257,7 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 `ws(s)://<host>/ws`. Клиент ничего не отправляет — только слушает. Кадры:
 
 ```json
-{ "event": "update-records", "payload": { "id": 42, "action": "updated", "genre": "GAMES" } }
+{ "event": "update-records", "payload": { "id": 42, "action": "updated", "genre": "GAME" } }
 ```
 
 | Событие              | Payload                                                       |

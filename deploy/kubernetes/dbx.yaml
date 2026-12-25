@@ -37,6 +37,7 @@ metadata:
     app.kubernetes.io/name: dbx
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   strategy:
     type: Recreate
   selector:
@@ -50,8 +51,42 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: fix-data-perms
+          image: t8y2/dbx:0.6.83
+          command:
+            - chown
+            - -R
+            - '1000:1000'
+            - /app/data
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              ephemeral-storage: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: false
+            runAsUser: 0
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - CHOWN
+                - FOWNER
+                - DAC_OVERRIDE
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
       containers:
         - name: dbx
           image: t8y2/dbx:0.6.83
@@ -61,6 +96,8 @@ spec:
                 secretKeyRef:
                   name: gmd-env
                   key: DBX_PASSWORD
+            - name: DBX_BACKUP_ROOT
+              value: /app/data/database-backups
           ports:
             - name: http
               containerPort: 4224
@@ -80,18 +117,29 @@ spec:
             requests:
               cpu: 50m
               memory: 128Mi
+              ephemeral-storage: 64Mi
             limits:
               cpu: 500m
               memory: 512Mi
+              ephemeral-storage: 128Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
             capabilities:
               drop:
                 - ALL
           volumeMounts:
             - name: data
               mountPath: /app/data
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: dbx-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

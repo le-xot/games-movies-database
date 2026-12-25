@@ -5,12 +5,18 @@ services:
       POSTGRES_USER: le_xot
       POSTGRES_PASSWORD: abc
       POSTGRES_DB: lists
+      POSTGRES_INITDB_ARGS: '--locale=C'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U le_xot -d lists']
+      interval: 5s
+      timeout: 3s
+      retries: 10
     ports:
       - 127.0.0.1:5432:5432
     volumes:
       - pgdata:/var/lib/postgresql/data
   rustfs:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs:1.1.0
     # Только loopback: нужен хостовому `bun dev` (S3_ENDPOINT=http://localhost:9000).
     # Консоль 9001 не публикуем — её заменяет плагин S3 Browser в DBX.
     ports:
@@ -22,14 +28,21 @@ services:
       RUSTFS_SECRET_KEY: rustfsadmin
       RUSTFS_CONSOLE_ENABLE: 'false'
   redis:
-    image: redis:7-alpine
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
     ports:
       - 127.0.0.1:6379:6379
   dbx:
-    image: t8y2/dbx:0.6.45
+    image: t8y2/dbx:0.6.83
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     ports:
       - 127.0.0.1:4224:4224
     environment:

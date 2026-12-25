@@ -45,6 +45,23 @@ async function collectAgentAndPlaybookDocs(dir: string): Promise<string[]> {
   return docs
 }
 
+async function collectTopLevelDocs(): Promise<string[]> {
+  const docs: string[] = []
+  if (existsSync(join(REPO_ROOT, 'README.md'))) {
+    docs.push('README.md')
+  }
+  const docsDir = join(REPO_ROOT, 'docs')
+  if (existsSync(docsDir)) {
+    const entries = await readdir(docsDir, { withFileTypes: true })
+    for (const entry of entries) {
+      if (entry.isFile() && entry.name.endsWith('.md')) {
+        docs.push(`docs/${entry.name}`)
+      }
+    }
+  }
+  return docs
+}
+
 async function collectPlaybookDocs(): Promise<string[]> {
   const playbooksDir = join(REPO_ROOT, 'docs/playbooks')
   if (!existsSync(playbooksDir)) return []
@@ -126,11 +143,14 @@ const ALLOWED_ABSENT = new Set([
   'frontend/src/lib/api-types.ts',
   'src/lib/api-types.ts',
   'frontend/dist',
+  'frontend/playwright-report',
+  'frontend/test-results',
 ])
 
-describe('doc-drift: AGENTS.md, плейбуки и .agents/skills', () => {
+describe('doc-drift: README, docs, AGENTS.md, плейбуки и .agents/skills', () => {
   it('содержат только существующие файлы и директории', async () => {
     const docFiles = [
+      ...(await collectTopLevelDocs()),
       ...(await collectAgentAndPlaybookDocs(REPO_ROOT)),
       ...(await collectPlaybookDocs()),
       ...(await collectAgentSkillDocs()),

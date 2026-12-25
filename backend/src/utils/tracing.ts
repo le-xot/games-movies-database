@@ -32,7 +32,7 @@ export interface ActiveSpan {
 }
 
 export interface TracerOptions {
-  /** Base OTLP HTTP endpoint (e.g. `http://victoria-traces.observability.svc:10428/insert/opentelemetry`). */
+  /** Base OTLP HTTP endpoint (e.g. `http://alloy.observability.svc:4318`). */
   endpoint: string | null | undefined
   serviceName?: string
   maxBatchSize?: number

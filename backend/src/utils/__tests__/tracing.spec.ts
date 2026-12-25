@@ -131,6 +131,19 @@ describe('tracing', () => {
     expect(requests[0]?.url).toBe(
       'http://victoria-traces.observability.svc:10428/insert/opentelemetry/v1/traces',
     )
+    const alloyUrls: string[] = []
+    const alloyTracer = new Tracer({
+      endpoint: 'http://alloy.observability.svc:4318',
+      serviceName: 'gmd-backend',
+      flushIntervalMs: 0,
+      fetchImpl: async (url) => {
+        alloyUrls.push(url)
+        return new Response(null, { status: 200 })
+      },
+    })
+    alloyTracer.startSpan({ name: 'alloy-check' }).end()
+    await alloyTracer.onModuleDestroy()
+    expect(alloyUrls).toEqual(['http://alloy.observability.svc:4318/v1/traces'])
     const resourceAttrs = requests[0]?.payload.resourceSpans[0]?.resource.attributes ?? []
     expect(resourceAttrs).toContainEqual({
       key: 'service.name',

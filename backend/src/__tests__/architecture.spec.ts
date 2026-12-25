@@ -1,22 +1,92 @@
 import { describe, expect, it } from 'bun:test'
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
+import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
 import { createGateway, type GatewayDeps } from '@backend/gateway/index'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
 /**
- * Файлы, которые не импортируются, но живут намеренно:
- * entrypoints, скрипты, файлы для внешних раннеров и типы для фронта.
+ * Файлы, которые не импортируются из прод-кода, но живут намеренно:
+ * entrypoints, типы для фронта и тестовые харнессы/общие тест-гарды.
  */
 const ENTRYPOINTS = new Set([
   'main.ts',
   'api-types.ts',
+  'utils/assert-test-database.ts',
   '__e2e__/seed.ts',
   '__integration__/setup-db.ts',
   '__tests__/setup.ts',
 ])
 
 const SOURCE_ROOT = resolve(import.meta.dir, '..')
+
+function stripTsComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+}
+
+function isTestPath(rel: string): boolean {
+  return (
+    rel.endsWith('.spec.ts') ||
+    rel.endsWith('.check.ts') ||
+    /(^|\/)(__tests__|__integration__|__e2e__)\//.test(rel)
+  )
+}
+
+function extractSpecifiers(code: string, options?: { skipTypeOnly?: boolean }): string[] {
+  const specs: string[] = []
+  const cleaned = options?.skipTypeOnly
+    ? code.replace(/^\s*(?:import|export)\s+type\s+[\s\S]*?from\s*['"][^'"]+['"]/gm, '')
+    : code
+  for (const match of cleaned.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+    const spec = match[1]
+    if (spec) specs.push(spec)
+  }
+  return specs
+}
+
+type JsonSchemaLike = {
+  const?: unknown
+  type?: string
+  pattern?: string
+  minLength?: number
+  minimum?: number
+  items?: JsonSchemaLike
+  properties?: Record<string, JsonSchemaLike>
+  anyOf?: JsonSchemaLike[]
+}
+
+function sampleValueForSchema(schema: JsonSchemaLike | undefined): unknown {
+  if (!schema || typeof schema !== 'object') return 'test'
+  if ('const' in schema) return schema.const
+  if (Array.isArray(schema.anyOf) && schema.anyOf.length > 0) {
+    const numeric = schema.anyOf.find((s) => s.type === 'integer' || s.type === 'number')
+    const literal = schema.anyOf.find((s) => 'const' in s)
+    const nonNull = schema.anyOf.find((s) => s.type !== 'null')
+    return sampleValueForSchema(numeric ?? literal ?? nonNull ?? schema.anyOf[0])
+  }
+  if (schema.type === 'string') {
+    if (typeof schema.pattern === 'string') {
+      if (schema.pattern.includes('https?')) return 'https://example.com/item'
+      if (schema.pattern.includes('[0-2]')) return '12:00'
+      if (schema.pattern.includes('0-9')) return '2026-12-26'
+      return 'abcde12345'
+    }
+    return 'a'.repeat(Math.max(1, schema.minLength ?? 5))
+  }
+  if (schema.type === 'number' || schema.type === 'integer') {
+    return schema.minimum ?? 1
+  }
+  if (schema.type === 'boolean') return true
+  if (schema.type === 'array') return [sampleValueForSchema(schema.items)]
+  if (schema.type === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [key, prop] of Object.entries(schema.properties ?? {})) {
+      out[key] = sampleValueForSchema(prop)
+    }
+    return out
+  }
+  return 'test'
+}
 
 async function collectTypeScriptFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true })
@@ -64,22 +134,30 @@ describe('архитектура backend', () => {
    * забытая реализация (как Nest-era DTO), либо намеренная точка входа.
    * Первое правим, второе добавляем в `ENTRYPOINTS` с комментарием.
    */
-  it('не содержит файлов без импортёров (кроме entrypoints)', async () => {
+  it('не содержит файлов без импортёров (исключая self-import из *.spec.ts)', async () => {
     const files = await collectTypeScriptFiles(SOURCE_ROOT)
-    const imported = new Set<string>()
+    const importedByNonSpec = new Set<string>()
+    const importedByAny = new Set<string>()
 
     for (const file of files) {
-      const text = await readFile(file, 'utf8')
-      for (const match of text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
-        const target = resolveSpecifier(file, match[1] ?? '')
-        if (target) imported.add(target)
+      const code = stripTsComments(await readFile(file, 'utf8'))
+      const isSpec = file.endsWith('.spec.ts') || file.endsWith('.check.ts')
+      for (const spec of extractSpecifiers(code)) {
+        const target = resolveSpecifier(file, spec)
+        if (!target) continue
+        importedByAny.add(target)
+        if (!isSpec) importedByNonSpec.add(target)
       }
     }
 
     const orphans = files
-      .filter((file) => !file.endsWith('.spec.ts'))
       .map((file) => relative(SOURCE_ROOT, file))
-      .filter((file) => !ENTRYPOINTS.has(file) && !imported.has(join(SOURCE_ROOT, file)))
+      .filter((rel) => {
+        if (rel.endsWith('.spec.ts') || rel.endsWith('.check.ts')) return false
+        if (ENTRYPOINTS.has(rel)) return false
+        const fullPath = join(SOURCE_ROOT, rel)
+        return isTestPath(rel) ? !importedByAny.has(fullPath) : !importedByNonSpec.has(fullPath)
+      })
       .sort()
 
     expect(orphans).toEqual([])
@@ -114,31 +192,99 @@ describe('архитектура backend', () => {
   })
 
   /**
-   * Доступ к БД — только через репозитории: сервис с `DrizzleService` или
-   * импортом схемы снова открывает второй путь к таблицам.
+   * Направление зависимостей: `server → gateway → modules`, `database/` и `utils/` — листья.
+   * Доступ к БД — только через репозитории (`modules/<домен>/repositories/`).
    */
-  it('сервисы домена не импортируют БД напрямую', async () => {
+  it('соблюдает границы слоёв (modules, gateway, database, utils)', async () => {
     const modulesDir = join(SOURCE_ROOT, 'modules')
-    const files = (await collectTypeScriptFiles(modulesDir)).filter(
-      (file) => file.endsWith('.service.ts') && !file.endsWith('.spec.ts'),
+    const gatewayDir = join(SOURCE_ROOT, 'gateway')
+    const serverDir = join(SOURCE_ROOT, 'server')
+    const dbDir = join(SOURCE_ROOT, 'database')
+
+    const allFiles = (await collectTypeScriptFiles(SOURCE_ROOT)).filter(
+      (file) => !isTestPath(relative(SOURCE_ROOT, file)),
     )
     const offenders: string[] = []
 
-    const dbDir = `${join(SOURCE_ROOT, 'database')}/`
-    for (const file of files) {
-      const text = await readFile(file, 'utf8')
-      let hasDirectDbImport = text.includes('@gmdb/database')
-      if (!hasDirectDbImport) {
-        for (const match of text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
-          const target = resolveSpecifier(file, match[1] ?? '')
-          if (target?.startsWith(dbDir)) {
-            hasDirectDbImport = true
-            break
+    const isInside = (target: string, dir: string): boolean => target.startsWith(`${dir}/`)
+
+    for (const file of allFiles) {
+      const rel = relative(SOURCE_ROOT, file)
+      const code = stripTsComments(await readFile(file, 'utf8'))
+      const specs = extractSpecifiers(code)
+
+      if (rel.startsWith('modules/')) {
+        const inRepository = /\/repositories\//.test(rel)
+        const runtimeSpecs = inRepository ? specs : extractSpecifiers(code, { skipTypeOnly: true })
+        for (const spec of runtimeSpecs) {
+          if (!inRepository && (spec === '@gmdb/database' || spec.startsWith('@gmdb/database/'))) {
+            offenders.push(`${rel} -> ${spec} (БД вне repositories/)`)
+            continue
+          }
+          const target = resolveSpecifier(file, spec)
+          if (!target) continue
+          if (!inRepository && isInside(target, dbDir)) {
+            offenders.push(`${rel} -> ${relative(SOURCE_ROOT, target)} (БД вне repositories/)`)
           }
         }
-      }
-      if (hasDirectDbImport) {
-        offenders.push(relative(SOURCE_ROOT, file))
+        for (const spec of specs) {
+          const target = resolveSpecifier(file, spec)
+          if (!target) continue
+          if (isInside(target, gatewayDir) || isInside(target, serverDir)) {
+            offenders.push(`${rel} -> ${relative(SOURCE_ROOT, target)} (обратная зависимость)`)
+          }
+        }
+      } else if (rel.startsWith('gateway/')) {
+        for (const spec of specs) {
+          if (spec === '@gmdb/database' || spec.startsWith('@gmdb/database/')) {
+            offenders.push(`${rel} -> ${spec} (гейтвей не ходит в БД)`)
+            continue
+          }
+          const target = resolveSpecifier(file, spec)
+          if (!target) continue
+          const targetRel = relative(SOURCE_ROOT, target)
+          if (isInside(target, serverDir) || isInside(target, dbDir)) {
+            offenders.push(`${rel} -> ${targetRel} (нарушение границы gateway)`)
+          } else if (
+            isInside(target, modulesDir) &&
+            (targetRel.endsWith('.service.ts') || /\/repositories\//.test(targetRel))
+          ) {
+            offenders.push(`${rel} -> ${targetRel} (гейтвей знает только порты)`)
+          }
+        }
+      } else if (rel.startsWith('database/')) {
+        for (const spec of specs) {
+          const target = resolveSpecifier(file, spec)
+          if (!target) continue
+          if (
+            isInside(target, modulesDir) ||
+            isInside(target, gatewayDir) ||
+            isInside(target, serverDir)
+          ) {
+            offenders.push(
+              `${rel} -> ${relative(SOURCE_ROOT, target)} (database/ не знает верхние слои)`,
+            )
+          }
+        }
+      } else if (rel.startsWith('utils/')) {
+        for (const spec of specs) {
+          if (spec === '@gmdb/database' || spec.startsWith('@gmdb/database/')) {
+            offenders.push(`${rel} -> ${spec} (utils/ не знает БД)`)
+            continue
+          }
+          const target = resolveSpecifier(file, spec)
+          if (!target) continue
+          if (
+            isInside(target, modulesDir) ||
+            isInside(target, gatewayDir) ||
+            isInside(target, serverDir) ||
+            isInside(target, dbDir)
+          ) {
+            offenders.push(
+              `${rel} -> ${relative(SOURCE_ROOT, target)} (utils/ не знает верхние слои)`,
+            )
+          }
+        }
       }
     }
 
@@ -146,47 +292,22 @@ describe('архитектура backend', () => {
   })
 
   /**
-   * Гейтвей знает только порты: из `modules/` ему разрешены чистые функции и
-   * константы (`auth.oauth-state`, `telegram.constants`, `cocktail.types`),
-   * но не классы сервисов — иначе HTTP-слой тянет весь домен.
-   */
-  it('гейтвей не импортирует доменные сервисы', async () => {
-    const gatewayFiles = (await collectTypeScriptFiles(join(SOURCE_ROOT, 'gateway'))).filter(
-      (file) => !file.endsWith('.spec.ts'),
-    )
-    const offenders: string[] = []
-
-    for (const file of gatewayFiles) {
-      const text = await readFile(file, 'utf8')
-      for (const match of text.matchAll(/from '(@backend\/modules\/[^']+)'/g)) {
-        const specifier = match[1] ?? ''
-        if (/\.service$/.test(specifier)) {
-          offenders.push(`${relative(SOURCE_ROOT, file)} -> ${specifier}`)
-        }
-      }
-    }
-
-    expect(offenders).toEqual([])
-  })
-
-  /**
    * Конфигурация читается в одном месте — `utils/env.ts`. Тестовые
    * харнессы (`__tests__`, `__integration__`, `__e2e__`) — исключение: они
    * получают DSN из окружения раннера, а не из конфигурации приложения.
    */
-  it('читает process.env только через utils/env.ts', async () => {
+  it('читает process.env и Bun.env только через utils/env.ts', async () => {
     const files = await collectTypeScriptFiles(SOURCE_ROOT)
     const offenders: string[] = []
 
     for (const file of files) {
       const rel = relative(SOURCE_ROOT, file)
-      // Тестовые харнессы — в любом вложенном каталоге (`modules/x/__tests__`).
-      if (rel === 'utils/env.ts' || /(^|\/)(__tests__|__integration__|__e2e__)\//.test(rel)) {
+      if (rel === 'utils/env.ts' || isTestPath(rel)) {
         continue
       }
 
-      const text = await readFile(file, 'utf8')
-      if (/\bprocess\.env\b/.test(text)) offenders.push(rel)
+      const code = stripTsComments(await readFile(file, 'utf8'))
+      if (/\b(?:process|Bun)\.env\b/.test(code)) offenders.push(rel)
     }
 
     expect(offenders.sort()).toEqual([])
@@ -284,6 +405,108 @@ describe('архитектура backend', () => {
     }
 
     expect(offenders.sort()).toEqual([])
+  })
+
+  /**
+   * Глобальная рантайм-ловушка на порядок `rateLimitGuard -> auth` и ключ `ctx.route`:
+   * каждый роут (кроме K8s-проб `/health/live` и `/health/ready`) обязан вернуть 429
+   * до вызова `authenticator.verify` и построить ключ по шаблону `route.path`.
+   */
+  it('ставит rateLimitGuard до auth на всех роутах (кроме K8s-проб)', async () => {
+    const recordedKeys: string[] = []
+    const app = createTestGateway({
+      rateLimit: {
+        hit: async (key) => {
+          recordedKeys.push(key)
+          return { allowed: false, retryAfterSeconds: 42 }
+        },
+      },
+      auth: {
+        resolve: async () => {
+          throw new Error('AUTH_RAN_BEFORE_RATE_LIMIT')
+        },
+      },
+    })
+
+    const unthrottled = new Set(['GET /health/live', 'GET /health/ready'])
+    const violations: string[] = []
+
+    for (const route of app.routes) {
+      const label = `${route.method} ${route.path}`
+      recordedKeys.length = 0
+
+      const sampleParams = route.hooks.params
+        ? (sampleValueForSchema(route.hooks.params as JsonSchemaLike) as Record<string, unknown>)
+        : {}
+      let concretePath = route.path
+      for (const [key, value] of Object.entries(sampleParams)) {
+        concretePath = concretePath.replace(`:${key}`, encodeURIComponent(String(value)))
+      }
+      concretePath = concretePath.replace(/:([A-Za-z0-9_]+)/g, '1')
+
+      const url = new URL(`http://localhost${concretePath}`)
+      if (route.hooks.query) {
+        const sampleQuery = sampleValueForSchema(route.hooks.query as JsonSchemaLike) as Record<
+          string,
+          unknown
+        >
+        for (const [key, value] of Object.entries(sampleQuery)) {
+          if (Array.isArray(value)) {
+            for (const item of value) url.searchParams.append(key, String(item))
+          } else {
+            url.searchParams.set(key, String(value))
+          }
+        }
+      }
+
+      const headers: Record<string, string> = {
+        cookie: 'token=fake.jwt.token',
+        'x-api-key': 'fake',
+        'x-telegram-bot-api-secret-token': 'fake',
+      }
+      let body: BodyInit | undefined
+      if (route.hooks.body) {
+        if (label === 'POST /auth/me/avatar') {
+          const fd = new FormData()
+          fd.set(
+            'file',
+            new File([new Uint8Array([137, 80, 78, 71])], 'a.png', { type: 'image/png' }),
+          )
+          body = fd
+        } else {
+          headers['content-type'] = 'application/json'
+          body = JSON.stringify(sampleValueForSchema(route.hooks.body as JsonSchemaLike))
+        }
+      }
+
+      const res = await app.handle(
+        new Request(url.toString(), {
+          method: route.method,
+          headers,
+          ...(body !== undefined ? { body } : {}),
+        }),
+      )
+
+      if (unthrottled.has(label)) {
+        if (recordedKeys.length > 0) {
+          violations.push(
+            `${label}: проба не должна вызывать rateLimit.hit (${recordedKeys.join(', ')})`,
+          )
+        }
+        continue
+      }
+
+      const expectedKey = `rl:${label}:unknown`
+      if (res.status !== 429) {
+        violations.push(`${label}: ожидали 429 до auth/валидации, получили ${res.status}`)
+      } else if (recordedKeys.length !== 1 || recordedKeys[0] !== expectedKey) {
+        violations.push(
+          `${label}: ожидали ключ [${expectedKey}], получили [${recordedKeys.join(', ')}]`,
+        )
+      }
+    }
+
+    expect(violations).toEqual([])
   })
 
   /**

@@ -162,7 +162,7 @@ export const useWordle = defineQuery(() => {
   const isFinished = computed(() => status.value !== WordleGameStatus.IN_PROGRESS)
   const isSubmitting = computed(() =>
     isPractice.value
-      ? isSubmittingPractice.value || isGivingUpPractice.value
+      ? isSubmittingPractice.value || isGivingUpPractice.value || isStartingPractice.value
       : isSubmittingDaily.value,
   )
   const isStateLoading = computed(() =>
@@ -176,7 +176,8 @@ export const useWordle = defineQuery(() => {
       isSubmitting.value ||
       isFinished.value ||
       isStateLoading.value ||
-      (!isPractice.value && (isGuest.value || !state.value)),
+      !activeState.value ||
+      (!isPractice.value && isGuest.value),
   )
 
   const letterStates = computed<Partial<Record<string, WordleLetterState>>>(() => {
@@ -256,7 +257,8 @@ export const useWordle = defineQuery(() => {
     if (
       isSubmitting.value ||
       isFinished.value ||
-      (!isPractice.value && (isGuest.value || !state.value))
+      !activeState.value ||
+      (!isPractice.value && isGuest.value)
     )
       return
     const word = guessCells.value.map((cell) => cell ?? '').join('')

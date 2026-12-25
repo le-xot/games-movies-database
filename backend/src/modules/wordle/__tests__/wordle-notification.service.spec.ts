@@ -42,13 +42,10 @@ function makeSubscription(overrides: Partial<Record<string, unknown>> = {}) {
 
 function makeGame(overrides: Partial<Record<string, unknown>> = {}) {
   return {
-    id: 'game-1',
     userId: 'user-1',
     date: YESTERDAY,
-    answer: 'слово',
-    guesses: ['слово'],
+    attempts: 1,
     status: WordleGameStatus.WON,
-    createdAt: '2026-09-19T10:00:00Z',
     ...overrides,
   }
 }
@@ -72,7 +69,7 @@ function createService() {
   telegramLink.getChatByChatId = mock(() => Promise.resolve(makeChat() as never))
   telegramLink.resolveOrBindUser = mock(() => Promise.resolve(makeChat() as never))
   const notifications = createMock(DrizzleWordleNotificationRepository)
-  notifications.findAllWithChats = mock(() => Promise.resolve([]))
+  notifications.findAllEnabledWithChats = mock(() => Promise.resolve([]))
   notifications.updateSettings = mock(() => Promise.resolve(makeSubscription() as never))
   const redis: { send: (command: string, args: string[]) => Promise<unknown> } = {
     send: () => Promise.resolve('OK'),
@@ -98,7 +95,7 @@ function stubAudience(
     send?: (chatId: string, text: string) => Promise<boolean>
   } = {},
 ) {
-  notifications.findAllWithChats = mock(() =>
+  notifications.findAllEnabledWithChats = mock(() =>
     Promise.resolve((options.subscriptions ?? [makeSubscription()]) as never),
   )
   notifications.findUserIdsWonOnDate = mock(() => Promise.resolve(options.winners ?? ['user-1']))
@@ -146,7 +143,7 @@ function createRoutedService() {
   )
 
   const notifications = createMock(DrizzleWordleNotificationRepository)
-  notifications.findAllWithChats = mock(() => Promise.resolve([]))
+  notifications.findAllEnabledWithChats = mock(() => Promise.resolve([]))
   notifications.updateSettings = mock(() => Promise.resolve(makeSubscription() as never))
   const telegramLink = createMock(TelegramLinkService)
   telegramLink.isAvailable = mock(() => true)

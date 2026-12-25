@@ -10,7 +10,7 @@ import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { WordleLetterState } from '@backend/modules/wordle/wordle.scoring'
 import { WordleService } from '@backend/modules/wordle/wordle.service'
 import { DomainEvents } from '@backend/utils/domain-events'
-import { BadRequestError } from '@backend/utils/errors'
+import { BadRequestError, ConflictError } from '@backend/utils/errors'
 import type { WordleDictionary } from '@backend/modules/wordle/wordle.dictionary'
 
 const NOW = new Date('2026-09-20T10:00:00.000Z')
@@ -121,7 +121,7 @@ describe('WordleService', () => {
     it('normalizes yo to ye before validation', async () => {
       await service.makeGuess('user-1', 'ЁЖИКИ', NOW)
 
-      expect(mockRepo.appendGuess).toHaveBeenCalledWith('game-1', 'ежики')
+      expect(mockRepo.appendGuess).toHaveBeenCalledWith('game-1', 'ежики', 0)
     })
 
     it('allows repeating a guess and spends an attempt', async () => {
@@ -134,7 +134,7 @@ describe('WordleService', () => {
 
       const state = await service.makeGuess('user-1', 'кокос', NOW)
 
-      expect(mockRepo.appendGuess).toHaveBeenCalledWith('game-1', 'кокос')
+      expect(mockRepo.appendGuess).toHaveBeenCalledWith('game-1', 'кокос', 1)
       expect(state.attempts).toBe(2)
       expect(state.status).toBe(WordleGameStatus.IN_PROGRESS)
     })
@@ -146,7 +146,7 @@ describe('WordleService', () => {
 
       const state = await service.makeGuess('user-1', ANSWER, NOW)
 
-      expect(mockRepo.appendGuess).toHaveBeenCalledWith('game-1', ANSWER)
+      expect(mockRepo.appendGuess).toHaveBeenCalledWith('game-1', ANSWER, 0)
       expect(state.status).toBe(WordleGameStatus.WON)
       expect(state.answer).toBe(ANSWER)
     })
@@ -183,9 +183,29 @@ describe('WordleService', () => {
 
     it('rejects the guess when a concurrent request already finished the game', async () => {
       mockRepo.appendGuess = mock(() => Promise.resolve(null))
+      mockRepo.findByUserAndDate = mock(() =>
+        Promise.resolve(makeGame({ status: WordleGameStatus.WON })),
+      )
 
       await expect(service.makeGuess('user-1', 'кокос', NOW)).rejects.toThrow(
         new BadRequestError('Игра на сегодня уже завершена'),
+      )
+    })
+
+    it('throws ConflictError when a concurrent guess advanced attempts', async () => {
+      let calls = 0
+      mockRepo.findByUserAndDate = mock(() => {
+        calls += 1
+        return Promise.resolve(
+          calls === 1
+            ? makeGame({ guesses: [] })
+            : makeGame({ guesses: ['птица'], status: WordleGameStatus.IN_PROGRESS }),
+        )
+      })
+      mockRepo.appendGuess = mock(() => Promise.resolve(null))
+
+      await expect(service.makeGuess('user-1', 'кокос', NOW)).rejects.toThrow(
+        new ConflictError('Параллельный ход уже обработан'),
       )
     })
 
@@ -240,7 +260,7 @@ describe('WordleService', () => {
       mockRepo.findFinishedWithUsers = mock(() =>
         Promise.resolve([
           {
-            game: makeGame({ userId: 'user-2', guesses: [ANSWER], status: WordleGameStatus.WON }),
+            game: { date: TODAY, status: WordleGameStatus.WON, attempts: 1 },
             user: {
               id: 'user-2',
               login: 'bob',
@@ -250,7 +270,7 @@ describe('WordleService', () => {
             },
           },
           {
-            game: makeGame({ userId: 'user-1', guesses: ['кокос'], status: WordleGameStatus.LOST }),
+            game: { date: TODAY, status: WordleGameStatus.LOST, attempts: 1 },
             user: {
               id: 'user-1',
               login: 'lexa',
@@ -270,8 +290,8 @@ describe('WordleService', () => {
   })
 
   describe('getLeaderboard', () => {
-    const row = {
-      game: makeGame({ guesses: [ANSWER], status: WordleGameStatus.WON }),
+    const summaryRow = {
+      game: { date: TODAY, status: WordleGameStatus.WON, attempts: 1 },
       user: {
         id: 'user-1',
         login: 'lexa',
@@ -280,9 +300,13 @@ describe('WordleService', () => {
         avatarFrameId: null,
       },
     }
+    const row = {
+      game: makeGame({ guesses: [ANSWER], status: WordleGameStatus.WON }),
+      user: summaryRow.user,
+    }
 
     beforeEach(() => {
-      mockRepo.findFinishedWithUsers = mock(() => Promise.resolve([row]))
+      mockRepo.findFinishedWithUsers = mock(() => Promise.resolve([summaryRow]))
       mockRepo.findFinishedWithUsersByDate = mock(() => Promise.resolve([row]))
     })
 

@@ -92,7 +92,7 @@ describe('validateCatalog', () => {
     expect(problems[0]).toContain('доза')
   })
 
-  it('ловит дубликат позиции в рецепте', () => {
+  it('ловит дубликат ингредиента в рецепте', () => {
     const catalog = cloneCatalog()
     const cocktail = firstCocktail(catalog)
     cocktail.items.push({ ...firstItem(cocktail) })
@@ -101,6 +101,31 @@ describe('validateCatalog', () => {
 
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain('дважды')
+  })
+
+  it('ловит пустое имя ингредиента', () => {
+    const catalog = cloneCatalog()
+    const ingredient = catalog.ingredients[0]
+    if (!ingredient) throw new Error('в CATALOG нет ингредиентов')
+    ingredient.name = '   '
+
+    const problems = validateCatalog(catalog)
+
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('name')
+  })
+
+  it('ловит пустой name и glass коктейля', () => {
+    const catalog = cloneCatalog()
+    const cocktail = firstCocktail(catalog)
+    cocktail.name = ' '
+    cocktail.glass = ''
+
+    const problems = validateCatalog(catalog)
+
+    expect(problems).toHaveLength(2)
+    expect(problems[0]).toContain('name')
+    expect(problems[1]).toContain('glass')
   })
 
   it('ловит пустой sourceName', () => {

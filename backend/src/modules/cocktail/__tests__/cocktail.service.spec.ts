@@ -56,6 +56,7 @@ function createRepository(
 
   return {
     replaceBarCalls,
+    findIngredients: mock(async () => ingredients),
     findCatalog: mock(async () => ({ ingredients, cocktails })),
     findIngredientIds: mock(async () => ingredients.map((ingredient) => ingredient.id)),
     findBarIngredientIds: mock(async () => bar),
@@ -119,6 +120,8 @@ describe('CocktailService', () => {
 
     const catalog = await service.getCatalog()
 
+    expect(repository.findIngredients).toHaveBeenCalledTimes(1)
+    expect(repository.findCatalog).not.toHaveBeenCalled()
     expect(catalog.shelves.map((shelf) => shelf.id)).toEqual([
       IngredientCategory.SPIRIT,
       IngredientCategory.BITTER,

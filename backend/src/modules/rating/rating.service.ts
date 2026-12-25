@@ -107,6 +107,11 @@ export class RatingService {
         total:
           member.counts.DISLIKE + member.counts.BEER + member.counts.LIKE + member.counts.RECOMMEND,
       }))
-      .sort((a, b) => b.total - a.total)
+      .sort(
+        (a, b) =>
+          b.total - a.total ||
+          a.login.localeCompare(b.login, 'ru') ||
+          a.userId.localeCompare(b.userId),
+      )
   }
 }

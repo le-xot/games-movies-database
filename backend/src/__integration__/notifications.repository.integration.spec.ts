@@ -43,6 +43,22 @@ setupIntegrationSuite('Notification repositories (integration)', ({ db }) => {
     expect(await chats.findByChatId('chat-300')).toBeNull()
   })
 
+  it('serializes concurrent telegram chat upserts for the same chatId', async () => {
+    const alice = await seedUser(db, 'tg-race-alice')
+    const bob = await seedUser(db, 'tg-race-bob')
+
+    await Promise.all([
+      chats.upsert({ userId: alice.id, chatId: 'chat-shared', telegramUsername: 'alice' }),
+      chats.upsert({ userId: bob.id, chatId: 'chat-shared', telegramUsername: 'bob' }),
+    ])
+
+    const owner = await chats.findByChatId('chat-shared')
+    expect(owner).not.toBeNull()
+    expect([alice.id, bob.id]).toContain(owner!.userId)
+    const otherId = owner!.userId === alice.id ? bob.id : alice.id
+    expect(await chats.findByUserId(otherId)).toBeNull()
+  })
+
   it('stores weather subscriptions and returns only enabled rows joined with telegram chats', async () => {
     const linked = await seedUser(db, 'weather-linked')
     const unlinked = await seedUser(db, 'weather-unlinked')
@@ -113,7 +129,14 @@ setupIntegrationSuite('Notification repositories (integration)', ({ db }) => {
     expect(createdViaPatch.eveningEnabled).toBe(true)
     expect(createdViaPatch.eveningTime).toBe('21:00')
 
-    const withChats = await wordle.findAllWithChats()
+    const disabledUser = await seedUser(db, 'wordle-disabled')
+    await chats.upsert({ userId: disabledUser.id, chatId: 'chat-wd2', telegramUsername: 'off_tg' })
+    await wordle.updateSettings(disabledUser.id, {
+      morningEnabled: false,
+      eveningEnabled: false,
+    })
+
+    const withChats = await wordle.findAllEnabledWithChats()
     expect(withChats).toHaveLength(1)
     expect(withChats[0]?.chatId).toBe('chat-wd1')
 
@@ -123,6 +146,7 @@ setupIntegrationSuite('Notification repositories (integration)', ({ db }) => {
         userId: winner.id,
         date: '2026-12-20',
         answer: 'слово',
+        guesses: ['слово'],
         status: WordleGameStatus.WON,
       },
       {
@@ -130,6 +154,7 @@ setupIntegrationSuite('Notification repositories (integration)', ({ db }) => {
         userId: loser.id,
         date: '2026-12-20',
         answer: 'слово',
+        guesses: ['кокос', 'птица'],
         status: WordleGameStatus.LOST,
       },
       {
@@ -147,7 +172,16 @@ setupIntegrationSuite('Notification repositories (integration)', ({ db }) => {
     )
 
     const finishedGames = await wordle.findFinishedGamesByUserIds([winner.id, loser.id, playing.id])
-    expect(finishedGames.map((g) => g.userId).sort()).toEqual([winner.id, loser.id].sort())
+    expect(
+      finishedGames
+        .map((g) => ({ userId: g.userId, attempts: g.attempts }))
+        .sort((a, b) => a.userId.localeCompare(b.userId)),
+    ).toEqual(
+      [
+        { userId: winner.id, attempts: 1 },
+        { userId: loser.id, attempts: 2 },
+      ].sort((a, b) => a.userId.localeCompare(b.userId)),
+    )
     expect(await wordle.findFinishedGamesByUserIds([])).toEqual([])
   })
 })

@@ -149,6 +149,59 @@ describe('UserService', () => {
       )
     })
 
+    it('returns the concurrently created user when create throws ConflictError for the same platform', async () => {
+      const racedUser: UserDomain = {
+        ...baseUser,
+        id: 'user-raced',
+        login: 'racer',
+      }
+      let calls = 0
+      mockRepo.findByPlatformId = mock(() => {
+        calls += 1
+        return Promise.resolve(calls === 1 ? null : racedUser)
+      }) as any
+      mockRepo.create = mock(() => Promise.reject(new ConflictError('duplicate'))) as any
+
+      const result = await service.upsertUser('kick-race', { login: 'racer' }, 'KICK')
+
+      expect(result).toEqual(racedUser)
+      expect(mockRepo.update).not.toHaveBeenCalled()
+      expect(mockEventEmitter.emit).not.toHaveBeenCalled()
+    })
+
+    it('falls back to the next login candidate when create hits a concurrent login collision', async () => {
+      const createdUser: UserDomain = {
+        ...baseUser,
+        id: 'user-4',
+        login: 'race_kick',
+        profileImageUrl: '',
+      }
+      mockRepo.findByPlatformId = mock(() => Promise.resolve(null)) as any
+      let createAttempt = 0
+      const create = mock((input: { login: string }) => {
+        createAttempt += 1
+        if (createAttempt === 1) {
+          return Promise.reject(new ConflictError('Логин уже занят'))
+        }
+        return Promise.resolve({ ...createdUser, login: input.login })
+      }) as any
+      mockRepo.create = create
+      mockRepo.update = mock((id: string, data: { profileImageUrl: string }) =>
+        Promise.resolve({ ...createdUser, id, profileImageUrl: data.profileImageUrl }),
+      ) as any
+
+      const result = await service.upsertUser('kick-10', { login: 'race' }, 'KICK')
+
+      expect(create).toHaveBeenCalledTimes(2)
+      expect((create as ReturnType<typeof mock>).mock.calls[0]?.[0]).toMatchObject({
+        login: 'race',
+      })
+      expect((create as ReturnType<typeof mock>).mock.calls[1]?.[0]).toMatchObject({
+        login: 'race_kick',
+      })
+      expect(result.login).toBe('race_kick')
+    })
+
     it('keeps empty url when generation fails on login', async () => {
       const emptyAvatarUser: UserDomain = { ...baseUser, profileImageUrl: '' }
       const updatedUser: UserDomain = { ...emptyAvatarUser }
@@ -346,7 +399,7 @@ describe('UserService', () => {
   })
 
   describe('deleteUserById', () => {
-    it('deletes a user with cascade and emits an event', async () => {
+    it('deletes a user and emits an event', async () => {
       const user: UserDomain = {
         id: 'user-8',
         login: 'login-8',
@@ -362,16 +415,16 @@ describe('UserService', () => {
       const findById = mock(() =>
         Promise.resolve(user),
       ) as unknown as DrizzleUserRepository['findById']
-      const deleteWithCascade = mock(() =>
+      const deleteById = mock(() =>
         Promise.resolve(),
-      ) as unknown as DrizzleUserRepository['deleteWithCascade']
+      ) as unknown as DrizzleUserRepository['deleteById']
       mockRepo.findById = findById
-      mockRepo.deleteWithCascade = deleteWithCascade
+      mockRepo.deleteById = deleteById
 
       await service.deleteUserById('user-8')
 
       expect(findById).toHaveBeenCalledWith('user-8')
-      expect(deleteWithCascade).toHaveBeenCalledWith('user-8')
+      expect(deleteById).toHaveBeenCalledWith('user-8')
       expect(mockEventEmitter.emit).toHaveBeenCalledWith('update-users', {
         userId: 'user-8',
         action: 'deleted',
@@ -385,7 +438,7 @@ describe('UserService', () => {
       mockRepo.findById = findById
 
       await expect(service.deleteUserById('missing-id')).rejects.toThrow(NotFoundError)
-      expect(mockRepo.deleteWithCascade).not.toHaveBeenCalled()
+      expect(mockRepo.deleteById).not.toHaveBeenCalled()
       expect(mockEventEmitter.emit).not.toHaveBeenCalled()
     })
   })

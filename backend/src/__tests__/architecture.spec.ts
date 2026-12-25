@@ -124,9 +124,20 @@ describe('архитектура backend', () => {
     )
     const offenders: string[] = []
 
+    const dbDir = `${join(SOURCE_ROOT, 'database')}/`
     for (const file of files) {
       const text = await readFile(file, 'utf8')
-      if (text.includes('@backend/database/drizzle.service') || text.includes('@gmdb/database')) {
+      let hasDirectDbImport = text.includes('@gmdb/database')
+      if (!hasDirectDbImport) {
+        for (const match of text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+          const target = resolveSpecifier(file, match[1] ?? '')
+          if (target?.startsWith(dbDir)) {
+            hasDirectDbImport = true
+            break
+          }
+        }
+      }
+      if (hasDirectDbImport) {
         offenders.push(relative(SOURCE_ROOT, file))
       }
     }

@@ -1,5 +1,5 @@
 import { records, userAccounts, users } from '@gmdb/database/schema'
-import { eq, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 
 export interface KnownImageUrlChecker {
@@ -15,26 +15,13 @@ export class DrizzleImgUrlRepository implements KnownImageUrlChecker {
   constructor(private readonly drizzle: DrizzleService) {}
 
   async exists(url: string): Promise<boolean> {
-    const [recordMatch] = await this.drizzle.db
-      .select({ one: sql<number>`1` })
-      .from(records)
-      .where(eq(records.posterUrl, url))
-      .limit(1)
-    if (recordMatch) return true
-
-    const [userMatch] = await this.drizzle.db
-      .select({ one: sql<number>`1` })
-      .from(users)
-      .where(eq(users.profileImageUrl, url))
-      .limit(1)
-    if (userMatch) return true
-
-    const [accountMatch] = await this.drizzle.db
-      .select({ one: sql<number>`1` })
-      .from(userAccounts)
-      .where(eq(userAccounts.platformAvatar, url))
-      .limit(1)
-
-    return Boolean(accountMatch)
+    const [row] = await this.drizzle.db.execute<{ found: boolean }>(sql`
+      SELECT (
+        EXISTS (SELECT 1 FROM ${records} WHERE ${records.posterUrl} = ${url})
+        OR EXISTS (SELECT 1 FROM ${users} WHERE ${users.profileImageUrl} = ${url})
+        OR EXISTS (SELECT 1 FROM ${userAccounts} WHERE ${userAccounts.platformAvatar} = ${url})
+      ) AS "found"
+    `)
+    return Boolean(row?.found)
   }
 }

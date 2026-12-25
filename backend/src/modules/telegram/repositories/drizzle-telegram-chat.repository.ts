@@ -1,5 +1,5 @@
 import { telegramNotificationChats } from '@gmdb/database/schema'
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq, ne, sql } from 'drizzle-orm'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 import type { SelectRow } from '@gmdb/database'
 
@@ -30,6 +30,11 @@ export class DrizzleTelegramChatRepository {
     telegramUsername: string | null
   }): Promise<TelegramNotificationChatRecord> {
     return await this.drizzle.db.transaction(async (tx) => {
+      const lockKeys = [`tg-chat:chat:${data.chatId}`, `tg-chat:user:${data.userId}`].sort()
+      for (const key of lockKeys) {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`)
+      }
+
       await tx
         .delete(telegramNotificationChats)
         .where(
@@ -39,16 +44,16 @@ export class DrizzleTelegramChatRepository {
           ),
         )
 
-      const [updated] = await tx
-        .update(telegramNotificationChats)
-        .set({ chatId: data.chatId, telegramUsername: data.telegramUsername })
-        .where(eq(telegramNotificationChats.userId, data.userId))
+      const [saved] = await tx
+        .insert(telegramNotificationChats)
+        .values(data)
+        .onConflictDoUpdate({
+          target: telegramNotificationChats.userId,
+          set: { chatId: data.chatId, telegramUsername: data.telegramUsername },
+        })
         .returning()
-      if (updated) return updated
-
-      const [created] = await tx.insert(telegramNotificationChats).values(data).returning()
-      if (!created) throw new Error('Failed to create telegram notification chat')
-      return created
+      if (!saved) throw new Error('Failed to upsert telegram notification chat')
+      return saved
     })
   }
 

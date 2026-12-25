@@ -18,6 +18,7 @@ import {
 import { SQL } from 'bun'
 import { eq, sql } from 'drizzle-orm'
 import { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
+import { ConflictError } from '@backend/utils/errors'
 import { createTestDb, TEST_DATASOURCE_URL } from './helpers/db'
 import { seedLike, seedRecord, seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
@@ -103,20 +104,97 @@ setupIntegrationSuite('DrizzleUserRepository (integration)', ({ db }) => {
     await expect(repository.update('missing-id', { login: 'x' })).rejects.toThrow('not found')
   })
 
-  it('deletes the user with likes and suggestion ownerships', async () => {
+  it('deletes the user and cascades child rows at the database level', async () => {
     const user = await seedUser(db, 'victim')
     const [record] = await db.insert(records).values(seedRecord()).returning()
     if (!record) throw new Error('seed failed')
+    await db.insert(cocktailIngredients).values({
+      id: 'victim-gin',
+      name: 'Gin',
+      category: 'SPIRIT',
+      defaultTier: 'CORE',
+      sortOrder: 0,
+    })
     await seedLike(db, user.id, record.id)
+    await db.insert(recordRatings).values({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      recordId: record.id,
+      grade: RecordGrade.LIKE,
+    })
     await db.insert(suggestionOwnerships).values({ recordId: record.id, userId: user.id })
+    await db.insert(userAccounts).values({
+      userId: user.id,
+      platform: 'TWITCH',
+      platformUserId: 'victim-tw',
+      platformLogin: 'victim',
+    })
+    await db.insert(wordleGames).values({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      date: '2026-09-01',
+      answer: 'слово',
+    })
+    await db.insert(cocktailBarItems).values({ userId: user.id, ingredientId: 'victim-gin' })
 
-    await repository.deleteWithCascade(user.id)
+    await repository.deleteById(user.id)
 
     expect(await repository.findById(user.id)).toBeNull()
     expect(await db.select().from(likes).where(eq(likes.userId, user.id))).toHaveLength(0)
     expect(
+      await db.select().from(recordRatings).where(eq(recordRatings.userId, user.id)),
+    ).toHaveLength(0)
+    expect(
       await db.select().from(suggestionOwnerships).where(eq(suggestionOwnerships.userId, user.id)),
     ).toHaveLength(0)
+    expect(
+      await db.select().from(userAccounts).where(eq(userAccounts.userId, user.id)),
+    ).toHaveLength(0)
+    expect(await db.select().from(wordleGames).where(eq(wordleGames.userId, user.id))).toHaveLength(
+      0,
+    )
+    expect(
+      await db.select().from(cocktailBarItems).where(eq(cocktailBarItems.userId, user.id)),
+    ).toHaveLength(0)
+  })
+
+  it('throws ConflictError on case-insensitive duplicate logins and duplicate platform accounts', async () => {
+    const first = await repository.create(
+      userData({ login: 'Alice', platform: 'TWITCH', platformUserId: 'tw-dup-1' }),
+    )
+    const second = await repository.create(
+      userData({ login: 'Bob', platform: 'KICK', platformUserId: 'kick-dup-1' }),
+    )
+
+    await expect(
+      repository.create(
+        userData({ login: 'alice', platform: 'GITHUB', platformUserId: 'gh-dup-1' }),
+      ),
+    ).rejects.toThrow(ConflictError)
+
+    await expect(
+      repository.create(
+        userData({ login: 'Charlie', platform: 'TWITCH', platformUserId: 'tw-dup-1' }),
+      ),
+    ).rejects.toThrow(ConflictError)
+
+    await expect(repository.update(second.id, { login: 'ALICE' })).rejects.toThrow(ConflictError)
+
+    await expect(
+      repository.linkPlatformAccount(second.id, {
+        platform: 'TWITCH',
+        platformUserId: 'tw-dup-1',
+        platformLogin: 'alice',
+      }),
+    ).rejects.toThrow(ConflictError)
+
+    await expect(
+      repository.linkPlatformAccount(first.id, {
+        platform: 'TWITCH',
+        platformUserId: 'tw-other-1',
+        platformLogin: 'alice2',
+      }),
+    ).rejects.toThrow(ConflictError)
   })
 
   it('links and unlinks platform accounts and prevents unlinking the last account', async () => {

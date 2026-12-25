@@ -1,5 +1,6 @@
-import { likes, recordRatings, records, suggestionOwnerships } from '@gmdb/database/schema'
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
+import { likes, records, suggestionOwnerships } from '@gmdb/database/schema'
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
+import { ciContains, ciOrder } from '@backend/database/collation'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 import type {
   CreateRecordData,
@@ -42,7 +43,7 @@ export class DrizzleRecordRepository {
     return (
       (await this.drizzle.db.query.records.findFirst({
         where: eq(records.id, id),
-        with: { likes: true },
+        with: { likes: { orderBy: [asc(likes.createdAt), asc(likes.id)] } },
       })) ?? null
     )
   }
@@ -52,8 +53,7 @@ export class DrizzleRecordRepository {
 
     const search = filters.search?.trim()
     if (search) {
-      const escaped = search.replace(/[\\%_]/g, '\\$&')
-      conditions.push(sql`${records.title} COLLATE "pg_c_utf8" ILIKE ${`%${escaped}%`} ESCAPE '\\'`)
+      conditions.push(ciContains(records.title, search))
     }
     if (filters.status?.length) conditions.push(inArray(records.status, filters.status))
     if (filters.type) conditions.push(eq(records.type, filters.type))
@@ -68,13 +68,14 @@ export class DrizzleRecordRepository {
     sort: RecordSortOptions,
     pagination: { skip: number; take: number },
   ): Promise<RecordWithRelations[]> {
-    const column = sort.orderBy === 'title' ? records.title : records.id
-    const direction = sort.direction === 'desc' ? desc(column) : asc(column)
+    const dir = sort.direction === 'desc' ? 'desc' : 'asc'
+    const idOrder = dir === 'desc' ? desc(records.id) : asc(records.id)
+    const orderBy = sort.orderBy === 'title' ? [ciOrder(records.title, dir), idOrder] : [idOrder]
 
     return await this.drizzle.db.query.records.findMany({
       where: this.buildWhere(filters),
-      with: { likes: true },
-      orderBy: direction,
+      with: { likes: { orderBy: [asc(likes.createdAt), asc(likes.id)] } },
+      orderBy,
       limit: pagination.take,
       offset: pagination.skip,
     })
@@ -101,7 +102,7 @@ export class DrizzleRecordRepository {
       await tx.update(records).set(values).where(eq(records.id, id))
       const updated = await tx.query.records.findFirst({
         where: eq(records.id, id),
-        with: { likes: true },
+        with: { likes: { orderBy: [asc(likes.createdAt), asc(likes.id)] } },
       })
       if (!updated) throw new Error(`Record ${id} not found`)
       return updated
@@ -109,10 +110,6 @@ export class DrizzleRecordRepository {
   }
 
   async delete(id: number): Promise<void> {
-    await this.drizzle.db.transaction(async (tx) => {
-      await tx.delete(likes).where(eq(likes.recordId, id))
-      await tx.delete(recordRatings).where(eq(recordRatings.recordId, id))
-      await tx.delete(records).where(eq(records.id, id))
-    })
+    await this.drizzle.db.delete(records).where(eq(records.id, id))
   }
 }

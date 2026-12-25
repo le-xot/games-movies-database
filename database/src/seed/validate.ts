@@ -6,8 +6,10 @@ import type { SeedCatalog, SeedIngredient } from './types'
  *
  * Возвращает список проблем: пустой массив — каталог можно заливать.
  * Правила повторяют ограничения таблиц (`id` уникальны, состав ссылается на
- * существующие ингредиенты, `position` уникален) плюс смысловые: у коктейля
- * обязан быть хотя бы один `CORE`, а `garnish` не дублирует `EXTRA`-строку.
+ * существующие ингредиенты; `position` назначается монотонно из порядка массива
+ * `items`, а `(cocktailId, ingredientId)` и `(cocktailId, position)` уникальны)
+ * плюс смысловые: непустые `name`/`glass`, у коктейля обязан быть хотя бы один
+ * `CORE`, а `garnish` не дублирует `EXTRA`-строку.
  */
 export function validateCatalog(catalog: SeedCatalog): string[] {
   const problems: string[] = []
@@ -17,6 +19,10 @@ export function validateCatalog(catalog: SeedCatalog): string[] {
     if (ingredients.has(ingredient.id)) {
       problems.push(`ингредиент "${ingredient.id}": id дублируется`)
       continue
+    }
+
+    if (!ingredient.name.trim()) {
+      problems.push(`ингредиент "${ingredient.id}": пустой name`)
     }
 
     ingredients.set(ingredient.id, ingredient)
@@ -32,6 +38,14 @@ export function validateCatalog(catalog: SeedCatalog): string[] {
     }
 
     cocktailIds.add(cocktail.id)
+
+    if (!cocktail.name.trim()) {
+      problems.push(`${label}: пустой name`)
+    }
+
+    if (!cocktail.glass.trim()) {
+      problems.push(`${label}: пустой glass`)
+    }
 
     if (!cocktail.sourceName.trim()) {
       problems.push(`${label}: пустой sourceName`)

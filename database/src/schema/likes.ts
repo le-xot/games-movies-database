@@ -27,7 +27,7 @@ export const likes = pgTable(
       foreignColumns: [records.id],
       name: 'likes_recordId_fkey',
     })
-      .onDelete('restrict')
+      .onDelete('cascade')
       .onUpdate('cascade'),
   ],
 )

@@ -18,7 +18,7 @@ backend/src/
 │   └── <домен>.ts       # модели + роуты одного домена
 ├── server/              # composition root, wiring/, http-сервер, lifecycle/shutdown
 ├── api-types.ts         # алиасы доменных типов для фронта (только типы)
-├── database/            # DrizzleService (pg.Pool + drizzle)
+├── database/            # DrizzleService (Bun.SQL + drizzle), collation.ts, pg-errors.ts
 ├── utils/               # env, ошибки, логгер, лимиты, доменные события
 ├── __tests__/           # хелперы юнит-тестов
 ├── __integration__/     # интеграционные тесты на Postgres (lists_test)
@@ -65,7 +65,10 @@ backend/src/
 
 - **Свои обёртки над TypeBox/Elysia**: не изобретать `enumUnion`-подобное — у TypeBox есть
   `t.Enum`, и он сохраняет литеральные типы Eden.
-- **Drizzle**: не создавать `pg.Pool` вне `DrizzleService`.
+- **Drizzle**: не создавать `Bun.SQL` / `pg.Pool` вне `DrizzleService`.
+  Для регистронезависимого поиска и сортировки под локалью `C` используй
+  `database/collation.ts` (`pg_c_utf8`), а для проверки нарушений уникальности (`23505`) —
+  `database/pg-errors.ts` (`isUniqueViolation`).
 - **SQL в сервисах**: доменный сервис не импортирует `DrizzleService`/`@gmdb/database/schema` —
   только через репозиторий; проверяет `__tests__/architecture.spec.ts`.
 - **`console.*` в коде** — только `utils/logger.ts`, `main.ts` и скрипты; oxlint это ловит.

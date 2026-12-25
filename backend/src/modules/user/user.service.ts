@@ -100,25 +100,39 @@ export class UserService {
     }
 
     const baseLogin = data.login.trim() || `${platform.toLowerCase()}_user`
+    const candidates = [
+      baseLogin,
+      `${baseLogin}_${platform.toLowerCase()}`,
+      `${baseLogin}_${crypto.randomUUID().slice(0, 6)}`,
+      `${baseLogin}_${crypto.randomUUID().slice(0, 8)}`,
+    ]
+
+    let createdUser: UserDomain | null = null
     let resolvedLogin = baseLogin
-    const loginTaken = await this.userRepository.findByLogin(resolvedLogin)
-    if (loginTaken) {
-      resolvedLogin = `${baseLogin}_${platform.toLowerCase()}`
-      if (await this.userRepository.findByLogin(resolvedLogin)) {
-        resolvedLogin = `${baseLogin}_${crypto.randomUUID().slice(0, 6)}`
+    for (const candidate of candidates) {
+      if (await this.userRepository.findByLogin(candidate)) continue
+      try {
+        createdUser = await this.userRepository.create({
+          login: candidate,
+          role: data.role ?? UserRole.USER,
+          profileImageUrl: '',
+          color: data.color ?? '#333333',
+          platform,
+          platformUserId: platformId,
+          platformLogin: data.login,
+          platformAvatar: data.platformAvatar,
+        })
+        resolvedLogin = candidate
+        break
+      } catch (error) {
+        if (!(error instanceof ConflictError)) throw error
+        const raced = await this.userRepository.findByPlatformId(platform, platformId)
+        if (raced) return raced
       }
     }
-
-    const createdUser = await this.userRepository.create({
-      login: resolvedLogin,
-      role: data.role ?? UserRole.USER,
-      profileImageUrl: '',
-      color: data.color ?? '#333333',
-      platform,
-      platformUserId: platformId,
-      platformLogin: data.login,
-      platformAvatar: data.platformAvatar,
-    })
+    if (!createdUser) {
+      throw new ConflictError('Логин уже занят')
+    }
 
     const profileImageUrl = await this.safeGenerateDefaultAvatar(createdUser.id, resolvedLogin, '')
     const user = await this.userRepository.update(createdUser.id, { profileImageUrl })
@@ -163,7 +177,7 @@ export class UserService {
       throw new NotFoundError('User not found')
     }
 
-    await this.userRepository.deleteWithCascade(id)
+    await this.userRepository.deleteById(id)
     await this.avatarService.deleteUserAvatars(id)
 
     this.emitUserUpdate(id, 'deleted')

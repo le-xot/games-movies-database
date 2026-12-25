@@ -1,4 +1,12 @@
-import { foreignKey, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import {
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 import { cocktailIngredients } from './cocktail-ingredients'
 import { cocktails } from './cocktails'
 import { cocktailTierEnum } from './enums'
@@ -17,6 +25,11 @@ export const cocktailRecipeItems = pgTable(
       columns: [table.cocktailId, table.ingredientId],
       name: 'cocktail_recipe_items_cocktailId_ingredientId_pkey',
     }),
+    index('cocktail_recipe_items_ingredientId_idx').on(table.ingredientId),
+    uniqueIndex('cocktail_recipe_items_cocktailId_position_key').on(
+      table.cocktailId,
+      table.position,
+    ),
     foreignKey({
       columns: [table.cocktailId],
       foreignColumns: [cocktails.id],

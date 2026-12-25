@@ -96,7 +96,7 @@ export class WordleNotificationService {
   }
 
   async runAtMinute(targetMinutes: number, now: Date = new Date()): Promise<void> {
-    const subscriptions = await this.notifications.findAllWithChats()
+    const subscriptions = await this.notifications.findAllEnabledWithChats()
     const targets: ScheduledTarget[] = []
 
     for (const subscription of subscriptions) {
@@ -118,7 +118,7 @@ export class WordleNotificationService {
   }
 
   async runCatchUp(now: Date = new Date()): Promise<void> {
-    const subscriptions = await this.notifications.findAllWithChats()
+    const subscriptions = await this.notifications.findAllEnabledWithChats()
     const targets: ScheduledTarget[] = []
 
     for (const subscription of subscriptions) {
@@ -187,7 +187,7 @@ export class WordleNotificationService {
     >()
     for (const game of games) {
       const list = gamesByUser.get(game.userId) ?? []
-      list.push({ date: game.date, status: game.status, attempts: game.guesses.length })
+      list.push({ date: game.date, status: game.status, attempts: game.attempts })
       gamesByUser.set(game.userId, list)
     }
 

@@ -10,9 +10,9 @@ import {
 import { and, count, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { BadRequestError } from '@backend/utils/errors'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { LimitDomain } from '@backend/modules/limit/entities/limit.entity'
-import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
-import type { SuggestionRulesDomain } from '@backend/modules/suggestion/entities/suggestion-rules.entity'
+import type { LimitDomain } from '@backend/modules/limit/limit.types'
+import type { RecordWithRelations } from '@backend/modules/record/record.types'
+import type { SuggestionRulesDomain } from '@backend/modules/suggestion/suggestion.types'
 import type { LimitType, RecordGenre } from '@gmdb/contract'
 
 const MAX_SUGGESTIONS_LIST = 500

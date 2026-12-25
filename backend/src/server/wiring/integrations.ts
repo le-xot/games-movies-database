@@ -1,10 +1,9 @@
-import { ImgVariant } from '@backend/modules/img/img-variant'
 import {
   toTelegramProfile,
   verifyTelegramWebAppInitData,
 } from '@backend/modules/telegram/telegram-webapp'
-import { env } from '@backend/utils/env'
 import type { GatewayDeps } from '@backend/gateway'
+import type { OAuthConfig } from '@backend/gateway/auth-oauth'
 import type { ArtifactsService } from '@backend/modules/artifacts/artifacts.service'
 import type { AuthService } from '@backend/modules/auth/auth.service'
 import type { AvatarService } from '@backend/modules/avatar/avatar.service'
@@ -29,6 +28,9 @@ export interface IntegrationServices {
   telegram: TelegramService
   telegramBot: TelegramBotService
   telegramLink: TelegramLinkService
+  telegramBotToken: string | undefined
+  devLoginEnabled: boolean
+  oauthConfig: OAuthConfig
 }
 
 /** Внешние интеграции: OAuth, Steam, артефакты, картинки, лимиты, TWIR. */
@@ -44,6 +46,9 @@ export function integrationPorts({
   telegram,
   telegramBot,
   telegramLink,
+  telegramBotToken,
+  devLoginEnabled,
+  oauthConfig,
 }: IntegrationServices): Pick<
   GatewayDeps,
   | 'limits'
@@ -68,43 +73,14 @@ export function integrationPorts({
     },
     twirApiKey,
     images: {
-      getImage: (urlEncoded, variant) =>
-        images.getImageContent(
-          urlEncoded,
-          variant === 'avatar' ? ImgVariant.AVATAR : ImgVariant.POSTER,
-        ),
+      getImage: (urlEncoded, variant) => images.getImageContent(urlEncoded, variant),
     },
-    avatars: {
-      getAvatar: (userId) => avatars.getAvatar(userId),
-    },
+    avatars,
     steam: {
-      getGames: async () => {
-        const [games, existing] = await Promise.all([
-          steam.getOwnedGames(),
-          steam.findDuplicateGames(),
-        ])
-
-        return {
-          games,
-          existingAppIds: games
-            .filter((game) => steam.isDuplicate(game, existing))
-            .map((game) => String(game.appid)),
-        }
-      },
-      importGames: (games, userId) =>
-        steam.importGames(
-          games.map((game) => ({
-            appId: game.appId,
-            status: game.status,
-            ...(game.grade !== undefined && game.grade !== null ? { grade: game.grade } : {}),
-          })),
-          userId,
-        ),
+      getGames: () => steam.getGamesWithDuplicates(),
+      importGames: (games, userId) => steam.importGames(games, userId),
     },
-    artifacts: {
-      list: (options) => artifacts.list(options),
-      remove: (id) => artifacts.remove(id),
-    },
+    artifacts,
     oauth: {
       exchangeTwitch: (code) => auth.handleTwitchCallback(code),
       exchangeKick: (code, verifier) => auth.handleKickCallback(code, verifier),
@@ -127,29 +103,14 @@ export function integrationPorts({
       // Без токена бота Mini App войти не может — как и OIDC-вход: тогда роут
       // честно отвечает 401, а не падает на пустом HMAC-ключе.
       verifyTelegramWebApp: (initData) => {
-        const user = verifyTelegramWebAppInitData(initData, env.TELEGRAM_BOT_TOKEN ?? '')
+        const user = verifyTelegramWebAppInitData(initData, telegramBotToken ?? '')
 
         return user ? toTelegramProfile(user) : null
       },
-      ...(env.NODE_ENV !== 'production' ? { loginDev: () => auth.loginDev() } : {}),
+      ...(devLoginEnabled ? { loginDev: () => auth.loginDev() } : {}),
     },
-    oauthConfig: {
-      twitchClientId: env.TWITCH_CLIENT_ID ?? '',
-      twitchCallbackUrl: env.TWITCH_CALLBACK_URL,
-      kickClientId: env.KICK_CLIENT_ID ?? '',
-      kickCallbackUrl: env.KICK_CALLBACK_URL ?? '',
-      githubClientId: env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET ? env.GITHUB_CLIENT_ID : '',
-      githubCallbackUrl: env.GITHUB_CALLBACK_URL ?? '',
-      telegramCallbackUrl: env.TELEGRAM_CALLBACK_URL,
-      production: env.NODE_ENV === 'production',
-    },
-    telegramWebhook: {
-      getWebhookSecret: () => telegramBot.getWebhookSecret(),
-      handleUpdate: (update) => telegramBot.handleUpdate(update),
-    },
-    telegramNotifications: {
-      createLink: (userId) => telegramLink.createLink(userId),
-      disconnect: (userId) => telegramLink.disconnect(userId),
-    },
+    oauthConfig,
+    telegramWebhook: telegramBot,
+    telegramNotifications: telegramLink,
   }
 }

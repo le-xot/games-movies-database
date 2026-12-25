@@ -22,6 +22,9 @@ export const UserEntity = t.Object({
 
 export const authModels = { UserRole: userRoleSchema, UserEntity }
 
+export const USER_ROLES = [UserRole.USER, UserRole.ADMIN] as const
+export const ADMIN_ROLES = [UserRole.ADMIN] as const
+
 /** Пользователь в том виде, в каком его видит HTTP-слой. */
 export type GatewayUser = typeof UserEntity.static
 

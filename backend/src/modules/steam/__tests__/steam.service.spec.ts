@@ -4,7 +4,7 @@ import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { makeRecordRow } from '@backend/__tests__/helpers/record-fixture'
 import { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
 import { SteamService } from '../steam.service'
-import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
+import type { RecordWithRelations } from '@backend/modules/record/record.types'
 
 const makeRecord = (overrides?: Partial<RecordWithRelations>) => makeRecordRow(overrides)
 

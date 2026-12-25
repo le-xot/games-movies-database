@@ -1,9 +1,8 @@
 import { Elysia, t } from 'elysia'
-import { apiErrorModels, publicErrors } from '@backend/gateway/errors'
+import { publicErrors } from '@backend/gateway/errors'
 import { recordEnumModels } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import type { RecordGenre, RecordType } from '@gmdb/contract'
 
 const { RecordGenre: recordGenreSchema, RecordType: recordTypeSchema } = recordEnumModels
 
@@ -23,19 +22,8 @@ export const QueueDto = t.Object({
 
 export const queueModels = { QueueItemDto, QueueDto }
 
-export interface QueueItem {
-  title: string
-  link: string
-  posterUrl: string
-  createdAt: string
-  type: RecordType | null
-  genre: RecordGenre | null
-}
-
-export interface Queue {
-  games: QueueItem[]
-  videos: QueueItem[]
-}
+export type QueueItem = typeof QueueItemDto.static
+export type Queue = typeof QueueDto.static
 
 export interface QueueReader {
   getQueue(): Promise<Queue>
@@ -49,20 +37,18 @@ export interface QueueRouteDeps {
 export function queueRoutes({ queue, rateLimit }: QueueRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
 
-  return new Elysia({ name: 'queue' })
-    .model({ ...apiErrorModels, ...recordEnumModels, ...queueModels })
-    .get(
-      '/queue',
-      async ({ request, server, route }) => {
-        await limit({ request, server, route }, RATE_LIMITS.public)
+  return new Elysia({ name: 'queue' }).get(
+    '/queue',
+    async ({ request, server, route }) => {
+      await limit({ request, server, route }, RATE_LIMITS.public)
 
-        return await queue.getQueue()
+      return await queue.getQueue()
+    },
+    {
+      response: {
+        200: QueueDto,
+        ...publicErrors(),
       },
-      {
-        response: {
-          200: 'QueueDto' as const,
-          ...publicErrors(),
-        },
-      },
-    )
+    },
+  )
 }

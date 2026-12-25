@@ -13,5 +13,5 @@ export interface SteamGame {
 export interface SteamImportGame {
   appId: number
   status: RecordStatus
-  grade?: RecordGrade
+  grade?: RecordGrade | null | undefined
 }

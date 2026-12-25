@@ -12,7 +12,9 @@ import {
   NotFoundError,
   ServiceUnavailableError,
 } from '@backend/utils/errors'
+import { fetchJson, HttpRequestError } from '@backend/utils/http-client'
 import { Logger } from '@backend/utils/logger'
+import { isRecord } from '@backend/utils/type-guards'
 
 export interface ArtifactsServiceConfig {
   baseUrl: string
@@ -22,10 +24,6 @@ export interface ArtifactsServiceConfig {
 export type ArtifactsFetch = (input: string, init?: RequestInit) => Promise<Response>
 
 const REQUEST_TIMEOUT_MS = 10_000
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function asNullableString(value: unknown): string | null {
   return typeof value === 'string' ? value : null
@@ -89,7 +87,7 @@ export class ArtifactsService {
 
   constructor(
     config: ArtifactsServiceConfig,
-    private readonly fetchImpl: ArtifactsFetch = (input, init) => fetch(input, init),
+    private readonly fetchImpl?: ArtifactsFetch,
   ) {
     this.baseUrl = config.baseUrl.trim().replace(/\/+$/, '')
     this.baseOrigin = parseBaseOrigin(this.baseUrl)
@@ -107,28 +105,22 @@ export class ArtifactsService {
     return { baseUrl: this.baseUrl, baseOrigin: this.baseOrigin, apiToken: this.apiToken }
   }
 
-  private async request(
+  private async requestJson(
     method: 'GET' | 'DELETE',
     path: string,
-  ): Promise<{ response: Response; baseOrigin: string }> {
+  ): Promise<{ payload: unknown; baseOrigin: string }> {
     const { baseUrl, baseOrigin, apiToken } = this.requireConfig()
-    const url = `${baseUrl}${path}`
-
-    try {
-      const response = await this.fetchImpl(url, {
-        method,
-        headers: {
-          Authorization: `Bearer ${apiToken}`,
-          Accept: 'application/json',
-        },
-        redirect: 'error',
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      })
-      return { response, baseOrigin }
-    } catch (error) {
-      this.logger.error(`Artifacts API request failed (${method} ${path}): ${String(error)}`)
-      throw new BadGatewayError('Не удалось подключиться к сервису артефактов')
-    }
+    const payload = await fetchJson(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        Accept: 'application/json',
+      },
+      redirect: 'error',
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      fetchImpl: this.fetchImpl as typeof fetch | undefined,
+    })
+    return { payload, baseOrigin }
   }
 
   private parseListResponse(raw: unknown, expectedOrigin: string): ArtifactsListResult {
@@ -174,27 +166,29 @@ export class ArtifactsService {
     const cursor = options.cursor?.trim()
     if (cursor) params.set('cursor', cursor)
 
-    const { response, baseOrigin } = await this.request(
-      'GET',
-      `/api/artifacts?${params.toString()}`,
-    )
-
-    if (response.status === 401 || response.status === 403) {
-      this.logger.warn(`Artifacts API rejected credentials (${response.status})`)
-      throw new BadGatewayError('Ошибка авторизации в сервисе артефактов')
-    }
-
-    if (!response.ok) {
-      this.logger.error(`Artifacts API list failed with status ${response.status}`)
-      throw new BadGatewayError('Сервис артефактов временно недоступен')
-    }
-
+    const path = `/api/artifacts?${params.toString()}`
     let payload: unknown
+    let baseOrigin: string
     try {
-      payload = await response.json()
+      ;({ payload, baseOrigin } = await this.requestJson('GET', path))
     } catch (error) {
-      this.logger.error(`Artifacts API list JSON parse failed: ${String(error)}`)
-      throw new BadGatewayError('Сервис артефактов вернул некорректный ответ')
+      if (error instanceof ServiceUnavailableError) throw error
+      if (error instanceof HttpRequestError) {
+        if (error.isNetworkError) {
+          this.logger.error(`Artifacts API request failed (GET ${path}): ${error.message}`)
+          throw new BadGatewayError('Не удалось подключиться к сервису артефактов')
+        }
+        if (error.isInvalidJson) {
+          this.logger.error(`Artifacts API list JSON parse failed: ${error.message}`)
+          throw new BadGatewayError('Сервис артефактов вернул некорректный ответ')
+        }
+        if (error.status === 401 || error.status === 403) {
+          this.logger.warn(`Artifacts API rejected credentials (${error.status})`)
+          throw new BadGatewayError('Ошибка авторизации в сервисе артефактов')
+        }
+        this.logger.error(`Artifacts API list failed with status ${error.status}`)
+      }
+      throw new BadGatewayError('Сервис артефактов временно недоступен')
     }
 
     return this.parseListResponse(payload, baseOrigin)
@@ -206,28 +200,31 @@ export class ArtifactsService {
       throw new BadRequestError('Некорректный ID артефакта')
     }
 
-    const { response } = await this.request('DELETE', `/api/artifacts/${encodeURIComponent(id)}`)
-
-    if (response.status === 404) {
-      throw new NotFoundError('Артефакт не найден')
-    }
-
-    if (response.status === 401 || response.status === 403) {
-      this.logger.warn(`Artifacts API rejected credentials on delete (${response.status})`)
-      throw new BadGatewayError('Ошибка авторизации в сервисе артефактов')
-    }
-
-    if (!response.ok) {
-      this.logger.error(`Artifacts API delete failed for ${id} with status ${response.status}`)
-      throw new BadGatewayError('Не удалось удалить артефакт')
-    }
-
+    const path = `/api/artifacts/${encodeURIComponent(id)}`
     let payload: unknown
     try {
-      payload = await response.json()
+      ;({ payload } = await this.requestJson('DELETE', path))
     } catch (error) {
-      this.logger.error(`Artifacts API delete JSON parse failed for ${id}: ${String(error)}`)
-      throw new BadGatewayError('Сервис артефактов вернул некорректный ответ при удалении')
+      if (error instanceof ServiceUnavailableError) throw error
+      if (error instanceof HttpRequestError) {
+        if (error.isNetworkError) {
+          this.logger.error(`Artifacts API request failed (DELETE ${path}): ${error.message}`)
+          throw new BadGatewayError('Не удалось подключиться к сервису артефактов')
+        }
+        if (error.isInvalidJson) {
+          this.logger.error(`Artifacts API delete JSON parse failed for ${id}: ${error.message}`)
+          throw new BadGatewayError('Сервис артефактов вернул некорректный ответ при удалении')
+        }
+        if (error.status === 404) {
+          throw new NotFoundError('Артефакт не найден')
+        }
+        if (error.status === 401 || error.status === 403) {
+          this.logger.warn(`Artifacts API rejected credentials on delete (${error.status})`)
+          throw new BadGatewayError('Ошибка авторизации в сервисе артефактов')
+        }
+        this.logger.error(`Artifacts API delete failed for ${id} with status ${error.status}`)
+      }
+      throw new BadGatewayError('Не удалось удалить артефакт')
     }
 
     if (!isRecord(payload) || payload.deleted !== true) {

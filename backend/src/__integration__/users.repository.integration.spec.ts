@@ -22,7 +22,7 @@ import { createTestDb, TEST_DATASOURCE_URL } from './helpers/db'
 import { seedLike, seedRecord, seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { CreateUserData } from '@backend/modules/user/entities/user-domain.entity'
+import type { CreateUserData } from '@backend/modules/user/user.types'
 
 function userData(overrides: Partial<CreateUserData> = {}): CreateUserData {
   return {

@@ -12,6 +12,8 @@ import {
 } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import type { AvatarService } from '@backend/modules/avatar/avatar.service'
+import type { DrizzleCustomizationStatsRepository } from '@backend/modules/user/repositories/drizzle-customization-stats.repository'
+import type { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
 import type {
   LinkPlatformData,
   MergeUsersResult,
@@ -19,9 +21,8 @@ import type {
   UpdateCustomizationData,
   UserCustomization,
   UserDomain,
-} from '@backend/modules/user/entities/user-domain.entity'
-import type { DrizzleCustomizationStatsRepository } from '@backend/modules/user/repositories/drizzle-customization-stats.repository'
-import type { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
+  UserWithAccounts,
+} from '@backend/modules/user/user.types'
 import type { DomainEvents } from '@backend/utils/domain-events'
 import type { AccountPlatform } from '@gmdb/contract'
 
@@ -139,6 +140,10 @@ export class UserService {
 
   getAllUsers(): Promise<UserDomain[]> {
     return this.userRepository.findAll()
+  }
+
+  getAllUsersWithAccounts(): Promise<UserWithAccounts[]> {
+    return this.userRepository.findAllWithAccounts()
   }
 
   async getOwnerProfile(): Promise<OwnerProfileDomain | null> {

@@ -82,4 +82,13 @@ describe('KickService', () => {
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(init.signal).toBeInstanceOf(AbortSignal)
   })
+
+  it('throws BadGatewayError on network failure or malformed JSON', async () => {
+    globalThis.fetch = mock(() => Promise.reject(new TypeError('network down'))) as any
+    await expect(service.getKickUser('tok')).rejects.toThrow(BadGatewayError)
+    await expect(service.getAuthorizationCode('code', 'verifier')).rejects.toThrow(BadGatewayError)
+
+    globalThis.fetch = mock(() => Promise.resolve(new Response('not-json', { status: 200 }))) as any
+    await expect(service.getKickUser('tok')).rejects.toThrow(BadGatewayError)
+  })
 })

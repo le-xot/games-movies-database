@@ -17,7 +17,7 @@ export function peoplePorts({
 }: PeopleServices): Pick<GatewayDeps, 'users' | 'authSession' | 'auth'> {
   return {
     users: {
-      getAll: () => users.getAllUsers(),
+      getAll: () => users.getAllUsersWithAccounts(),
       getOwner: () => users.getOwnerProfile(),
       getById: (id) => users.getUserById(id),
       getAccounts: (id) => users.getLinkedAccounts(id),

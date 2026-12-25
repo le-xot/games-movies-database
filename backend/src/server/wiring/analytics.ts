@@ -1,7 +1,7 @@
 import type { GatewayDeps } from '@backend/gateway'
 import type { QueueItem } from '@backend/gateway/queue'
-import type { Queue } from '@backend/modules/queue/queue.entity'
 import type { QueueService } from '@backend/modules/queue/queue.service'
+import type { Queue } from '@backend/modules/queue/queue.types'
 import type { StatsService } from '@backend/modules/stats/stats.service'
 import type { WeatherNotificationService } from '@backend/modules/weather/weather-notification.service'
 import type { WeatherService } from '@backend/modules/weather/weather.service'
@@ -14,6 +14,7 @@ export interface AnalyticsServices {
 }
 
 const QUEUE_DATE_FORMAT: Intl.DateTimeFormatOptions = {
+  timeZone: 'Europe/Moscow',
   year: 'numeric',
   month: 'long',
   day: 'numeric',

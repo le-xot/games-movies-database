@@ -26,20 +26,9 @@ export function catalogPorts({
 }: CatalogServices): Pick<GatewayDeps, 'records' | 'ratings' | 'likes' | 'suggestions'> {
   return {
     records: {
-      createFromLink: (data) =>
-        records.createRecordFromLink({
-          link: data.link,
-          ...(data.status ? { status: data.status } : {}),
-          ...(data.type ? { type: data.type } : {}),
-        }),
+      createFromLink: (data) => records.createRecordFromLink(data),
       findById: (id, viewerId) => records.findRecordById(id, viewerId),
-      patch: (id, data) =>
-        records.patchRecord(id, {
-          ...(data.status ? { status: data.status } : {}),
-          ...(data.grade !== undefined ? { grade: data.grade } : {}),
-          ...(data.episode !== undefined ? { episode: data.episode } : {}),
-          ...(data.type ? { type: data.type } : {}),
-        }),
+      patch: (id, data) => records.patchRecord(id, data),
       updatePoster: (id, url) => records.updatePoster(id, url),
       remove: (id) => records.deleteRecord(id),
       getAll: async (query) => {
@@ -91,10 +80,7 @@ export function catalogPorts({
       },
       getFriends: async () => ({ members: await ratings.getFriends() }),
     },
-    likes: {
-      createLike: (userId, recordId) => likes.createLike(userId, recordId),
-      deleteLike: (userId, recordId) => likes.deleteLike(userId, recordId),
-    },
+    likes,
     suggestions: {
       list: () => suggestions.getSuggestions(),
       create: (input) => suggestions.userSuggest(input),

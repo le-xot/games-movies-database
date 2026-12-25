@@ -1,6 +1,7 @@
-import { env } from '@backend/utils/env'
 import { BadGatewayError, ServiceUnavailableError, UnauthorizedError } from '@backend/utils/errors'
+import { fetchJson, HttpRequestError } from '@backend/utils/http-client'
 import { Logger } from '@backend/utils/logger'
+import { isRecord } from '@backend/utils/type-guards'
 
 const GITHUB_FETCH_TIMEOUT_MS = 10_000
 const GITHUB_USER_AGENT = 'games-movies-database'
@@ -29,9 +30,9 @@ export class GitHubService {
   constructor(private readonly config: GitHubConfig = {}) {}
 
   async getGitHubUser(accessToken: string): Promise<GitHubUser> {
-    const response = await this.fetchOrThrow(
-      'https://api.github.com/user',
-      {
+    let raw: unknown
+    try {
+      raw = await fetchJson('https://api.github.com/user', {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -39,34 +40,42 @@ export class GitHubService {
           'X-GitHub-Api-Version': '2022-11-28',
           'User-Agent': GITHUB_USER_AGENT,
         },
-        signal: AbortSignal.timeout(GITHUB_FETCH_TIMEOUT_MS),
-      },
-      'Failed to fetch user data from GitHub',
-    )
-
-    if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
-        throw new UnauthorizedError('Failed to fetch user data from GitHub')
+        timeoutMs: GITHUB_FETCH_TIMEOUT_MS,
+      })
+    } catch (error) {
+      if (error instanceof HttpRequestError) {
+        if (error.status === 401 || error.status === 403) {
+          throw new UnauthorizedError('Failed to fetch user data from GitHub')
+        }
+        if (error.isInvalidJson) {
+          throw new BadGatewayError('GitHub returned invalid user data')
+        }
+        if (error.isNetworkError) {
+          this.logger.warn(`Failed to fetch user data from GitHub: ${error.message}`)
+        }
       }
       throw new BadGatewayError('Failed to fetch user data from GitHub')
     }
 
-    const data = await this.readJsonObject(response, 'GitHub returned invalid user data')
-    if (typeof data.id !== 'number' || typeof data.login !== 'string' || !data.login) {
+    if (
+      !isRecord(raw) ||
+      typeof raw.id !== 'number' ||
+      typeof raw.login !== 'string' ||
+      !raw.login
+    ) {
       throw new BadGatewayError('GitHub returned empty user data')
     }
 
     return {
-      id: data.id,
-      login: data.login,
-      avatar_url: typeof data.avatar_url === 'string' ? data.avatar_url : '',
+      id: raw.id,
+      login: raw.login,
+      avatar_url: typeof raw.avatar_url === 'string' ? raw.avatar_url : '',
     }
   }
 
   async getAuthorizationCode(code: string, codeVerifier: string): Promise<string> {
     const { clientId, clientSecret } = this.requireCredentials()
-    const redirectUri =
-      ('callbackUrl' in this.config ? this.config.callbackUrl : env.GITHUB_CALLBACK_URL) ?? ''
+    const redirectUri = this.config.callbackUrl ?? ''
     const params = new URLSearchParams({
       client_id: clientId,
       client_secret: clientSecret,
@@ -75,9 +84,9 @@ export class GitHubService {
       ...(redirectUri ? { redirect_uri: redirectUri } : {}),
     })
 
-    const response = await this.fetchOrThrow(
-      'https://github.com/login/oauth/access_token',
-      {
+    let raw: unknown
+    try {
+      raw = await fetchJson('https://github.com/login/oauth/access_token', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -85,66 +94,50 @@ export class GitHubService {
           'User-Agent': GITHUB_USER_AGENT,
         },
         body: params.toString(),
-        signal: AbortSignal.timeout(GITHUB_FETCH_TIMEOUT_MS),
-      },
-      'Failed to fetch access token from GitHub',
-    )
-
-    if (!response.ok) {
-      if (response.status >= 400 && response.status < 500 && response.status !== 429) {
-        throw new UnauthorizedError('Failed to fetch access token from GitHub')
+        timeoutMs: GITHUB_FETCH_TIMEOUT_MS,
+      })
+    } catch (error) {
+      if (error instanceof HttpRequestError) {
+        if (
+          !error.isNetworkError &&
+          !error.isInvalidJson &&
+          error.status !== null &&
+          error.status >= 400 &&
+          error.status < 500 &&
+          error.status !== 429
+        ) {
+          throw new UnauthorizedError('Failed to fetch access token from GitHub')
+        }
+        if (error.isInvalidJson) {
+          throw new BadGatewayError('GitHub returned invalid token payload')
+        }
+        if (error.isNetworkError) {
+          this.logger.warn(`Failed to fetch access token from GitHub: ${error.message}`)
+        }
       }
       throw new BadGatewayError('Failed to fetch access token from GitHub')
     }
 
-    const data = await this.readJsonObject(response, 'GitHub returned invalid token payload')
-    if (typeof data.error === 'string' && data.error) {
-      if (GITHUB_CLIENT_TOKEN_ERRORS.has(data.error)) {
+    if (!isRecord(raw)) {
+      throw new BadGatewayError('GitHub returned invalid token payload')
+    }
+    if (typeof raw.error === 'string' && raw.error) {
+      if (GITHUB_CLIENT_TOKEN_ERRORS.has(raw.error)) {
         throw new UnauthorizedError('Failed to fetch access token from GitHub')
       }
-      this.logger.warn(`GitHub OAuth token exchange failed: error=${data.error}`)
+      this.logger.warn(`GitHub OAuth token exchange failed: error=${raw.error}`)
       throw new BadGatewayError('Failed to fetch access token from GitHub')
     }
-    if (typeof data.access_token !== 'string' || !data.access_token) {
+    if (typeof raw.access_token !== 'string' || !raw.access_token) {
       throw new BadGatewayError('GitHub did not return an access token')
     }
 
-    return data.access_token
-  }
-
-  private async fetchOrThrow(
-    url: string,
-    init: RequestInit,
-    errorMessage: string,
-  ): Promise<Response> {
-    try {
-      return await fetch(url, init)
-    } catch (error) {
-      this.logger.warn(`${errorMessage}: ${error instanceof Error ? error.message : String(error)}`)
-      throw new BadGatewayError(errorMessage)
-    }
-  }
-
-  private async readJsonObject(
-    response: Response,
-    errorMessage: string,
-  ): Promise<Record<string, unknown>> {
-    let parsed: unknown
-    try {
-      parsed = await response.json()
-    } catch {
-      throw new BadGatewayError(errorMessage)
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new BadGatewayError(errorMessage)
-    }
-    return parsed as Record<string, unknown>
+    return raw.access_token
   }
 
   private requireCredentials(): { clientId: string; clientSecret: string } {
-    const clientId = 'clientId' in this.config ? this.config.clientId : env.GITHUB_CLIENT_ID
-    const clientSecret =
-      'clientSecret' in this.config ? this.config.clientSecret : env.GITHUB_CLIENT_SECRET
+    const clientId = this.config.clientId
+    const clientSecret = this.config.clientSecret
     if (!clientId || !clientSecret) {
       throw new ServiceUnavailableError('GitHub credentials are not configured')
     }

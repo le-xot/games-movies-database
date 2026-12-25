@@ -11,9 +11,9 @@ Nest здесь больше нет: модуль — это папка с се�
 
 - `{name}.service.ts` — бизнес-логика, обычный класс без декораторов
 - `repositories/drizzle-{name}.repository.ts` — доступ к БД через `DrizzleService`
-- `{name}.entity.ts` / `entities/*.entity.ts` — доменные типы (интерфейсы); схемы валидации
-  лежат в гейтвее (`gateway/<домен>.ts`). Class-DTO (`{name}.dto.ts`) не заводим: инстансов
-  таких классов в проекте нет
+- `{name}.types.ts` — доменные типы (интерфейсы); схемы валидации лежат в гейтвее
+  (`gateway/<домен>.ts`). Файлы `*.entity.ts` и class-DTO (`*.dto.ts`) запрещены
+  (`architecture.spec.ts`)
 - хуки `onModuleInit` / `onApplicationBootstrap` / `onModuleDestroy` остались
   по имени с Nest-эпохи: их вызывает `container.init()` / `container.close()`
 
@@ -28,10 +28,10 @@ Nest здесь больше нет: модуль — это папка с се�
 | **avatar**            | 1     | Avatar upload/delete via S3, `Bun.Image` processing + SVG defaults      |
 | **cocktail**          | 7     | Каталог ингредиентов, подбор коктейлей, бар пользователя, бот `/bar`    |
 | **github**            | 1     | GitHub OAuth & API client for user metadata                             |
-| **img**               | 4     | Image proxy and resizing via `Bun.Image`                                |
+| **img**               | 3     | Image proxy and resizing via `Bun.Image`                                |
 | **kick**              | 1     | Kick API client for user metadata                                       |
 | **like**              | 3     | Лайки советов                                                           |
-| **limit**             | 4     | Suggestion quantity constraints                                         |
+| **limit**             | 3     | Suggestion quantity constraints                                         |
 | **llm**               | 1     | OpenAI-совместимый клиент для генерации погодных сводок                 |
 | **queue**             | 3     | Read-only выдача очереди (`GET /api/queue`)                             |
 | **rating**            | 3     | Оценки записей, средние и топ по пользователям                          |
@@ -81,4 +81,4 @@ Nest здесь больше нет: модуль — это папка с се�
 - **Direct Socket Calls**: сервисы эмитят события через `DomainEvents`, а не трогают WebSocket напрямую.
 - **Guard Sprawl**: не переписывайте проверку доступа; используйте `requireUser` / `requireRole` из `gateway/auth.ts`.
 - **Throttler**: `@nestjs/throttler` удалён — лимиты ставятся `enforceRateLimit` с пресетами `RATE_LIMITS` в роутах гейтвея.
-- **Provider Leaks**: Keep external API keys in `.env` and validate via `env` из `backend/src/utils/env.ts`.
+- **Provider Leaks**: Keep external API keys in `.env`; read `env` only in `server/container.ts` and pass typed config objects into service constructors.

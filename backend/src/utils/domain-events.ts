@@ -11,10 +11,10 @@ type Listener = (payload: never) => void
  * синхронная рассылка. Не роняет прод, если подписчик бросил исключение —
  * одно плохое событие не должно ломать запрос.
  */
-export class DomainEvents {
+export class DomainEvents<TMap extends object = WsEventMap> {
   private readonly listeners = new Map<string, Set<Listener>>()
 
-  on(event: string, listener: Listener): this {
+  on<K extends keyof TMap & string>(event: K, listener: (payload: TMap[K]) => void): this {
     const bucket = this.listeners.get(event) ?? new Set<Listener>()
     bucket.add(listener)
     this.listeners.set(event, bucket)
@@ -22,13 +22,13 @@ export class DomainEvents {
     return this
   }
 
-  off(event: string, listener: Listener): this {
+  off<K extends keyof TMap & string>(event: K, listener: (payload: TMap[K]) => void): this {
     this.listeners.get(event)?.delete(listener)
 
     return this
   }
 
-  emit(event: string, payload: unknown): boolean {
+  emit<K extends keyof TMap & string>(event: K, payload: TMap[K]): boolean {
     const bucket = this.listeners.get(event)
     if (!bucket || bucket.size === 0) return false
 

@@ -1,5 +1,5 @@
 import { RecordGenre, RecordStatus, RecordType } from '@gmdb/contract'
-import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
+import type { RecordWithRelations } from '@backend/modules/record/record.types'
 
 /** Full record row fixture: every column present, nullable columns set to null. */
 export function makeRecordRow(overrides: Partial<RecordWithRelations> = {}): RecordWithRelations {

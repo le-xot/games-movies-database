@@ -1,6 +1,7 @@
+import { Singleflight } from '@backend/utils/http-client'
 import { Logger } from '@backend/utils/logger'
-import type { WeatherSnapshot } from '@backend/modules/weather/entities/weather.entity'
 import type { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
+import type { WeatherSnapshot } from '@backend/modules/weather/weather.types'
 
 export interface WeatherWidgetConfig {
   lat: string | undefined
@@ -19,6 +20,7 @@ export class WeatherService {
   private cachedData: WeatherSnapshot | null = null
   private lastFetch = 0
   private readonly CACHE_DURATION = 5 * 60 * 1000
+  private readonly refreshFlight = new Singleflight<'weather', void>()
   private readonly latitude: number | null
   private readonly longitude: number | null
   private readonly city: string
@@ -32,21 +34,21 @@ export class WeatherService {
     this.city = config.city.trim() || 'Уфа'
   }
 
-  async refresh(): Promise<void> {
-    if (this.latitude === null || this.longitude === null) return
+  refresh(): Promise<void> {
+    if (this.latitude === null || this.longitude === null) return Promise.resolve()
+    const latitude = this.latitude
+    const longitude = this.longitude
 
-    try {
-      const snapshot = await this.openMeteo.getCurrentSnapshot(
-        this.latitude,
-        this.longitude,
-        this.city,
-      )
-      if (!snapshot) return
-      this.cachedData = snapshot
-      this.lastFetch = Date.now()
-    } catch (error) {
-      this.logger.error('Failed to fetch weather data:', error)
-    }
+    return this.refreshFlight.run('weather', async () => {
+      try {
+        const snapshot = await this.openMeteo.getCurrentSnapshot(latitude, longitude, this.city)
+        if (!snapshot) return
+        this.cachedData = snapshot
+        this.lastFetch = Date.now()
+      } catch (error) {
+        this.logger.error('Failed to fetch weather data:', error)
+      }
+    })
   }
 
   async getWeatherData(): Promise<WeatherSnapshot | null> {

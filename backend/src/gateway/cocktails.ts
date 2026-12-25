@@ -1,70 +1,77 @@
 import { CocktailMethod, CocktailTier, IngredientCategory } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
-import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
-import { apiErrorModels, publicErrors, standardErrors } from '@backend/gateway/errors'
+import { type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
+import { publicErrors, standardErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import type { CocktailCatalog, MatchedCocktail } from '@backend/modules/cocktail/cocktail.types'
 
-/**
- * Справочники коктейлей. Значения — из `@gmdb/contract`; TypeBox-схемы нужны,
- * потому что они же служат валидацией и источником типов фронта.
- */
 const ingredientCategorySchema = t.Enum(IngredientCategory)
 const cocktailTierSchema = t.Enum(CocktailTier)
 const cocktailMethodSchema = t.Enum(CocktailMethod)
+
+const CocktailIngredientDTO = t.Object({
+  id: t.String(),
+  name: t.String(),
+  amount: t.String(),
+  tier: cocktailTierSchema,
+  present: t.Boolean(),
+})
+
+const CocktailDTO = t.Object({
+  id: t.String(),
+  name: t.String(),
+  method: cocktailMethodSchema,
+  glass: t.String(),
+  garnish: t.Nullable(t.String()),
+  note: t.Nullable(t.String()),
+  sourceName: t.String(),
+  sourceUrl: t.Nullable(t.String()),
+  ingredients: t.Array(CocktailIngredientDTO),
+  missingCore: t.Array(t.String()),
+  missingExtra: t.Array(t.String()),
+})
+
+const CocktailShelfIngredientDTO = t.Object({
+  id: t.String(),
+  name: t.String(),
+})
+
+const CocktailShelfDTO = t.Object({
+  id: ingredientCategorySchema,
+  title: t.String(),
+  ingredients: t.Array(CocktailShelfIngredientDTO),
+})
+
+const CocktailCatalogDTO = t.Object({
+  shelves: t.Array(CocktailShelfDTO),
+})
+
+const MatchCocktailsDTO = t.Object({
+  ingredientIds: t.Array(t.String(), { maxItems: 300 }),
+  maxMissing: t.Integer({ minimum: 0, maximum: 50 }),
+})
+
+const CocktailBarDTO = t.Object({
+  ingredientIds: t.Array(t.String(), { maxItems: 300 }),
+})
 
 export const cocktailModels = {
   IngredientCategory: ingredientCategorySchema,
   CocktailTier: cocktailTierSchema,
   CocktailMethod: cocktailMethodSchema,
-  CocktailIngredientDTO: t.Object({
-    id: t.String(),
-    name: t.String(),
-    amount: t.String(),
-    tier: t.Ref('CocktailTier'),
-    present: t.Boolean(),
-  }),
-  CocktailDTO: t.Object({
-    id: t.String(),
-    name: t.String(),
-    method: t.Ref('CocktailMethod'),
-    glass: t.String(),
-    garnish: t.Nullable(t.String()),
-    note: t.Nullable(t.String()),
-    sourceName: t.String(),
-    sourceUrl: t.Nullable(t.String()),
-    ingredients: t.Array(t.Ref('CocktailIngredientDTO')),
-    missingCore: t.Array(t.String()),
-    missingExtra: t.Array(t.String()),
-  }),
-  CocktailShelfIngredientDTO: t.Object({
-    id: t.String(),
-    name: t.String(),
-  }),
-  CocktailShelfDTO: t.Object({
-    id: t.Ref('IngredientCategory'),
-    title: t.String(),
-    ingredients: t.Array(t.Ref('CocktailShelfIngredientDTO')),
-  }),
-  CocktailCatalogDTO: t.Object({
-    shelves: t.Array(t.Ref('CocktailShelfDTO')),
-  }),
-  MatchCocktailsDTO: t.Object({
-    ingredientIds: t.Array(t.String(), { maxItems: 300 }),
-    maxMissing: t.Integer({ minimum: 0, maximum: 50 }),
-  }),
-  CocktailBarDTO: t.Object({
-    ingredientIds: t.Array(t.String(), { maxItems: 300 }),
-  }),
+  CocktailIngredientDTO,
+  CocktailDTO,
+  CocktailShelfIngredientDTO,
+  CocktailShelfDTO,
+  CocktailCatalogDTO,
+  MatchCocktailsDTO,
+  CocktailBarDTO,
 }
 
-export interface MatchCocktailsInput {
-  ingredientIds: string[]
-  maxMissing: number
-}
+export type MatchCocktailsInput = typeof MatchCocktailsDTO.static
+export type CocktailCatalog = typeof CocktailCatalogDTO.static
+export type MatchedCocktail = typeof CocktailDTO.static
 
-/** Что гейтвею нужно от домена коктейлей. */
 export interface CocktailsPort {
   getCatalog(): Promise<CocktailCatalog>
   match(input: MatchCocktailsInput): Promise<MatchedCocktail[]>
@@ -84,7 +91,6 @@ export function cocktailRoutes({ cocktails, auth, rateLimit }: CocktailRouteDeps
   const requireBarOwner = async (request: Request) => await requireAuthenticated(auth, request)
 
   return new Elysia({ name: 'cocktails' })
-    .model({ ...apiErrorModels, ...authModels, ...cocktailModels })
     .get(
       '/cocktails/catalog',
       async (ctx) => {
@@ -93,7 +99,7 @@ export function cocktailRoutes({ cocktails, auth, rateLimit }: CocktailRouteDeps
         return await cocktails.getCatalog()
       },
       {
-        response: { 200: 'CocktailCatalogDTO' as const, ...publicErrors() },
+        response: { 200: CocktailCatalogDTO, ...publicErrors() },
       },
     )
     .post(
@@ -104,9 +110,9 @@ export function cocktailRoutes({ cocktails, auth, rateLimit }: CocktailRouteDeps
         return await cocktails.match(ctx.body)
       },
       {
-        body: 'MatchCocktailsDTO' as const,
+        body: MatchCocktailsDTO,
         response: {
-          200: t.Array(t.Ref('CocktailDTO')),
+          200: t.Array(CocktailDTO),
           ...publicErrors(),
         },
       },
@@ -119,7 +125,7 @@ export function cocktailRoutes({ cocktails, auth, rateLimit }: CocktailRouteDeps
         return await cocktails.getBar((await requireBarOwner(ctx.request)).id)
       },
       {
-        response: { 200: 'CocktailBarDTO' as const, ...standardErrors() },
+        response: { 200: CocktailBarDTO, ...standardErrors() },
       },
     )
     .put(
@@ -133,8 +139,8 @@ export function cocktailRoutes({ cocktails, auth, rateLimit }: CocktailRouteDeps
         )
       },
       {
-        body: 'CocktailBarDTO' as const,
-        response: { 200: 'CocktailBarDTO' as const, ...standardErrors() },
+        body: CocktailBarDTO,
+        response: { 200: CocktailBarDTO, ...standardErrors() },
       },
     )
 }

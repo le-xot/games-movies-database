@@ -96,7 +96,7 @@ describe('архитектура backend', () => {
 
     for (const file of files) {
       const rel = relative(SOURCE_ROOT, file)
-      if (rel.endsWith('.dto.ts')) {
+      if (rel.endsWith('.dto.ts') || rel.endsWith('.entity.ts')) {
         offenders.push(rel)
         continue
       }
@@ -176,6 +176,30 @@ describe('архитектура backend', () => {
 
       const text = await readFile(file, 'utf8')
       if (/\bprocess\.env\b/.test(text)) offenders.push(rel)
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('импортирует utils/env.ts только в main.ts и server/container.ts', async () => {
+    const files = await collectTypeScriptFiles(SOURCE_ROOT)
+    const allowed = new Set(['main.ts', 'server/container.ts', 'utils/env.ts'])
+    const offenders: string[] = []
+
+    for (const file of files) {
+      const rel = relative(SOURCE_ROOT, file)
+      if (
+        allowed.has(rel) ||
+        rel.endsWith('.spec.ts') ||
+        /(^|\/)(__tests__|__integration__|__e2e__)\//.test(rel)
+      ) {
+        continue
+      }
+
+      const text = await readFile(file, 'utf8')
+      if (/from ['"][^'"]*utils\/env['"]/.test(text)) {
+        offenders.push(rel)
+      }
     }
 
     expect(offenders.sort()).toEqual([])

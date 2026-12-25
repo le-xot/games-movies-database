@@ -18,15 +18,15 @@ import {
 } from '@backend/modules/wordle/wordle.stats'
 import { emitWs } from '@backend/utils/domain-events'
 import { BadRequestError } from '@backend/utils/errors'
-import type {
-  WordleLeaderboard,
-  WordleState,
-  WordleStats,
-} from '@backend/modules/wordle/entities/wordle.entity'
 import type { DrizzleWordleRepository } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
 import type { WordleLeaderboardCache } from '@backend/modules/wordle/wordle-leaderboard.cache'
 import type { WordleDictionary } from '@backend/modules/wordle/wordle.dictionary'
 import type { WordleLeaderboardResult } from '@backend/modules/wordle/wordle.stats'
+import type {
+  WordleLeaderboard,
+  WordleState,
+  WordleStats,
+} from '@backend/modules/wordle/wordle.types'
 import type { DomainEvents } from '@backend/utils/domain-events'
 
 export class WordleService {

@@ -1,12 +1,13 @@
 import type { LimitType } from '@gmdb/contract'
+import type { SelectRow } from '@gmdb/database'
 
-/** Входные данные изменения лимита. */
+export type LimitDomain = SelectRow<'limits'>
+
 export interface ChangeLimitInput {
   name: LimitType
   quantity: number
 }
 
-/** Текущее значение лимита. */
 export interface LimitSnapshot {
   name: LimitType
   quantity: number

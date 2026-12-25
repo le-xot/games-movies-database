@@ -1,8 +1,7 @@
 import { t } from 'elysia'
 
 /**
- * Стандартный конверт ошибки. Форма повторяет то, что отдавал Nest
- * (`ApiErrorDto`), потому что фронт на неё завязан через `parseApiError`.
+ * Стандартный конверт ошибки (`ApiErrorDto`), на который завязан фронт через `parseApiError`.
  * Сами ошибки — `HttpError`-подклассы из `utils/errors.ts`.
  */
 export const ApiErrorModel = t.Object({
@@ -11,32 +10,22 @@ export const ApiErrorModel = t.Object({
   error: t.Optional(t.String()),
 })
 
-/** Модели ошибок, которые регистрирует каждый роут-плагин гейтвея. */
-export const apiErrorModels = { ApiErrorDto: ApiErrorModel }
-
 const BASE_ERRORS = {
-  400: 'ApiErrorDto',
-  404: 'ApiErrorDto',
-  409: 'ApiErrorDto',
-  429: 'ApiErrorDto',
-  500: 'ApiErrorDto',
+  400: ApiErrorModel,
+  404: ApiErrorModel,
+  409: ApiErrorModel,
+  429: ApiErrorModel,
+  500: ApiErrorModel,
 } as const
 
 export type BaseErrorResponses = typeof BASE_ERRORS
 export type ProtectedErrorResponses = BaseErrorResponses & {
-  401: 'ApiErrorDto'
-  403: 'ApiErrorDto'
+  401: typeof ApiErrorModel
+  403: typeof ApiErrorModel
 }
 
-/**
- * Набор ответов с ошибками, который раньше добавлялся декоратором `@ApiErrors`.
- *
- * Две отдельные функции вместо флага: у публичных и защищённых роутов разный
- * набор кодов, и опциональные ключи (`401?`) ломают вывод типов у Elysia в
- * проектах без `exactOptionalPropertyTypes`.
- */
 export function standardErrors(): ProtectedErrorResponses {
-  return { ...BASE_ERRORS, 401: 'ApiErrorDto', 403: 'ApiErrorDto' }
+  return { ...BASE_ERRORS, 401: ApiErrorModel, 403: ApiErrorModel }
 }
 
 export function publicErrors(): BaseErrorResponses {

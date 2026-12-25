@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import {
+  ImageVariant,
   RecordStatus,
   RecordType,
   WsEvents,
@@ -7,8 +8,7 @@ import {
   type UpdateRecordsPayload,
   type UpdateSuggestionsPayload,
 } from '@gmdb/contract'
-import { ImgVariant } from '@backend/modules/img/img-variant'
-import { emptyFriendsCounts } from '@backend/modules/rating/entities/rating-domain.entity'
+import { emptyFriendsCounts } from '@backend/modules/rating/rating.types'
 import { emitWs, type DomainEvents } from '@backend/utils/domain-events'
 import { NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
@@ -19,7 +19,7 @@ import type {
   RecordWithFriends,
   RecordWithRelations,
   UpdateRecordData,
-} from '@backend/modules/record/entities/record-domain.entity'
+} from '@backend/modules/record/record.types'
 import type { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
 import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
 import type { RecordGenre, RecordGrade } from '@gmdb/contract'
@@ -141,7 +141,7 @@ export class RecordService {
     }
 
     const urlBase64 = Buffer.from(url, 'utf8').toString('base64')
-    await this.imgService.getImageContent(urlBase64, ImgVariant.POSTER, { trustedCaller: true })
+    await this.imgService.getImageContent(urlBase64, ImageVariant.poster, { trustedCaller: true })
 
     const updatedRecord = await this.recordRepository.update(id, { posterUrl: url })
 

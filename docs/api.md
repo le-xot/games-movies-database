@@ -136,14 +136,14 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 
 ## Пользователи
 
-| Метод    | Путь                  | Доступ | Лимит  | Описание                     |
-| -------- | --------------------- | ------ | ------ | ---------------------------- |
-| `GET`    | `/users/users`        | admin  | public | список пользователей (админ) |
-| `GET`    | `/users/owner`        | public | public | профиль админа (владельца)   |
-| `GET`    | `/users/:id`          | admin  | public | карточка пользователя        |
-| `GET`    | `/users/:id/accounts` | admin  | public | привязки пользователя        |
-| `DELETE` | `/users/:id`          | admin  | write  | удалить пользователя         |
-| `POST`   | `/users/:id/merge`    | admin  | write  | склеить аккаунты             |
+| Метод    | Путь                  | Доступ | Лимит  | Описание                                  |
+| -------- | --------------------- | ------ | ------ | ----------------------------------------- |
+| `GET`    | `/users`              | admin  | public | список пользователей с `accounts` (админ) |
+| `GET`    | `/users/owner`        | public | public | профиль админа (владельца)                |
+| `GET`    | `/users/:id`          | admin  | public | карточка пользователя                     |
+| `GET`    | `/users/:id/accounts` | admin  | public | привязки пользователя                     |
+| `DELETE` | `/users/:id`          | admin  | write  | удалить пользователя                      |
+| `POST`   | `/users/:id/merge`    | admin  | write  | склеить аккаунты                          |
 
 ## Статистика, очередь, лимиты
 

@@ -80,4 +80,25 @@ describe('TwitchService', () => {
     expect(init.body).toContain('client_secret=twitch-secret')
     expect(init.signal).toBeInstanceOf(AbortSignal)
   })
+
+  it('deduplicates concurrent getAppAccessToken calls and wraps network errors in BadGatewayError', async () => {
+    const fetchMock = mock(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ access_token: 'shared-tok', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    )
+    globalThis.fetch = fetchMock as any
+
+    const tokens = await Promise.all([service.getAppAccessToken(), service.getAppAccessToken()])
+    expect(tokens).toEqual(['shared-tok', 'shared-tok'])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    const fresh = new TwitchService({ clientId: 'id', clientSecret: 'sec' })
+    globalThis.fetch = mock(() => Promise.reject(new TypeError('timeout'))) as any
+    await expect(fresh.getTwitchUser('tok')).rejects.toThrow(BadGatewayError)
+    await expect(fresh.getAppAccessToken()).rejects.toThrow(BadGatewayError)
+  })
 })

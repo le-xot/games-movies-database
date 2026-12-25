@@ -18,8 +18,8 @@ function build(
 }
 
 describe('analyticsPorts', () => {
-  it('форматирует дату очереди для UI, оставляя остальные поля', async () => {
-    const createdAt = '2026-01-02T03:04:05.000Z'
+  it('форматирует дату очереди в часовом поясе Europe/Moscow независимо от локальной TZ', async () => {
+    const createdAt = '2026-01-01T22:30:00.000Z'
     const queue = {
       getQueue: async () => ({
         games: [
@@ -42,12 +42,13 @@ describe('analyticsPorts', () => {
     expect(result.games[0]).toMatchObject({ title: 'Game', link: '/g' })
     expect(result.games[0]?.createdAt).toBe(
       new Date(createdAt).toLocaleDateString('ru-RU', {
+        timeZone: 'Europe/Moscow',
         year: 'numeric',
         month: 'long',
         day: 'numeric',
       }),
     )
-    expect(result.games[0]?.createdAt).not.toBe(createdAt)
+    expect(result.games[0]?.createdAt).toContain('2 января')
   })
 
   it('погода, уведомления погоды и статистика уходят в гейтвей без потери полей', async () => {

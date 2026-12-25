@@ -1,4 +1,4 @@
-import { UserRole } from '@gmdb/contract'
+import { AccountPlatform, UserRole } from '@gmdb/contract'
 import { SignJWT } from 'jose'
 import { formatTelegramLogin } from '@backend/modules/telegram/telegram.utils'
 import { NotFoundError } from '@backend/utils/errors'
@@ -7,8 +7,8 @@ import type { GitHubService } from '@backend/modules/github/github.service'
 import type { KickService } from '@backend/modules/kick/kick.service'
 import type { TelegramProfile } from '@backend/modules/telegram/telegram.types'
 import type { TwitchService } from '@backend/modules/twitch/twitch.service'
-import type { UserDomain } from '@backend/modules/user/entities/user-domain.entity'
 import type { UserService } from '@backend/modules/user/user.service'
+import type { UserDomain } from '@backend/modules/user/user.types'
 
 const TOKEN_TTL = '30d'
 
@@ -53,7 +53,7 @@ export class AuthService {
         login: twitchUser.login,
         platformAvatar: twitchUser.profile_image_url,
       },
-      'TWITCH',
+      AccountPlatform.TWITCH,
     )
 
     return this.completeLogin('Twitch', user)
@@ -69,7 +69,7 @@ export class AuthService {
         login: kickUser.name,
         platformAvatar: kickUser.profile_picture,
       },
-      'KICK',
+      AccountPlatform.KICK,
     )
 
     return this.completeLogin('Kick', user)
@@ -80,7 +80,7 @@ export class AuthService {
     const kickUser = await this.kick.getKickUser(accessToken)
 
     await this.userService.linkPlatformAccount(userId, {
-      platform: 'KICK',
+      platform: AccountPlatform.KICK,
       platformUserId: kickUser.user_id.toString(),
       platformLogin: kickUser.name,
       platformAvatar: kickUser.profile_picture,
@@ -99,7 +99,7 @@ export class AuthService {
         login: githubUser.login,
         platformAvatar: githubUser.avatar_url || undefined,
       },
-      'GITHUB',
+      AccountPlatform.GITHUB,
     )
 
     return this.completeLogin('GitHub', user)
@@ -110,7 +110,7 @@ export class AuthService {
     const githubUser = await this.github.getGitHubUser(accessToken)
 
     await this.userService.linkPlatformAccount(userId, {
-      platform: 'GITHUB',
+      platform: AccountPlatform.GITHUB,
       platformUserId: githubUser.id.toString(),
       platformLogin: githubUser.login,
       platformAvatar: githubUser.avatar_url || undefined,
@@ -124,7 +124,7 @@ export class AuthService {
     const twitchUser = await this.twitch.getTwitchUser(accessToken)
 
     await this.userService.linkPlatformAccount(userId, {
-      platform: 'TWITCH',
+      platform: AccountPlatform.TWITCH,
       platformUserId: twitchUser.id,
       platformLogin: twitchUser.login,
       platformAvatar: twitchUser.profile_image_url,
@@ -137,7 +137,7 @@ export class AuthService {
     const user = await this.userService.upsertUser(
       profile.id,
       { login: formatTelegramLogin(profile), platformAvatar: profile.photoUrl },
-      'TELEGRAM',
+      AccountPlatform.TELEGRAM,
     )
 
     return this.completeLogin('Telegram', user)
@@ -145,7 +145,7 @@ export class AuthService {
 
   async linkTelegramOidc(userId: string, profile: TelegramProfile): Promise<void> {
     await this.userService.linkPlatformAccount(userId, {
-      platform: 'TELEGRAM',
+      platform: AccountPlatform.TELEGRAM,
       platformUserId: profile.id,
       platformLogin: formatTelegramLogin(profile),
       platformAvatar: profile.photoUrl,

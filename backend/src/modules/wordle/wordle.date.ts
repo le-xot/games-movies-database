@@ -1,5 +1,4 @@
-const MOSCOW_OFFSET_MS = 3 * 60 * 60 * 1000
-const DAY_MS = 24 * 60 * 60 * 1000
+import { DAY_MS, MOSCOW_OFFSET_MS } from '@backend/utils/time'
 
 export function getMoscowDateKey(now: Date = new Date()): string {
   return new Date(now.getTime() + MOSCOW_OFFSET_MS).toISOString().slice(0, 10)

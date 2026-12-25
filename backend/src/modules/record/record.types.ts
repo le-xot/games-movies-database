@@ -1,33 +1,33 @@
-import type { RecordFriendsView } from '@backend/modules/rating/entities/rating-domain.entity'
+import type { RecordFriendsView } from '@backend/modules/rating/rating.types'
 import type { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@gmdb/contract'
 import type { SelectRow } from '@gmdb/database'
 
 export interface CreateRecordFromLinkInput {
   link: string
-  status?: RecordStatus
-  type?: RecordType
+  status?: RecordStatus | undefined
+  type?: RecordType | undefined
 }
 
 export interface CreateRecordData {
   title: string
   posterUrl: string
-  genre?: RecordGenre
+  genre?: RecordGenre | undefined
   link: string
-  status?: RecordStatus
-  type?: RecordType
-  grade?: RecordGrade | null
-  extra?: Record<string, unknown> | null
-  userId?: string
+  status?: RecordStatus | undefined
+  type?: RecordType | undefined
+  grade?: RecordGrade | null | undefined
+  extra?: Record<string, unknown> | null | undefined
+  userId?: string | undefined
 }
 
 export interface UpdateRecordData {
-  title?: string
-  posterUrl?: string
-  genre?: RecordGenre
-  status?: RecordStatus
-  type?: RecordType
-  grade?: RecordGrade | null
-  episode?: string
+  title?: string | undefined
+  posterUrl?: string | undefined
+  genre?: RecordGenre | undefined
+  status?: RecordStatus | undefined
+  type?: RecordType | undefined
+  grade?: RecordGrade | null | undefined
+  episode?: string | undefined
 }
 
 export type RecordDomain = SelectRow<'records'>

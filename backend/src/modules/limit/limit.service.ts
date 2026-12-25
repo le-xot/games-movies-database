@@ -1,6 +1,6 @@
 import { Logger } from '@backend/utils/logger'
 import type { DrizzleLimitRepository } from './repositories/drizzle-limit.repository'
-import type { ChangeLimitInput, LimitSnapshot } from '@backend/modules/limit/limit.entity'
+import type { ChangeLimitInput, LimitSnapshot } from '@backend/modules/limit/limit.types'
 
 export class LimitService {
   private readonly logger = new Logger(LimitService.name)

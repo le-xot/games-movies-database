@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { Logger } from '@backend/utils/logger'
 import { WeatherService } from '../weather.service'
-import type { WeatherSnapshot } from '../entities/weather.entity'
+import type { WeatherSnapshot } from '../weather.types'
 import type { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
 
 const validWeather: WeatherSnapshot = {

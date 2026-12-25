@@ -9,7 +9,7 @@ import {
 } from '@backend/utils/errors'
 import { DrizzleUserRepository } from '../repositories/drizzle-user.repository'
 import { UserService } from '../user.service'
-import type { UserDomain } from '../entities/user-domain.entity'
+import type { UserDomain } from '../user.types'
 
 describe('UserService', () => {
   let service: UserService

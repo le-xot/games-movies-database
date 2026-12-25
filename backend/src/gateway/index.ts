@@ -83,8 +83,13 @@ function formatRequest(request: Request): { label: string; pathname: string } {
   }
 }
 
-function isReadinessProbe(pathname: string): boolean {
-  return pathname === '/health/ready' || pathname === '/api/health/ready'
+function isExpectedServiceUnavailable(pathname: string): boolean {
+  return (
+    pathname === '/health/ready' ||
+    pathname === '/api/health/ready' ||
+    pathname === '/weather' ||
+    pathname === '/api/weather'
+  )
 }
 
 export function createGateway(deps: GatewayDeps) {
@@ -93,7 +98,10 @@ export function createGateway(deps: GatewayDeps) {
       const req = formatRequest(request)
 
       if (error instanceof HttpError) {
-        if (error.statusCode >= 500 && !isReadinessProbe(req.pathname)) {
+        if (
+          error.statusCode >= 500 &&
+          !(error.statusCode === 503 && isExpectedServiceUnavailable(req.pathname))
+        ) {
           logger.error(`${req.label} -> ${error.statusCode}: ${error.message}`)
         }
         set.status = error.statusCode

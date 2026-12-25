@@ -1,7 +1,8 @@
 import crypto from 'node:crypto'
 import { Elysia, t } from 'elysia'
-import { authModels, readCookie, requireAuthenticated } from '@backend/gateway/auth'
+import { readCookie, requireAuthenticated } from '@backend/gateway/auth'
 import {
+  CallbackDto,
   clearCookies,
   createOAuthRouteHelpers,
   OAUTH_COOKIE_TTL_SECONDS,
@@ -13,8 +14,8 @@ import {
 } from '@backend/gateway/auth-oauth-helpers'
 import { telegramOAuthRoutes } from '@backend/gateway/auth-oauth-telegram'
 import { clearCookie, serializeCookie } from '@backend/gateway/cookies'
-import { apiErrorModels, standardErrors } from '@backend/gateway/errors'
-import { commonModels } from '@backend/gateway/models'
+import { publicErrors, standardErrors } from '@backend/gateway/errors'
+import { SuccessResponseDTO } from '@backend/gateway/models'
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
@@ -30,6 +31,25 @@ function createPkcePair(): { verifier: string; challenge: string; state: string 
 export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) {
   const helpers = createOAuthRouteHelpers(rateLimit, config.production)
   const { cookieOptions, addCookies, setToken, verifyState, limit, redirect } = helpers
+
+  const verifyPkceCallback = (
+    ctx: { request: Request; set: { headers: Record<string, unknown> }; body: { state: string } },
+    prefix: 'kick' | 'github',
+  ): string => {
+    const cookie = ctx.request.headers.get('cookie')
+    const stateCookie = `${prefix}_state`
+    const verifierCookie = `${prefix}_code_verifier`
+    const linkingCookie = `${prefix}_linking`
+    const cookieNames = [stateCookie, verifierCookie, linkingCookie]
+    const verifier = readCookie(cookie, verifierCookie)
+
+    if (!verifier) {
+      addCookies(ctx.set, clearCookies(cookieNames, config.production))
+      throw new BadRequestError('Missing code verifier')
+    }
+    verifyState(ctx, cookieNames, readCookie(cookie, stateCookie), ctx.body.state)
+    return verifier
+  }
 
   const twitchUrl = (state: string) =>
     'https://id.twitch.tv/oauth2/authorize?' +
@@ -65,7 +85,6 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
   }
 
   return new Elysia({ name: 'auth-oauth' })
-    .model({ ...apiErrorModels, ...authModels, ...oauthModels, ...commonModels })
     .get(
       '/auth/twitch',
       async (ctx) => {
@@ -78,7 +97,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
 
         return redirect(twitchUrl(state))
       },
-      { response: { 302: t.Void(), ...standardErrors() } },
+      { response: { 302: t.Void(), ...publicErrors() } },
     )
     .get(
       '/auth/twitch/link',
@@ -99,23 +118,22 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
       '/auth/twitch/callback',
       async (ctx) => {
         await limit(ctx)
-        const body = ctx.body
         verifyState(
           ctx,
           ['twitch_state', 'twitch_linking'],
           readCookie(ctx.request.headers.get('cookie'), 'twitch_state'),
-          body.state,
+          ctx.body.state,
         )
 
-        const token = await oauth.exchangeTwitch(body.code)
+        const token = await oauth.exchangeTwitch(ctx.body.code)
         setToken(ctx.set, token)
         ctx.set.status = 200
 
         return { success: true }
       },
       {
-        body: 'CallbackDto' as const,
-        response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
+        body: CallbackDto,
+        response: { 200: SuccessResponseDTO, ...standardErrors() },
       },
     )
     .post(
@@ -123,22 +141,21 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
       async (ctx) => {
         await limit(ctx)
         const user = await requireAuthenticated(auth, ctx.request)
-        const body = ctx.body
         verifyState(
           ctx,
           ['twitch_state', 'twitch_linking'],
           readCookie(ctx.request.headers.get('cookie'), 'twitch_state'),
-          body.state,
+          ctx.body.state,
         )
 
-        await oauth.linkTwitch(user.id, body.code)
+        await oauth.linkTwitch(user.id, ctx.body.code)
         ctx.set.status = 200
 
         return { success: true }
       },
       {
-        body: 'CallbackDto' as const,
-        response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
+        body: CallbackDto,
+        response: { 200: SuccessResponseDTO, ...standardErrors() },
       },
     )
     .get(
@@ -155,7 +172,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
 
         return redirect(kickUrl(state, challenge))
       },
-      { response: { 302: t.Void(), ...standardErrors() } },
+      { response: { 302: t.Void(), ...publicErrors() } },
     )
     .get(
       '/auth/kick/link',
@@ -178,33 +195,17 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
       '/auth/kick/callback',
       async (ctx) => {
         await limit(ctx)
-        const body = ctx.body
-        const cookie = ctx.request.headers.get('cookie')
-        const verifier = readCookie(cookie, 'kick_code_verifier')
+        const verifier = verifyPkceCallback(ctx, 'kick')
 
-        if (!verifier) {
-          addCookies(
-            ctx.set,
-            clearCookies(['kick_state', 'kick_code_verifier', 'kick_linking'], config.production),
-          )
-          throw new BadRequestError('Missing code verifier')
-        }
-        verifyState(
-          ctx,
-          ['kick_state', 'kick_code_verifier', 'kick_linking'],
-          readCookie(cookie, 'kick_state'),
-          body.state,
-        )
-
-        const token = await oauth.exchangeKick(body.code, verifier)
+        const token = await oauth.exchangeKick(ctx.body.code, verifier)
         setToken(ctx.set, token)
         ctx.set.status = 200
 
         return { success: true }
       },
       {
-        body: 'CallbackDto' as const,
-        response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
+        body: CallbackDto,
+        response: { 200: SuccessResponseDTO, ...standardErrors() },
       },
     )
     .post(
@@ -212,32 +213,16 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
       async (ctx) => {
         await limit(ctx)
         const user = await requireAuthenticated(auth, ctx.request)
-        const body = ctx.body
-        const cookie = ctx.request.headers.get('cookie')
-        const verifier = readCookie(cookie, 'kick_code_verifier')
+        const verifier = verifyPkceCallback(ctx, 'kick')
 
-        if (!verifier) {
-          addCookies(
-            ctx.set,
-            clearCookies(['kick_state', 'kick_code_verifier', 'kick_linking'], config.production),
-          )
-          throw new BadRequestError('Missing code verifier')
-        }
-        verifyState(
-          ctx,
-          ['kick_state', 'kick_code_verifier', 'kick_linking'],
-          readCookie(cookie, 'kick_state'),
-          body.state,
-        )
-
-        await oauth.linkKick(user.id, body.code, verifier)
+        await oauth.linkKick(user.id, ctx.body.code, verifier)
         ctx.set.status = 200
 
         return { success: true }
       },
       {
-        body: 'CallbackDto' as const,
-        response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
+        body: CallbackDto,
+        response: { 200: SuccessResponseDTO, ...standardErrors() },
       },
     )
     .get(
@@ -259,7 +244,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
 
         return redirect(targetUrl)
       },
-      { response: { 302: t.Void(), ...standardErrors() } },
+      { response: { 302: t.Void(), ...publicErrors() } },
     )
     .get(
       '/auth/github/link',
@@ -287,36 +272,17 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
       '/auth/github/callback',
       async (ctx) => {
         await limit(ctx)
-        const body = ctx.body
-        const cookie = ctx.request.headers.get('cookie')
-        const verifier = readCookie(cookie, 'github_code_verifier')
+        const verifier = verifyPkceCallback(ctx, 'github')
 
-        if (!verifier) {
-          addCookies(
-            ctx.set,
-            clearCookies(
-              ['github_state', 'github_code_verifier', 'github_linking'],
-              config.production,
-            ),
-          )
-          throw new BadRequestError('Missing code verifier')
-        }
-        verifyState(
-          ctx,
-          ['github_state', 'github_code_verifier', 'github_linking'],
-          readCookie(cookie, 'github_state'),
-          body.state,
-        )
-
-        const token = await oauth.exchangeGitHub(body.code, verifier)
+        const token = await oauth.exchangeGitHub(ctx.body.code, verifier)
         setToken(ctx.set, token)
         ctx.set.status = 200
 
         return { success: true }
       },
       {
-        body: 'CallbackDto' as const,
-        response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
+        body: CallbackDto,
+        response: { 200: SuccessResponseDTO, ...standardErrors() },
       },
     )
     .post(
@@ -324,35 +290,16 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
       async (ctx) => {
         await limit(ctx)
         const user = await requireAuthenticated(auth, ctx.request)
-        const body = ctx.body
-        const cookie = ctx.request.headers.get('cookie')
-        const verifier = readCookie(cookie, 'github_code_verifier')
+        const verifier = verifyPkceCallback(ctx, 'github')
 
-        if (!verifier) {
-          addCookies(
-            ctx.set,
-            clearCookies(
-              ['github_state', 'github_code_verifier', 'github_linking'],
-              config.production,
-            ),
-          )
-          throw new BadRequestError('Missing code verifier')
-        }
-        verifyState(
-          ctx,
-          ['github_state', 'github_code_verifier', 'github_linking'],
-          readCookie(cookie, 'github_state'),
-          body.state,
-        )
-
-        await oauth.linkGitHub(user.id, body.code, verifier)
+        await oauth.linkGitHub(user.id, ctx.body.code, verifier)
         ctx.set.status = 200
 
         return { success: true }
       },
       {
-        body: 'CallbackDto' as const,
-        response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
+        body: CallbackDto,
+        response: { 200: SuccessResponseDTO, ...standardErrors() },
       },
     )
     .use(telegramOAuthRoutes({ oauth, auth, config }, helpers))
@@ -370,7 +317,7 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         return { success: true as const }
       },
       {
-        response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
+        response: { 200: SuccessResponseDTO, ...standardErrors() },
       },
     )
 }

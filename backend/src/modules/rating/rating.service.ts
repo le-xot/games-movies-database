@@ -1,10 +1,10 @@
 import { WsEvents } from '@gmdb/contract'
-import { emptyFriendsCounts } from '@backend/modules/rating/entities/rating-domain.entity'
+import { emptyFriendsCounts } from '@backend/modules/rating/rating.types'
 import { emitWs, type DomainEvents } from '@backend/utils/domain-events'
 import { NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import type { DrizzleRatingRepository } from './repositories/drizzle-rating.repository'
-import type { FriendsCounts } from '@backend/modules/rating/entities/rating-domain.entity'
+import type { FriendsCounts } from '@backend/modules/rating/rating.types'
 import type { RecordGrade } from '@gmdb/contract'
 
 export class RatingService {

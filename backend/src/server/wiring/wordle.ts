@@ -26,15 +26,6 @@ export function wordlePorts({
       makePracticeGuess: (sessionId, word) => wordlePractice.makeGuess(sessionId, word),
       giveUpPractice: (sessionId) => wordlePractice.giveUp(sessionId),
     },
-    wordleNotifications: {
-      getStatus: (userId) => wordleNotifications.getStatus(userId),
-      updateSettings: (userId, input) =>
-        wordleNotifications.updateSettings(userId, {
-          ...(input.morningEnabled !== undefined ? { morningEnabled: input.morningEnabled } : {}),
-          ...(input.eveningEnabled !== undefined ? { eveningEnabled: input.eveningEnabled } : {}),
-          ...(input.morningTime !== undefined ? { morningTime: input.morningTime } : {}),
-          ...(input.eveningTime !== undefined ? { eveningTime: input.eveningTime } : {}),
-        }),
-    },
+    wordleNotifications,
   }
 }

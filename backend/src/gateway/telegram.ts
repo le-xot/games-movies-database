@@ -1,22 +1,23 @@
-import { UserRole } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
-import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
-import { apiErrorModels, standardErrors } from '@backend/gateway/errors'
+import { type Authenticator, requireAuthenticated, USER_ROLES } from '@backend/gateway/auth'
+import { standardErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { UnauthorizedError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 import { secretsMatch } from '@backend/utils/secrets'
 
+const TelegramWebhookAck = t.Object({ ok: t.Literal(true) })
+const TelegramNotificationLinkDTO = t.Object({ url: t.String() })
+const TelegramNotificationDeleteDTO = t.Object({ ok: t.Boolean() })
+
 export const telegramWebhookModels = {
-  TelegramWebhookAck: t.Object({ ok: t.Literal(true) }),
-  TelegramNotificationLinkDTO: t.Object({ url: t.String() }),
-  TelegramNotificationDeleteDTO: t.Object({ ok: t.Boolean() }),
+  TelegramWebhookAck,
+  TelegramNotificationLinkDTO,
+  TelegramNotificationDeleteDTO,
 }
 
 export interface TelegramWebhookPort {
-  /** Секрет из `TELEGRAM_BOT_WEBHOOK_SECRET`; `null` — вебхук выключен. */
   getWebhookSecret(): string | null
-  /** Разбор апдейта. Ошибки не пробрасываются: Telegram иначе зациклит доставку. */
   handleUpdate(update: unknown): Promise<void>
 }
 
@@ -32,8 +33,6 @@ export interface TelegramWebhookRouteDeps {
   rateLimit: RateLimiter
 }
 
-const USER_ROLES = [UserRole.USER, UserRole.ADMIN] as const
-
 /**
  * Вебхук Telegram Bot API и единое подключение Telegram-чата к аккаунту
  * для всех уведомлений (Вордли, Погода).
@@ -47,7 +46,6 @@ export function telegramWebhookRoutes({
   const limit = rateLimitGuard(rateLimit)
 
   return new Elysia({ name: 'telegram-webhook' })
-    .model({ ...apiErrorModels, ...authModels, ...telegramWebhookModels })
     .post(
       '/telegram/webhook',
       async (ctx) => {
@@ -66,7 +64,7 @@ export function telegramWebhookRoutes({
       },
       {
         response: {
-          200: 'TelegramWebhookAck' as const,
+          200: TelegramWebhookAck,
           ...standardErrors(),
         },
       },
@@ -82,7 +80,7 @@ export function telegramWebhookRoutes({
       },
       {
         response: {
-          201: 'TelegramNotificationLinkDTO' as const,
+          201: TelegramNotificationLinkDTO,
           ...standardErrors(),
         },
       },
@@ -99,7 +97,7 @@ export function telegramWebhookRoutes({
       },
       {
         response: {
-          200: 'TelegramNotificationDeleteDTO' as const,
+          200: TelegramNotificationDeleteDTO,
           ...standardErrors(),
         },
       },

@@ -2,7 +2,7 @@ import type { LlmMessage } from '@backend/modules/llm/llm.service'
 import type {
   WeatherDailyForecast,
   WeatherDaypartForecast,
-} from '@backend/modules/weather/entities/weather-notification.entity'
+} from '@backend/modules/weather/weather-notification.types'
 
 export const WEATHER_LLM_UNAVAILABLE_TEXT = 'Сервис временно недоступен, обратитесь к @lexot'
 export const WEATHER_SOFT_MAX_LENGTH = 160

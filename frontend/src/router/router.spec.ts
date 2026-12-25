@@ -1,10 +1,39 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, mock } from 'bun:test'
+import { PiniaColada } from '@pinia/colada'
+import { createPinia, setActivePinia } from 'pinia'
+import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory } from 'vue-router'
 import { GENRES } from '@/lib/genre-registry'
 import { EXPECTED_ROUTE_NAMES, createAppRouter } from '@/router/router'
 import { ROUTE_TABLE } from '@/router/router-paths'
+import { useTitle } from '@/stores/use-title'
 
 const build = () => createAppRouter(createMemoryHistory())
+
+function withRouterEnv<T>(run: () => Promise<T>): Promise<T> {
+  const realFetch = globalThis.fetch
+  const realDocument = (globalThis as { document?: unknown }).document
+  const pinia = createPinia()
+  const app = createApp({ render: () => h('div') })
+  app.use(pinia)
+  app.use(PiniaColada)
+  setActivePinia(pinia)
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ message: 'Unauthorized' }), {
+      status: 401,
+      headers: { 'content-type': 'application/json' },
+    })) as unknown as typeof fetch
+  ;(globalThis as { document?: { title: string } }).document = { title: '' }
+
+  return app.runWithContext(run).finally(() => {
+    globalThis.fetch = realFetch
+    if (realDocument === undefined) {
+      delete (globalThis as { document?: unknown }).document
+    } else {
+      ;(globalThis as { document?: unknown }).document = realDocument
+    }
+  })
+}
 
 const registeredNames = (router: ReturnType<typeof build>) =>
   router
@@ -80,5 +109,70 @@ describe('router', () => {
     )
 
     expect(new Set(parents).size).toBe(1)
+  })
+
+  it('navigates safely without window (SSR / tests)', async () => {
+    await withRouterEnv(async () => {
+      const router = build()
+      await router.push('/pc')
+      expect(router.currentRoute.value.path).toBe('/pc')
+      expect(document.title).toBe('Сетап Лешота')
+    })
+  })
+
+  it('sets manual scrollRestoration and scrolls to top after successful navigation', async () => {
+    await withRouterEnv(async () => {
+      const realWindow = (globalThis as { window?: unknown }).window
+      const scrollTo = mock(() => {})
+      const history = { scrollRestoration: 'auto' }
+      ;(globalThis as { window?: unknown }).window = { history, scrollTo }
+      try {
+        const router = build()
+        expect(history.scrollRestoration).toBe('manual')
+
+        await router.push('/pc')
+        await nextTick()
+        expect(scrollTo).toHaveBeenCalledTimes(1)
+        expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0 })
+        expect(document.title).toBe('Сетап Лешота')
+      } finally {
+        if (realWindow === undefined) {
+          delete (globalThis as { window?: unknown }).window
+        } else {
+          ;(globalThis as { window?: unknown }).window = realWindow
+        }
+      }
+    })
+  })
+
+  it('does not scroll or update title when navigation is aborted', async () => {
+    await withRouterEnv(async () => {
+      const realWindow = (globalThis as { window?: unknown }).window
+      const scrollTo = mock(() => {})
+      const history = { scrollRestoration: 'auto' }
+      ;(globalThis as { window?: unknown }).window = { history, scrollTo }
+      try {
+        const router = build()
+        const titleStore = useTitle()
+        titleStore.setTitle('Исходный заголовок', { suffix: false })
+        const setTitleSpy = mock(titleStore.setTitle)
+        titleStore.setTitle = setTitleSpy
+
+        router.beforeEach((to) => (to.path === '/pc' ? false : undefined))
+        await router.push('/pc')
+        await nextTick()
+
+        expect(router.currentRoute.value.path).toBe('/')
+        expect(scrollTo).not.toHaveBeenCalled()
+        expect(setTitleSpy).not.toHaveBeenCalled()
+        expect(document.title).toBe('Исходный заголовок')
+      } finally {
+        if (realWindow === undefined) {
+          delete (globalThis as { window?: unknown }).window
+        } else {
+          ;(globalThis as { window?: unknown }).window = realWindow
+        }
+      }
+    })
   })
 })

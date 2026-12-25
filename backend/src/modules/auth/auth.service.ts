@@ -1,4 +1,4 @@
-import { AccountPlatform, UserRole } from '@gmdb/contract'
+import { AccountPlatform } from '@gmdb/contract'
 import { SignJWT } from 'jose'
 import { formatTelegramLogin } from '@backend/modules/telegram/telegram.utils'
 import { NotFoundError } from '@backend/utils/errors'
@@ -154,8 +154,7 @@ export class AuthService {
 
   /** Локальный вход в режиме разработки: выдаёт токен существующему админу из dev-БД. */
   async loginDev(): Promise<string> {
-    const users = await this.userService.getAllUsers()
-    const admin = users.find((user) => user.role === UserRole.ADMIN)
+    const admin = await this.userService.getAdminUser()
     if (!admin) throw new NotFoundError('В локальной базе нет пользователя с ролью ADMIN')
 
     return this.completeLogin('Dev', admin)

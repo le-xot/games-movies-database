@@ -12,10 +12,6 @@ const HealthResponseDTO = t.Object({
   status: t.String(),
 })
 
-export const healthModels = {
-  HealthResponseDTO,
-}
-
 export function healthRoutes({
   health,
   rateLimit,

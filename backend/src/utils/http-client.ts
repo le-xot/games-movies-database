@@ -27,9 +27,11 @@ export class Singleflight<K = string, V = unknown> {
     const existing = this.inFlight.get(key)
     if (existing) return existing
 
-    const promise = fn().finally(() => {
-      this.inFlight.delete(key)
-    })
+    const promise = Promise.resolve()
+      .then(fn)
+      .finally(() => {
+        this.inFlight.delete(key)
+      })
     this.inFlight.set(key, promise)
     return promise
   }
@@ -91,17 +93,29 @@ export async function fetchJson<T = unknown>(
   try {
     return (await response.json()) as T
   } catch (error) {
+    const isInvalidJson = error instanceof SyntaxError
     throw new HttpRequestError(
       error instanceof Error ? error.message : 'Invalid JSON response',
       status,
       '',
-      false,
-      true,
+      !isInvalidJson,
+      isInvalidJson,
     )
   }
 }
 
 export async function fetchText(url: string | URL, options: FetchOptions = {}): Promise<string> {
   const response = await performFetch(url, options)
-  return await response.text()
+  const status = typeof response.status === 'number' ? response.status : 200
+  try {
+    return await response.text()
+  } catch (error) {
+    throw new HttpRequestError(
+      error instanceof Error ? error.message : String(error),
+      status,
+      '',
+      true,
+      false,
+    )
+  }
 }

@@ -72,17 +72,15 @@ export function serializeTokenCookie(
   })
 }
 
-/** Гасит обычную и (в проде) кросс-сайтовую `Partitioned` cookie сессии. */
+/** Гасит обычную и кросс-сайтовую `Partitioned` cookie сессии (включая dev HTTPS-туннель Mini App). */
 export function clearTokenCookies(production: boolean): string[] {
-  return production
-    ? [
-        clearCookie('token', { httpOnly: true, secure: true, sameSite: 'lax' }),
-        clearCookie('token', {
-          httpOnly: true,
-          secure: true,
-          sameSite: 'none',
-          partitioned: true,
-        }),
-      ]
-    : [clearCookie('token', { httpOnly: true, sameSite: 'lax' })]
+  return [
+    clearCookie('token', { httpOnly: true, secure: production, sameSite: 'lax' }),
+    clearCookie('token', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'none',
+      partitioned: true,
+    }),
+  ]
 }

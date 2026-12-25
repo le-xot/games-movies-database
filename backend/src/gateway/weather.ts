@@ -111,22 +111,6 @@ const WeatherPreviewResponseDTO = t.Object({
   sent: t.Boolean(),
 })
 
-export const weatherModels = {
-  WeatherMainDTO,
-  WeatherConditionDTO,
-  WeatherWindDTO,
-  WeatherCloudsDTO,
-  WeatherSysDTO,
-  WeatherDTO,
-  WeatherCityDTO,
-  WeatherNotificationsStatusDTO,
-  WeatherNotificationsUpdateDTO,
-  WeatherNotificationsTestDTO,
-  WeatherPreviewFocus,
-  WeatherPreviewRequestDTO,
-  WeatherPreviewResponseDTO,
-}
-
 export type WeatherResponse = typeof WeatherDTO.static
 export type WeatherCity = typeof WeatherCityDTO.static
 export type WeatherNotificationStatus = typeof WeatherNotificationsStatusDTO.static

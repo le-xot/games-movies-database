@@ -9,16 +9,16 @@ import {
 } from '@backend/gateway/auth'
 import { publicErrors, standardErrors } from '@backend/gateway/errors'
 import { LikeEntity } from '@backend/gateway/likes'
-import { HTTP_URL_PATTERN, PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
+import {
+  HTTP_URL_PATTERN,
+  PG_INT_ID,
+  RecordGenre as recordGenreSchema,
+  RecordGrade as recordGradeSchema,
+  RecordStatus as recordStatusSchema,
+  RecordType as recordTypeSchema,
+} from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-
-const {
-  RecordGenre: recordGenreSchema,
-  RecordGrade: recordGradeSchema,
-  RecordStatus: recordStatusSchema,
-  RecordType: recordTypeSchema,
-} = recordEnumModels
 
 export const SuggestionOwnershipEntity = t.Object({
   id: t.Number(),
@@ -81,15 +81,6 @@ const RecordsQuerySchema = t.Object({
   orderBy: t.Optional(t.Enum(RecordOrderBy)),
   direction: t.Optional(t.Enum(RecordDirection)),
 })
-
-export const recordModels = {
-  SuggestionOwnershipEntity,
-  RecordEntity,
-  GetAllRecordsDTO,
-  RecordCreateFromLinkDTO,
-  RecordUpdateDTO,
-  RecordUpdatePosterDTO,
-}
 
 export type RecordCreateInput = typeof RecordCreateFromLinkDTO.static
 export type RecordUpdateInput = typeof RecordUpdateDTO.static

@@ -417,4 +417,22 @@ setupIntegrationSuite('DrizzleUserRepository (integration)', ({ db }) => {
     expect(survivingSub?.morningEnabled).toBe(false)
     expect(survivingSub?.eveningEnabled).toBe(true)
   })
+
+  it('findAllWithAccounts returns users with linked accounts ordered by account id', async () => {
+    const user = await seedUser(db, 'with-accounts-1')
+    await repository.linkPlatformAccount(user.id, {
+      platform: 'KICK',
+      platformUserId: 'kick-1',
+      platformLogin: 'kick-login',
+    })
+    await repository.linkPlatformAccount(user.id, {
+      platform: 'GITHUB',
+      platformUserId: 'gh-1',
+      platformLogin: 'gh-login',
+    })
+
+    const all = await repository.findAllWithAccounts()
+    const found = all.find((entry) => entry.id === user.id)
+    expect(found?.accounts.map((acc) => acc.platform)).toEqual(['KICK', 'GITHUB'])
+  })
 })

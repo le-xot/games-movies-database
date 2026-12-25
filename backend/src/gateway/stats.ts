@@ -1,14 +1,12 @@
 import { Elysia, t } from 'elysia'
 import { publicErrors } from '@backend/gateway/errors'
-import { recordEnumModels } from '@backend/gateway/models'
+import {
+  RecordGenre as recordGenreSchema,
+  RecordGrade as recordGradeSchema,
+  RecordStatus as recordStatusSchema,
+} from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-
-const {
-  RecordGenre: recordGenreSchema,
-  RecordGrade: recordGradeSchema,
-  RecordStatus: recordStatusSchema,
-} = recordEnumModels
 
 export const genreCountSchema = t.Object({
   genre: recordGenreSchema,
@@ -47,15 +45,6 @@ export const RecordsStatsDTO = t.Object({
   byGenreGrade: t.Array(genreGradeCountSchema),
   byFriendsGenreGrade: t.Array(genreGradeCountSchema),
 })
-
-export const statsModels = {
-  GenreCountDTO: genreCountSchema,
-  StatusCountDTO: statusCountSchema,
-  GradeCountDTO: gradeCountSchema,
-  GenreStatusCountDTO: genreStatusCountSchema,
-  GenreGradeCountDTO: genreGradeCountSchema,
-  RecordsStatsDTO,
-}
 
 export type GenreCountDTO = typeof genreCountSchema.static
 export type StatusCountDTO = typeof statusCountSchema.static

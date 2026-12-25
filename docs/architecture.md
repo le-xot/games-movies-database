@@ -119,9 +119,9 @@
   задаётся один раз в `main.ts` через `configureLogger`.
 - `console.*` вне логгера разрешён только в `main.ts`, скриптах и тестовых харнессах —
   это проверяет oxlint (`eslint/no-console`) в `.oxlintrc.json`.
-- `process.env` читается только в `utils/env.ts`; сервисы получают значения через
-  `env.*` или конструктор (`DrizzleService(env.DATASOURCE_URL)`). Нарушение ловит
-  `backend/src/__tests__/architecture.spec.ts`.
+- `process.env` читается только в `utils/env.ts`, а сам `utils/env.ts` импортируется только в
+  `main.ts` и `server/container.ts` — сервисы получают типизированный конфиг через конструктор.
+  Нарушение ловит `backend/src/__tests__/architecture.spec.ts`.
 
 ## WebSocket
 

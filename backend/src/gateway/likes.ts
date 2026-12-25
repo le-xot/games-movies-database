@@ -22,11 +22,6 @@ const LikeCreateDTO = t.Object({
   recordId: PG_INT_ID,
 })
 
-export const likeModels = {
-  LikeCreateDTO,
-  LikeEntity,
-}
-
 export type Like = typeof LikeEntity.static
 
 export interface LikesService {

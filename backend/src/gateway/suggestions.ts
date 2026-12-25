@@ -7,12 +7,10 @@ import {
   type Authenticator,
 } from '@backend/gateway/auth'
 import { publicErrors, standardErrors } from '@backend/gateway/errors'
-import { PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
+import { PG_INT_ID, RecordGenre as recordGenreSchema } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RecordEntity, type GatewayRecord } from '@backend/gateway/records'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-
-const { RecordGenre: recordGenreSchema } = recordEnumModels
 
 export const UserSuggestionDTO = t.Object({
   link: t.String({ minLength: 1, maxLength: 2048 }),
@@ -32,13 +30,6 @@ const UpdateSuggestionRuleDTO = t.Object({
   genre: recordGenreSchema,
   permission: t.Boolean(),
 })
-
-export const suggestionModels = {
-  UserSuggestionDTO,
-  UserSuggestionResponseDTO,
-  SuggestionRuleEntity,
-  UpdateSuggestionRuleDTO,
-}
 
 export type SuggestionResponse = typeof UserSuggestionResponseDTO.static
 export type SuggestionRule = typeof SuggestionRuleEntity.static

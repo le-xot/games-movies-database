@@ -2,16 +2,13 @@ import { UserRole } from '@gmdb/contract'
 import { t } from 'elysia'
 import { ForbiddenError, UnauthorizedError } from '@backend/utils/errors'
 
-/**
- * Схемы пользователя. Имена (`UserEntity`, `UserRole`) и набор полей повторяют
- * то, что генерировал Nest: от них зависит `$ref` в контракте и типы фронта.
- */
-const userRoleSchema = t.Enum(UserRole)
+/** Схемы пользователя, используемые роутами гейтвея напрямую. */
+export const UserRoleSchema = t.Enum(UserRole)
 
 export const UserEntity = t.Object({
   id: t.String(),
   login: t.String(),
-  role: userRoleSchema,
+  role: UserRoleSchema,
   profileImageUrl: t.String(),
   color: t.String(),
   hasCustomAvatar: t.Boolean(),
@@ -19,8 +16,6 @@ export const UserEntity = t.Object({
   avatarFrameId: t.Nullable(t.String()),
   createdAt: t.String(),
 })
-
-export const authModels = { UserRole: userRoleSchema, UserEntity }
 
 export const USER_ROLES = [UserRole.USER, UserRole.ADMIN] as const
 export const ADMIN_ROLES = [UserRole.ADMIN] as const

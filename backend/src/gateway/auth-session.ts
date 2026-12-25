@@ -14,7 +14,7 @@ import {
   SuccessResponseDTO,
 } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
-import { userModels, type UserAccount } from '@backend/gateway/users'
+import { UserAccountEntity, type UserAccount } from '@backend/gateway/users'
 import { BadRequestError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 import type { AccountPlatform } from '@gmdb/contract'
@@ -33,12 +33,6 @@ const CustomizationEntity = t.Object({
 const CustomizationUpdateDTO = t.Object({
   avatarFrameId: t.Optional(t.Union([t.String(), t.Null()])),
 })
-
-export const authSessionModels = {
-  UpdateNicknameDTO,
-  CustomizationEntity,
-  CustomizationUpdateDTO,
-}
 
 export interface CustomizationUpdateInput {
   avatarFrameId?: string | null | undefined
@@ -85,7 +79,7 @@ export function authSessionRoutes({
       },
       {
         response: {
-          200: t.Array(userModels.UserAccountEntity),
+          200: t.Array(UserAccountEntity),
           ...standardErrors(),
         },
       },

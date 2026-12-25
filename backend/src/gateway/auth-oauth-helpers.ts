@@ -17,8 +17,6 @@ export const TelegramWebAppAuthDto = t.Object({
   initData: t.String({ minLength: 1, maxLength: 8192 }),
 })
 
-export const oauthModels = { CallbackDto, TelegramWebAppAuthDto }
-
 export interface TelegramProfile {
   id: string
   username?: string | undefined

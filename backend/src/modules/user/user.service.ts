@@ -138,8 +138,8 @@ export class UserService {
     return this.userRepository.findByPlatformId(platform, platformUserId)
   }
 
-  getAllUsers(): Promise<UserDomain[]> {
-    return this.userRepository.findAll()
+  getAdminUser(): Promise<UserDomain | null> {
+    return this.userRepository.findAdmin()
   }
 
   getAllUsersWithAccounts(): Promise<UserWithAccounts[]> {

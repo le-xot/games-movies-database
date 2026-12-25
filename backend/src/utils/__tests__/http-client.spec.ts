@@ -5,13 +5,11 @@ describe('Singleflight', () => {
   it('deduplicates concurrent calls under the same key', async () => {
     const sf = new Singleflight<string, number>()
     let runs = 0
-    let resolve!: (value: number) => void
+    const { promise: gate, resolve } = Promise.withResolvers<number>()
 
     const task = () => {
       runs += 1
-      return new Promise<number>((res) => {
-        resolve = res
-      })
+      return gate
     }
 
     const p1 = sf.run('k', task)
@@ -40,6 +38,18 @@ describe('Singleflight', () => {
 
     expect(result).toBe('ok')
     expect(attempt).toBe(2)
+  })
+
+  it('turns a synchronous throw into a rejected promise and clears the key', async () => {
+    const sf = new Singleflight<string, string>()
+
+    await expect(
+      sf.run('sync', () => {
+        throw new Error('sync boom')
+      }),
+    ).rejects.toThrow('sync boom')
+
+    expect(await sf.run('sync', async () => 'recovered')).toBe('recovered')
   })
 })
 
@@ -135,5 +145,47 @@ describe('fetchJson / fetchText', () => {
         fetchImpl: fetchImpl as unknown as typeof fetch,
       }),
     ).toBe('<html>ok</html>')
+  })
+
+  it('classifies mid-body timeout from response.json() as a network error', async () => {
+    globalThis.fetch = mock(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new DOMException('timed out', 'TimeoutError')
+      },
+    })) as unknown as typeof fetch
+
+    try {
+      await fetchJson('https://example.com/stalled-json')
+      throw new Error('expected throw')
+    } catch (error) {
+      expect(error).toBeInstanceOf(HttpRequestError)
+      const err = error as HttpRequestError
+      expect(err.status).toBe(200)
+      expect(err.isNetworkError).toBe(true)
+      expect(err.isInvalidJson).toBe(false)
+    }
+  })
+
+  it('wraps mid-body timeout from response.text() as HttpRequestError network error', async () => {
+    globalThis.fetch = mock(async () => ({
+      ok: true,
+      status: 200,
+      text: async () => {
+        throw new DOMException('timed out', 'TimeoutError')
+      },
+    })) as unknown as typeof fetch
+
+    try {
+      await fetchText('https://example.com/stalled-text')
+      throw new Error('expected throw')
+    } catch (error) {
+      expect(error).toBeInstanceOf(HttpRequestError)
+      const err = error as HttpRequestError
+      expect(err.status).toBe(200)
+      expect(err.isNetworkError).toBe(true)
+      expect(err.isInvalidJson).toBe(false)
+    }
   })
 })

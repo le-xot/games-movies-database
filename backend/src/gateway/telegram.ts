@@ -10,12 +10,6 @@ const TelegramWebhookAck = t.Object({ ok: t.Literal(true) })
 const TelegramNotificationLinkDTO = t.Object({ url: t.String() })
 const TelegramNotificationDeleteDTO = t.Object({ ok: t.Boolean() })
 
-export const telegramWebhookModels = {
-  TelegramWebhookAck,
-  TelegramNotificationLinkDTO,
-  TelegramNotificationDeleteDTO,
-}
-
 export interface TelegramWebhookPort {
   getWebhookSecret(): string | null
   handleUpdate(update: unknown): Promise<void>

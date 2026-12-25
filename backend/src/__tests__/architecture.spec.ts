@@ -70,7 +70,7 @@ describe('архитектура backend', () => {
 
     for (const file of files) {
       const text = await readFile(file, 'utf8')
-      for (const match of text.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)) {
+      for (const match of text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
         const target = resolveSpecifier(file, match[1] ?? '')
         if (target) imported.add(target)
       }
@@ -181,9 +181,26 @@ describe('архитектура backend', () => {
     expect(offenders.sort()).toEqual([])
   })
 
+  it('в гейтвее нет t.Ref и реестров .model(...)', async () => {
+    const gatewayFiles = (await collectTypeScriptFiles(join(SOURCE_ROOT, 'gateway'))).filter(
+      (file) => !file.endsWith('.spec.ts'),
+    )
+    const offenders: string[] = []
+
+    for (const file of gatewayFiles) {
+      const text = await readFile(file, 'utf8')
+      if (/\b(?:t|Type)\.Ref\s*\(|\.\s*model\s*\(/.test(text)) {
+        offenders.push(relative(SOURCE_ROOT, file))
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
   it('импортирует utils/env.ts только в main.ts и server/container.ts', async () => {
     const files = await collectTypeScriptFiles(SOURCE_ROOT)
     const allowed = new Set(['main.ts', 'server/container.ts', 'utils/env.ts'])
+    const envFile = join(SOURCE_ROOT, 'utils/env.ts')
     const offenders: string[] = []
 
     for (const file of files) {
@@ -197,8 +214,11 @@ describe('архитектура backend', () => {
       }
 
       const text = await readFile(file, 'utf8')
-      if (/from ['"][^'"]*utils\/env['"]/.test(text)) {
-        offenders.push(rel)
+      for (const match of text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+        if (resolveSpecifier(file, match[1] ?? '') === envFile) {
+          offenders.push(rel)
+          break
+        }
       }
     }
 

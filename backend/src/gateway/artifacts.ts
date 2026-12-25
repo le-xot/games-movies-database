@@ -28,12 +28,6 @@ const ArtifactDeleteResponseDTO = t.Object({
   id: t.String(),
 })
 
-export const artifactModels = {
-  ArtifactItemDto,
-  ArtifactsListResponseDTO,
-  ArtifactDeleteResponseDTO,
-}
-
 export type ArtifactItem = typeof ArtifactItemDto.static
 export type ArtifactsListResponse = typeof ArtifactsListResponseDTO.static
 export type ArtifactDeleteResult = typeof ArtifactDeleteResponseDTO.static

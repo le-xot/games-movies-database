@@ -12,10 +12,6 @@ const SuggestionCreateByTwirDTO = t.Object({
   link: t.String({ pattern: HTTP_URL_PATTERN }),
 })
 
-export const twirModels = {
-  SuggestionCreateByTwirDTO,
-}
-
 export type TwirInput = typeof SuggestionCreateByTwirDTO.static
 
 export interface TwirService {

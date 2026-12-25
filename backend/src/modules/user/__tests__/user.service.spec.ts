@@ -255,9 +255,9 @@ describe('UserService', () => {
     })
   })
 
-  describe('getAllUsers', () => {
-    it('delegates to repository.findAll', async () => {
-      const users: UserDomain[] = [
+  describe('getAllUsersWithAccounts / getAdminUser', () => {
+    it('delegates getAllUsersWithAccounts to repository.findAllWithAccounts', async () => {
+      const users = [
         {
           id: 'user-6',
           login: 'login-6',
@@ -269,17 +269,40 @@ describe('UserService', () => {
           unlockedAvatarFrameIds: [],
           tokenVersion: 0,
           createdAt: '2024-01-07',
+          accounts: [],
         },
       ]
-      const findAll = mock(() =>
+      const findAllWithAccounts = mock(() =>
         Promise.resolve(users),
-      ) as unknown as DrizzleUserRepository['findAll']
-      mockRepo.findAll = findAll
+      ) as unknown as DrizzleUserRepository['findAllWithAccounts']
+      mockRepo.findAllWithAccounts = findAllWithAccounts
 
-      const result = await service.getAllUsers()
+      const result = await service.getAllUsersWithAccounts()
 
       expect(result).toEqual(users)
-      expect(findAll).toHaveBeenCalledTimes(1)
+      expect(findAllWithAccounts).toHaveBeenCalledTimes(1)
+    })
+
+    it('delegates getAdminUser to repository.findAdmin', async () => {
+      const admin: UserDomain = {
+        id: 'admin-1',
+        login: 'admin',
+        role: UserRole.ADMIN,
+        profileImageUrl: 'url',
+        color: '#000000',
+        hasCustomAvatar: false,
+        avatarFrameId: null,
+        unlockedAvatarFrameIds: [],
+        tokenVersion: 0,
+        createdAt: '2024-01-01',
+      }
+      const findAdmin = mock(() =>
+        Promise.resolve(admin),
+      ) as unknown as DrizzleUserRepository['findAdmin']
+      mockRepo.findAdmin = findAdmin
+
+      expect(await service.getAdminUser()).toEqual(admin)
+      expect(findAdmin).toHaveBeenCalledTimes(1)
     })
   })
 

@@ -16,9 +16,9 @@ import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { BadRequestError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
-const wordleGameStatusSchema = t.Enum(WordleGameStatus)
-const wordleLetterStateSchema = t.Enum(WordleLetterState)
-const wordleHistoryStatusSchema = t.Enum(WordleHistoryStatus)
+export const WordleGameStatusSchema = t.Enum(WordleGameStatus)
+export const WordleLetterStateSchema = t.Enum(WordleLetterState)
+export const WordleHistoryStatusSchema = t.Enum(WordleHistoryStatus)
 
 const WordleGuessDTO = t.Object({
   word: t.String(),
@@ -26,16 +26,16 @@ const WordleGuessDTO = t.Object({
 
 const wordleGuessStateSchema = t.Object({
   word: t.String(),
-  states: t.Array(wordleLetterStateSchema),
+  states: t.Array(WordleLetterStateSchema),
 })
 
 const WordleDailyGuessDTO = t.Object({
-  states: t.Array(wordleLetterStateSchema),
+  states: t.Array(WordleLetterStateSchema),
 })
 
 const WordleStateDTO = t.Object({
   date: t.String(),
-  status: wordleGameStatusSchema,
+  status: WordleGameStatusSchema,
   attempts: t.Number(),
   maxAttempts: t.Number(),
   wordLength: t.Number(),
@@ -47,7 +47,7 @@ const WordleStateDTO = t.Object({
 
 const WordleHistoryDayDTO = t.Object({
   date: t.String(),
-  status: wordleHistoryStatusSchema,
+  status: WordleHistoryStatusSchema,
   attempts: t.Nullable(t.Number()),
 })
 
@@ -84,7 +84,7 @@ const WordleDailyLeaderboardEntryDTO = t.Object({
   profileImageUrl: t.String(),
   color: t.String(),
   avatarFrameId: t.Nullable(t.String()),
-  status: wordleGameStatusSchema,
+  status: WordleGameStatusSchema,
   attempts: t.Number(),
   guesses: t.Array(WordleDailyGuessDTO),
 })
@@ -103,7 +103,7 @@ const WordleLeaderboardDTO = t.Object({
 })
 
 const wordlePracticeStateSchema = t.Object({
-  status: wordleGameStatusSchema,
+  status: WordleGameStatusSchema,
   attempts: t.Number(),
   maxAttempts: t.Number(),
   wordLength: t.Number(),
@@ -129,28 +129,6 @@ const WordleNotificationsUpdateDTO = t.Object({
   morningTime: t.Optional(t.String()),
   eveningTime: t.Optional(t.String()),
 })
-
-export const wordleModels = {
-  WordleGameStatus: wordleGameStatusSchema,
-  WordleLetterState: wordleLetterStateSchema,
-  WordleHistoryStatus: wordleHistoryStatusSchema,
-  WordleGuessDTO,
-  WordleGuessStateDTO: wordleGuessStateSchema,
-  WordleDailyGuessDTO,
-  WordleStateDTO,
-  WordleHistoryDayDTO,
-  WordleStatsDTO,
-  WordleLeaderboardEntryDTO,
-  WordleDailyLeaderboardEntryDTO,
-  WordleDailyLeaderboardDTO,
-  WordleLeaderboardDTO,
-  WordlePracticeStateDTO: wordlePracticeStateSchema,
-}
-
-export const wordleNotificationModels = {
-  WordleNotificationsStatusDTO,
-  WordleNotificationsUpdateDTO,
-}
 
 export type WordleGuessState = typeof wordleGuessStateSchema.static
 export type WordleState = typeof WordleStateDTO.static

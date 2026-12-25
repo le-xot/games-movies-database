@@ -8,12 +8,10 @@ import {
   type Authenticator,
 } from '@backend/gateway/auth'
 import { publicErrors, standardErrors } from '@backend/gateway/errors'
-import { PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
+import { PG_INT_ID, RecordGrade as recordGradeSchema } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RecordEntity } from '@backend/gateway/records'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-
-const { RecordGrade: recordGradeSchema } = recordEnumModels
 
 export const RatingEntity = t.Object({
   id: t.String(),
@@ -58,15 +56,6 @@ const RatingsQuerySchema = t.Object({
   page: t.Optional(t.Number({ minimum: 1, maximum: 10_000, multipleOf: 1 })),
   limit: t.Optional(t.Number({ minimum: 1, maximum: 100, multipleOf: 1 })),
 })
-
-export const ratingModels = {
-  RatingUpsertDTO,
-  RatingEntity,
-  UserRatedRecordEntity,
-  GetUserRatingsEntity,
-  FriendsMemberEntity,
-  GetFriendsEntity,
-}
 
 export type RatingsQuery = typeof RatingsQuerySchema.static
 export type Rating = typeof RatingEntity.static

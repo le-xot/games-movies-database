@@ -98,6 +98,13 @@ describe('gateway onError envelope', () => {
       }).handle(new Request('http://localhost/health/ready'))
       expect(readyResponse.status).toBe(503)
       expect(errorSpy).not.toHaveBeenCalled()
+
+      errorSpy.mockClear()
+      const weatherResponse = await createTestGateway({
+        weather: { getWeatherData: async () => null },
+      }).handle(new Request('http://localhost/weather'))
+      expect(weatherResponse.status).toBe(503)
+      expect(errorSpy).not.toHaveBeenCalled()
     } finally {
       errorSpy.mockRestore()
     }

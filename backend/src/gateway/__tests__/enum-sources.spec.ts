@@ -27,8 +27,12 @@ import {
   userRoleEnum,
   wordleGameStatusEnum,
 } from '@gmdb/database/schema'
-import { authModels } from '@backend/gateway/auth'
-import { cocktailModels } from '@backend/gateway/cocktails'
+import { UserRoleSchema } from '@backend/gateway/auth'
+import {
+  CocktailMethodSchema,
+  CocktailTierSchema,
+  IngredientCategorySchema,
+} from '@backend/gateway/cocktails'
 import {
   AccountPlatform as AccountPlatformModel,
   LimitType as LimitTypeModel,
@@ -37,7 +41,11 @@ import {
   RecordStatus as RecordStatusModel,
   RecordType as RecordTypeModel,
 } from '@backend/gateway/models'
-import { wordleModels } from '@backend/gateway/wordle'
+import {
+  WordleGameStatusSchema,
+  WordleHistoryStatusSchema,
+  WordleLetterStateSchema,
+} from '@backend/gateway/wordle'
 
 /**
  * Инвариант SSOT для перечислений: значения объявлены в `@gmdb/contract`,
@@ -69,13 +77,13 @@ const modelPairs: [string, Record<string, string>, unknown][] = [
   ['RecordStatus', RecordStatus, RecordStatusModel],
   ['RecordGrade', RecordGrade, RecordGradeModel],
   ['RecordType', RecordType, RecordTypeModel],
-  ['UserRole', UserRole, authModels.UserRole],
-  ['WordleGameStatus', WordleGameStatus, wordleModels.WordleGameStatus],
-  ['WordleLetterState', WordleLetterState, wordleModels.WordleLetterState],
-  ['WordleHistoryStatus', WordleHistoryStatus, wordleModels.WordleHistoryStatus],
-  ['IngredientCategory', IngredientCategory, cocktailModels.IngredientCategory],
-  ['CocktailTier', CocktailTier, cocktailModels.CocktailTier],
-  ['CocktailMethod', CocktailMethod, cocktailModels.CocktailMethod],
+  ['UserRole', UserRole, UserRoleSchema],
+  ['WordleGameStatus', WordleGameStatus, WordleGameStatusSchema],
+  ['WordleLetterState', WordleLetterState, WordleLetterStateSchema],
+  ['WordleHistoryStatus', WordleHistoryStatus, WordleHistoryStatusSchema],
+  ['IngredientCategory', IngredientCategory, IngredientCategorySchema],
+  ['CocktailTier', CocktailTier, CocktailTierSchema],
+  ['CocktailMethod', CocktailMethod, CocktailMethodSchema],
 ]
 
 const databasePairs: [string, Record<string, string>, readonly string[]][] = [

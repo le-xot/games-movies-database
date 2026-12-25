@@ -6,7 +6,6 @@ import {
   clearCookies,
   createOAuthRouteHelpers,
   OAUTH_COOKIE_TTL_SECONDS,
-  oauthModels,
   type OAuthConfig,
   type OAuthPort,
   type OAuthRouteDeps,
@@ -19,7 +18,7 @@ import { SuccessResponseDTO } from '@backend/gateway/models'
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
-export { oauthModels, type OAuthConfig, type OAuthPort, type OAuthRouteDeps, type TelegramProfile }
+export { type OAuthConfig, type OAuthPort, type OAuthRouteDeps, type TelegramProfile }
 
 function createPkcePair(): { verifier: string; challenge: string; state: string } {
   const verifier = crypto.randomBytes(32).toString('base64url')

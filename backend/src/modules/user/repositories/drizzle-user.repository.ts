@@ -99,14 +99,14 @@ export class DrizzleUserRepository {
     return user
   }
 
-  async findAll(): Promise<UserDomain[]> {
-    return await this.drizzle.db.select().from(users)
-  }
-
   async findAllWithAccounts(): Promise<UserWithAccounts[]> {
     return await this.drizzle.db.query.users.findMany({
-      with: { accounts: true },
-      orderBy: [asc(users.createdAt)],
+      with: {
+        accounts: {
+          orderBy: [asc(userAccounts.id)],
+        },
+      },
+      orderBy: [asc(users.createdAt), asc(users.id)],
     })
   }
 

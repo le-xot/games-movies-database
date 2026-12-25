@@ -7,14 +7,12 @@ import {
   type GatewayUser,
 } from '@backend/gateway/auth'
 import { publicErrors, standardErrors } from '@backend/gateway/errors'
-import { accountEnumModels } from '@backend/gateway/models'
+import { AccountPlatform as accountPlatformSchema } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { NotFoundError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
-const { AccountPlatform: accountPlatformSchema } = accountEnumModels
-
-const UserAccountEntitySchema = t.Object({
+export const UserAccountEntity = t.Object({
   id: t.Number(),
   userId: t.String(),
   platform: accountPlatformSchema,
@@ -26,7 +24,7 @@ const UserAccountEntitySchema = t.Object({
 
 const UserWithAccountsEntitySchema = t.Object({
   ...UserEntity.properties,
-  accounts: t.Array(UserAccountEntitySchema),
+  accounts: t.Array(UserAccountEntity),
 })
 
 const OwnerProfileEntitySchema = t.Object({
@@ -55,16 +53,7 @@ const MergeUsersResultEntity = t.Object({
   wordleGamesDropped: t.Number(),
 })
 
-export const userModels = {
-  OwnerProfileEntity: OwnerProfileEntitySchema,
-  OwnerProfileResponse: OwnerProfileResponseSchema,
-  UserAccountEntity: UserAccountEntitySchema,
-  UserWithAccountsEntity: UserWithAccountsEntitySchema,
-  MergeUsersDto,
-  MergeUsersResultEntity,
-}
-
-export type UserAccount = typeof UserAccountEntitySchema.static
+export type UserAccount = typeof UserAccountEntity.static
 export type GatewayUserWithAccounts = typeof UserWithAccountsEntitySchema.static
 export type MergeResult = typeof MergeUsersResultEntity.static
 export type OwnerProfile = typeof OwnerProfileEntitySchema.static
@@ -128,7 +117,7 @@ export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
       {
         params: t.Object({ id: t.String() }),
         response: {
-          200: t.Array(UserAccountEntitySchema),
+          200: t.Array(UserAccountEntity),
           ...standardErrors(),
         },
       },

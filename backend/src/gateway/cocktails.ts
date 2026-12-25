@@ -5,22 +5,22 @@ import { publicErrors, standardErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
-const ingredientCategorySchema = t.Enum(IngredientCategory)
-const cocktailTierSchema = t.Enum(CocktailTier)
-const cocktailMethodSchema = t.Enum(CocktailMethod)
+export const IngredientCategorySchema = t.Enum(IngredientCategory)
+export const CocktailTierSchema = t.Enum(CocktailTier)
+export const CocktailMethodSchema = t.Enum(CocktailMethod)
 
 const CocktailIngredientDTO = t.Object({
   id: t.String(),
   name: t.String(),
   amount: t.String(),
-  tier: cocktailTierSchema,
+  tier: CocktailTierSchema,
   present: t.Boolean(),
 })
 
 const CocktailDTO = t.Object({
   id: t.String(),
   name: t.String(),
-  method: cocktailMethodSchema,
+  method: CocktailMethodSchema,
   glass: t.String(),
   garnish: t.Nullable(t.String()),
   note: t.Nullable(t.String()),
@@ -37,7 +37,7 @@ const CocktailShelfIngredientDTO = t.Object({
 })
 
 const CocktailShelfDTO = t.Object({
-  id: ingredientCategorySchema,
+  id: IngredientCategorySchema,
   title: t.String(),
   ingredients: t.Array(CocktailShelfIngredientDTO),
 })
@@ -54,19 +54,6 @@ const MatchCocktailsDTO = t.Object({
 const CocktailBarDTO = t.Object({
   ingredientIds: t.Array(t.String(), { maxItems: 300 }),
 })
-
-export const cocktailModels = {
-  IngredientCategory: ingredientCategorySchema,
-  CocktailTier: cocktailTierSchema,
-  CocktailMethod: cocktailMethodSchema,
-  CocktailIngredientDTO,
-  CocktailDTO,
-  CocktailShelfIngredientDTO,
-  CocktailShelfDTO,
-  CocktailCatalogDTO,
-  MatchCocktailsDTO,
-  CocktailBarDTO,
-}
 
 export type MatchCocktailsInput = typeof MatchCocktailsDTO.static
 export type CocktailCatalog = typeof CocktailCatalogDTO.static

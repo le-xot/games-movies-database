@@ -1,11 +1,9 @@
 import { Elysia, t } from 'elysia'
 import { ADMIN_ROLES, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
 import { standardErrors } from '@backend/gateway/errors'
-import { accountEnumModels, PG_INT_ID } from '@backend/gateway/models'
+import { LimitType as limitTypeSchema, PG_INT_ID } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-
-const { LimitType: limitTypeSchema } = accountEnumModels
 
 const ChangeLimitDTO = t.Object({
   name: limitTypeSchema,
@@ -16,11 +14,6 @@ const LimitEntity = t.Object({
   name: limitTypeSchema,
   quantity: t.Number(),
 })
-
-export const limitModels = {
-  ChangeLimitDTO,
-  LimitEntity,
-}
 
 export type ChangeLimitInput = typeof ChangeLimitDTO.static
 export type Limit = typeof LimitEntity.static

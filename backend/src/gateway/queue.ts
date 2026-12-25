@@ -1,10 +1,11 @@
 import { Elysia, t } from 'elysia'
 import { publicErrors } from '@backend/gateway/errors'
-import { recordEnumModels } from '@backend/gateway/models'
+import {
+  RecordGenre as recordGenreSchema,
+  RecordType as recordTypeSchema,
+} from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-
-const { RecordGenre: recordGenreSchema, RecordType: recordTypeSchema } = recordEnumModels
 
 export const QueueItemDto = t.Object({
   title: t.String(),
@@ -19,8 +20,6 @@ export const QueueDto = t.Object({
   games: t.Array(QueueItemDto),
   videos: t.Array(QueueItemDto),
 })
-
-export const queueModels = { QueueItemDto, QueueDto }
 
 export type QueueItem = typeof QueueItemDto.static
 export type Queue = typeof QueueDto.static

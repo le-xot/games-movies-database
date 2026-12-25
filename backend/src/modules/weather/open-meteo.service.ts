@@ -305,7 +305,7 @@ export class OpenMeteoService {
       }
       return cities
     } catch (error) {
-      if (error instanceof HttpRequestError && error.status !== null && !error.isInvalidJson) {
+      if (error instanceof HttpRequestError && error.isHttpError) {
         this.logger.warn(`Open-Meteo geocoding search failed (${error.status})`)
       } else {
         this.logger.warn(`Open-Meteo geocoding search error: ${String(error)}`)
@@ -345,7 +345,7 @@ export class OpenMeteoService {
       )
       return city
     } catch (error) {
-      if (error instanceof HttpRequestError && error.status !== null && !error.isInvalidJson) {
+      if (error instanceof HttpRequestError && error.isHttpError) {
         this.logger.warn(`Open-Meteo geocoding get(${cityId}) failed (${error.status})`)
       } else {
         this.logger.warn(`Open-Meteo geocoding get(${cityId}) error: ${String(error)}`)
@@ -425,7 +425,7 @@ export class OpenMeteoService {
       )
       return forecast
     } catch (error) {
-      if (error instanceof HttpRequestError && error.status !== null && !error.isInvalidJson) {
+      if (error instanceof HttpRequestError && error.isHttpError) {
         this.logger.warn(`Open-Meteo forecast failed (${error.status})`)
       } else {
         this.logger.warn(`Open-Meteo forecast error: ${String(error)}`)
@@ -469,7 +469,7 @@ export class OpenMeteoService {
         fetchImpl: this.fetchImpl,
       })
     } catch (error) {
-      if (error instanceof HttpRequestError && error.status !== null && !error.isInvalidJson) {
+      if (error instanceof HttpRequestError && error.isHttpError) {
         throw new Error(`Open-Meteo current weather request failed (${error.status})`, {
           cause: error,
         })

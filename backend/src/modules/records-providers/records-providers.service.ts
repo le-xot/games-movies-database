@@ -234,7 +234,7 @@ export class RecordsProvidersService {
       })
     } catch (error) {
       if (error instanceof HttpRequestError) {
-        if (!error.isNetworkError && !error.isInvalidJson && error.status !== null) {
+        if (error.isHttpError) {
           this.logger.warn(`Shikimori API error status=${error.status} id=${id}`)
           throw new BadRequestError(`Не удалось получить данные из API Shikimori: ${error.status}`)
         }
@@ -288,7 +288,7 @@ export class RecordsProvidersService {
       })
     } catch (error) {
       if (error instanceof HttpRequestError) {
-        if (!error.isNetworkError && !error.isInvalidJson && error.status !== null) {
+        if (error.isHttpError) {
           this.logger.warn(`Kinopoisk API error status=${error.status} path=${path}`)
           throw new BadRequestError(`Не удалось получить данные из API Кинопоиска: ${error.status}`)
         }
@@ -350,7 +350,7 @@ export class RecordsProvidersService {
       })
     } catch (error) {
       if (error instanceof HttpRequestError) {
-        if (!error.isNetworkError && !error.isInvalidJson && error.status !== null) {
+        if (error.isHttpError) {
           this.logger.warn(`IGDB API error status=${error.status} where=${where}`)
           throw new BadRequestError(`Не удалось получить данные из API IGDB: ${error.status}`)
         }
@@ -405,7 +405,7 @@ export class RecordsProvidersService {
       })
     } catch (error) {
       if (error instanceof HttpRequestError) {
-        if (!error.isNetworkError && !error.isInvalidJson && error.status !== null) {
+        if (error.isHttpError) {
           this.logger.warn(`IGDB external_games API error status=${error.status} appId=${appId}`)
           throw new BadRequestError(
             `Не удалось получить данные external_games IGDB: ${error.status}`,

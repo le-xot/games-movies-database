@@ -18,6 +18,10 @@ export class HttpRequestError extends Error {
     super(message)
     this.name = 'HttpRequestError'
   }
+
+  get isHttpError(): boolean {
+    return this.status !== null && !this.isNetworkError && !this.isInvalidJson
+  }
 }
 
 export class Singleflight<K = string, V = unknown> {

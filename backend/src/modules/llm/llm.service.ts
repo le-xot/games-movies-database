@@ -121,7 +121,7 @@ export class LlmService {
 
       return text
     } catch (error) {
-      if (error instanceof HttpRequestError && error.status !== null && !error.isInvalidJson) {
+      if (error instanceof HttpRequestError && error.isHttpError) {
         this.logger.warn(`LLM request failed (${error.status}): ${error.bodyText}`)
       } else {
         this.logger.warn(`LLM request error: ${String(error)}`)

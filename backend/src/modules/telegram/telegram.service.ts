@@ -73,10 +73,9 @@ export class TelegramService {
       })
     } catch (error) {
       if (error instanceof HttpRequestError) {
-        const detail =
-          error.status !== null
-            ? `(${error.status}): ${error.bodyText.slice(0, 200)}`
-            : error.message
+        const detail = error.isHttpError
+          ? `(${error.status}): ${error.bodyText.slice(0, 200)}`
+          : error.message
         this.logger.warn(`Telegram token exchange failed ${detail}`)
       }
       throw new BadGatewayError('Telegram token exchange failed')

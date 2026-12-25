@@ -37,7 +37,7 @@ export class SteamService {
     try {
       data = await fetchJson(url, { timeoutMs: 10_000 })
     } catch (error) {
-      if (error instanceof HttpRequestError && error.status !== null && !error.isInvalidJson) {
+      if (error instanceof HttpRequestError && error.isHttpError) {
         this.logger.error(`Steam API error: ${error.status}`)
       } else {
         this.logger.error(`Steam API request failed: ${String(error)}`)

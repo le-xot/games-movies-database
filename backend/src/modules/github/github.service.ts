@@ -99,8 +99,7 @@ export class GitHubService {
     } catch (error) {
       if (error instanceof HttpRequestError) {
         if (
-          !error.isNetworkError &&
-          !error.isInvalidJson &&
+          error.isHttpError &&
           error.status !== null &&
           error.status >= 400 &&
           error.status < 500 &&

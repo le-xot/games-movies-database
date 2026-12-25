@@ -99,6 +99,7 @@ describe('fetchJson / fetchText', () => {
       const err = error as HttpRequestError
       expect(err.status).toBe(502)
       expect(err.bodyText.length).toBe(300)
+      expect(err.isHttpError).toBe(true)
       expect(err.isNetworkError).toBe(false)
       expect(err.isInvalidJson).toBe(false)
     }
@@ -116,6 +117,7 @@ describe('fetchJson / fetchText', () => {
       expect(error).toBeInstanceOf(HttpRequestError)
       const err = error as HttpRequestError
       expect(err.status).toBe(200)
+      expect(err.isHttpError).toBe(false)
       expect(err.isInvalidJson).toBe(true)
       expect(err.isNetworkError).toBe(false)
     }
@@ -133,6 +135,7 @@ describe('fetchJson / fetchText', () => {
       expect(error).toBeInstanceOf(HttpRequestError)
       const err = error as HttpRequestError
       expect(err.status).toBeNull()
+      expect(err.isHttpError).toBe(false)
       expect(err.isNetworkError).toBe(true)
       expect(err.isInvalidJson).toBe(false)
     }
@@ -163,6 +166,7 @@ describe('fetchJson / fetchText', () => {
       expect(error).toBeInstanceOf(HttpRequestError)
       const err = error as HttpRequestError
       expect(err.status).toBe(200)
+      expect(err.isHttpError).toBe(false)
       expect(err.isNetworkError).toBe(true)
       expect(err.isInvalidJson).toBe(false)
     }
@@ -184,6 +188,7 @@ describe('fetchJson / fetchText', () => {
       expect(error).toBeInstanceOf(HttpRequestError)
       const err = error as HttpRequestError
       expect(err.status).toBe(200)
+      expect(err.isHttpError).toBe(false)
       expect(err.isNetworkError).toBe(true)
       expect(err.isInvalidJson).toBe(false)
     }

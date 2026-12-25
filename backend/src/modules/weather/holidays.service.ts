@@ -141,7 +141,7 @@ export class HolidaysService {
       })
       return parseMyCalendHtml(html)
     } catch (error) {
-      if (error instanceof HttpRequestError && error.status !== null) {
+      if (error instanceof HttpRequestError && error.isHttpError) {
         this.logger.warn(`my-calend.ru returned ${error.status} for ${day}-${monthSlug}`)
       } else {
         this.logger.warn(`my-calend.ru request failed: ${String(error)}`)
@@ -160,7 +160,7 @@ export class HolidaysService {
       })
       return parseCalendRuHtml(html)
     } catch (error) {
-      if (error instanceof HttpRequestError && error.status !== null) {
+      if (error instanceof HttpRequestError && error.isHttpError) {
         this.logger.warn(`calend.ru returned ${error.status} for ${localDate}`)
       } else {
         this.logger.warn(`calend.ru request failed: ${String(error)}`)

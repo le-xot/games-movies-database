@@ -14,7 +14,6 @@ export type { GatewayRecord as RecordEntity } from '@backend/gateway/records'
 export type { SuggestionRule as SuggestionRuleEntity } from '@backend/gateway/suggestions'
 export type { GenreCountDTO, StatusCountDTO } from '@backend/gateway/stats'
 export type {
-  GatewayUserWithAccounts as UserWithAccountsEntity,
   MergeResult as MergeUsersResultEntity,
   OwnerProfile,
   UserAccount as UserAccountEntity,

@@ -201,8 +201,13 @@ function validateTenantDocument(fileLabel: string, doc: K8sDocument): string[] {
     if (sc?.readOnlyRootFilesystem !== true) {
       errors.push(`${cid}: set securityContext.readOnlyRootFilesystem: true.`)
     }
-    if (!isInit && sc?.runAsNonRoot !== true) {
-      errors.push(`${cid}: set securityContext.runAsNonRoot: true on main containers.`)
+    const isExplicitRootInit = isInit && sc?.runAsNonRoot === false && sc?.runAsUser === 0
+    if (sc?.runAsNonRoot !== true && !isExplicitRootInit) {
+      errors.push(
+        isInit
+          ? `${cid}: set securityContext.runAsNonRoot: true (or explicitly opt into root with runAsNonRoot: false and runAsUser: 0).`
+          : `${cid}: set securityContext.runAsNonRoot: true on main containers.`,
+      )
     }
     const dropped = sc?.capabilities?.drop ?? []
     if (!dropped.includes('ALL')) {

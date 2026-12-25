@@ -20,7 +20,10 @@ async function collectTsFiles(dir: string): Promise<string[]> {
 }
 
 function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  return source.replace(
+    /(['"`])(?:\\.|(?!\1)[\s\S])*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+    (match, quote: string | undefined) => (quote ? match : ''),
+  )
 }
 
 describe('@gmdb/contract package invariants', () => {

@@ -298,11 +298,19 @@ export function planChecks(
     })
   }
 
-  if (full || targets.docs || targets.scripts || targets.backend || targets.frontend) {
+  if (
+    full ||
+    targets.docs ||
+    targets.infra ||
+    targets.migrations ||
+    targets.scripts ||
+    targets.backend ||
+    targets.frontend
+  ) {
     checks.push({
       name: 'test:doc-drift',
       command: ['bun', 'run', 'test:doc-drift'],
-      hint: 'Fix broken file paths in `AGENTS.md`, `docs/playbooks/`, or `.agents/skills/`.',
+      hint: 'Fix broken file paths in `README.md`, `docs/`, `AGENTS.md`, or `.agents/skills/`.',
     })
   }
 

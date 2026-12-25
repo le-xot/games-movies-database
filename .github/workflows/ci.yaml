@@ -338,7 +338,7 @@ jobs:
           POSTGRES_USER: le_xot
           POSTGRES_PASSWORD: abc
           POSTGRES_DB: lists_test
-          POSTGRES_INITDB_ARGS: '--locale=C'
+          POSTGRES_INITDB_ARGS: '--locale=C --encoding=UTF8'
         ports:
           - 5432:5432
         options: >-

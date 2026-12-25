@@ -21,7 +21,10 @@ const ENTRYPOINTS = new Set([
 const SOURCE_ROOT = resolve(import.meta.dir, '..')
 
 function stripTsComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  return source.replace(
+    /(['"`])(?:\\.|(?!\1)[\s\S])*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+    (match, quote: string | undefined) => (quote ? match : ''),
+  )
 }
 
 function isTestPath(rel: string): boolean {
@@ -35,7 +38,10 @@ function isTestPath(rel: string): boolean {
 function extractSpecifiers(code: string, options?: { skipTypeOnly?: boolean }): string[] {
   const specs: string[] = []
   const cleaned = options?.skipTypeOnly
-    ? code.replace(/^\s*(?:import|export)\s+type\s+[\s\S]*?from\s*['"][^'"]+['"]/gm, '')
+    ? code.replace(
+        /^\s*(?:import\s+type\s+[\s\S]*?|export\s+type\s+(?:\*(?:\s+as\s+\w+)?|\{[\s\S]*?\}))\s*from\s*['"][^'"]+['"]/gm,
+        '',
+      )
     : code
   for (const match of cleaned.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
     const spec = match[1]

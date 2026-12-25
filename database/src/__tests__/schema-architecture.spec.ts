@@ -34,7 +34,10 @@ async function collectFiles(dir: string, extension: string): Promise<string[]> {
 }
 
 function stripTsComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  return source.replace(
+    /(['"`])(?:\\.|(?!\1)[\s\S])*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+    (match, quote: string | undefined) => (quote ? match : ''),
+  )
 }
 
 /**
@@ -226,6 +229,7 @@ describe('архитектура database', () => {
           .map((pk) => pk.columns[0]?.name)
           .filter((name): name is string => Boolean(name)),
         ...cfg.indexes
+          .filter((idx) => idx.config.where === undefined)
           .map((idx) => {
             const first = idx.config.columns[0]
             return first && 'name' in first && typeof first.name === 'string'

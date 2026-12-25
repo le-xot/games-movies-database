@@ -54,7 +54,7 @@ Nest здесь больше нет: модуль — это папка с се�
 - **Identity**: `resolveUser` достаёт пользователя из cookie `token`, `requireUser` / `requireRole` из `gateway/auth.ts` вызываются прямо в роутах — глобального `AuthGuard` нет.
 - **Events**: `DomainEvents` (`backend/src/utils/domain-events.ts`) вместо `EventEmitter2`; сервисы эмитят `update-*`, подписки собирает composition root.
 - **Broadcasting**: транспорт — `gateway/ws.ts` (нативный WebSocket на `/ws`); `bridgeWsEvents` подписывает эмиттер на `WsEvents` и пушит кадры клиентам.
-- **Rate Limiting**: `enforceRateLimit` + пресеты `RATE_LIMITS` из `utils/rate-limits.ts`, вызов внутри роута; порядок — лимит → auth → роли.
+- **Rate Limiting**: `rateLimitGuard` + пресеты `RATE_LIMITS` из `utils/rate-limits.ts`, вызов внутри роута; порядок — лимит → auth → роли.
 - **Scheduling**: общий `Scheduler` (`backend/src/utils/scheduler.ts`) в `container.ts` запускает обновление погоды (5 мин), очистку stale-игр Wordle (60 мин) и тики уведомлений Wordle/погоды (1 мин).
 - **Wiring**: граф зависимостей собирается руками в `createContainer()`:
   - `AuthService` -> `UserService`, `TwitchService`, `KickService`, `GitHubService`
@@ -80,5 +80,5 @@ Nest здесь больше нет: модуль — это папка с се�
   presentation-конверсии), а не маппер DTO. Не размазывайте конверсии по роутам.
 - **Direct Socket Calls**: сервисы эмитят события через `DomainEvents`, а не трогают WebSocket напрямую.
 - **Guard Sprawl**: не переписывайте проверку доступа; используйте `requireUser` / `requireRole` из `gateway/auth.ts`.
-- **Throttler**: `@nestjs/throttler` удалён — лимиты ставятся `enforceRateLimit` с пресетами `RATE_LIMITS` в роутах гейтвея.
+- **Throttler**: `@nestjs/throttler` удалён — лимиты ставятся `rateLimitGuard` с пресетами `RATE_LIMITS` в роутах гейтвея.
 - **Provider Leaks**: Keep external API keys in `.env`; read `env` only in `server/container.ts` and pass typed config objects into service constructors.

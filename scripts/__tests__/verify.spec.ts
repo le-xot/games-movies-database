@@ -180,7 +180,7 @@ SINGLE='value'
     it('plans test:k8s when deploy/kubernetes manifests change', () => {
       const targets = classifyChangedFiles(['deploy/kubernetes/backend.yaml'], REPO_ROOT)
       const names = planChecks(targets, 'affected', true).map((c) => c.name)
-      expect(names).toEqual(['format', 'test:k8s'])
+      expect(names).toEqual(['format', 'test:doc-drift', 'test:k8s'])
     })
   })
 

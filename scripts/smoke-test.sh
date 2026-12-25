@@ -95,7 +95,7 @@ case "$target" in
     set -e
     test "$mig_rc" -eq 1
     printf '%s\n' "$mig_output" | grep -q 'DATASOURCE_URL is not set'
-    docker run --rm --entrypoint /bin/sh "$image" -c 'test -r /app/migrations/meta/_journal.json && test -s /app/migrations/meta/_journal.json'
+    docker run --rm --entrypoint /bin/sh "$image" -c 'test -r /app/migrations/meta/_journal.json && test -s /app/migrations/meta/_journal.json && test -s /etc/ssl/certs/ca-certificates.crt'
     ;;
 
   *)

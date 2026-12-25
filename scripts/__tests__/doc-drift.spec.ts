@@ -45,33 +45,18 @@ async function collectAgentAndPlaybookDocs(dir: string): Promise<string[]> {
   return docs
 }
 
-async function collectPlaybookDocs(): Promise<string[]> {
-  const playbooksDir = join(REPO_ROOT, 'docs/playbooks')
-  if (!existsSync(playbooksDir)) return []
-  const entries = await readdir(playbooksDir, { withFileTypes: true })
-  return entries
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
-    .map((entry) => `docs/playbooks/${entry.name}`)
-}
-
-async function collectAgentSkillDocs(): Promise<string[]> {
-  const skillsDir = join(REPO_ROOT, '.agents/skills')
-  if (!existsSync(skillsDir)) return []
+async function collectMarkdownFiles(dir: string): Promise<string[]> {
+  if (!existsSync(dir)) return []
   const docs: string[] = []
-
-  async function walk(dir: string): Promise<void> {
-    const entries = await readdir(dir, { withFileTypes: true })
-    for (const entry of entries) {
-      const fullPath = join(dir, entry.name)
-      if (entry.isDirectory()) {
-        await walk(fullPath)
-      } else if (entry.isFile() && entry.name.endsWith('.md')) {
-        docs.push(relative(REPO_ROOT, fullPath))
-      }
+  const entries = await readdir(dir, { withFileTypes: true })
+  for (const entry of entries) {
+    const fullPath = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      docs.push(...(await collectMarkdownFiles(fullPath)))
+    } else if (entry.isFile() && entry.name.endsWith('.md')) {
+      docs.push(relative(REPO_ROOT, fullPath))
     }
   }
-
-  await walk(skillsDir)
   return docs
 }
 
@@ -126,14 +111,17 @@ const ALLOWED_ABSENT = new Set([
   'frontend/src/lib/api-types.ts',
   'src/lib/api-types.ts',
   'frontend/dist',
+  'frontend/playwright-report',
+  'frontend/test-results',
 ])
 
-describe('doc-drift: AGENTS.md, плейбуки и .agents/skills', () => {
+describe('doc-drift: README, docs, AGENTS.md, плейбуки и .agents/skills', () => {
   it('содержат только существующие файлы и директории', async () => {
     const docFiles = [
+      ...(existsSync(join(REPO_ROOT, 'README.md')) ? ['README.md'] : []),
+      ...(await collectMarkdownFiles(join(REPO_ROOT, 'docs'))),
       ...(await collectAgentAndPlaybookDocs(REPO_ROOT)),
-      ...(await collectPlaybookDocs()),
-      ...(await collectAgentSkillDocs()),
+      ...(await collectMarkdownFiles(join(REPO_ROOT, '.agents/skills'))),
     ].sort()
 
     expect(docFiles.length).toBeGreaterThan(0)

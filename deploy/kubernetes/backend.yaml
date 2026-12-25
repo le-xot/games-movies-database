@@ -21,6 +21,7 @@ metadata:
     app.kubernetes.io/name: backend
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -47,7 +48,7 @@ spec:
             - name: NODE_ENV
               value: production
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://victoria-traces.observability.svc:10428/insert/opentelemetry
+              value: http://alloy.observability.svc:4318
             - name: OTEL_SERVICE_NAME
               value: gmd-backend
             - name: APP_PORT
@@ -55,11 +56,13 @@ spec:
                 secretKeyRef:
                   name: gmd-env
                   key: APP_PORT
+                  optional: true
             - name: APP_PUBLIC_URL
               valueFrom:
                 secretKeyRef:
                   name: gmd-env
                   key: APP_PUBLIC_URL
+                  optional: true
             - name: ARTIFACTS_API_URL
               valueFrom:
                 secretKeyRef:
@@ -77,6 +80,7 @@ spec:
                 secretKeyRef:
                   name: gmd-env
                   key: CORS_ORIGINS
+                  optional: true
             - name: DATASOURCE_URL
               valueFrom:
                 secretKeyRef:
@@ -332,9 +336,11 @@ spec:
             requests:
               cpu: 100m
               memory: 192Mi
+              ephemeral-storage: 64Mi
             limits:
               cpu: '1'
               memory: 768Mi
+              ephemeral-storage: 128Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

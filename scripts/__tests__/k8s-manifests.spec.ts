@@ -45,6 +45,9 @@ const WORKLOAD_KINDS = new Set(['Pod', 'Deployment', 'Job', 'CronJob', 'Stateful
 interface K8sSecurityContext {
   privileged?: boolean
   allowPrivilegeEscalation?: boolean
+  readOnlyRootFilesystem?: boolean
+  runAsNonRoot?: boolean
+  runAsUser?: number
   seccompProfile?: { type?: string }
   capabilities?: {
     drop?: string[]
@@ -52,9 +55,15 @@ interface K8sSecurityContext {
   }
 }
 
+interface K8sResources {
+  requests?: Record<string, string>
+  limits?: Record<string, string>
+}
+
 interface K8sContainer {
   name?: string
   ports?: { name?: string; hostPort?: number }[]
+  resources?: K8sResources
   securityContext?: K8sSecurityContext
 }
 
@@ -79,6 +88,7 @@ interface K8sDocument {
     annotations?: Record<string, string>
   }
   spec?: K8sPodSpec & {
+    revisionHistoryLimit?: number
     template?: { spec?: K8sPodSpec }
     jobTemplate?: { spec?: { template?: { spec?: K8sPodSpec } } }
   }
@@ -141,6 +151,18 @@ function validateTenantDocument(fileLabel: string, doc: K8sDocument): string[] {
     return errors
   }
 
+  if (kind === 'Deployment') {
+    const historyLimit = doc.spec?.revisionHistoryLimit
+    if (
+      typeof historyLimit !== 'number' ||
+      !Number.isInteger(historyLimit) ||
+      historyLimit < 0 ||
+      historyLimit > 5
+    ) {
+      errors.push(`${id}: set spec.revisionHistoryLimit to an integer between 0 and 5.`)
+    }
+  }
+
   if (podSpec.hostNetwork) errors.push(`${id}: hostNetwork is forbidden by PodSecurity baseline.`)
   if (podSpec.hostPID) errors.push(`${id}: hostPID is forbidden by PodSecurity baseline.`)
   if (podSpec.hostIPC) errors.push(`${id}: hostIPC is forbidden by PodSecurity baseline.`)
@@ -163,8 +185,11 @@ function validateTenantDocument(fileLabel: string, doc: K8sDocument): string[] {
     errors.push(`${id}: set pod securityContext.seccompProfile.type: RuntimeDefault.`)
   }
 
+  const initSet = new Set(podSpec.initContainers ?? [])
   const allContainers = [...(podSpec.initContainers ?? []), ...(podSpec.containers ?? [])]
+  const requiredResources = ['cpu', 'memory', 'ephemeral-storage'] as const
   for (const container of allContainers) {
+    const isInit = initSet.has(container)
     const cid = `${id} container "${container.name ?? '<unnamed>'}"`
     const sc = container.securityContext
     if (sc?.privileged === true) {
@@ -172,6 +197,17 @@ function validateTenantDocument(fileLabel: string, doc: K8sDocument): string[] {
     }
     if (sc?.allowPrivilegeEscalation !== false) {
       errors.push(`${cid}: set securityContext.allowPrivilegeEscalation: false.`)
+    }
+    if (sc?.readOnlyRootFilesystem !== true) {
+      errors.push(`${cid}: set securityContext.readOnlyRootFilesystem: true.`)
+    }
+    const isExplicitRootInit = isInit && sc?.runAsNonRoot === false && sc?.runAsUser === 0
+    if (sc?.runAsNonRoot !== true && !isExplicitRootInit) {
+      errors.push(
+        isInit
+          ? `${cid}: set securityContext.runAsNonRoot: true (or explicitly opt into root with runAsNonRoot: false and runAsUser: 0).`
+          : `${cid}: set securityContext.runAsNonRoot: true on main containers.`,
+      )
     }
     const dropped = sc?.capabilities?.drop ?? []
     if (!dropped.includes('ALL')) {
@@ -187,6 +223,13 @@ function validateTenantDocument(fileLabel: string, doc: K8sDocument): string[] {
     for (const port of container.ports ?? []) {
       if (port.hostPort !== undefined && port.hostPort !== 0) {
         errors.push(`${cid}: hostPort (${port.hostPort}) is forbidden by PodSecurity baseline.`)
+      }
+    }
+    for (const bucket of ['requests', 'limits'] as const) {
+      for (const resKey of requiredResources) {
+        if (!container.resources?.[bucket]?.[resKey]) {
+          errors.push(`${cid}: set resources.${bucket}.${resKey}.`)
+        }
       }
     }
   }
@@ -207,6 +250,11 @@ function validateSopsSecretDocument(fileLabel: string, doc: K8sDocument): string
   if (doc.metadata?.annotations?.['kustomize.config.k8s.io/needs-hash'] !== 'true') {
     errors.push(
       `${fileLabel}: set metadata.annotations['kustomize.config.k8s.io/needs-hash']: "true" so secret updates roll out pods.`,
+    )
+  }
+  if (doc.metadata?.annotations?.['argocd.argoproj.io/sync-wave'] !== '-2') {
+    errors.push(
+      `${fileLabel}: set metadata.annotations['argocd.argoproj.io/sync-wave']: "-2" so secrets exist before migrations (wave -1).`,
     )
   }
   if (!doc.sops || typeof doc.sops !== 'object') {
@@ -351,16 +399,29 @@ describe('deploy/kubernetes manifest invariants', () => {
                 name: 'init-perms',
                 securityContext: {
                   allowPrivilegeEscalation: false,
+                  readOnlyRootFilesystem: true,
                   capabilities: { drop: ['ALL'], add: ['CHOWN', 'DAC_READ_SEARCH', 'FOWNER'] },
                 },
               },
             ],
-            containers: [],
+            containers: [
+              {
+                name: 'rustfs',
+                securityContext: {
+                  allowPrivilegeEscalation: false,
+                  capabilities: { drop: ['ALL'] },
+                },
+              },
+            ],
           },
         },
       },
     })
     expect(capErrors.some((msg) => msg.includes('DAC_READ_SEARCH'))).toBe(true)
+    expect(capErrors.some((msg) => msg.includes('revisionHistoryLimit'))).toBe(true)
+    expect(capErrors.some((msg) => msg.includes('readOnlyRootFilesystem'))).toBe(true)
+    expect(capErrors.some((msg) => msg.includes('runAsNonRoot'))).toBe(true)
+    expect(capErrors.some((msg) => msg.includes('ephemeral-storage'))).toBe(true)
 
     const barePodErrors = validateTenantDocument('hook-pod.yaml', {
       apiVersion: 'v1',
@@ -375,7 +436,12 @@ describe('deploy/kubernetes manifest invariants', () => {
           {
             name: 'hook',
             ports: [{ hostPort: 8080 }],
-            securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ['ALL'] } },
+            securityContext: {
+              allowPrivilegeEscalation: false,
+              readOnlyRootFilesystem: true,
+              runAsNonRoot: true,
+              capabilities: { drop: ['ALL'] },
+            },
           },
         ],
       },
@@ -393,6 +459,7 @@ describe('deploy/kubernetes manifest invariants', () => {
     })
     expect(badSecretErrors.some((msg) => msg.includes('metadata.namespace'))).toBe(true)
     expect(badSecretErrors.some((msg) => msg.includes('needs-hash'))).toBe(true)
+    expect(badSecretErrors.some((msg) => msg.includes('sync-wave'))).toBe(true)
     expect(badSecretErrors.some((msg) => msg.includes('missing sops metadata'))).toBe(true)
     expect(badSecretErrors.some((msg) => msg.includes('JWT_SECRET'))).toBe(true)
     expect(badSecretErrors.some((msg) => msg.includes('TRUNCATED'))).toBe(true)

@@ -14,6 +14,8 @@ import {
   WordleHistoryStatus,
   WordleLetterState,
 } from '@gmdb/contract'
+import * as contractEnums from '@gmdb/contract/enums'
+import * as dbSchema from '@gmdb/database/schema'
 import {
   cocktailMethodEnum,
   cocktailTierEnum,
@@ -112,6 +114,41 @@ describe('enum sources', () => {
       expect(databaseValues(values)).toEqual(dictionaryValues(dictionary))
     })
   }
+
+  test('все enum-словари из @gmdb/contract/enums включены в modelPairs (кроме query-only)', () => {
+    // Query-параметры без отдельного pgEnum и экспортируемой TypeBox-константы (подключены через t.Enum напрямую).
+    const queryOnlyEnums = new Set(['ImageVariant', 'RecordDirection', 'RecordOrderBy'])
+    const registered = new Set(modelPairs.map(([, dict]) => dict))
+    const missing = Object.entries(contractEnums)
+      .filter(([name]) => !queryOnlyEnums.has(name))
+      .filter(([, value]) => {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+        const entries = Object.values(value)
+        return entries.length > 0 && entries.every((entry) => typeof entry === 'string')
+      })
+      .filter(([, value]) => !registered.has(value as Record<string, string>))
+      .map(([name]) => name)
+
+    expect(missing).toEqual([])
+  })
+
+  test('все pgEnum из @gmdb/database/schema включены в databasePairs', () => {
+    const registered = new Set(databasePairs.map(([, , values]) => values))
+    const missing = Object.entries(dbSchema)
+      .filter(([, value]) => {
+        return (
+          typeof value === 'function' &&
+          Array.isArray((value as unknown as { enumValues?: unknown }).enumValues)
+        )
+      })
+      .filter(([, value]) => {
+        const enumValues = (value as unknown as { enumValues: readonly string[] }).enumValues
+        return !registered.has(enumValues)
+      })
+      .map(([name]) => name)
+
+    expect(missing).toEqual([])
+  })
 
   /**
    * Порядок в `pgEnum` — исторический (миграции не переупорядочивают значения),

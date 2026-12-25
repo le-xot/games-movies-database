@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
+import { is } from 'drizzle-orm'
+import { PgTable, getTableConfig } from 'drizzle-orm/pg-core'
+import * as schema from '../schema'
 
 const DB_ROOT = resolve(import.meta.dir, '../..')
 const SCHEMA_DIR = join(DB_ROOT, 'src/schema')
@@ -12,7 +15,7 @@ const MIGRATIONS_DIR = join(DB_ROOT, 'migrations')
  */
 const LEGACY_MIGRATION_CUTOFF = 17
 
-const ALLOW_DESTRUCTIVE_MARKER = /--\s*allow-destructive-migration:\s*\S+/
+const ALLOW_DESTRUCTIVE_MARKER = /(?:^|\n)\s*--\s*allow-destructive-migration:\s*\S+/
 
 async function collectFiles(dir: string, extension: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true })
@@ -31,11 +34,10 @@ async function collectFiles(dir: string, extension: string): Promise<string[]> {
 }
 
 function stripTsComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
-}
-
-function stripSqlComments(statement: string): string {
-  return statement.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '')
+  return source.replace(
+    /(['"`])(?:\\.|(?!\1)[\s\S])*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+    (match, quote: string | undefined) => (quote ? match : ''),
+  )
 }
 
 /**
@@ -47,9 +49,10 @@ export function findDestructiveStatements(sql: string): string[] {
   const issues: string[] = []
 
   for (const rawStmt of sql.split(';')) {
-    const cleaned = stripSqlComments(rawStmt).trim()
+    const withoutBlockComments = rawStmt.replace(/\/\*[\s\S]*?\*\//g, '')
+    const cleaned = withoutBlockComments.replace(/--[^\n]*/g, '').trim()
     if (!cleaned) continue
-    if (ALLOW_DESTRUCTIVE_MARKER.test(rawStmt)) continue
+    if (ALLOW_DESTRUCTIVE_MARKER.test(withoutBlockComments)) continue
 
     const reasons: string[] = []
     if (/\bDROP\s+TABLE\b/i.test(cleaned)) reasons.push('DROP TABLE')
@@ -76,7 +79,7 @@ export function findDestructiveStatements(sql: string): string[] {
     if (/\bALTER\s+COLUMN\b[\s\S]*\b(?:SET\s+DATA\s+)?TYPE\b/i.test(cleaned)) {
       reasons.push('ALTER COLUMN TYPE')
     }
-    if (/^\s*DELETE\s+FROM\b/i.test(cleaned)) {
+    if (/\bDELETE\s+FROM\b/i.test(cleaned)) {
       reasons.push('DELETE FROM')
     }
 
@@ -164,7 +167,7 @@ describe('архитектура database', () => {
     expect(offenders).toEqual([])
   })
 
-  it('findDestructiveStatements игнорирует комментарии и разрешает маркер только на один стейтмент', () => {
+  it('findDestructiveStatements игнорирует комментарии, ловит CTE DELETE и запрещает маркер внутри /* */', () => {
     expect(
       findDestructiveStatements('-- DROP TABLE old_table;\nCREATE INDEX idx_a ON t (a);'),
     ).toEqual([])
@@ -175,8 +178,15 @@ describe('архитектура database', () => {
         ALTER TABLE "User" ALTER COLUMN "c" SET NOT NULL;
         ALTER TABLE "User" ALTER COLUMN "d" SET DATA TYPE text;
         DROP INDEX "idx_old";
+        WITH doomed AS (SELECT id FROM "User") DELETE FROM "User" WHERE id IN (SELECT id FROM doomed);
       `),
-    ).toEqual(['RENAME COLUMN/TO', 'ALTER COLUMN SET NOT NULL', 'ALTER COLUMN TYPE', 'DROP INDEX'])
+    ).toEqual([
+      'RENAME COLUMN/TO',
+      'ALTER COLUMN SET NOT NULL',
+      'ALTER COLUMN TYPE',
+      'DROP INDEX',
+      'DELETE FROM',
+    ])
 
     expect(
       findDestructiveStatements(`
@@ -185,5 +195,59 @@ describe('архитектура database', () => {
         DROP COLUMN "still_caught";
       `),
     ).toEqual(['DROP COLUMN'])
+
+    expect(
+      findDestructiveStatements(`
+        /*
+        -- allow-destructive-migration: disguised inside block comment
+        */
+        DROP TABLE "still_caught";
+      `),
+    ).toEqual(['DROP TABLE'])
+  })
+
+  it('держит PRIMARY KEY на каждой таблице и лидирующий индекс на каждом FK', () => {
+    const tables = (Object.values(schema) as unknown[]).filter((value): value is PgTable =>
+      is(value, PgTable),
+    )
+    expect(tables.length).toBeGreaterThan(0)
+
+    const missingPk: string[] = []
+    const unindexedFks: string[] = []
+
+    for (const table of tables) {
+      const cfg = getTableConfig(table)
+      const inlinePkCols = cfg.columns.filter((col) => col.primary).map((col) => col.name)
+      const compositePkCols = cfg.primaryKeys.flatMap((pk) => pk.columns.map((col) => col.name))
+      if (inlinePkCols.length === 0 && compositePkCols.length === 0) {
+        missingPk.push(cfg.name)
+      }
+
+      const leadingIndexedCols = new Set<string>([
+        ...inlinePkCols,
+        ...cfg.primaryKeys
+          .map((pk) => pk.columns[0]?.name)
+          .filter((name): name is string => Boolean(name)),
+        ...cfg.indexes
+          .filter((idx) => idx.config.where === undefined)
+          .map((idx) => {
+            const first = idx.config.columns[0]
+            return first && 'name' in first && typeof first.name === 'string'
+              ? first.name
+              : undefined
+          })
+          .filter((name): name is string => Boolean(name)),
+      ])
+
+      for (const fk of cfg.foreignKeys) {
+        const cols = fk.reference().columns.map((col) => col.name)
+        const firstCol = cols[0]
+        if (!firstCol || !leadingIndexedCols.has(firstCol)) {
+          unindexedFks.push(`${cfg.name}(${cols.join(', ')})`)
+        }
+      }
+    }
+
+    expect({ missingPk, unindexedFks }).toEqual({ missingPk: [], unindexedFks: [] })
   })
 })

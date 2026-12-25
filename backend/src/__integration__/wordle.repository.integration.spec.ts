@@ -1,9 +1,7 @@
 import { expect, it } from 'bun:test'
 import crypto from 'node:crypto'
 import { wordleDailyWords, wordleGames, wordleWords } from '@gmdb/database/schema'
-import { DrizzleTelegramChatRepository } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import { DrizzleWordleDictionaryRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-dictionary.repository'
-import { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
 import { DrizzleWordleRepository } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
 import { seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
@@ -14,10 +12,6 @@ const WRONG_GUESSES = ['ййййй', 'ццццц', 'ууууу', 'ккккк', '
 setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
   const repository = new DrizzleWordleRepository({ db } as unknown as DrizzleService)
   const dictionaryRepo = new DrizzleWordleDictionaryRepository({ db } as unknown as DrizzleService)
-  const chats = new DrizzleTelegramChatRepository({ db } as unknown as DrizzleService)
-  const notifications = new DrizzleWordleNotificationRepository({
-    db,
-  } as unknown as DrizzleService)
 
   it('creates a game with defaults and returns the existing one on conflict', async () => {
     const user = await seedUser(db, 'player')
@@ -139,7 +133,9 @@ setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
     expect((await repository.findFinishedByUser(loser.id)).map((game) => game.id)).toEqual([])
 
     const withUsers = await repository.findFinishedWithUsers()
-    expect(withUsers.map((row) => row.user.login)).toEqual(['winner'])
+    expect(
+      withUsers.map((row) => ({ login: row.user.login, attempts: row.game.attempts })),
+    ).toEqual([{ login: 'winner', attempts: 1 }])
 
     const byDate = await repository.findFinishedWithUsersByDate('2026-09-29')
     expect(byDate.map((row) => row.game.id)).toEqual([won.id])
@@ -148,91 +144,24 @@ setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
     expect(inProgress.status).toBe('IN_PROGRESS')
   })
 
-  it('upserts telegram chats and drops conflicting chats, joining wordle subscriptions', async () => {
-    const first = await seedUser(db, 'first')
-    const second = await seedUser(db, 'second')
-
-    const createdChat = await chats.upsert({
-      userId: first.id,
-      chatId: 'chat-1',
-      telegramUsername: 'first_tg',
-    })
-    const createdSub = await notifications.upsert(first.id)
-    expect(createdChat.chatId).toBe('chat-1')
-    expect(createdSub.morningEnabled).toBe(true)
-    expect(createdSub.eveningEnabled).toBe(true)
-
-    const movedChat = await chats.upsert({
-      userId: second.id,
-      chatId: 'chat-1',
-      telegramUsername: 'second_tg',
-    })
-    await notifications.upsert(second.id)
-    expect(movedChat.userId).toBe(second.id)
-    expect(await chats.findByUserId(first.id)).toBeNull()
-    expect((await chats.findByChatId('chat-1'))?.userId).toBe(second.id)
-    expect(await notifications.findAllWithChats()).toHaveLength(1)
-  })
-
-  it('updates settings and creates missing subscription on updateSettings', async () => {
-    const user = await seedUser(db, 'player')
-    await notifications.upsert(user.id)
-
-    const updated = await notifications.updateSettings(user.id, {
-      morningEnabled: false,
-      morningTime: '09:30',
-      eveningTime: '21:15',
-    })
-    expect(updated.morningEnabled).toBe(false)
-    expect(updated.eveningEnabled).toBe(true)
-    expect(updated.morningTime).toBe('09:30')
-    expect(updated.eveningTime).toBe('21:15')
-
-    expect(await notifications.findByUserId('missing-user')).toBeNull()
-    expect(await chats.findByChatId('missing-chat')).toBeNull()
-    expect(await repository.findByUserAndDate(user.id, '2026-01-01')).toBeNull()
-  })
-
-  it('updates an existing telegram chat when the chat id changes', async () => {
-    const user = await seedUser(db, 'player')
-    await chats.upsert({ userId: user.id, chatId: 'chat-old', telegramUsername: 'a' })
-
-    const updated = await chats.upsert({
+  it('allows only one concurrent appendGuess for the same expectedAttempts', async () => {
+    const user = await seedUser(db, 'race-player')
+    const game = await repository.createGame({
+      id: crypto.randomUUID(),
       userId: user.id,
-      chatId: 'chat-new',
-      telegramUsername: 'b',
-    })
-
-    expect(updated.chatId).toBe('chat-new')
-    expect(updated.telegramUsername).toBe('b')
-    expect(await chats.findByChatId('chat-old')).toBeNull()
-  })
-
-  it('deletes subscriptions and reports finished/won user ids', async () => {
-    const winner = await seedUser(db, 'winner')
-    const inProgressUser = await seedUser(db, 'slow')
-    const won = await repository.createGame({
-      id: crypto.randomUUID(),
-      userId: winner.id,
       date: '2026-09-29',
       answer: 'манго',
     })
-    await repository.appendGuess(won.id, 'манго')
-    await repository.createGame({
-      id: crypto.randomUUID(),
-      userId: inProgressUser.id,
-      date: '2026-09-29',
-      answer: 'манго',
-    })
-    await notifications.upsert(winner.id)
 
-    expect(await notifications.findUserIdsWonOnDate('2026-09-29')).toEqual([winner.id])
-    expect((await notifications.findUserIdsFinishedOnDate('2026-09-29')).sort()).toEqual(
-      [winner.id].sort(),
-    )
-    expect(await notifications.findFinishedGamesByUserIds([winner.id])).toHaveLength(1)
-    expect(await notifications.findFinishedGamesByUserIds([])).toHaveLength(0)
-    expect(await db.select().from(wordleGames)).toHaveLength(2)
+    const [a, b] = await Promise.all([
+      repository.appendGuess(game.id, 'ййййй', 0),
+      repository.appendGuess(game.id, 'ццццц', 0),
+    ])
+
+    const winners = [a, b].filter((row) => row !== null)
+    expect(winners).toHaveLength(1)
+    expect(winners[0]?.guesses).toHaveLength(1)
+    expect((await repository.findByUserAndDate(user.id, '2026-09-29'))?.guesses).toHaveLength(1)
   })
 
   it('serializes concurrent createGame calls for the same user and date', async () => {

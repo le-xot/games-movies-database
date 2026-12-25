@@ -1,4 +1,4 @@
-import { foreignKey, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { foreignKey, index, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
 import { cocktailIngredients } from './cocktail-ingredients'
 import { currentTimestamp } from './defaults'
 import { isoTimestamp } from './timestamp'
@@ -16,6 +16,7 @@ export const cocktailBarItems = pgTable(
       columns: [table.userId, table.ingredientId],
       name: 'cocktail_bar_items_userId_ingredientId_pkey',
     }),
+    index('cocktail_bar_items_ingredientId_idx').on(table.ingredientId),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [users.id],

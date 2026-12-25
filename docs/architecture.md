@@ -147,7 +147,13 @@
 
 - Postgres 17, Drizzle ORM, схема в `database/src/schema/`, SQL-миграции в `database/migrations/`
 - Миграции генерируются только `bun db:generate`; CI падает на drift
-- В проде миграции применяет one-shot сервис `migrations` до старта `backend`
+- В проде миграции применяет one-shot сервис `migrations` до старта `backend`, а бутстрап
+  справочников (`database/src/seed/seed.ts`) идемпотентно засеивает `cocktails`, `wordle`,
+  `suggestion_rules` и `limits`, не перезаписывая существующие прод-значения
+- Локаль БД — `C`, поэтому регистронезависимое сравнение, поиск, сортировка и уникальный индекс
+  логина (`users_login_lower_key`) используют `COLLATE "pg_c_utf8"` (`backend/src/database/collation.ts`)
+- Удаление `users` и `records` каскадно чистит дочерние строки на уровне БД (`ON DELETE CASCADE`)
+- JSONB-колонки объявлены через `bunJsonb` (`database/src/schema/jsonb.ts`) рядом с `isoTimestamp` — это предотвращает двойную сериализацию `Bun.SQL`
 - Enum'ы — `@gmdb/contract` → `pgEnum` (`@gmdb/database`)
 
 ## Тесты по слоям

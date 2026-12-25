@@ -1,5 +1,6 @@
-import { cocktailBarItems, cocktailIngredients } from '@gmdb/database/schema'
+import { cocktailBarItems, cocktailIngredients, users } from '@gmdb/database/schema'
 import { asc, eq } from 'drizzle-orm'
+import { NotFoundError } from '@backend/utils/errors'
 import type { CocktailRepository } from '../cocktail.service'
 import type { CatalogCocktail, CatalogIngredient } from '../cocktail.types'
 import type { DrizzleService } from '@backend/database/drizzle.service'
@@ -7,15 +8,19 @@ import type { DrizzleService } from '@backend/database/drizzle.service'
 export class DrizzleCocktailRepository implements CocktailRepository {
   constructor(private readonly drizzle: DrizzleService) {}
 
+  async findIngredients(): Promise<CatalogIngredient[]> {
+    return await this.drizzle.db
+      .select()
+      .from(cocktailIngredients)
+      .orderBy(asc(cocktailIngredients.sortOrder), asc(cocktailIngredients.name))
+  }
+
   async findCatalog(): Promise<{
     ingredients: CatalogIngredient[]
     cocktails: CatalogCocktail[]
   }> {
     const [ingredients, cocktailRows] = await Promise.all([
-      this.drizzle.db
-        .select()
-        .from(cocktailIngredients)
-        .orderBy(asc(cocktailIngredients.sortOrder), asc(cocktailIngredients.name)),
+      this.findIngredients(),
       this.drizzle.db.query.cocktails.findMany({
         orderBy: (cocktail) => [asc(cocktail.sortOrder), asc(cocktail.name)],
         with: {
@@ -66,16 +71,20 @@ export class DrizzleCocktailRepository implements CocktailRepository {
 
   async replaceBar(userId: string, ingredientIds: string[]): Promise<void> {
     await this.drizzle.db.transaction(async (tx) => {
+      const [lockedUser] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('update')
+      if (!lockedUser) throw new NotFoundError('User not found')
+
       await tx.delete(cocktailBarItems).where(eq(cocktailBarItems.userId, userId))
 
       if (ingredientIds.length === 0) return
 
-      // Два одновременных `PUT` могут вставить один и тот же PK: лишний конфликт
-      // не должен превращаться в 500 — набор просто останется объединённым.
       await tx
         .insert(cocktailBarItems)
         .values(ingredientIds.map((ingredientId) => ({ userId, ingredientId })))
-        .onConflictDoNothing()
     })
   }
 }

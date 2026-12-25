@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { recordRatings, records, users } from '@gmdb/database/schema'
-import { and, count, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
+import { ciOrder } from '@backend/database/collation'
 import { emptyFriendsCounts, getTopGrade } from '../rating.types'
 import type { FriendsAggregate, FriendsCounts, RatingDomain } from '../rating.types'
 import type { DrizzleService } from '@backend/database/drizzle.service'
@@ -116,7 +117,7 @@ export class DrizzleRatingRepository {
       .from(recordRatings)
       .innerJoin(records, eq(recordRatings.recordId, records.id))
       .where(and(...conditions))
-      .orderBy(desc(recordRatings.updatedAt))
+      .orderBy(desc(recordRatings.updatedAt), desc(recordRatings.id))
       .limit(take)
       .offset(skip)
     return rows.map((row) => ({ rating: row.rating, record: row.record }))
@@ -151,6 +152,7 @@ export class DrizzleRatingRepository {
         users.avatarFrameId,
         recordRatings.grade,
       )
+      .orderBy(ciOrder(users.login, 'asc'), asc(recordRatings.userId))
 
     const members = new Map<string, FriendsMemberRow>()
     for (const row of rows) {

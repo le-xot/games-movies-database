@@ -1,4 +1,5 @@
 import { relations } from 'drizzle-orm'
+import { cocktailBarItems } from './cocktail-bar-items'
 import { cocktailIngredients } from './cocktail-ingredients'
 import { cocktailRecipeItems } from './cocktail-recipe-items'
 import { cocktails } from './cocktails'
@@ -6,18 +7,25 @@ import { likes } from './likes'
 import { recordRatings } from './record-ratings'
 import { records } from './records'
 import { suggestionOwnerships } from './suggestion-ownerships'
+import { telegramNotificationChats } from './telegram-notification-chats'
 import { userAccounts } from './user-accounts'
 import { users } from './users'
+import { weatherNotificationSubscriptions } from './weather-notification-subscriptions'
 import { wordleDailyWords } from './wordle-daily-words'
 import { wordleGames } from './wordle-games'
+import { wordleNotificationSubscriptions } from './wordle-notification-subscriptions'
 import { wordleWords } from './wordle-words'
 
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ many, one }) => ({
   suggestionOwnerships: many(suggestionOwnerships),
   likes: many(likes),
   ratings: many(recordRatings),
   accounts: many(userAccounts),
   wordleGames: many(wordleGames),
+  cocktailBarItems: many(cocktailBarItems),
+  telegramNotificationChat: one(telegramNotificationChats),
+  wordleNotificationSubscription: one(wordleNotificationSubscriptions),
+  weatherNotificationSubscription: one(weatherNotificationSubscriptions),
 }))
 
 export const recordsRelations = relations(records, ({ many, one }) => ({
@@ -74,3 +82,43 @@ export const cocktailRecipeItemsRelations = relations(cocktailRecipeItems, ({ on
     references: [cocktailIngredients.id],
   }),
 }))
+
+export const cocktailIngredientsRelations = relations(cocktailIngredients, ({ many }) => ({
+  recipeItems: many(cocktailRecipeItems),
+  barItems: many(cocktailBarItems),
+}))
+
+export const cocktailBarItemsRelations = relations(cocktailBarItems, ({ one }) => ({
+  user: one(users, { fields: [cocktailBarItems.userId], references: [users.id] }),
+  ingredient: one(cocktailIngredients, {
+    fields: [cocktailBarItems.ingredientId],
+    references: [cocktailIngredients.id],
+  }),
+}))
+
+export const telegramNotificationChatsRelations = relations(
+  telegramNotificationChats,
+  ({ one }) => ({
+    user: one(users, { fields: [telegramNotificationChats.userId], references: [users.id] }),
+  }),
+)
+
+export const wordleNotificationSubscriptionsRelations = relations(
+  wordleNotificationSubscriptions,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [wordleNotificationSubscriptions.userId],
+      references: [users.id],
+    }),
+  }),
+)
+
+export const weatherNotificationSubscriptionsRelations = relations(
+  weatherNotificationSubscriptions,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [weatherNotificationSubscriptions.userId],
+      references: [users.id],
+    }),
+  }),
+)

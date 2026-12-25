@@ -17,7 +17,7 @@ import {
   computeWordleStats,
 } from '@backend/modules/wordle/wordle.stats'
 import { emitWs } from '@backend/utils/domain-events'
-import { BadRequestError } from '@backend/utils/errors'
+import { BadRequestError, ConflictError } from '@backend/utils/errors'
 import type { DrizzleWordleRepository } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
 import type { WordleLeaderboardCache } from '@backend/modules/wordle/wordle-leaderboard.cache'
 import type { WordleDictionary } from '@backend/modules/wordle/wordle.dictionary'
@@ -81,8 +81,16 @@ export class WordleService {
       throw new BadRequestError('Игра на сегодня уже завершена')
     }
 
-    const updated = await this.repository.appendGuess(game.id, word)
+    const updated = await this.repository.appendGuess(game.id, word, game.guesses.length)
     if (!updated) {
+      const latest = await this.repository.findByUserAndDate(userId, date)
+      if (
+        latest &&
+        latest.status === WordleGameStatus.IN_PROGRESS &&
+        latest.guesses.length > game.guesses.length
+      ) {
+        throw new ConflictError('Параллельный ход уже обработан')
+      }
       throw new BadRequestError('Игра на сегодня уже завершена')
     }
 
@@ -121,7 +129,7 @@ export class WordleService {
   private loadLeaderboard(now: Date): Promise<WordleLeaderboardResult> {
     const today = getMoscowDateKey(now)
 
-    return this.leaderboardCache.get(now.getTime(), async () => {
+    return this.leaderboardCache.get(now.getTime(), today, async () => {
       const rows = await this.repository.findFinishedWithUsers()
       return buildLeaderboard(
         rows.map(({ game, user }) => ({
@@ -132,7 +140,7 @@ export class WordleService {
           avatarFrameId: user.avatarFrameId,
           date: game.date,
           status: game.status,
-          attempts: game.guesses.length,
+          attempts: game.attempts,
         })),
         today,
       )

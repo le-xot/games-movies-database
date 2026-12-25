@@ -169,6 +169,13 @@
       "when": 1798223091084,
       "tag": "0023_drop_prisma_migrations",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798238000317,
+      "tag": "0024_wave4_schema_indexes_and_cascades",
+      "breakpoints": true
     }
   ]
 }

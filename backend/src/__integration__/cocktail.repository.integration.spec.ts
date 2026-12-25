@@ -96,4 +96,18 @@ setupIntegrationSuite('Cocktail repository (integration)', ({ db }) => {
 
     expect(await repository.findBarIngredientIds(user.id)).toEqual([])
   })
+
+  it('serializes concurrent replaceBar calls without merging sets', async () => {
+    await seedCatalog()
+    const user = await seedUser(db, 'concurrent-bartender')
+
+    await Promise.all([
+      repository.replaceBar(user.id, ['gin']),
+      repository.replaceBar(user.id, ['campari']),
+    ])
+
+    const finalBar = await repository.findBarIngredientIds(user.id)
+    expect(finalBar).toHaveLength(1)
+    expect([['gin'], ['campari']]).toContainEqual(finalBar)
+  })
 })

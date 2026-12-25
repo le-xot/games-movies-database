@@ -1,6 +1,6 @@
 import { WordleGameStatus } from '@gmdb/contract'
 import { recordRatings, wordleGames } from '@gmdb/database/schema'
-import { and, count, eq, ne } from 'drizzle-orm'
+import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { computeWordleStats } from '@backend/modules/wordle/wordle.stats'
 import type { DrizzleService } from '@backend/database/drizzle.service'
@@ -27,18 +27,21 @@ export class DrizzleCustomizationStatsRepository {
       .select({
         date: wordleGames.date,
         status: wordleGames.status,
-        guesses: wordleGames.guesses,
+        attempts: sql<number>`jsonb_array_length(${wordleGames.guesses})::int`,
       })
       .from(wordleGames)
       .where(
-        and(eq(wordleGames.userId, userId), ne(wordleGames.status, WordleGameStatus.IN_PROGRESS)),
+        and(
+          eq(wordleGames.userId, userId),
+          inArray(wordleGames.status, [WordleGameStatus.WON, WordleGameStatus.LOST]),
+        ),
       )
 
     return computeWordleStats(
       games.map((game) => ({
         date: game.date,
         status: game.status,
-        attempts: game.guesses.length,
+        attempts: game.attempts,
       })),
       getMoscowDateKey(new Date()),
     ).maxStreak

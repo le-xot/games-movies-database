@@ -1,14 +1,25 @@
 import { WordleGameStatus } from '@gmdb/contract'
 import { users, wordleGames } from '@gmdb/database/schema'
-import { and, asc, eq, lt, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
 import { MAX_ATTEMPTS } from '@backend/modules/wordle/wordle.stats'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 import type { SelectRow } from '@gmdb/database'
+
+const FINISHED_STATUSES = [WordleGameStatus.WON, WordleGameStatus.LOST] as const
 
 export type WordleGameRecord = SelectRow<'wordleGames'>
 
 export type WordleGameWithUser = {
   game: WordleGameRecord
+  user: Pick<SelectRow<'users'>, 'id' | 'login' | 'profileImageUrl' | 'color' | 'avatarFrameId'>
+}
+
+export type WordleFinishedGameSummaryWithUser = {
+  game: {
+    date: string
+    status: WordleGameStatus
+    attempts: number
+  }
   user: Pick<SelectRow<'users'>, 'id' | 'login' | 'profileImageUrl' | 'color' | 'avatarFrameId'>
 }
 
@@ -51,7 +62,20 @@ export class DrizzleWordleRepository {
     return existing
   }
 
-  async appendGuess(id: string, word: string): Promise<WordleGameRecord | null> {
+  async appendGuess(
+    id: string,
+    word: string,
+    expectedAttempts?: number,
+  ): Promise<WordleGameRecord | null> {
+    const conditions = [
+      eq(wordleGames.id, id),
+      eq(wordleGames.status, WordleGameStatus.IN_PROGRESS),
+      sql`jsonb_array_length(${wordleGames.guesses}) < ${MAX_ATTEMPTS}`,
+    ]
+    if (expectedAttempts !== undefined) {
+      conditions.push(sql`jsonb_array_length(${wordleGames.guesses}) = ${expectedAttempts}`)
+    }
+
     const [updated] = await this.drizzle.db
       .update(wordleGames)
       .set({
@@ -62,7 +86,7 @@ export class DrizzleWordleRepository {
           ELSE 'IN_PROGRESS'::"WordleGameStatus"
         END`,
       })
-      .where(and(eq(wordleGames.id, id), eq(wordleGames.status, WordleGameStatus.IN_PROGRESS)))
+      .where(and(...conditions))
       .returning()
     return updated ?? null
   }
@@ -71,16 +95,20 @@ export class DrizzleWordleRepository {
     return await this.drizzle.db.query.wordleGames.findMany({
       where: and(
         eq(wordleGames.userId, userId),
-        ne(wordleGames.status, WordleGameStatus.IN_PROGRESS),
+        inArray(wordleGames.status, [...FINISHED_STATUSES]),
       ),
       orderBy: asc(wordleGames.date),
     })
   }
 
-  async findFinishedWithUsers(): Promise<WordleGameWithUser[]> {
+  async findFinishedWithUsers(): Promise<WordleFinishedGameSummaryWithUser[]> {
     return await this.drizzle.db
       .select({
-        game: wordleGames,
+        game: {
+          date: wordleGames.date,
+          status: wordleGames.status,
+          attempts: sql<number>`jsonb_array_length(${wordleGames.guesses})::int`,
+        },
         user: {
           id: users.id,
           login: users.login,
@@ -91,7 +119,8 @@ export class DrizzleWordleRepository {
       })
       .from(wordleGames)
       .innerJoin(users, eq(wordleGames.userId, users.id))
-      .where(ne(wordleGames.status, WordleGameStatus.IN_PROGRESS))
+      .where(inArray(wordleGames.status, [...FINISHED_STATUSES]))
+      .orderBy(asc(wordleGames.date), asc(wordleGames.id))
   }
 
   async findFinishedWithUsersByDate(date: string): Promise<WordleGameWithUser[]> {
@@ -108,6 +137,7 @@ export class DrizzleWordleRepository {
       })
       .from(wordleGames)
       .innerJoin(users, eq(wordleGames.userId, users.id))
-      .where(and(ne(wordleGames.status, WordleGameStatus.IN_PROGRESS), eq(wordleGames.date, date)))
+      .where(and(inArray(wordleGames.status, [...FINISHED_STATUSES]), eq(wordleGames.date, date)))
+      .orderBy(asc(wordleGames.id))
   }
 }

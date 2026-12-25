@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, index, integer, pgTable, text } from 'drizzle-orm/pg-core'
+import { boolean, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core'
 import { currentTimestamp } from './defaults'
 import { userRoleEnum } from './enums'
 import { isoTimestamp } from './timestamp'
@@ -23,7 +23,6 @@ export const users = pgTable(
     tokenVersion: integer('tokenVersion').default(0).notNull(),
   },
   (table) => [
-    index('users_login_idx').on(table.login),
-    index('users_login_lower_idx').on(sql`lower(${table.login} COLLATE "pg_c_utf8")`),
+    uniqueIndex('users_login_lower_key').on(sql`lower(${table.login} COLLATE "pg_c_utf8")`),
   ],
 )

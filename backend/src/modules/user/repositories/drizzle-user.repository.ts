@@ -13,7 +13,9 @@ import {
   wordleNotificationSubscriptions,
 } from '@gmdb/database/schema'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
-import { BadRequestError, NotFoundError } from '@backend/utils/errors'
+import { ciEquals } from '@backend/database/collation'
+import { isUniqueViolation } from '@backend/database/pg-errors'
+import { BadRequestError, ConflictError, NotFoundError } from '@backend/utils/errors'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 import type {
   CreateUserData,
@@ -49,36 +51,46 @@ export class DrizzleUserRepository {
   async findByLogin(login: string): Promise<UserDomain | null> {
     return (
       (await this.drizzle.db.query.users.findFirst({
-        where: sql`lower(${users.login} COLLATE "pg_c_utf8") = lower(${login.trim()} COLLATE "pg_c_utf8")`,
+        where: ciEquals(users.login, login.trim()),
       })) ?? null
     )
   }
 
   async create(data: CreateUserData): Promise<UserDomain> {
-    return await this.drizzle.db.transaction(async (tx) => {
-      const [user] = await tx
-        .insert(users)
-        .values({
-          id: crypto.randomUUID(),
-          login: data.login,
-          role: data.role,
-          profileImageUrl: data.profileImageUrl,
-          color: data.color,
+    try {
+      return await this.drizzle.db.transaction(async (tx) => {
+        const [user] = await tx
+          .insert(users)
+          .values({
+            id: crypto.randomUUID(),
+            login: data.login,
+            role: data.role,
+            profileImageUrl: data.profileImageUrl,
+            color: data.color,
+          })
+          .returning()
+
+        if (!user) throw new Error('Failed to create user')
+
+        await tx.insert(userAccounts).values({
+          userId: user.id,
+          platform: data.platform,
+          platformUserId: data.platformUserId,
+          platformLogin: data.platformLogin,
+          platformAvatar: data.platformAvatar,
         })
-        .returning()
 
-      if (!user) throw new Error('Failed to create user')
-
-      await tx.insert(userAccounts).values({
-        userId: user.id,
-        platform: data.platform,
-        platformUserId: data.platformUserId,
-        platformLogin: data.platformLogin,
-        platformAvatar: data.platformAvatar,
+        return user
       })
-
-      return user
-    })
+    } catch (error) {
+      if (isUniqueViolation(error, 'users_login_lower_key')) {
+        throw new ConflictError('Логин уже занят')
+      }
+      if (isUniqueViolation(error, 'user_accounts_platform_platformUserId_key')) {
+        throw new ConflictError('This platform account is already linked to another user')
+      }
+      throw error
+    }
   }
 
   async update(id: string, data: UpdateUserData): Promise<UserDomain> {
@@ -90,13 +102,20 @@ export class DrizzleUserRepository {
       if (!existing) throw new Error(`User ${id} not found`)
       return existing
     }
-    const [user] = await this.drizzle.db
-      .update(users)
-      .set(values)
-      .where(eq(users.id, id))
-      .returning()
-    if (!user) throw new Error(`User ${id} not found`)
-    return user
+    try {
+      const [user] = await this.drizzle.db
+        .update(users)
+        .set(values)
+        .where(eq(users.id, id))
+        .returning()
+      if (!user) throw new Error(`User ${id} not found`)
+      return user
+    } catch (error) {
+      if (isUniqueViolation(error, 'users_login_lower_key')) {
+        throw new ConflictError('Логин уже занят')
+      }
+      throw error
+    }
   }
 
   async findAllWithAccounts(): Promise<UserWithAccounts[]> {
@@ -114,27 +133,33 @@ export class DrizzleUserRepository {
     return (
       (await this.drizzle.db.query.users.findFirst({
         where: eq(users.role, UserRole.ADMIN),
-        orderBy: [asc(users.createdAt)],
+        orderBy: [asc(users.createdAt), asc(users.id)],
       })) ?? null
     )
   }
 
-  async deleteWithCascade(userId: string): Promise<void> {
-    await this.drizzle.db.transaction(async (tx) => {
-      await tx.delete(likes).where(eq(likes.userId, userId))
-      await tx.delete(suggestionOwnerships).where(eq(suggestionOwnerships.userId, userId))
-      await tx.delete(users).where(eq(users.id, userId))
-    })
+  async deleteById(userId: string): Promise<void> {
+    await this.drizzle.db.delete(users).where(eq(users.id, userId))
   }
 
   async linkPlatformAccount(userId: string, data: LinkPlatformData): Promise<void> {
-    await this.drizzle.db.insert(userAccounts).values({
-      userId,
-      platform: data.platform,
-      platformUserId: data.platformUserId,
-      platformLogin: data.platformLogin,
-      platformAvatar: data.platformAvatar,
-    })
+    try {
+      await this.drizzle.db.insert(userAccounts).values({
+        userId,
+        platform: data.platform,
+        platformUserId: data.platformUserId,
+        platformLogin: data.platformLogin,
+        platformAvatar: data.platformAvatar,
+      })
+    } catch (error) {
+      if (isUniqueViolation(error, 'user_accounts_platform_platformUserId_key')) {
+        throw new ConflictError('This platform account is already linked to another user')
+      }
+      if (isUniqueViolation(error, 'user_accounts_userId_platform_key')) {
+        throw new ConflictError('This platform is already linked to your account')
+      }
+      throw error
+    }
   }
 
   async unlinkPlatformAccount(userId: string, platform: AccountPlatform): Promise<boolean> {
@@ -176,6 +201,7 @@ export class DrizzleUserRepository {
   async findAccountsByUserId(userId: string) {
     return await this.drizzle.db.query.userAccounts.findMany({
       where: eq(userAccounts.userId, userId),
+      orderBy: [asc(userAccounts.id)],
     })
   }
 

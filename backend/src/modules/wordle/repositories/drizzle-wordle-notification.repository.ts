@@ -4,12 +4,20 @@ import {
   wordleGames,
   wordleNotificationSubscriptions,
 } from '@gmdb/database/schema'
-import { and, asc, eq, inArray, ne } from 'drizzle-orm'
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { WordleGameRecord } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
 import type { SelectRow } from '@gmdb/database'
 
+const FINISHED_STATUSES = [WordleGameStatus.WON, WordleGameStatus.LOST] as const
+
 export type WordleNotificationSubscriptionRecord = SelectRow<'wordleNotificationSubscriptions'>
+
+export interface WordleFinishedGameSummary {
+  userId: string
+  date: string
+  status: WordleGameStatus
+  attempts: number
+}
 
 export interface WordleNotificationSubscriptionWithChat extends WordleNotificationSubscriptionRecord {
   chatId: string
@@ -34,7 +42,7 @@ export class DrizzleWordleNotificationRepository {
     )
   }
 
-  async findAllWithChats(): Promise<WordleNotificationSubscriptionWithChat[]> {
+  async findAllEnabledWithChats(): Promise<WordleNotificationSubscriptionWithChat[]> {
     const rows = await this.drizzle.db
       .select({
         subscription: wordleNotificationSubscriptions,
@@ -45,6 +53,12 @@ export class DrizzleWordleNotificationRepository {
       .innerJoin(
         telegramNotificationChats,
         eq(wordleNotificationSubscriptions.userId, telegramNotificationChats.userId),
+      )
+      .where(
+        or(
+          eq(wordleNotificationSubscriptions.morningEnabled, true),
+          eq(wordleNotificationSubscriptions.eveningEnabled, true),
+        ),
       )
 
     return rows.map((row) => ({
@@ -112,21 +126,26 @@ export class DrizzleWordleNotificationRepository {
     const rows = await this.drizzle.db
       .selectDistinct({ userId: wordleGames.userId })
       .from(wordleGames)
-      .where(and(eq(wordleGames.date, date), ne(wordleGames.status, WordleGameStatus.IN_PROGRESS)))
+      .where(and(eq(wordleGames.date, date), inArray(wordleGames.status, [...FINISHED_STATUSES])))
     return rows.map((row) => row.userId)
   }
 
-  async findFinishedGamesByUserIds(userIds: string[]): Promise<WordleGameRecord[]> {
+  async findFinishedGamesByUserIds(userIds: string[]): Promise<WordleFinishedGameSummary[]> {
     if (userIds.length === 0) return []
     return await this.drizzle.db
-      .select()
+      .select({
+        userId: wordleGames.userId,
+        date: wordleGames.date,
+        status: wordleGames.status,
+        attempts: sql<number>`jsonb_array_length(${wordleGames.guesses})::int`,
+      })
       .from(wordleGames)
       .where(
         and(
           inArray(wordleGames.userId, userIds),
-          ne(wordleGames.status, WordleGameStatus.IN_PROGRESS),
+          inArray(wordleGames.status, [...FINISHED_STATUSES]),
         ),
       )
-      .orderBy(asc(wordleGames.date))
+      .orderBy(asc(wordleGames.date), asc(wordleGames.id))
   }
 }

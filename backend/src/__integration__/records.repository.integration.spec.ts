@@ -42,6 +42,10 @@ setupIntegrationSuite('DrizzleRecordRepository (integration)', ({ db }) => {
     expect(created.status).toBe('PROGRESS')
     expect(created.type).toBe('SUGGESTION')
     expect(created.extra).toEqual({ source: 'test' })
+    const [kindRow] = await db.execute<{ kind: string }>(
+      sql`SELECT jsonb_typeof(${records.extra}) AS kind FROM ${records} WHERE ${records.id} = ${created.id}`,
+    )
+    expect(kindRow?.kind).toBe('object')
   })
 
   it('creates a suggestion ownership row when userId is passed', async () => {

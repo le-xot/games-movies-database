@@ -10,5 +10,5 @@ export const wordleWords = pgTable(
     enabled: boolean('enabled').default(true).notNull(),
     createdAt: isoTimestamp('createdAt').default(currentTimestamp).notNull(),
   },
-  (table) => [index('wordle_words_answer_enabled_idx').on(table.isAnswer, table.enabled)],
+  (table) => [index('wordle_words_enabled_isAnswer_idx').on(table.enabled, table.isAnswer)],
 )

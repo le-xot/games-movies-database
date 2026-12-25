@@ -2,12 +2,11 @@ import { RecordStatus, RecordType } from '@gmdb/contract'
 import {
   likes,
   limits,
-  recordRatings,
   records,
   suggestionOwnerships,
   suggestionRules,
 } from '@gmdb/database/schema'
-import { and, count, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { BadRequestError } from '@backend/utils/errors'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 import type { LimitDomain } from '@backend/modules/limit/limit.types'
@@ -34,7 +33,7 @@ export class DrizzleSuggestionRepository {
   constructor(private readonly drizzle: DrizzleService) {}
 
   async findAllRules(): Promise<SuggestionRulesDomain[]> {
-    return await this.drizzle.db.select().from(suggestionRules)
+    return await this.drizzle.db.select().from(suggestionRules).orderBy(asc(suggestionRules.genre))
   }
 
   async findRuleByGenre(genre: RecordGenre): Promise<SuggestionRulesDomain | null> {
@@ -166,10 +165,11 @@ export class DrizzleSuggestionRepository {
 
     return await this.drizzle.db.query.records.findMany({
       where,
+      orderBy: [desc(records.id)],
       limit: MAX_SUGGESTIONS_LIST,
       with: {
         suggestionOwnership: { with: { user: true } },
-        likes: { with: { user: true } },
+        likes: { orderBy: [asc(likes.createdAt), asc(likes.id)], with: { user: true } },
       },
     })
   }
@@ -199,8 +199,6 @@ export class DrizzleSuggestionRepository {
 
       if (record.type !== RecordType.SUGGESTION) return { outcome: 'not_suggestion' }
 
-      await tx.delete(likes).where(eq(likes.recordId, recordId))
-      await tx.delete(recordRatings).where(eq(recordRatings.recordId, recordId))
       await tx.delete(records).where(eq(records.id, recordId))
       return { outcome: 'deleted', genre: record.genre }
     })

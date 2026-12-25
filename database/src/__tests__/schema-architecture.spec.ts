@@ -105,6 +105,23 @@ describe('архитектура database', () => {
     expect(offenders.sort()).toEqual([])
   })
 
+  it('не использует штатный jsonb() из drizzle-orm/pg-core — только bunJsonb()', async () => {
+    const files = await collectFiles(SCHEMA_DIR, '.ts')
+    const offenders: string[] = []
+
+    for (const file of files) {
+      if (file.endsWith('/jsonb.ts')) continue
+      const code = stripTsComments(await readFile(file, 'utf8'))
+      if (/\bjsonb\s*\(/.test(code)) {
+        offenders.push(
+          `${relative(DB_ROOT, file)}: замени jsonb() на bunJsonb() из ./jsonb, чтобы избежать двойной сериализации Bun.SQL`,
+        )
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
   it('не содержит @ts-ignore, @ts-expect-error, @ts-nocheck и eslint/oxlint-disable в прод-коде', async () => {
     const files = await collectFiles(join(DB_ROOT, 'src'), '.ts')
     const offenders: string[] = []

@@ -12,6 +12,7 @@ import type {
 
 /** Порт каталога: снимок ингредиентов с рецептами и бар пользователя. */
 export interface CocktailRepository {
+  findIngredients(): Promise<CatalogIngredient[]>
   findCatalog(): Promise<{ ingredients: CatalogIngredient[]; cocktails: CatalogCocktail[] }>
   findIngredientIds(): Promise<string[]>
   findBarIngredientIds(userId: string): Promise<string[]>
@@ -39,7 +40,7 @@ export class CocktailService {
   constructor(private readonly repository: CocktailRepository) {}
 
   async getCatalog(): Promise<CocktailCatalog> {
-    const { ingredients } = await this.repository.findCatalog()
+    const ingredients = await this.repository.findIngredients()
 
     return { shelves: buildShelves(ingredients) }
   }

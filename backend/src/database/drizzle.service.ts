@@ -27,8 +27,10 @@ export class DrizzleService {
     let timer: ReturnType<typeof setTimeout> | undefined
 
     try {
+      const query = this.client`select 1`
+      query.catch(() => {})
       await Promise.race([
-        this.client`select 1`,
+        query,
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error('Database ping timeout')), timeoutMs)
         }),

@@ -315,6 +315,8 @@ describe('suggestions', () => {
         list: async () => [],
         create: create,
         remove: async () => {},
+        getRules: async () => [],
+        setRule: async (genre, permission) => ({ genre, permission }),
       },
     })
 
@@ -336,5 +338,63 @@ describe('suggestions', () => {
     )
 
     expect(response.status).toBe(401)
+  })
+
+  it('returns suggestion rules publicly', async () => {
+    const getRules = mock(async () => [
+      { genre: 'ANIME' as const, permission: false },
+      { genre: 'GAME' as const, permission: true },
+    ])
+    const gateway = createTestGateway({
+      auth: { resolve: async () => null },
+      suggestions: {
+        list: async () => [],
+        create: async () => ({ title: '', genre: 'GAME' }),
+        remove: async () => {},
+        getRules,
+        setRule: async (genre, permission) => ({ genre, permission }),
+      },
+    })
+
+    const response = await gateway.handle(request('/suggestions/rules', {}, false))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual([
+      { genre: 'ANIME', permission: false },
+      { genre: 'GAME', permission: true },
+    ])
+    expect(getRules).toHaveBeenCalledTimes(1)
+  })
+
+  it('requires admin auth for PATCH /suggestions/rules', async () => {
+    const setRule = mock(async (genre, permission) => ({ genre, permission }))
+    const makeGateway = (user: GatewayUser | null) =>
+      createTestGateway({
+        auth: { resolve: async () => user },
+        suggestions: {
+          list: async () => [],
+          create: async () => ({ title: '', genre: 'GAME' }),
+          remove: async () => {},
+          getRules: async () => [],
+          setRule,
+        },
+      })
+    const body = JSON.stringify({ genre: 'ANIME', permission: false })
+    const init = {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body,
+    }
+
+    expect(
+      (await makeGateway(null).handle(request('/suggestions/rules', init, false))).status,
+    ).toBe(401)
+    expect((await makeGateway(USER).handle(request('/suggestions/rules', init))).status).toBe(403)
+    expect(setRule).not.toHaveBeenCalled()
+
+    const adminRes = await makeGateway(ADMIN).handle(request('/suggestions/rules', init))
+    expect(adminRes.status).toBe(200)
+    expect(await adminRes.json()).toEqual({ genre: 'ANIME', permission: false })
+    expect(setRule).toHaveBeenCalledWith('ANIME', false)
   })
 })

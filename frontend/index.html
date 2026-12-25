@@ -38,10 +38,19 @@
         var variant = 'home'
         if (path === '/db' || path.indexOf('/db/') === 0) variant = 'db'
         else if (path === '/pc' || path.indexOf('/pc/') === 0) variant = 'pc'
+        else if (path === '/bar' || path.indexOf('/bar/') === 0) variant = 'bar'
+        else if (
+          path === '/wordle' ||
+          path.indexOf('/wordle/') === 0 ||
+          path === '/tg/wordle' ||
+          path.indexOf('/tg/wordle/') === 0
+        )
+          variant = 'wordle'
+        else if (path === '/studio' || path.indexOf('/studio/') === 0) variant = 'studio'
         document.documentElement.dataset.splash = variant
 
-        // Баннер главной появляется только после монтирования Vue — тянем его заранее.
-        if (variant === 'home') {
+        // Баннер главной появляется только после монтирования Vue — тянем его только на `/`.
+        if (path === '/') {
           var preload = document.createElement('link')
           preload.rel = 'preload'
           preload.as = 'image'
@@ -146,12 +155,18 @@
       }
 
       html[data-splash='db'] .boot-splash-brand-home,
-      html[data-splash='pc'] .boot-splash-brand-home {
+      html[data-splash='pc'] .boot-splash-brand-home,
+      html[data-splash='bar'] .boot-splash-brand-home,
+      html[data-splash='wordle'] .boot-splash-brand-home,
+      html[data-splash='studio'] .boot-splash-brand-home {
         display: none;
       }
 
       html[data-splash='db'] .boot-splash-brand-db,
-      html[data-splash='pc'] .boot-splash-brand-pc {
+      html[data-splash='pc'] .boot-splash-brand-pc,
+      html[data-splash='bar'] .boot-splash-brand-bar,
+      html[data-splash='wordle'] .boot-splash-brand-wordle,
+      html[data-splash='studio'] .boot-splash-brand-studio {
         display: flex;
       }
 
@@ -243,6 +258,9 @@
           </svg>
           Железяки
         </span>
+        <span class="boot-splash-brand boot-splash-brand-bar">Бар</span>
+        <span class="boot-splash-brand boot-splash-brand-wordle">Вордли</span>
+        <span class="boot-splash-brand boot-splash-brand-studio">Студия</span>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

@@ -1,4 +1,4 @@
-const INLINE_BOOT_SCRIPT_HASH = "'sha256-2UZi9RGYgupkvgMxCHzg3LZNkfUyWYtD3VUVo//64eM='"
+const INLINE_BOOT_SCRIPT_HASH = "'sha256-c8/V6H++htkBP1tF555e2SZuuWOFym08oQrK/qqRZHQ='"
 
 /**
  * Собирает CSP для страниц фронтенда.

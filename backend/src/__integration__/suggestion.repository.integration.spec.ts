@@ -1,8 +1,13 @@
 import { expect, it } from 'bun:test'
 import crypto from 'node:crypto'
-import { limits, recordRatings, records, suggestionOwnerships } from '@gmd/database/schema'
+import {
+  limits,
+  recordRatings,
+  records,
+  suggestionOwnerships,
+  suggestionRules,
+} from '@gmd/database/schema'
 import { eq } from 'drizzle-orm'
-import { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
 import { DrizzleSuggestionRepository } from '@backend/modules/suggestion/repositories/drizzle-suggestion.repository'
 import { seedLike, seedRecord, seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
@@ -10,8 +15,25 @@ import type { DrizzleService } from '@backend/database/drizzle.service'
 
 setupIntegrationSuite('DrizzleSuggestionRepository (integration)', ({ db }) => {
   const drizzle = { db } as unknown as DrizzleService
-  const recordsRepository = new DrizzleRecordRepository(drizzle)
-  const repository = new DrizzleSuggestionRepository(drizzle, recordsRepository)
+  const repository = new DrizzleSuggestionRepository(drizzle)
+
+  it('reads and upserts suggestion rules per genre', async () => {
+    await db.insert(suggestionRules).values({ genre: 'ANIME', permission: false })
+
+    expect((await repository.findRuleByGenre('ANIME'))?.permission).toBe(false)
+    expect(await repository.findRuleByGenre('MOVIE')).toBeNull()
+
+    const updated = await repository.upsertRule('ANIME', true)
+    expect(updated).toEqual({ genre: 'ANIME', permission: true })
+    const inserted = await repository.upsertRule('MOVIE', false)
+    expect(inserted).toEqual({ genre: 'MOVIE', permission: false })
+    expect(await repository.findAllRules()).toEqual(
+      expect.arrayContaining([
+        { genre: 'ANIME', permission: true },
+        { genre: 'MOVIE', permission: false },
+      ]),
+    )
+  })
 
   it('finds a configured limit or returns null', async () => {
     expect(await repository.findLimit('SUGGESTION')).toBeNull()
@@ -78,20 +100,27 @@ setupIntegrationSuite('DrizzleSuggestionRepository (integration)', ({ db }) => {
     ])
   })
 
-  it('finds a suggestion by id and its owner, or returns null', async () => {
+  it('atomically rejects missing, foreign, and approved suggestions', async () => {
     const user = await seedUser(db, 'owner')
-    const created = await repository.createSuggestion(
-      { title: 'Anime', posterUrl: '', genre: 'ANIME', link: 'https://shikimori.one/animes/2' },
+    const other = await seedUser(db, 'other')
+    const approved = await repository.createSuggestion(
+      { title: 'Approved', posterUrl: '', genre: 'ANIME', link: 'https://shikimori.one/animes/2' },
       user.id,
     )
+    await db.update(records).set({ type: 'WRITTEN' }).where(eq(records.id, approved.id))
 
-    expect((await repository.findSuggestionById(created.id))?.title).toBe('Anime')
-    expect(await repository.findSuggestionById(999999)).toBeNull()
-    expect(await repository.findSuggestionOwner(created.id)).toEqual({ userId: user.id })
-    expect(await repository.findSuggestionOwner(999999)).toBeNull()
+    expect(await repository.deleteOwnedSuggestion(999999, user.id)).toEqual({
+      outcome: 'not_found',
+    })
+    expect(await repository.deleteOwnedSuggestion(approved.id, other.id)).toEqual({
+      outcome: 'forbidden',
+    })
+    expect(await repository.deleteOwnedSuggestion(approved.id, user.id)).toEqual({
+      outcome: 'not_suggestion',
+    })
   })
 
-  it('deletes the suggestion with its likes, ownership and ratings', async () => {
+  it('atomically deletes an owned suggestion with its likes, ownership and ratings', async () => {
     const user = await seedUser(db, 'owner')
     const liker = await seedUser(db, 'liker')
     const created = await repository.createSuggestion(
@@ -107,10 +136,11 @@ setupIntegrationSuite('DrizzleSuggestionRepository (integration)', ({ db }) => {
       grade: 'LIKE',
     })
 
-    await repository.deleteSuggestion(created.id)
+    expect(await repository.deleteOwnedSuggestion(created.id, user.id)).toEqual({
+      outcome: 'deleted',
+      genre: 'ANIME',
+    })
 
-    expect(await repository.findSuggestionById(created.id)).toBeNull()
-    expect(await repository.findSuggestionOwner(created.id)).toBeNull()
     const recordRows = await db.select().from(records).where(eq(records.id, created.id))
     expect(recordRows).toHaveLength(0)
     const ratingRows = await db

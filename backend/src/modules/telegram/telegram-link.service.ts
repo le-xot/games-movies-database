@@ -97,6 +97,19 @@ export class TelegramLinkService {
   }
 
   /**
+   * Read-only поиск пользователя по чату или привязанному Telegram OIDC-аккаунту.
+   * Не создаёт запись в `telegram_notification_chats`, чтобы команды вне подписок
+   * не включали уведомления заново после явного отключения.
+   */
+  async resolveUserId(input: { chatId: string; fromId: string }): Promise<string | null> {
+    const existing = await this.chats.findByChatId(input.chatId)
+    if (existing) return existing.userId
+    if (!input.fromId) return null
+    const user = await this.users.getUserByPlatformId(AccountPlatform.TELEGRAM, input.fromId)
+    return user?.id ?? null
+  }
+
+  /**
    * Находит владельца чата: сначала по сохранённой привязке, затем по Telegram OIDC
    * (`user_accounts`) с автоматическим сохранением чата.
    */

@@ -114,6 +114,8 @@ export function catalogPorts({
       list: () => suggestions.getSuggestions(),
       create: (input) => suggestions.userSuggest(input),
       remove: (id, userId) => suggestions.deleteUserSuggestion(id, userId),
+      getRules: () => suggestions.getRules(),
+      setRule: (genre, permission) => suggestions.setRule(genre, permission),
     },
   }
 }

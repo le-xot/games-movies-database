@@ -95,6 +95,8 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       list: async () => [],
       create: async () => ({ title: '', genre: 'GAME' }),
       remove: async () => {},
+      getRules: async () => [],
+      setRule: async (genre, permission) => ({ genre, permission }),
     },
     limits: {
       list: async () => [],

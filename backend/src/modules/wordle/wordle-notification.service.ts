@@ -83,7 +83,7 @@ export class WordleNotificationService {
     telegram.registerCommand(
       'wordle_notification_off',
       'Выключить напоминания про Вордли',
-      (context) => this.handleUnsubscribe(context.chatId),
+      (context) => this.handleUnsubscribe(context),
     )
     telegramLink.onConnected(async (userId) => {
       await this.notifications.upsert(userId)
@@ -249,8 +249,8 @@ export class WordleNotificationService {
       ])
       return result === 'OK'
     } catch (error) {
-      this.logger.warn(`Redis unavailable, deduplication skipped: ${String(error)}`)
-      return true
+      this.logger.warn(`Redis unavailable, skipping send to prevent duplicates: ${String(error)}`)
+      return false
     }
   }
 
@@ -357,19 +357,25 @@ export class WordleNotificationService {
     )
   }
 
-  private async handleUnsubscribe(chatId: string): Promise<void> {
-    const chat = await this.telegramLink.getChatByChatId(chatId)
-    const existing = chat ? await this.notifications.findByUserId(chat.userId) : null
-    if (!chat || !existing || (!existing.morningEnabled && !existing.eveningEnabled)) {
-      await this.telegram.sendMessage(chatId, 'Напоминания про Вордли и так выключены.')
+  private async handleUnsubscribe(context: TelegramCommandContext): Promise<void> {
+    const [chat, userId] = await Promise.all([
+      this.telegramLink.getChatByChatId(context.chatId),
+      this.telegramLink.resolveUserId(context),
+    ])
+    const existing = userId ? await this.notifications.findByUserId(userId) : null
+    const wasActive = Boolean(existing && (existing.morningEnabled || existing.eveningEnabled))
+    if (userId && wasActive) {
+      await this.notifications.updateSettings(userId, {
+        morningEnabled: false,
+        eveningEnabled: false,
+      })
+    }
+    if (!chat || !wasActive) {
+      await this.telegram.sendMessage(context.chatId, 'Напоминания про Вордли и так выключены.')
       return
     }
-    await this.notifications.updateSettings(chat.userId, {
-      morningEnabled: false,
-      eveningEnabled: false,
-    })
     await this.telegram.sendMessage(
-      chatId,
+      context.chatId,
       'Напоминания про Вордли отключены. Включить снова — командой /wordle_notification или в настройках аккаунта.',
     )
   }

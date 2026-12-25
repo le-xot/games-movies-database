@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { records, suggestionRules } from '@gmd/database/schema'
+import { records } from '@gmd/database/schema'
 import { DrizzleRecordsProvidersRepository } from '@backend/modules/records-providers/repositories/drizzle-records-providers.repository'
 import { seedRecord } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
@@ -26,12 +26,5 @@ setupIntegrationSuite('DrizzleRecordsProvidersRepository (integration)', ({ db }
     expect(
       await repository.findRecordByLinkAndGenre('https://unknown.example/x', 'ANIME'),
     ).toBeNull()
-  })
-
-  it('returns suggestion rules per genre or null', async () => {
-    await db.insert(suggestionRules).values({ genre: 'ANIME', permission: false })
-
-    expect((await repository.findSuggestionRulesByGenre('ANIME'))?.permission).toBe(false)
-    expect(await repository.findSuggestionRulesByGenre('MOVIE')).toBeNull()
   })
 })

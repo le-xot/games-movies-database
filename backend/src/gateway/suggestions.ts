@@ -1,7 +1,7 @@
 import { UserRole, type RecordGenre } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
 import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
-import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
+import { apiErrorModels, publicErrors, standardErrors } from '@backend/gateway/errors'
 import { likeModels } from '@backend/gateway/likes'
 import { PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
@@ -19,9 +19,18 @@ export const suggestionModels = {
     title: t.String(),
     genre: recordGenreSchema,
   }),
+  SuggestionRuleEntity: t.Object({
+    genre: recordGenreSchema,
+    permission: t.Boolean(),
+  }),
+  UpdateSuggestionRuleDTO: t.Object({
+    genre: recordGenreSchema,
+    permission: t.Boolean(),
+  }),
 }
 
 export type SuggestionResponse = { title: string; genre: RecordGenre }
+export type SuggestionRule = typeof suggestionModels.SuggestionRuleEntity.static
 
 export interface CreateSuggestionInput {
   link: string
@@ -32,6 +41,8 @@ export interface SuggestionsService {
   list(): Promise<GatewayRecord[]>
   create(input: CreateSuggestionInput & { userId: string }): Promise<SuggestionResponse>
   remove(id: number, userId: string): Promise<void>
+  getRules(): Promise<SuggestionRule[]>
+  setRule(genre: RecordGenre, permission: boolean): Promise<SuggestionRule>
 }
 
 export interface SuggestionRouteDeps {
@@ -41,6 +52,7 @@ export interface SuggestionRouteDeps {
 }
 
 const USER_ROLES = [UserRole.USER, UserRole.ADMIN] as const
+const ADMIN = [UserRole.ADMIN] as const
 
 export function suggestionRoutes({ suggestions, auth, rateLimit }: SuggestionRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
@@ -64,6 +76,36 @@ export function suggestionRoutes({ suggestions, auth, rateLimit }: SuggestionRou
       {
         response: {
           200: t.Array(RecordEntity),
+          ...publicErrors(),
+        },
+      },
+    )
+    .get(
+      '/suggestions/rules',
+      async (ctx) => {
+        await limit(ctx, RATE_LIMITS.public)
+
+        return await suggestions.getRules()
+      },
+      {
+        response: {
+          200: t.Array(suggestionModels.SuggestionRuleEntity),
+          ...publicErrors(),
+        },
+      },
+    )
+    .patch(
+      '/suggestions/rules',
+      async (ctx) => {
+        await limit(ctx, RATE_LIMITS.write)
+        await requireAuthenticated(auth, ctx.request, ADMIN)
+
+        return await suggestions.setRule(ctx.body.genre, ctx.body.permission)
+      },
+      {
+        body: 'UpdateSuggestionRuleDTO' as const,
+        response: {
+          200: 'SuggestionRuleEntity' as const,
           ...standardErrors(),
         },
       },

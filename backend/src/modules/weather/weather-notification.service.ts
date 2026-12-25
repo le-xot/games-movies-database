@@ -493,26 +493,36 @@ export class WeatherNotificationService {
   }
 
   private async handleWeatherCommand(context: TelegramCommandContext): Promise<void> {
+    const payload = context.payload?.trim() ?? ''
+    const lower = payload.toLowerCase()
+
+    if (!payload || lower === 'off' || lower === 'now') {
+      const [chat, userId] = await Promise.all([
+        this.telegramLink.getChatByChatId(context.chatId),
+        this.telegramLink.resolveUserId(context),
+      ])
+      if (!userId) {
+        await this.telegramLink.sendConnectRequired(context.chatId)
+        return
+      }
+
+      if (!payload) {
+        await this.sendCurrentStatus(context.chatId, userId, Boolean(chat))
+        return
+      }
+
+      if (lower === 'off') {
+        await this.handleOff(context.chatId, userId, Boolean(chat))
+        return
+      }
+
+      await this.handleNow(context.chatId, userId)
+      return
+    }
+
     const chat = await this.telegramLink.resolveOrBindUser(context)
     if (!chat) {
       await this.telegramLink.sendConnectRequired(context.chatId)
-      return
-    }
-
-    const payload = context.payload?.trim() ?? ''
-    if (!payload) {
-      await this.sendCurrentStatus(context.chatId, chat.userId)
-      return
-    }
-
-    const lower = payload.toLowerCase()
-    if (lower === 'off') {
-      await this.handleOff(context.chatId, chat.userId)
-      return
-    }
-
-    if (lower === 'now') {
-      await this.handleNow(context.chatId, chat.userId)
       return
     }
 
@@ -524,7 +534,11 @@ export class WeatherNotificationService {
     await this.handleCitySetup(context.chatId, chat.userId, payload)
   }
 
-  private async sendCurrentStatus(chatId: string, userId: string): Promise<void> {
+  private async sendCurrentStatus(
+    chatId: string,
+    userId: string,
+    connected: boolean,
+  ): Promise<void> {
     const sub = await this.subscriptions.findByUserId(userId)
     if (!sub) {
       await this.telegram.sendMessage(
@@ -540,7 +554,7 @@ export class WeatherNotificationService {
     }
 
     const offset = formatUtcOffset(sub.timezone)
-    const state = sub.enabled ? `включена на ${sub.sendTime} (${offset})` : 'на паузе'
+    const state = connected && sub.enabled ? `включена на ${sub.sendTime} (${offset})` : 'на паузе'
     await this.telegram.sendMessage(
       chatId,
       [
@@ -550,13 +564,15 @@ export class WeatherNotificationService {
     )
   }
 
-  private async handleOff(chatId: string, userId: string): Promise<void> {
+  private async handleOff(chatId: string, userId: string, connected: boolean): Promise<void> {
     const existing = await this.subscriptions.findByUserId(userId)
-    if (!existing || !existing.enabled) {
+    if (existing?.enabled) {
+      await this.subscriptions.setEnabled(userId, false)
+    }
+    if (!connected || !existing || !existing.enabled) {
       await this.telegram.sendMessage(chatId, 'Рассылка погоды и так выключена.')
       return
     }
-    await this.subscriptions.setEnabled(userId, false)
     await this.telegram.sendMessage(
       chatId,
       'Рассылка погоды поставлена на паузу. Включить снова — /weather <город> или в настройках аккаунта.',
@@ -787,8 +803,8 @@ export class WeatherNotificationService {
       const result = await redisSend(this.redis, 'SET', [key, '1', 'EX', String(ttlSeconds), 'NX'])
       return result === 'OK'
     } catch (error) {
-      this.logger.warn(`Redis unavailable, deduplication skipped: ${String(error)}`)
-      return true
+      this.logger.warn(`Redis unavailable, skipping claim to prevent duplicates: ${String(error)}`)
+      return false
     }
   }
 

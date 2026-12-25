@@ -147,6 +147,16 @@ function createHarness() {
       createdAt: '',
     }),
   )
+  telegramLink.getChatByChatId = mock(() =>
+    Promise.resolve({
+      id: 1,
+      userId: 'user-1',
+      chatId: '42',
+      telegramUsername: 'ivan',
+      createdAt: '',
+    }),
+  )
+  telegramLink.resolveUserId = mock(() => Promise.resolve('user-1'))
   telegramLink.resolveOrBindUser = mock(() =>
     Promise.resolve({
       id: 1,
@@ -422,6 +432,25 @@ describe('WeatherNotificationService', () => {
     expect(sent[1]?.text).toContain('на паузу')
   })
 
+  it('does not re-bind disconnected Telegram chat on /weather, /weather now, or /weather off', async () => {
+    const { telegram, telegramLink, subscriptions, sent } = createHarness()
+    telegramLink.getChatByChatId = mock(() => Promise.resolve(null))
+    telegramLink.resolveUserId = mock(() => Promise.resolve('user-1'))
+    subscriptions.findByUserId = mock(() => Promise.resolve(makeSub({ enabled: true }) as never))
+
+    await telegram.handleUpdate(textUpdate('/weather'))
+    expect(sent[0]?.text).toContain('на паузе')
+
+    await telegram.handleUpdate(textUpdate('/weather now'))
+    expect(sent[1]?.text).toContain('День пряника')
+
+    await telegram.handleUpdate(textUpdate('/weather off'))
+    expect(subscriptions.setEnabled).toHaveBeenCalledWith('user-1', false)
+    expect(sent[2]?.text).toContain('и так выключена')
+
+    expect(telegramLink.resolveOrBindUser).not.toHaveBeenCalled()
+  })
+
   it('defaults telegram bot setup to standard mode and preserves extended when updating time', async () => {
     const { telegram, subscriptions } = createHarness()
 
@@ -481,5 +510,12 @@ describe('WeatherNotificationService', () => {
     })
     expect(sentPreview.sent).toBe(true)
     expect(sent[0]?.chatId).toBe('99')
+  })
+
+  it('fails closed when Redis errors while claiming deduplication lock', async () => {
+    const { service, redis } = createHarness()
+    redis.send = mock(() => Promise.reject(new Error('redis down')))
+
+    expect(await service['claimKey']('weather:notify:2026-12-05:user-1', 3600)).toBe(false)
   })
 })

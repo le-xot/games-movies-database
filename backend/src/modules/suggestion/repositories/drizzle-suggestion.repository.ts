@@ -1,4 +1,11 @@
-import { limits, records, suggestionOwnerships } from '@gmd/database/schema'
+import {
+  likes,
+  limits,
+  recordRatings,
+  records,
+  suggestionOwnerships,
+  suggestionRules,
+} from '@gmd/database/schema'
 import { and, count, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { RecordStatus, RecordType } from '@backend/enums'
 import { BadRequestError } from '@backend/utils/errors'
@@ -6,7 +13,7 @@ import type { DrizzleService } from '@backend/database/drizzle.service'
 import type { LimitType, RecordGenre } from '@backend/enums'
 import type { LimitDomain } from '@backend/modules/limit/entities/limit.entity'
 import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
-import type { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
+import type { SuggestionRulesDomain } from '@backend/modules/suggestion/entities/suggestion-rules.entity'
 
 const MAX_SUGGESTIONS_LIST = 500
 
@@ -24,10 +31,32 @@ export interface SuggestionFilters {
 }
 
 export class DrizzleSuggestionRepository {
-  constructor(
-    private readonly drizzle: DrizzleService,
-    private readonly recordsRepository: DrizzleRecordRepository,
-  ) {}
+  constructor(private readonly drizzle: DrizzleService) {}
+
+  async findAllRules(): Promise<SuggestionRulesDomain[]> {
+    return await this.drizzle.db.select().from(suggestionRules)
+  }
+
+  async findRuleByGenre(genre: RecordGenre): Promise<SuggestionRulesDomain | null> {
+    return (
+      (await this.drizzle.db.query.suggestionRules.findFirst({
+        where: eq(suggestionRules.genre, genre),
+      })) ?? null
+    )
+  }
+
+  async upsertRule(genre: RecordGenre, permission: boolean): Promise<SuggestionRulesDomain> {
+    const [rule] = await this.drizzle.db
+      .insert(suggestionRules)
+      .values({ genre, permission })
+      .onConflictDoUpdate({
+        target: suggestionRules.genre,
+        set: { permission },
+      })
+      .returning()
+    if (!rule) throw new Error('Failed to upsert suggestion rule')
+    return rule
+  }
 
   async findLimit(limitType: LimitType): Promise<LimitDomain | null> {
     return (
@@ -145,30 +174,35 @@ export class DrizzleSuggestionRepository {
     })
   }
 
-  async findSuggestionById(id: number): Promise<RecordWithRelations | null> {
-    return (
-      (await this.drizzle.db.query.records.findFirst({
-        where: eq(records.id, id),
-        with: { suggestionOwnership: true },
-      })) ?? null
-    )
-  }
+  async deleteOwnedSuggestion(
+    recordId: number,
+    userId: string,
+  ): Promise<
+    | { outcome: 'deleted'; genre: RecordGenre | null }
+    | { outcome: 'not_found' }
+    | { outcome: 'forbidden' }
+    | { outcome: 'not_suggestion' }
+  > {
+    return await this.drizzle.db.transaction(async (tx) => {
+      const [record] = await tx
+        .select({ id: records.id, type: records.type, genre: records.genre })
+        .from(records)
+        .where(eq(records.id, recordId))
+        .for('update')
+      if (!record) return { outcome: 'not_found' }
 
-  async findSuggestionOwner(recordId: number): Promise<{ userId: string } | null> {
-    const ownership = await this.drizzle.db.query.suggestionOwnerships.findFirst({
-      where: eq(suggestionOwnerships.recordId, recordId),
-      columns: { userId: true },
+      const [owner] = await tx
+        .select({ userId: suggestionOwnerships.userId })
+        .from(suggestionOwnerships)
+        .where(eq(suggestionOwnerships.recordId, recordId))
+      if (!owner || owner.userId !== userId) return { outcome: 'forbidden' }
+
+      if (record.type !== RecordType.SUGGESTION) return { outcome: 'not_suggestion' }
+
+      await tx.delete(likes).where(eq(likes.recordId, recordId))
+      await tx.delete(recordRatings).where(eq(recordRatings.recordId, recordId))
+      await tx.delete(records).where(eq(records.id, recordId))
+      return { outcome: 'deleted', genre: record.genre }
     })
-    return ownership ?? null
-  }
-
-  /**
-   * Удаляет запись со всеми зависимостями через record-репозиторий: ownerships
-   * уходят каскадом FK, а likes/recordRatings без этого снега не удалить —
-   * они `restrict`. Раньше здесь была своя транзакция, которая забывала
-   * `recordRatings` и падала на оценённом предложении.
-   */
-  async deleteSuggestion(recordId: number): Promise<void> {
-    await this.recordsRepository.delete(recordId)
   }
 }

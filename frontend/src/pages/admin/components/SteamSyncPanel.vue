@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/select'
 import { RecordGrade, RecordStatus } from '@/lib/api'
 import { useSteamSync } from '@/pages/admin/composables/use-steam-sync'
+import { getImageUrl } from '@/utils/image'
 
 const {
   existingAppIds,
@@ -133,7 +134,18 @@ const {
             class="size-4 shrink-0 cursor-pointer disabled:cursor-not-allowed"
           />
 
-          <img :src="game.img_icon_url" :alt="game.name" class="size-8 shrink-0 rounded" />
+          <img
+            v-if="game.img_icon_url"
+            :src="getImageUrl(game.img_icon_url, 'avatar')"
+            :alt="game.name"
+            class="size-8 shrink-0 rounded object-cover"
+          />
+          <div
+            v-else
+            class="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded"
+          >
+            <Gamepad2Icon class="size-4" />
+          </div>
 
           <div class="min-w-0 flex-1">
             <div class="truncate font-medium">{{ game.name }}</div>

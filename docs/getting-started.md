@@ -53,7 +53,7 @@ cp database/.env.example database/.env
 bun db:migrate
 ```
 
-Схема описана в `database/src/schema/`, SQL-миграции генерируются командой `bun db:generate` (руками `database/migrations/` не правятся). Если база ранее управлялась Prisma, однократно выполните `bun db:baseline`. Для наполнения каталога коктейлей в пустой базе есть `bun db:seed`.
+Схема описана в `database/src/schema/`, SQL-миграции генерируются командой `bun db:generate` (руками `database/migrations/` не правятся). Если база ранее управлялась Prisma, однократно выполните `bun db:baseline`. Для наполнения каталога коктейлей, словаря Вордли и дефолтных правил советов (`suggestion_rules`) есть `bun db:seed` (существующие данные не перезаписываются).
 
 ### 5. Запуск приложения
 
@@ -81,7 +81,7 @@ bun dev
 | `bun db:generate`             | Генерация SQL-миграции из изменений схемы                                                                                   |
 | `bun db:migrate`              | Применение миграций к базе данных                                                                                           |
 | `bun db:baseline`             | Однократный baseline существующей Prisma-базы                                                                               |
-| `bun db:seed`                 | Одноразовый бутстрап каталога коктейлей (наполняет только пустую базу)                                                      |
+| `bun db:seed`                 | Идемпотентный бутстрап справочников: каталог коктейлей, словарь Вордли и дефолтные `suggestion_rules`                       |
 | `bun run db:cleanup-test-dbs` | Удалить осиротевшие тестовые БД `lists_*_test` от удалённых worktree (`--dry-run` для предпросмотра)                        |
 | `bun lint`                    | Проверка кода `oxlint`                                                                                                      |
 | `bun lint:fix`                | Автоисправление `oxlint`                                                                                                    |

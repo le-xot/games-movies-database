@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { makeRecordRow } from '@backend/__tests__/helpers/record-fixture'
-import { LimitType, RecordStatus, RecordType } from '@backend/enums'
+import { LimitType, RecordGenre, RecordStatus, RecordType } from '@backend/enums'
 import { BadRequestError, ForbiddenError, NotFoundError } from '@backend/utils/errors'
 import { DrizzleSuggestionRepository } from '../repositories/drizzle-suggestion.repository'
 import { SuggestionService } from '../suggestion.service'
@@ -19,6 +19,7 @@ describe('SuggestionService', () => {
 
   beforeEach(() => {
     mockRepo = createMock(DrizzleSuggestionRepository)
+    mockRepo.findRuleByGenre = mock(() => Promise.resolve(null))
     mockRecordsProvider = { prepareData: mock(() => {}) }
     mockEventEmitter = { emit: mock(() => {}) }
     service = new SuggestionService(mockRepo, mockRecordsProvider as any, mockEventEmitter as any)
@@ -30,7 +31,7 @@ describe('SuggestionService', () => {
       const preparedData = {
         title: 'Test Anime',
         posterUrl: 'http://img',
-        genre: RecordType.SUGGESTION as any,
+        genre: RecordGenre.ANIME,
       }
       const createdRecord = makeRecord({ id: 42 })
 
@@ -46,12 +47,35 @@ describe('SuggestionService', () => {
 
       expect(mockRepo.findLimit).toHaveBeenCalledWith(LimitType.SUGGESTION)
       expect(mockRepo.countUserSuggestions).toHaveBeenCalledWith('user-1', RecordType.SUGGESTION)
+      expect(mockRepo.findRuleByGenre).toHaveBeenCalledWith(RecordGenre.ANIME)
       expect(mockRepo.createSuggestion).toHaveBeenCalledTimes(1)
-      expect(result).toEqual({ title: 'Test Anime', genre: RecordType.SUGGESTION as any })
+      expect(result).toEqual({ title: 'Test Anime', genre: RecordGenre.ANIME })
       expect(mockEventEmitter.emit).toHaveBeenCalledWith(
         'update-suggestions',
         expect.objectContaining({ id: 42, action: 'created' }),
       )
+    })
+
+    it('rejects suggestions for genres disabled by suggestion_rules', async () => {
+      const limit: LimitDomain = { name: LimitType.SUGGESTION, quantity: 5 }
+      mockRepo.findLimit = mock(() => Promise.resolve(limit))
+      mockRepo.countUserSuggestions = mock(() => Promise.resolve(0))
+      mockRecordsProvider.prepareData = mock(() =>
+        Promise.resolve({
+          title: 'Test Anime',
+          posterUrl: 'http://img',
+          genre: RecordGenre.ANIME,
+          link: 'https://shikimori.one/animes/1',
+        }),
+      )
+      mockRepo.findRuleByGenre = mock(() =>
+        Promise.resolve({ genre: RecordGenre.ANIME, permission: false }),
+      )
+
+      await expect(
+        service.userSuggest({ link: 'https://shikimori.one/animes/1', userId: 'user-1' }),
+      ).rejects.toThrow('Прошу пока аниме не советовать')
+      expect(mockRepo.createSuggestion).not.toHaveBeenCalled()
     })
 
     it('throws BadRequestError when suggestion count meets the limit', async () => {
@@ -83,7 +107,7 @@ describe('SuggestionService', () => {
       const preparedData = {
         title: 'Canonical Movie',
         posterUrl: 'http://img',
-        genre: RecordType.SUGGESTION as any,
+        genre: RecordGenre.MOVIE,
         link: 'https://www.kinopoisk.ru/film/123',
       }
 
@@ -104,6 +128,32 @@ describe('SuggestionService', () => {
     })
   })
 
+  describe('rules', () => {
+    it('returns all genres defaulting missing rules to permission=true', async () => {
+      mockRepo.findAllRules = mock(() =>
+        Promise.resolve([{ genre: RecordGenre.ANIME, permission: false }]),
+      )
+
+      const rules = await service.getRules()
+
+      expect(rules).toHaveLength(Object.values(RecordGenre).length)
+      expect(rules.find((rule) => rule.genre === RecordGenre.ANIME)?.permission).toBe(false)
+      expect(rules.find((rule) => rule.genre === RecordGenre.GAME)?.permission).toBe(true)
+    })
+
+    it('upserts a single genre rule', async () => {
+      mockRepo.upsertRule = mock(() =>
+        Promise.resolve({ genre: RecordGenre.MOVIE, permission: false }),
+      )
+
+      expect(await service.setRule(RecordGenre.MOVIE, false)).toEqual({
+        genre: RecordGenre.MOVIE,
+        permission: false,
+      })
+      expect(mockRepo.upsertRule).toHaveBeenCalledWith(RecordGenre.MOVIE, false)
+    })
+  })
+
   describe('getSuggestions', () => {
     it('returns suggestions via repository', async () => {
       const suggestions = [makeRecord(), makeRecord({ id: 2 })]
@@ -120,45 +170,49 @@ describe('SuggestionService', () => {
   })
 
   describe('deleteUserSuggestion', () => {
-    it('deletes the suggestion and emits event when ownership is valid', async () => {
-      const suggestion = makeRecord({ id: 5, type: RecordType.SUGGESTION })
-      mockRepo.findSuggestionById = mock(() => Promise.resolve(suggestion))
-      mockRepo.findSuggestionOwner = mock(() => Promise.resolve({ userId: 'user-1' }))
-      mockRepo.deleteSuggestion = mock(() => Promise.resolve())
+    it('deletes the suggestion atomically and emits suggestion and record events', async () => {
+      mockRepo.deleteOwnedSuggestion = mock(() =>
+        Promise.resolve({ outcome: 'deleted' as const, genre: RecordGenre.ANIME }),
+      )
 
       await service.deleteUserSuggestion(5, 'user-1')
 
-      expect(mockRepo.findSuggestionById).toHaveBeenCalledWith(5)
-      expect(mockRepo.deleteSuggestion).toHaveBeenCalledWith(5)
+      expect(mockRepo.deleteOwnedSuggestion).toHaveBeenCalledWith(5, 'user-1')
       expect(mockEventEmitter.emit).toHaveBeenCalledWith(
         'update-suggestions',
         expect.objectContaining({ id: 5, action: 'deleted' }),
       )
+      expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+        'update-records',
+        expect.objectContaining({ id: 5, genre: RecordGenre.ANIME, action: 'deleted' }),
+      )
     })
 
     it('throws NotFoundError when suggestion does not exist', async () => {
-      mockRepo.findSuggestionById = mock(() => Promise.resolve(null))
+      mockRepo.deleteOwnedSuggestion = mock(() =>
+        Promise.resolve({ outcome: 'not_found' as const }),
+      )
 
       await expect(service.deleteUserSuggestion(99, 'user-1')).rejects.toThrow(NotFoundError)
-      expect(mockRepo.deleteSuggestion).not.toHaveBeenCalled()
+      expect(mockEventEmitter.emit).not.toHaveBeenCalled()
     })
 
     it('throws ForbiddenError when userId does not match', async () => {
-      const suggestion = makeRecord({ id: 5, type: RecordType.SUGGESTION })
-      mockRepo.findSuggestionById = mock(() => Promise.resolve(suggestion))
-      mockRepo.findSuggestionOwner = mock(() => Promise.resolve({ userId: 'other-user' }))
+      mockRepo.deleteOwnedSuggestion = mock(() =>
+        Promise.resolve({ outcome: 'forbidden' as const }),
+      )
 
       await expect(service.deleteUserSuggestion(5, 'user-1')).rejects.toThrow(ForbiddenError)
-      expect(mockRepo.deleteSuggestion).not.toHaveBeenCalled()
+      expect(mockEventEmitter.emit).not.toHaveBeenCalled()
     })
 
     it('throws BadRequestError when record is not a suggestion', async () => {
-      const record = makeRecord({ id: 5, type: RecordType.WRITTEN })
-      mockRepo.findSuggestionById = mock(() => Promise.resolve(record))
-      mockRepo.findSuggestionOwner = mock(() => Promise.resolve({ userId: 'user-1' }))
+      mockRepo.deleteOwnedSuggestion = mock(() =>
+        Promise.resolve({ outcome: 'not_suggestion' as const }),
+      )
 
       await expect(service.deleteUserSuggestion(5, 'user-1')).rejects.toThrow(BadRequestError)
-      expect(mockRepo.deleteSuggestion).not.toHaveBeenCalled()
+      expect(mockEventEmitter.emit).not.toHaveBeenCalled()
     })
   })
 })

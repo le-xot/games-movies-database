@@ -1,25 +1,13 @@
-import { RecordGenre, RecordType } from '@backend/enums'
+import { RecordGenre, RecordStatus, RecordType } from '@backend/enums'
 import { WsEvents, emitWs } from '@backend/modules/websocket/websocket.events'
 import { env } from '@backend/utils/enviroments'
 import { Logger } from '@backend/utils/logger'
+import { isRecord } from '@backend/utils/type-guards'
 import type { SteamGame, SteamImportGame } from './steam.entity'
 import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
 import type { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
 import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
 import type { DomainEvents } from '@backend/utils/domain-events'
-
-interface SteamOwnedGamesResponse {
-  response: {
-    game_count: number
-    games: {
-      appid: number
-      name: string
-      playtime_forever: number
-      header_image: string
-      img_icon_url: string
-    }[]
-  }
-}
 
 export class SteamService {
   private readonly logger = new Logger(SteamService.name)
@@ -28,33 +16,61 @@ export class SteamService {
     private readonly recordsProvidersService: RecordsProvidersService,
     private readonly recordRepository: DrizzleRecordRepository,
     private readonly eventEmitter: DomainEvents,
+    private readonly config: { apiKey?: string | undefined; steamId?: string | undefined } = {},
   ) {}
 
   async getOwnedGames(): Promise<SteamGame[]> {
-    if (!env.STEAM_API_KEY || !env.STEAM_ID) {
+    const apiKey = this.config.apiKey ?? env.STEAM_API_KEY
+    const steamId = this.config.steamId ?? env.STEAM_ID
+    if (!apiKey || !steamId) {
       this.logger.warn('STEAM_API_KEY or STEAM_ID not configured')
       return []
     }
 
     const url = new URL('https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/')
-    url.searchParams.set('key', env.STEAM_API_KEY)
-    url.searchParams.set('steamid', env.STEAM_ID)
+    url.searchParams.set('key', apiKey)
+    url.searchParams.set('steamid', steamId)
     url.searchParams.set('include_appinfo', '1')
     url.searchParams.set('include_played_free_games', '1')
     url.searchParams.set('format', 'json')
 
-    const response = await fetch(url.toString(), { signal: AbortSignal.timeout(10_000) })
-    if (!response.ok) {
-      this.logger.error(`Steam API error: ${response.status}`)
+    let data: unknown
+    try {
+      const response = await fetch(url.toString(), { signal: AbortSignal.timeout(10_000) })
+      if (!response.ok) {
+        this.logger.error(`Steam API error: ${response.status}`)
+        return []
+      }
+      data = await response.json()
+    } catch (error) {
+      this.logger.error(`Steam API request failed: ${String(error)}`)
       return []
     }
 
-    const data = (await response.json()) as SteamOwnedGamesResponse
-    return (data.response.games ?? []).map((game) => ({
-      ...game,
-      header_image: `https://cdn.akamai.steamstatic.com/${game.header_image}`,
-      img_icon_url: `https://media.steampowered.com/steamcommunity/public/images/apps/${game.appid}/${game.img_icon_url}.jpg`,
-    }))
+    if (!isRecord(data) || !isRecord(data.response) || !Array.isArray(data.response.games)) {
+      this.logger.warn('Steam API returned unexpected owned games payload')
+      return []
+    }
+
+    const games: SteamGame[] = []
+    for (const game of data.response.games) {
+      if (!isRecord(game) || typeof game.appid !== 'number') continue
+      const iconHash = typeof game.img_icon_url === 'string' ? game.img_icon_url : ''
+      games.push({
+        appid: game.appid,
+        name:
+          typeof game.name === 'string' && game.name.trim().length > 0
+            ? game.name
+            : `App ${game.appid}`,
+        playtime_forever: typeof game.playtime_forever === 'number' ? game.playtime_forever : 0,
+        header_image: `https://cdn.akamai.steamstatic.com/steam/apps/${game.appid}/header.jpg`,
+        img_icon_url: iconHash
+          ? `https://media.steampowered.com/steamcommunity/public/images/apps/${game.appid}/${iconHash}.jpg`
+          : '',
+      })
+    }
+
+    return games
   }
 
   async findDuplicateGames(): Promise<RecordWithRelations[]> {
@@ -132,21 +148,16 @@ export class SteamService {
           continue
         }
 
-        const record = await this.recordRepository.create({
+        const savedRecord = await this.recordRepository.create({
           title,
           posterUrl,
           link,
           genre: RecordGenre.GAME,
           type: RecordType.WRITTEN,
           status: game.status,
+          grade: game.grade ?? null,
           extra: { steamAppId: appIdStr },
-          userId,
         })
-
-        let savedRecord = record
-        if (game.grade) {
-          savedRecord = await this.recordRepository.update(record.id, { grade: game.grade })
-        }
 
         importedAppIds.add(appIdStr)
         existingGames.push(savedRecord)
@@ -156,6 +167,15 @@ export class SteamService {
           id: savedRecord.id,
           action: 'created',
         })
+        if (
+          savedRecord.status === RecordStatus.QUEUE ||
+          savedRecord.status === RecordStatus.PROGRESS
+        ) {
+          emitWs(this.eventEmitter, WsEvents.UPDATE_QUEUE, {
+            id: savedRecord.id,
+            action: 'created',
+          })
+        }
 
         created.push(savedRecord)
       } catch (error) {
@@ -167,6 +187,9 @@ export class SteamService {
       }
     }
 
+    this.logger.log(
+      `Steam import finished userId=${userId} created=${created.length} failed=${failed.length}`,
+    )
     return { created, failed }
   }
 

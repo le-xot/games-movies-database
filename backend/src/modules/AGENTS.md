@@ -28,23 +28,23 @@ Nest здесь больше нет: модуль — это папка с се�
 | **avatar**            | 1     | Avatar upload/delete via S3, `Bun.Image` processing + SVG defaults      |
 | **cocktail**          | 7     | Каталог ингредиентов, подбор коктейлей, бар пользователя, бот `/bar`    |
 | **github**            | 1     | GitHub OAuth & API client for user metadata                             |
-| **img**               | 3     | Image proxy and resizing via `Bun.Image`                                |
+| **img**               | 4     | Image proxy and resizing via `Bun.Image`                                |
 | **kick**              | 1     | Kick API client for user metadata                                       |
-| **like**              | 4     | Лайки советов, каскадное удаление по пользователю                       |
+| **like**              | 3     | Лайки советов                                                           |
 | **limit**             | 4     | Suggestion quantity constraints                                         |
 | **llm**               | 1     | OpenAI-совместимый клиент для генерации погодных сводок                 |
 | **queue**             | 3     | Read-only выдача очереди (`GET /api/queue`)                             |
 | **rating**            | 3     | Оценки записей, средние и топ по пользователям                          |
-| **record**            | 4     | Media entries (games/movies), provider integration                      |
+| **record**            | 3     | Media entries (games/movies), provider integration                      |
 | **records-providers** | 2     | External metadata fetchers (Kinopoisk, Shikimori, IGDB, Steam)          |
 | **s3**                | 1     | S3-compatible storage abstraction (Cloudflare R2 / RustFS)              |
 | **stats**             | 3     | Public records stats (genre/status/grade breakdowns)                    |
 | **steam**             | 2     | Steam library sync and IGDB import (admin)                              |
-| **suggestion**        | 3     | User-submitted content                                                  |
+| **suggestion**        | 3     | Советы зрителей, правила приёма по жанрам (`suggestion_rules`)          |
 | **telegram**          | 9     | Telegram Login (OIDC, PKCE, JWKS), WebApp initData, бот и привязка чата |
 | **twir**              | 1     | External bot webhooks: payload → `UserService`/`SuggestionService`      |
 | **twitch**            | 1     | Twitch API client for metadata and validation                           |
-| **user**              | 6     | User CRUD, profile management, косметика, склейка, update-users events  |
+| **user**              | 5     | User CRUD, profile management, косметика, склейка, update-users events  |
 | **weather**           | 9     | Open-Meteo (виджет + геокодинг), праздники и ежедневные Telegram-сводки |
 | **websocket**         | 1     | Типы WS-событий (транспорт — `gateway/ws.ts`)                           |
 | **wordle**            | 17    | Слово дня, тренировка, лидерборды, статистика, Mini App и уведомления   |
@@ -68,7 +68,8 @@ Nest здесь больше нет: модуль — это папка с се�
   - `TwirService` -> `UserService`, `SuggestionService`
   - `AvatarService` -> `S3Service`; `UserService` -> `AvatarService`
   - `ImgService` -> `S3Service`
-  - `CocktailBotService` -> `TelegramBotService`, `CocktailService`, `UserService`
+  - `CocktailBotService` -> `TelegramBotService`, `TelegramLinkService`, `CocktailService`, `UserService`
+  - `WordleMiniAppService` -> `TelegramBotService`, `TelegramLinkService`, `UserService`, `WordleService`
   - `TelegramLinkService` -> `TelegramBotService`, `DrizzleTelegramChatRepository`, `UserService`, Redis
   - `WordleNotificationService` -> `TelegramBotService`, `TelegramLinkService`, репозиторий, Redis
   - `WeatherNotificationService` -> `TelegramBotService`, `TelegramLinkService`, репозиторий, `OpenMeteoService`, `HolidaysService`, `LlmService`, Redis

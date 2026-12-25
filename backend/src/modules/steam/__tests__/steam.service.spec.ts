@@ -31,7 +31,7 @@ describe('SteamService', () => {
   })
 
   describe('importGames', () => {
-    it('records the importing user as owner of created records', async () => {
+    it('does not attach viewer suggestionOwnership to admin-imported records', async () => {
       mockRecordRepo.findAll = mock(() => Promise.resolve([]))
       const created = makeRecord({ id: 80 })
       mockRecordRepo.create = mock(() => Promise.resolve(created))
@@ -39,7 +39,7 @@ describe('SteamService', () => {
       await service.importGames([{ appId: 555, status: RecordStatus.DONE }], 'user-1')
 
       expect(mockRecordRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: 'user-1' }),
+        expect.not.objectContaining({ userId: expect.anything() }),
       )
     })
 
@@ -122,18 +122,29 @@ describe('SteamService', () => {
       globalThis.fetch = originalFetch
     })
 
-    it('sets grade when provided', async () => {
+    it('sets grade directly on create without a second update and emits update-queue for QUEUE/PROGRESS', async () => {
       mockRecordRepo.findAll = mock(() => Promise.resolve([]))
-      const created = makeRecord({ id: 60 })
+      const created = makeRecord({
+        id: 60,
+        status: RecordStatus.PROGRESS,
+        type: RecordType.WRITTEN,
+        grade: 'LIKE',
+      })
       mockRecordRepo.create = mock(() => Promise.resolve(created))
-      mockRecordRepo.update = mock(() => Promise.resolve(created))
 
       await service.importGames(
-        [{ appId: 777, status: RecordStatus.DONE, grade: 'LIKE' }],
+        [{ appId: 777, status: RecordStatus.PROGRESS, grade: 'LIKE' }],
         'user-1',
       )
 
-      expect(mockRecordRepo.update).toHaveBeenCalledWith(60, { grade: 'LIKE' })
+      expect(mockRecordRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ status: RecordStatus.PROGRESS, grade: 'LIKE' }),
+      )
+      expect(mockRecordRepo.update).not.toHaveBeenCalled()
+      expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+        'update-queue',
+        expect.objectContaining({ id: 60, action: 'created' }),
+      )
     })
 
     it('skips games whose title matches an existing record', async () => {
@@ -168,6 +179,60 @@ describe('SteamService', () => {
       expect(result.created).toHaveLength(1)
       expect(result.failed).toHaveLength(1)
       expect(mockRecordRepo.create).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('getOwnedGames', () => {
+    it('normalizes delisted games missing name/playtime and returns [] on fetch failure', async () => {
+      const originalFetch = globalThis.fetch
+      const configured = new SteamService(
+        mockRecordsProviders as any,
+        mockRecordRepo,
+        mockEventEmitter as any,
+        { apiKey: 'key', steamId: '76561198000000000' },
+      )
+
+      try {
+        globalThis.fetch = mock(() =>
+          Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                response: {
+                  games: [
+                    { appid: 620, name: 'Portal 2', playtime_forever: 120, img_icon_url: 'abc' },
+                    { appid: 999 },
+                    { invalid: true },
+                  ],
+                },
+              }),
+          }),
+        ) as any
+
+        const games = await configured.getOwnedGames()
+        expect(games).toEqual([
+          {
+            appid: 620,
+            name: 'Portal 2',
+            playtime_forever: 120,
+            header_image: 'https://cdn.akamai.steamstatic.com/steam/apps/620/header.jpg',
+            img_icon_url:
+              'https://media.steampowered.com/steamcommunity/public/images/apps/620/abc.jpg',
+          },
+          {
+            appid: 999,
+            name: 'App 999',
+            playtime_forever: 0,
+            header_image: 'https://cdn.akamai.steamstatic.com/steam/apps/999/header.jpg',
+            img_icon_url: '',
+          },
+        ])
+
+        globalThis.fetch = mock(() => Promise.reject(new Error('timeout'))) as any
+        expect(await configured.getOwnedGames()).toEqual([])
+      } finally {
+        globalThis.fetch = originalFetch
+      }
     })
   })
 })

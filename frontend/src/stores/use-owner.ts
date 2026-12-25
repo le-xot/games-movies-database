@@ -1,6 +1,7 @@
 import { defineQuery, useQuery } from '@pinia/colada'
 import { computed, reactive } from 'vue'
 import { OWNER_QUERY_KEY } from '@/composables/query-keys'
+import { unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import { useUser } from '@/stores/use-user'
 import type { OwnerProfile } from '@/lib/api'
@@ -18,12 +19,8 @@ export const useOwner = defineQuery(() => {
   const { data: queriedOwner } = useQuery({
     key: [OWNER_QUERY_KEY],
     query: async () => {
-      try {
-        const { data } = await api.users.owner.get()
-        return data?.owner ?? null
-      } catch {
-        return null
-      }
+      const data = await unwrap(api.users.owner.get())
+      return data.owner
     },
   })
 

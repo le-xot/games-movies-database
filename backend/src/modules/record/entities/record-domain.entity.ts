@@ -15,6 +15,7 @@ export interface CreateRecordData {
   link: string
   status?: RecordStatus
   type?: RecordType
+  grade?: RecordGrade | null
   extra?: Record<string, unknown> | null
   userId?: string
 }

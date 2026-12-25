@@ -150,11 +150,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
     new RecordService(recordRepository, providers, events, imgService, ratingRepository),
   )
   const suggestions = lifecycle.add(
-    new SuggestionService(
-      new DrizzleSuggestionRepository(drizzle, recordRepository),
-      providers,
-      events,
-    ),
+    new SuggestionService(new DrizzleSuggestionRepository(drizzle), providers, events),
   )
   const limits = lifecycle.add(new LimitService(new DrizzleLimitRepository(drizzle)))
   const steam = lifecycle.add(new SteamService(providers, recordRepository, events))
@@ -197,18 +193,6 @@ export function createContainer(options: ContainerOptions = {}): Container {
       webhookSecret: env.TELEGRAM_BOT_WEBHOOK_SECRET || null,
     }),
   )
-  // Хуков инициализации нет: команда регистрируется в конструкторе. Экземпляр
-  // всё равно регистрируем, чтобы будущий хук заработал сам, а `void` гасит
-  // «неиспользуемую переменную».
-  void lifecycle.add(
-    new CocktailBotService(telegramBot, cocktails, users, { appPublicUrl: env.APP_PUBLIC_URL }),
-  )
-  // В конструкторе регистрирует /wordle, в bootstrap ставит кнопку меню рядом
-  // с полем ввода. Создаётся раньше уведомлений, чтобы игра стояла выше них
-  // в меню команд.
-  void lifecycle.add(
-    new WordleMiniAppService(telegramBot, users, wordle, { appPublicUrl: env.APP_PUBLIC_URL }),
-  )
   const telegramLink = lifecycle.add(
     new TelegramLinkService(
       telegramBot,
@@ -217,6 +201,22 @@ export function createContainer(options: ContainerOptions = {}): Container {
       redisClient,
       { appPublicUrl: env.APP_PUBLIC_URL },
     ),
+  )
+  // Хуков инициализации нет: команда регистрируется в конструкторе. Экземпляр
+  // всё равно регистрируем, чтобы будущий хук заработал сам, а `void` гасит
+  // «неиспользуемую переменную».
+  void lifecycle.add(
+    new CocktailBotService(telegramBot, telegramLink, cocktails, users, {
+      appPublicUrl: env.APP_PUBLIC_URL,
+    }),
+  )
+  // В конструкторе регистрирует /wordle, в bootstrap ставит кнопку меню рядом
+  // с полем ввода. Создаётся раньше уведомлений, чтобы игра стояла выше них
+  // в меню команд.
+  void lifecycle.add(
+    new WordleMiniAppService(telegramBot, telegramLink, users, wordle, {
+      appPublicUrl: env.APP_PUBLIC_URL,
+    }),
   )
   const wordleNotifications = lifecycle.add(
     new WordleNotificationService(

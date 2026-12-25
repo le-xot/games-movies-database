@@ -1,4 +1,3 @@
-import { AccountPlatform } from '@backend/enums'
 import {
   OPEN_SITE_BUTTON_TEXT,
   buildBarMessage,
@@ -9,6 +8,7 @@ import {
 import type { CocktailService } from './cocktail.service'
 import type { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
 import type { TelegramCommandContext } from '@backend/modules/telegram/telegram-bot.types'
+import type { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
 import type { UserService } from '@backend/modules/user/user.service'
 
 /** Больше трёх недостающих CORE-ингредиентов бармен уже не докупит «по пути». */
@@ -43,6 +43,7 @@ export class CocktailBotService {
 
   constructor(
     private readonly telegram: TelegramBotService,
+    private readonly telegramLink: TelegramLinkService,
     private readonly cocktails: CocktailService,
     private readonly users: UserService,
     config: CocktailBotConfig,
@@ -60,9 +61,8 @@ export class CocktailBotService {
       return
     }
 
-    const user = context.fromId
-      ? await this.users.getUserByPlatformId(AccountPlatform.TELEGRAM, context.fromId)
-      : null
+    const userId = await this.telegramLink.resolveUserId(context)
+    const user = userId ? await this.users.getUserById(userId) : null
     if (!user) {
       await this.telegram.sendMessage(context.chatId, buildConnectRequiredText(), {
         text: OPEN_SITE_BUTTON_TEXT,

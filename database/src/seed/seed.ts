@@ -15,21 +15,6 @@ import { seedWordle } from './wordle/seed-wordle'
 import type { SQL } from 'bun'
 
 async function seedCocktails(sql: SQL): Promise<boolean> {
-  const [counts] = await sql<{ ingredients: number; cocktails: number }[]>`
-    select
-      (select count(*)::int from cocktail_ingredients) as ingredients,
-      (select count(*)::int from cocktails) as cocktails
-  `
-
-  // Если каталог уже наполнен как минимум текущим снапшотом — пропускаем.
-  if (
-    (counts?.ingredients ?? 0) >= CATALOG.ingredients.length &&
-    (counts?.cocktails ?? 0) >= CATALOG.cocktails.length
-  ) {
-    console.log('Catalog already populated, skipping seed')
-    return true
-  }
-
   const problems = validateCatalog(CATALOG)
 
   if (problems.length > 0) {
@@ -41,6 +26,7 @@ async function seedCocktails(sql: SQL): Promise<boolean> {
   }
 
   const db = drizzle(sql)
+  let addedItems = 0
 
   await db.transaction(async (tx) => {
     await tx
@@ -54,7 +40,7 @@ async function seedCocktails(sql: SQL): Promise<boolean> {
           sortOrder: ingredient.sortOrder ?? index,
         })),
       )
-      .onConflictDoNothing()
+      .onConflictDoNothing({ target: cocktailIngredients.id })
 
     await tx
       .insert(cocktails)
@@ -72,25 +58,62 @@ async function seedCocktails(sql: SQL): Promise<boolean> {
           sourceUrl: cocktail.sourceUrl ?? null,
         })),
       )
-      .onConflictDoNothing()
+      .onConflictDoNothing({ target: cocktails.id })
 
-    const items = CATALOG.cocktails.flatMap((cocktail) =>
-      cocktail.items.map((item, position) => ({
-        cocktailId: cocktail.id,
-        ingredientId: item.ingredientId,
-        amount: item.amount,
-        tier: item.tier ?? null,
-        position,
-      })),
-    )
+    const existingItems = await tx
+      .select({
+        cocktailId: cocktailRecipeItems.cocktailId,
+        ingredientId: cocktailRecipeItems.ingredientId,
+        position: cocktailRecipeItems.position,
+      })
+      .from(cocktailRecipeItems)
 
-    if (items.length > 0) {
-      await tx.insert(cocktailRecipeItems).values(items).onConflictDoNothing()
+    const byCocktail = new Map<
+      string,
+      { ingredients: Set<string>; positions: Set<number>; maxPosition: number }
+    >()
+    for (const row of existingItems) {
+      let state = byCocktail.get(row.cocktailId)
+      if (!state) {
+        state = { ingredients: new Set(), positions: new Set(), maxPosition: -1 }
+        byCocktail.set(row.cocktailId, state)
+      }
+      state.ingredients.add(row.ingredientId)
+      state.positions.add(row.position)
+      if (row.position > state.maxPosition) state.maxPosition = row.position
+    }
+
+    const itemsToInsert: Array<typeof cocktailRecipeItems.$inferInsert> = []
+    for (const cocktail of CATALOG.cocktails) {
+      let state = byCocktail.get(cocktail.id)
+      if (!state) {
+        state = { ingredients: new Set(), positions: new Set(), maxPosition: -1 }
+        byCocktail.set(cocktail.id, state)
+      }
+      for (const [catalogPos, item] of cocktail.items.entries()) {
+        if (state.ingredients.has(item.ingredientId)) continue
+        const position = !state.positions.has(catalogPos) ? catalogPos : state.maxPosition + 1
+        state.ingredients.add(item.ingredientId)
+        state.positions.add(position)
+        if (position > state.maxPosition) state.maxPosition = position
+        itemsToInsert.push({
+          cocktailId: cocktail.id,
+          ingredientId: item.ingredientId,
+          amount: item.amount,
+          tier: item.tier ?? null,
+          position,
+        })
+      }
+    }
+
+    if (itemsToInsert.length > 0) {
+      await tx.insert(cocktailRecipeItems).values(itemsToInsert)
+      addedItems = itemsToInsert.length
     }
   })
 
   console.log(
-    `✅ Catalog seeded: ${CATALOG.ingredients.length} ingredients, ${CATALOG.cocktails.length} cocktails`,
+    `✅ Catalog synced: ${CATALOG.ingredients.length} ingredients, ${CATALOG.cocktails.length} cocktails (${addedItems} recipe items added)`,
   )
   return true
 }

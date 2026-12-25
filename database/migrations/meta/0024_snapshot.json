@@ -1,5 +1,5 @@
 {
-  "id": "cc4e7f31-5861-463d-a0bb-74dc6585baf2",
+  "id": "46e2f532-2eb3-4fd6-b2d7-062158c55746",
   "prevId": "af7edab0-0abd-48e4-8579-f1aa15ad02f3",
   "version": "7",
   "dialect": "postgresql",
@@ -639,13 +639,13 @@
         }
       },
       "indexes": {
-        "records_title_idx": {
-          "name": "records_title_idx",
+        "records_title_lower_idx": {
+          "name": "records_title_lower_idx",
           "columns": [
             {
-              "expression": "title",
-              "isExpression": false,
+              "expression": "lower(\"title\" COLLATE \"pg_c_utf8\")",
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],

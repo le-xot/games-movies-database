@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { index, pgTable, serial, text } from 'drizzle-orm/pg-core'
 import { currentTimestamp } from './defaults'
 import { recordGenreEnum, recordGradeEnum, recordStatusEnum, recordTypeEnum } from './enums'
@@ -24,7 +25,7 @@ export const records = pgTable(
     extra: bunJsonb<Record<string, unknown> | null>()('extra'),
   },
   (table) => [
-    index('records_title_idx').on(table.title),
+    index('records_title_lower_idx').on(sql`lower(${table.title} COLLATE "pg_c_utf8")`),
     index('records_type_genre_status_idx').on(table.type, table.genre, table.status),
     index('records_type_status_idx').on(table.type, table.status),
     index('records_link_genre_idx').on(table.link, table.genre),

@@ -58,7 +58,7 @@
               {
                 "name": "drizzle-orm",
                 "importNames": ["ilike", "notIlike"],
-                "message": "Прод-БД использует локаль C, где ilike() регистрозависим для кириллицы. Используй sql`${col} COLLATE \"pg_c_utf8\" ILIKE ... ESCAPE '\\\\'`."
+                "message": "Прод-БД использует локаль C, где ilike() регистрозависим для кириллицы. Используй ciContains / ciEquals / ciOrder из '@backend/database/collation' (COLLATE \"pg_c_utf8\")."
               }
             ]
           }

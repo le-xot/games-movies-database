@@ -1,8 +1,8 @@
-import { WsEvents, emitWs } from '@backend/modules/websocket/websocket.events'
+import { WsEvents } from '@gmdb/contract'
+import { emitWs, type DomainEvents } from '@backend/utils/domain-events'
 import { BadRequestError, NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import type { DrizzleLikeRepository } from './repositories/drizzle-like.repository'
-import type { DomainEvents } from '@backend/utils/domain-events'
 
 export class LikeService {
   private readonly logger = new Logger(LikeService.name)
@@ -43,24 +43,5 @@ export class LikeService {
       action: 'deleted',
     })
     this.logger.debug(`Like deleted userId=${userId} recordId=${recordId}`)
-  }
-
-  async getLikesByRecordId(recordId: number) {
-    const likes = await this.likeRepository.findByRecord(recordId)
-    return { likes, total: likes.length }
-  }
-
-  async getLikesByUserId(userId: string) {
-    const likes = await this.likeRepository.findByUser(userId)
-    return { likes, total: likes.length }
-  }
-
-  async getLikes(page: number = 1, limit: number = 10) {
-    const skip = (page - 1) * limit
-
-    const total = await this.likeRepository.countAll()
-    const likes = await this.likeRepository.findMany(skip, limit)
-
-    return { likes, total }
   }
 }

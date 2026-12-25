@@ -94,21 +94,6 @@ export function catalogPorts({
     likes: {
       createLike: (userId, recordId) => likes.createLike(userId, recordId),
       deleteLike: (userId, recordId) => likes.deleteLike(userId, recordId),
-      getLikesByRecordId: async (recordId) => {
-        const page = await likes.getLikesByRecordId(recordId)
-
-        return { likes: page.likes, total: page.total }
-      },
-      getLikesByUserId: async (userId) => {
-        const page = await likes.getLikesByUserId(userId)
-
-        return { likes: page.likes, total: page.total }
-      },
-      getLikes: async (page, limit) => {
-        const result = await likes.getLikes(page, limit)
-
-        return { likes: result.likes, total: result.total }
-      },
     },
     suggestions: {
       list: () => suggestions.getSuggestions(),

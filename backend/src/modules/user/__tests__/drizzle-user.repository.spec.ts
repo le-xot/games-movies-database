@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import { UserRole } from '@gmdb/contract'
 import {
   likes,
   recordRatings,
@@ -9,8 +10,7 @@ import {
   weatherNotificationSubscriptions,
   wordleGames,
   wordleNotificationSubscriptions,
-} from '@gmd/database/schema'
-import { UserRole } from '@backend/enums'
+} from '@gmdb/database/schema'
 import { DrizzleUserRepository } from '../repositories/drizzle-user.repository'
 
 interface UpdateCall {

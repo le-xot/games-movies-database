@@ -1,4 +1,4 @@
-import type { LimitType } from '@backend/enums'
+import type { LimitType } from '@gmdb/contract'
 
 /** Входные данные изменения лимита. */
 export interface ChangeLimitInput {

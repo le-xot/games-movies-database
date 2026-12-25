@@ -5,7 +5,7 @@ import {
   cocktailRecipeItems,
   cocktails,
   users,
-} from '@gmd/database/schema'
+} from '@gmdb/database/schema'
 import { eq } from 'drizzle-orm'
 import { seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'

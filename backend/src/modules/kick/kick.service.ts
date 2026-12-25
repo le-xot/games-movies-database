@@ -1,4 +1,4 @@
-import { env } from '@backend/utils/enviroments'
+import { env } from '@backend/utils/env'
 import { BadGatewayError, ServiceUnavailableError, UnauthorizedError } from '@backend/utils/errors'
 
 const KICK_FETCH_TIMEOUT_MS = 10_000

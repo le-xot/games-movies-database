@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
 import crypto from 'node:crypto'
-import { likes, recordRatings, records, suggestionOwnerships } from '@gmd/database/schema'
+import { likes, recordRatings, records, suggestionOwnerships } from '@gmdb/database/schema'
 import { SQL } from 'bun'
 import { eq, sql } from 'drizzle-orm'
 import { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'

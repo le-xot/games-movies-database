@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import { LimitType, RecordGenre, RecordStatus, RecordType } from '@gmdb/contract'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { makeRecordRow } from '@backend/__tests__/helpers/record-fixture'
-import { LimitType, RecordGenre, RecordStatus, RecordType } from '@backend/enums'
 import { BadRequestError, ForbiddenError, NotFoundError } from '@backend/utils/errors'
 import { DrizzleSuggestionRepository } from '../repositories/drizzle-suggestion.repository'
 import { SuggestionService } from '../suggestion.service'

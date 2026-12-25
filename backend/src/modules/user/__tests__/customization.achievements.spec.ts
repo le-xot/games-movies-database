@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { AVATAR_FRAME_RULES } from '@gmdb/contract'
-import { UserRole } from '@backend/enums'
+import { AVATAR_FRAME_RULES, UserRole } from '@gmdb/contract'
 import {
   earnedAvatarFrames,
   mergeUnlockedFrames,

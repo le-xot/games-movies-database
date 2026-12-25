@@ -19,7 +19,6 @@ backend/src/
 ├── server/              # composition root, wiring/, http-сервер, lifecycle/shutdown
 ├── api-types.ts         # алиасы доменных типов для фронта (только типы)
 ├── database/            # DrizzleService (pg.Pool + drizzle)
-├── enums/               # ре-экспорт pgEnum-констант из @gmd/database
 ├── utils/               # env, ошибки, логгер, лимиты, доменные события
 ├── __tests__/           # хелперы юнит-тестов
 ├── __integration__/     # интеграционные тесты на Postgres (lists_test)
@@ -38,7 +37,7 @@ backend/src/
 | Ошибки      | `utils/errors.ts`                          | `HttpError`-подклассы; конверт — `onError` в `gateway/index.ts`   |
 | Auth        | `gateway/auth.ts` + `jwt-authenticator.ts` | cookie `token` → пользователь; `requireUser`/`requireRole`        |
 | Real-time   | `gateway/ws.ts`                            | `/ws`, одна комната, кадры `{ event, payload }`                   |
-| Env         | `utils/enviroments.ts`                     | `parseEnv` (в имени файла опечатка — так и надо)                  |
+| Env         | `utils/env.ts`                             | `parseEnv`                                                        |
 | Логи        | `utils/logger.ts`                          | `Logger` с уровнями; уровень — `LOG_LEVEL` из env                 |
 | Типы фронта | `api-types.ts`                             | Алиасы доменных типов; сами схемы — в `gateway/*.ts`              |
 
@@ -66,12 +65,11 @@ backend/src/
 
 - **Свои обёртки над TypeBox/Elysia**: не изобретать `enumUnion`-подобное — у TypeBox есть
   `t.Enum`, и он сохраняет литеральные типы Eden.
-- **Typo**: не «исправлять» `utils/enviroments.ts` без обновления всех импортов.
 - **Drizzle**: не создавать `pg.Pool` вне `DrizzleService`.
-- **SQL в сервисах**: доменный сервис не импортирует `DrizzleService`/`@gmd/database/schema` —
+- **SQL в сервисах**: доменный сервис не импортирует `DrizzleService`/`@gmdb/database/schema` —
   только через репозиторий; проверяет `__tests__/architecture.spec.ts`.
 - **`console.*` в коде** — только `utils/logger.ts`, `main.ts` и скрипты; oxlint это ловит.
-- **`process.env`** — только в `utils/enviroments.ts`; иначе падает `__tests__/architecture.spec.ts`.
+- **`process.env`** — только в `utils/env.ts`; иначе падает `__tests__/architecture.spec.ts`.
 - **`t.Unsafe` в схемах ответа**: ломает рантайм-валидацию TypeBox («Unknown type»),
   выглядит валидным в типах и падает 500 на живом запросе.
 - **`null` в ответе**: Elysia отдаёт пустое тело — для nullable-ответов нужен явный

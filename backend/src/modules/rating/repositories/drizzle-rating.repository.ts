@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { recordRatings, records, users } from '@gmd/database/schema'
+import { recordRatings, records, users } from '@gmdb/database/schema'
 import { and, count, desc, eq, inArray } from 'drizzle-orm'
 import { emptyFriendsCounts, getTopGrade } from '../entities/rating-domain.entity'
 import type {
@@ -8,8 +8,8 @@ import type {
   RatingDomain,
 } from '../entities/rating-domain.entity'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { RecordGrade } from '@backend/enums'
-import type { SelectRow } from '@gmd/database'
+import type { RecordGrade } from '@gmdb/contract'
+import type { SelectRow } from '@gmdb/database'
 
 export interface FriendsMemberRow {
   userId: string

@@ -1,5 +1,5 @@
 import { describe } from 'bun:test'
-import * as schema from '@gmd/database/schema'
+import * as schema from '@gmdb/database/schema'
 import { SQL } from 'bun'
 import { getTableName, is } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/bun-sql'

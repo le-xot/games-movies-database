@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
 import crypto from 'node:crypto'
-import { recordRatings, records } from '@gmd/database/schema'
+import { recordRatings, records } from '@gmdb/database/schema'
 import { DrizzleStatsRepository } from '@backend/modules/stats/repositories/drizzle-stats.repository'
 import { seedRecord, seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'

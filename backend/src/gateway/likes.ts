@@ -21,22 +21,14 @@ export const likeModels = {
     recordId: PG_INT_ID,
   }),
   LikeEntity,
-  GetLikesByIdDTO: t.Object({
-    likes: t.Array(LikeEntity),
-    total: t.Number(),
-  }),
 }
 
 export type Like = typeof LikeEntity.static
-export type LikesPage = typeof likeModels.GetLikesByIdDTO.static
 
 /** Что гейтвею нужно от домена лайков. */
 export interface LikesService {
   createLike(userId: string, recordId: number): Promise<Like>
   deleteLike(userId: string, recordId: number): Promise<void>
-  getLikesByRecordId(recordId: number): Promise<LikesPage>
-  getLikesByUserId(userId: string): Promise<LikesPage>
-  getLikes(page: number | undefined, limit: number | undefined): Promise<LikesPage>
 }
 
 export interface LikeRouteDeps {
@@ -82,60 +74,6 @@ export function likeRoutes({ likes, auth, rateLimit }: LikeRouteDeps) {
         params: t.Object({ recordId: PG_INT_ID }),
         response: {
           200: t.Void(),
-          ...standardErrors(),
-        },
-      },
-    )
-    .get(
-      '/likes/records/:id',
-      async ({ request, server, route, params }) => {
-        await limit({ request, server, route }, RATE_LIMITS.public)
-
-        await requireAuthenticated(auth, request, USER_ROLES)
-
-        return await likes.getLikesByRecordId(params.id)
-      },
-      {
-        params: t.Object({ id: PG_INT_ID }),
-        response: {
-          200: 'GetLikesByIdDTO' as const,
-          ...standardErrors(),
-        },
-      },
-    )
-    .get(
-      '/likes/users/:id',
-      async ({ request, server, route, params }) => {
-        await limit({ request, server, route }, RATE_LIMITS.public)
-
-        await requireAuthenticated(auth, request, USER_ROLES)
-
-        return await likes.getLikesByUserId(params.id)
-      },
-      {
-        params: t.Object({ id: t.String() }),
-        response: {
-          200: 'GetLikesByIdDTO' as const,
-          ...standardErrors(),
-        },
-      },
-    )
-    .get(
-      '/likes/count',
-      async ({ request, server, route, query }) => {
-        await limit({ request, server, route }, RATE_LIMITS.public)
-
-        await requireAuthenticated(auth, request, USER_ROLES)
-
-        return await likes.getLikes(query.page, query.limit)
-      },
-      {
-        query: t.Object({
-          page: t.Optional(t.Number({ minimum: 1, maximum: 10_000, multipleOf: 1 })),
-          limit: t.Optional(t.Number({ minimum: 1, maximum: 100, multipleOf: 1 })),
-        }),
-        response: {
-          200: 'GetLikesByIdDTO' as const,
           ...standardErrors(),
         },
       },

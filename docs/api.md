@@ -123,9 +123,6 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 | `GET`    | `/ratings/friends`   | public | public | сводка по друзьям        |
 | `POST`   | `/likes`             | user   | like   | лайкнуть запись          |
 | `DELETE` | `/likes/:recordId`   | user   | like   | убрать лайк              |
-| `GET`    | `/likes/records/:id` | user   | public | лайки записи             |
-| `GET`    | `/likes/users/:id`   | user   | public | лайки пользователя       |
-| `GET`    | `/likes/count`       | user   | public | счётчики                 |
 
 ## Предложения
 

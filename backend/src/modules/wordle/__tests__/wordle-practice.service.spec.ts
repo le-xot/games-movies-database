@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test'
-import { WordleGameStatus } from '@backend/enums'
+import { WordleGameStatus } from '@gmdb/contract'
 import {
   PRACTICE_KEY_PREFIX,
   PRACTICE_TTL_SECONDS,

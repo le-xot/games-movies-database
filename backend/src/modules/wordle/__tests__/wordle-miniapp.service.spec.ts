@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test'
-import { WordleGameStatus } from '@backend/enums'
+import { WordleGameStatus } from '@gmdb/contract'
 import { WordleMiniAppService } from '@backend/modules/wordle/wordle-miniapp.service'
 import type { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
 import type {

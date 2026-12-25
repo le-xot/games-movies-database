@@ -1,5 +1,6 @@
 import { expect, it } from 'bun:test'
-import { limits, records } from '@gmd/database/schema'
+import { likes, limits, records } from '@gmdb/database/schema'
+import { and, eq } from 'drizzle-orm'
 import { DrizzleLikeRepository } from '@backend/modules/like/repositories/drizzle-like.repository'
 import { DrizzleLimitRepository } from '@backend/modules/limit/repositories/drizzle-limit.repository'
 import { seedRecord, seedUser } from './helpers/fixtures'
@@ -23,7 +24,13 @@ setupIntegrationSuite('DrizzleLikeRepository / DrizzleLimitRepository (integrati
     expect(created).not.toBeNull()
     expect(created!.userId).toBe(user.id)
     expect(created!.recordId).toBe(record.id)
-    expect((await likeRepository.findByUserAndRecord(user.id, record.id))?.id).toBe(created!.id)
+    expect(
+      (
+        await db.query.likes.findFirst({
+          where: and(eq(likes.userId, user.id), eq(likes.recordId, record.id)),
+        })
+      )?.id,
+    ).toBe(created!.id)
     expect(await likeRepository.create(user.id, record.id)).toBeNull()
   })
 
@@ -35,29 +42,11 @@ setupIntegrationSuite('DrizzleLikeRepository / DrizzleLimitRepository (integrati
 
     expect(await likeRepository.deleteByUserAndRecord(user.id, record.id)).toBe(1)
     expect(await likeRepository.deleteByUserAndRecord(user.id, record.id)).toBe(0)
-    expect(await likeRepository.findByUserAndRecord(user.id, record.id)).toBeNull()
-  })
-
-  it('lists likes by record and by user with pagination and totals', async () => {
-    const first = await seedUser(db, 'first')
-    const second = await seedUser(db, 'second')
-    const [recordA] = await db
-      .insert(records)
-      .values(seedRecord({ title: 'A' }))
-      .returning()
-    const [recordB] = await db
-      .insert(records)
-      .values(seedRecord({ title: 'B' }))
-      .returning()
-    if (!recordA || !recordB) throw new Error('seed failed')
-    await likeRepository.create(first.id, recordA.id)
-    await likeRepository.create(second.id, recordA.id)
-    await likeRepository.create(first.id, recordB.id)
-
-    expect(await likeRepository.countAll()).toBe(3)
-    expect(await likeRepository.findByRecord(recordA.id)).toHaveLength(2)
-    expect(await likeRepository.findByUser(first.id)).toHaveLength(2)
-    expect(await likeRepository.findMany(1, 1)).toHaveLength(1)
+    expect(
+      await db.query.likes.findFirst({
+        where: and(eq(likes.userId, user.id), eq(likes.recordId, record.id)),
+      }),
+    ).toBeUndefined()
   })
 
   it('updates an existing limit and lists limits via findAll', async () => {
@@ -88,6 +77,6 @@ setupIntegrationSuite('DrizzleLikeRepository / DrizzleLimitRepository (integrati
 
     expect(results.filter((result) => result !== null)).toHaveLength(1)
     expect(results.filter((result) => result === null)).toHaveLength(1)
-    expect(await likeRepository.countAll()).toBe(1)
+    expect(await db.select().from(likes)).toHaveLength(1)
   })
 })

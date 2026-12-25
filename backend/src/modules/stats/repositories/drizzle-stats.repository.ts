@@ -1,8 +1,8 @@
-import { recordRatings, records } from '@gmd/database/schema'
+import { RecordStatus, RecordType } from '@gmdb/contract'
+import { recordRatings, records } from '@gmdb/database/schema'
 import { and, count, eq, isNotNull, isNull, ne, or } from 'drizzle-orm'
-import { RecordStatus, RecordType } from '@backend/enums'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { RecordGenre, RecordGrade } from '@backend/enums'
+import type { RecordGenre, RecordGrade } from '@gmdb/contract'
 
 export interface GenreCount {
   genre: RecordGenre

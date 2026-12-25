@@ -1,3 +1,4 @@
+import { RecordStatus, RecordType } from '@gmdb/contract'
 import {
   likes,
   limits,
@@ -5,15 +6,14 @@ import {
   records,
   suggestionOwnerships,
   suggestionRules,
-} from '@gmd/database/schema'
+} from '@gmdb/database/schema'
 import { and, count, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
-import { RecordStatus, RecordType } from '@backend/enums'
 import { BadRequestError } from '@backend/utils/errors'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { LimitType, RecordGenre } from '@backend/enums'
 import type { LimitDomain } from '@backend/modules/limit/entities/limit.entity'
 import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
 import type { SuggestionRulesDomain } from '@backend/modules/suggestion/entities/suggestion-rules.entity'
+import type { LimitType, RecordGenre } from '@gmdb/contract'
 
 const MAX_SUGGESTIONS_LIST = 500
 

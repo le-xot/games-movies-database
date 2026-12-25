@@ -1,9 +1,9 @@
-import { records } from '@gmd/database/schema'
+import { RecordStatus } from '@gmdb/contract'
+import { records } from '@gmdb/database/schema'
 import { and, eq, inArray } from 'drizzle-orm'
-import { RecordStatus } from '@backend/enums'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { RecordType } from '@backend/enums'
 import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
+import type { RecordType } from '@gmdb/contract'
 
 export class DrizzleQueueRepository {
   constructor(private readonly drizzle: DrizzleService) {}

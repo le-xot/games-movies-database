@@ -1,10 +1,5 @@
 import crypto from 'node:crypto'
-import { WordleGameStatus } from '@backend/enums'
-import {
-  WsEvents,
-  emitWs,
-  type UpdateWordlePayload,
-} from '@backend/modules/websocket/websocket.events'
+import { WordleGameStatus, WsEvents, type UpdateWordlePayload } from '@gmdb/contract'
 import { type WordleGameRecord } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
 import {
   getMoscowDateKey,
@@ -21,6 +16,7 @@ import {
   buildLeaderboard,
   computeWordleStats,
 } from '@backend/modules/wordle/wordle.stats'
+import { emitWs } from '@backend/utils/domain-events'
 import { BadRequestError } from '@backend/utils/errors'
 import type {
   WordleLeaderboard,

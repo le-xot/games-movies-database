@@ -1,4 +1,4 @@
-import { records, userAccounts, users } from '@gmd/database/schema'
+import { records, userAccounts, users } from '@gmdb/database/schema'
 import { eq, sql } from 'drizzle-orm'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 

@@ -1,4 +1,4 @@
-import { env } from '@backend/utils/enviroments'
+import { env } from '@backend/utils/env'
 import { BadGatewayError, ServiceUnavailableError, UnauthorizedError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 

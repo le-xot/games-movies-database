@@ -1,4 +1,4 @@
-import { WordleGameStatus } from '@backend/enums'
+import { WordleGameStatus } from '@gmdb/contract'
 import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { WORD_PATTERN, normalizeWord } from '@backend/modules/wordle/wordle.dictionary'
 import { scoreGuess } from '@backend/modules/wordle/wordle.scoring'

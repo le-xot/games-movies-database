@@ -6,7 +6,7 @@
  */
 export interface TelegramCommandContext {
   command: string
-  /** Хвост команды: `/start wordle_abc` → `wordle_abc`. */
+  /** Хвост команды: `/start notify_abc` → `notify_abc`. */
   payload: string | null
   chatId: string
   fromId: string

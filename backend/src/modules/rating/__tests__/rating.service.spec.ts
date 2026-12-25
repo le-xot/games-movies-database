@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
-import { RecordGrade } from '@backend/enums'
+import { RecordGrade } from '@gmdb/contract'
 import { NotFoundError } from '@backend/utils/errors'
 import { RatingService } from '../rating.service'
 import type { DrizzleRatingRepository } from '../repositories/drizzle-rating.repository'

@@ -260,6 +260,14 @@ export function planChecks(
     })
   }
 
+  if (full || targets.backend || targets.migrations) {
+    checks.push({
+      name: 'test:contract',
+      command: ['bun', 'run', 'test:contract'],
+      hint: 'Run `cd contract && bun test` to inspect failing contract tests.',
+    })
+  }
+
   if (full || targets.migrations) {
     checks.push({
       name: 'test:database',

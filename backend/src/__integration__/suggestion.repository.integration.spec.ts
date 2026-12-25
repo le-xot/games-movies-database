@@ -6,7 +6,7 @@ import {
   records,
   suggestionOwnerships,
   suggestionRules,
-} from '@gmd/database/schema'
+} from '@gmdb/database/schema'
 import { eq } from 'drizzle-orm'
 import { DrizzleSuggestionRepository } from '@backend/modules/suggestion/repositories/drizzle-suggestion.repository'
 import { seedLike, seedRecord, seedUser } from './helpers/fixtures'

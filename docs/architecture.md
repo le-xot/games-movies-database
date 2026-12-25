@@ -119,7 +119,7 @@
   задаётся один раз в `main.ts` через `configureLogger`.
 - `console.*` вне логгера разрешён только в `main.ts`, скриптах и тестовых харнессах —
   это проверяет oxlint (`eslint/no-console`) в `.oxlintrc.json`.
-- `process.env` читается только в `utils/enviroments.ts`; сервисы получают значения через
+- `process.env` читается только в `utils/env.ts`; сервисы получают значения через
   `env.*` или конструктор (`DrizzleService(env.DATASOURCE_URL)`). Нарушение ловит
   `backend/src/__tests__/architecture.spec.ts`.
 
@@ -147,14 +147,14 @@
 
 - Postgres 17, Drizzle ORM, схема в `database/src/schema/`, SQL-миграции в `database/migrations/`
 - Миграции генерируются только `bun db:generate`; CI падает на drift
-- Таблица `_prisma_migrations` намеренно сохраняется после `bun db:baseline` на случай отката — не удалять
 - В проде миграции применяет one-shot сервис `migrations` до старта `backend`
-- Enum'ы — `pgEnum`; в бэкенде они реэкспортируются из `@gmd/database` через `backend/src/enums/`
+- Enum'ы — `@gmdb/contract` → `pgEnum` (`@gmdb/database`)
 
 ## Тесты по слоям
 
 | Что                                     | Где                                  | Чем поднимается                    |
 | --------------------------------------- | ------------------------------------ | ---------------------------------- |
+| Общий контракт (enum'ы, WS, рейтинги)   | `contract/src/__tests__/`            | `bun run test:contract`            |
 | Схема БД и безопасность миграций        | `database/src/__tests__/`            | `bun run test:database`            |
 | Гейтвей: коды, конверты, лимиты, gard'ы | `backend/src/gateway/__tests__/`     | `bun test`, моки                   |
 | Домен, утилиты и архитектурные ловушки  | `backend/src/**/__tests__/`          | `bun test`                         |

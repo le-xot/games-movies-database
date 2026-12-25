@@ -1,13 +1,13 @@
+import { WordleGameStatus } from '@gmdb/contract'
 import {
   telegramNotificationChats,
   wordleGames,
   wordleNotificationSubscriptions,
-} from '@gmd/database/schema'
+} from '@gmdb/database/schema'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
-import { WordleGameStatus } from '@backend/enums'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 import type { WordleGameRecord } from '@backend/modules/wordle/repositories/drizzle-wordle.repository'
-import type { SelectRow } from '@gmd/database'
+import type { SelectRow } from '@gmdb/database'
 
 export type WordleNotificationSubscriptionRecord = SelectRow<'wordleNotificationSubscriptions'>
 
@@ -98,12 +98,6 @@ export class DrizzleWordleNotificationRepository {
       .returning()
     if (!saved) throw new Error('Failed to save wordle subscription')
     return saved
-  }
-
-  async deleteByUserId(userId: string): Promise<void> {
-    await this.drizzle.db
-      .delete(wordleNotificationSubscriptions)
-      .where(eq(wordleNotificationSubscriptions.userId, userId))
   }
 
   async findUserIdsWonOnDate(date: string): Promise<string[]> {

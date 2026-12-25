@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
+import { WordleGameStatus, WsEvents } from '@gmdb/contract'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
-import { WordleGameStatus } from '@backend/enums'
-import { WsEvents } from '@backend/modules/websocket/websocket.events'
 import {
   DrizzleWordleRepository,
   type WordleGameRecord,
@@ -291,7 +290,6 @@ describe('WordleService', () => {
       const leaderboard = await service.getLeaderboard(NOW)
 
       expect(mockRepo.closeStaleGames).not.toHaveBeenCalled()
-      expect(mockRepo.countWinsByDate).not.toHaveBeenCalled()
       expect(leaderboard.winsToday).toBe(1)
       expect(leaderboard.totalGames).toBe(1)
       expect(leaderboard.entries[0]).toMatchObject({

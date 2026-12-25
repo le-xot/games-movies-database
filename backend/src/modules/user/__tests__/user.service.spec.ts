@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import { AccountPlatform, UserRole } from '@gmdb/contract'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
-import { AccountPlatform, UserRole } from '@backend/enums'
 import {
   BadRequestError,
   ConflictError,

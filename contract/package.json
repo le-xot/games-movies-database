@@ -8,6 +8,7 @@
     "./enums": "./src/enums.ts"
   },
   "scripts": {
+    "test": "bun test",
     "typecheck": "bun check -b"
   },
   "devDependencies": {

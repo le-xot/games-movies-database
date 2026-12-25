@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { RecordGrade } from '@backend/enums'
+import { RecordGrade } from '@gmdb/contract'
 import { emptyFriendsCounts, getTopGrade } from '../entities/rating-domain.entity'
 
 describe('getTopGrade', () => {

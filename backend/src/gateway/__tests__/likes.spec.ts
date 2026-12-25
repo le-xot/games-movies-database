@@ -25,9 +25,6 @@ function likesStub(overrides: Partial<LikesService> = {}): LikesService {
   return {
     createLike: mock(async () => LIKE),
     deleteLike: mock(async () => {}),
-    getLikesByRecordId: mock(async () => ({ likes: [LIKE], total: 1 })),
-    getLikesByUserId: mock(async () => ({ likes: [], total: 0 })),
-    getLikes: mock(async () => ({ likes: [], total: 0 })),
     ...overrides,
   }
 }
@@ -112,23 +109,5 @@ describe('likes routes', () => {
     expect(response.status).toBe(429)
     expect(response.headers.get('retry-after')).toBe('5')
     expect(likes.deleteLike).not.toHaveBeenCalled()
-  })
-
-  it('passes pagination through to the domain', async () => {
-    const { gateway, likes } = build({ user: USER })
-
-    const response = await gateway.handle(request('/likes/count?page=2&limit=5'))
-
-    expect(response.status).toBe(200)
-    expect(likes.getLikes).toHaveBeenCalledWith(2, 5)
-  })
-
-  it('returns likes of a record', async () => {
-    const { gateway, likes } = build({ user: USER })
-
-    const response = await gateway.handle(request('/likes/records/7'))
-
-    expect(await response.json()).toEqual({ likes: [LIKE], total: 1 })
-    expect(likes.getLikesByRecordId).toHaveBeenCalledWith(7)
   })
 })

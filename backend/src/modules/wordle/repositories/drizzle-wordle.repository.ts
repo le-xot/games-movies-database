@@ -1,9 +1,9 @@
-import { users, wordleGames } from '@gmd/database/schema'
-import { and, asc, count, eq, lt, ne, sql } from 'drizzle-orm'
-import { WordleGameStatus } from '@backend/enums'
+import { WordleGameStatus } from '@gmdb/contract'
+import { users, wordleGames } from '@gmdb/database/schema'
+import { and, asc, eq, lt, ne, sql } from 'drizzle-orm'
 import { MAX_ATTEMPTS } from '@backend/modules/wordle/wordle.stats'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { SelectRow } from '@gmd/database'
+import type { SelectRow } from '@gmdb/database'
 
 export type WordleGameRecord = SelectRow<'wordleGames'>
 
@@ -109,13 +109,5 @@ export class DrizzleWordleRepository {
       .from(wordleGames)
       .innerJoin(users, eq(wordleGames.userId, users.id))
       .where(and(ne(wordleGames.status, WordleGameStatus.IN_PROGRESS), eq(wordleGames.date, date)))
-  }
-
-  async countWinsByDate(date: string): Promise<number> {
-    const [result] = await this.drizzle.db
-      .select({ value: count() })
-      .from(wordleGames)
-      .where(and(eq(wordleGames.status, WordleGameStatus.WON), eq(wordleGames.date, date)))
-    return result?.value ?? 0
   }
 }

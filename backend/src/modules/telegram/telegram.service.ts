@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { env } from '@backend/utils/enviroments'
+import { env } from '@backend/utils/env'
 import { BadGatewayError, ServiceUnavailableError, UnauthorizedError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import {

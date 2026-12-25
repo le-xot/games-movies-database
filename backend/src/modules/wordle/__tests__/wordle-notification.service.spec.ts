@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
+import { WordleGameStatus } from '@gmdb/contract'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
-import { WordleGameStatus } from '@backend/enums'
 import { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
 import { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
 import { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'

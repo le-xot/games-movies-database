@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { CATALOG, validateCatalog } from '@gmd/database/seed'
 import { CocktailTier } from '@gmdb/contract'
+import { CATALOG, validateCatalog } from '@gmdb/database/seed'
 
 function cloneCatalog(): typeof CATALOG {
   return structuredClone(CATALOG)

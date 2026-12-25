@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { AccountPlatform } from '@backend/enums'
+import { AccountPlatform } from '@gmdb/contract'
 import { ServiceUnavailableError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import { redisSend } from '@backend/utils/redis'
@@ -13,7 +13,6 @@ import type { RedisClient } from 'bun'
 export const TELEGRAM_LINK_KEY_PREFIX = 'telegram:notify:link'
 export const TELEGRAM_LINK_TTL_SECONDS = 600
 export const TELEGRAM_START_PAYLOAD_PREFIX = 'notify_'
-const LEGACY_WORDLE_START_PREFIX = 'wordle_'
 
 export interface TelegramLinkConfig {
   appPublicUrl: string
@@ -151,16 +150,9 @@ export class TelegramLinkService {
 
   private async handleStartToken(context: TelegramCommandContext): Promise<boolean> {
     const payload = context.payload
-    if (!payload) return false
+    if (!payload || !payload.startsWith(TELEGRAM_START_PAYLOAD_PREFIX)) return false
 
-    let token: string | null = null
-    if (payload.startsWith(TELEGRAM_START_PAYLOAD_PREFIX)) {
-      token = payload.slice(TELEGRAM_START_PAYLOAD_PREFIX.length)
-    } else if (payload.startsWith(LEGACY_WORDLE_START_PREFIX)) {
-      token = payload.slice(LEGACY_WORDLE_START_PREFIX.length)
-    } else {
-      return false
-    }
+    const token = payload.slice(TELEGRAM_START_PAYLOAD_PREFIX.length)
 
     const userId = await this.consumeLinkToken(token)
     const user = userId ? await this.users.getUserById(userId) : null
@@ -192,10 +184,7 @@ export class TelegramLinkService {
     if (!token) return null
     try {
       const value = await redisSend(this.redis, 'GETDEL', [`${TELEGRAM_LINK_KEY_PREFIX}:${token}`])
-      if (typeof value === 'string' && value.length > 0) return value
-      // Поддержка ссылок, созданных до обновления на общий префикс.
-      const legacy = await redisSend(this.redis, 'GETDEL', [`wordle:notify:link:${token}`])
-      return typeof legacy === 'string' && legacy.length > 0 ? legacy : null
+      return typeof value === 'string' && value.length > 0 ? value : null
     } catch (error) {
       this.logger.warn(`Redis unavailable while verifying Telegram link token: ${String(error)}`)
       return null

@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { records } from '@gmd/database/schema'
-import { RecordGrade } from '@backend/enums'
+import { RecordGrade } from '@gmdb/contract'
+import { records } from '@gmdb/database/schema'
 import { DrizzleRatingRepository } from '@backend/modules/rating/repositories/drizzle-rating.repository'
 import { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
 import { seedRecord, seedUser } from './helpers/fixtures'

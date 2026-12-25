@@ -7,7 +7,7 @@ import {
 } from '@backend/__tests__/helpers/image-fixtures'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { S3Service } from '@backend/modules/s3/s3.service'
-import { env } from '@backend/utils/enviroments'
+import { env } from '@backend/utils/env'
 import { BadRequestError } from '@backend/utils/errors'
 import { MAX_IMAGE_BYTES } from '../img-url-safety'
 import { ImgVariant } from '../img-variant'

@@ -1,6 +1,6 @@
-import type { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@backend/enums'
 import type { RecordFriendsView } from '@backend/modules/rating/entities/rating-domain.entity'
-import type { SelectRow } from '@gmd/database'
+import type { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@gmdb/contract'
+import type { SelectRow } from '@gmdb/database'
 
 export interface CreateRecordFromLinkInput {
   link: string

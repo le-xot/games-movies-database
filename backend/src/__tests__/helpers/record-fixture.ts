@@ -1,4 +1,4 @@
-import { RecordGenre, RecordStatus, RecordType } from '@backend/enums'
+import { RecordGenre, RecordStatus, RecordType } from '@gmdb/contract'
 import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
 
 /** Full record row fixture: every column present, nullable columns set to null. */

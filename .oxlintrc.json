@@ -49,12 +49,6 @@
       }
     },
     {
-      "files": ["frontend/src/router/router.ts"],
-      "rules": {
-        "typescript/no-deprecated": "off"
-      }
-    },
-    {
       "files": ["backend/src/**/*.ts", "database/src/**/*.ts"],
       "rules": {
         "eslint/no-restricted-imports": [

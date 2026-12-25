@@ -66,6 +66,10 @@ assert_outputs "package.json changes trigger all app targets and script tests" \
   $'package.json' \
   infra=false migrations=true backend=true frontend=true scripts=true typecheck_frontend=true
 
+assert_outputs "tsconfig.base.json changes trigger all app targets and script tests" \
+  $'tsconfig.base.json' \
+  infra=false migrations=true backend=true frontend=true scripts=true typecheck_frontend=true
+
 # 6. deploy/kubernetes/* (включая SOPS-секреты): только infra
 assert_outputs "deploy/kubernetes manifests trigger infra only" \
   $'deploy/kubernetes/backend.yaml' \

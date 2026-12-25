@@ -210,11 +210,13 @@ export const EXPECTED_ROUTE_NAMES: readonly (keyof RouteMap)[] = [
 export function createAppRouter(history: RouterHistory = defaultHistory()) {
   const router = createRouter({
     history,
-    scrollBehavior: () => ({ top: 0 }),
     routes: ROUTES,
   })
 
   router.afterEach((to) => {
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0 })
+    }
     const title = to.meta.title
     if (!title) return
 

@@ -1,6 +1,5 @@
-import type { UserRole } from '@backend/enums'
-import type { AccountPlatform } from '@backend/enums'
-import type { SelectRow } from '@gmd/database'
+import type { AccountPlatform, UserRole } from '@gmdb/contract'
+import type { SelectRow } from '@gmdb/database'
 
 export interface CreateUserData {
   login: string

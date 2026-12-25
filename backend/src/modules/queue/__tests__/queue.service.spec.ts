@@ -4,7 +4,7 @@ import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { makeRecordRow } from '@backend/__tests__/helpers/record-fixture'
 import { QueueService } from '../queue.service'
 import { DrizzleQueueRepository } from '../repositories/drizzle-queue.repository'
-import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
+import type { RecordWithRelations } from '@backend/modules/record/record.types'
 
 describe('QueueService', () => {
   let service: QueueService

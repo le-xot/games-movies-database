@@ -1,3 +1,4 @@
+import { fetchJson, HttpRequestError } from '@backend/utils/http-client'
 import { Logger } from '@backend/utils/logger'
 import { isRecord } from '@backend/utils/type-guards'
 
@@ -59,7 +60,7 @@ export class LlmService {
   private readonly reasoningEffort: LlmReasoningEffort | null
   private readonly timeoutMs: number
   private readonly userAgent: string
-  private readonly fetchImpl: typeof fetch
+  private readonly fetchImpl: typeof fetch | undefined
 
   constructor(config: LlmConfig) {
     this.baseUrl = normalizeBaseUrl(config.baseUrl)
@@ -68,7 +69,7 @@ export class LlmService {
     this.reasoningEffort = config.reasoningEffort ?? null
     this.timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS
     this.userAgent = config.userAgent ?? DEFAULT_USER_AGENT
-    this.fetchImpl = config.fetch ?? fetch
+    this.fetchImpl = config.fetch
   }
 
   isConfigured(): boolean {
@@ -97,7 +98,7 @@ export class LlmService {
     }
 
     try {
-      const response = await this.fetchImpl(endpoint, {
+      const data = await fetchJson(endpoint, {
         method: 'POST',
         headers,
         redirect: 'error',
@@ -108,16 +109,10 @@ export class LlmService {
           ...(options.maxTokens !== undefined ? { max_tokens: options.maxTokens } : {}),
           ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
         }),
-        signal: AbortSignal.timeout(this.timeoutMs),
+        timeoutMs: this.timeoutMs,
+        fetchImpl: this.fetchImpl,
       })
 
-      if (!response.ok) {
-        const body = (await response.text()).slice(0, 300)
-        this.logger.warn(`LLM request failed (${response.status}): ${body}`)
-        return null
-      }
-
-      const data: unknown = await response.json()
       const text = extractAssistantText(data)
       if (!text) {
         this.logger.warn('LLM returned an empty response without choices[0].message.content')
@@ -126,7 +121,11 @@ export class LlmService {
 
       return text
     } catch (error) {
-      this.logger.warn(`LLM request error: ${String(error)}`)
+      if (error instanceof HttpRequestError && error.isHttpError) {
+        this.logger.warn(`LLM request failed (${error.status}): ${error.bodyText}`)
+      } else {
+        this.logger.warn(`LLM request error: ${String(error)}`)
+      }
       return null
     }
   }

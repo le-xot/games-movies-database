@@ -1,5 +1,4 @@
 import crypto from 'node:crypto'
-import { env } from '@backend/utils/env'
 import { BadRequestError } from '@backend/utils/errors'
 import { assertPixelLimit, getImageErrorCode, MAX_IMAGE_PIXELS } from '@backend/utils/image-limits'
 import { Logger } from '@backend/utils/logger'
@@ -63,10 +62,17 @@ function mapImageError(error: unknown): BadRequestError {
   return new BadRequestError('Invalid image file')
 }
 
+export interface AvatarConfig {
+  bucket: string
+}
+
 export class AvatarService {
   private readonly logger = new Logger(AvatarService.name)
 
-  constructor(private readonly s3Service: S3Service) {}
+  constructor(
+    private readonly s3Service: S3Service,
+    private readonly config: AvatarConfig,
+  ) {}
 
   async processAndStoreAvatar(userId: string, imageBuffer: Buffer): Promise<string> {
     const metadata = await this.readMetadata(imageBuffer)
@@ -78,7 +84,7 @@ export class AvatarService {
     const processed = await this.encodeAvatar(imageBuffer)
 
     const key = `${userId}.webp`
-    await this.s3Service.uploadFile(key, processed, env.S3_BUCKET_AVATARS, 'image/webp')
+    await this.s3Service.uploadFile(key, processed, this.config.bucket, 'image/webp')
     await this.removeStaleVariant(`${userId}.svg`)
     this.logger.debug(`Avatar stored: ${key}`)
 
@@ -106,8 +112,8 @@ export class AvatarService {
 
   private async removeStaleVariant(key: string): Promise<void> {
     try {
-      if (await this.s3Service.fileExists(key, env.S3_BUCKET_AVATARS)) {
-        await this.s3Service.deleteFile(key, env.S3_BUCKET_AVATARS)
+      if (await this.s3Service.fileExists(key, this.config.bucket)) {
+        await this.s3Service.deleteFile(key, this.config.bucket)
       }
     } catch (error) {
       this.logger.warn(`Failed to delete stale avatar variant: ${key}`, error)
@@ -124,7 +130,7 @@ export class AvatarService {
   async generateAndStoreDefaultAvatar(userId: string, login: string): Promise<string> {
     const svg = buildDefaultAvatarSvg(userId, login)
     const key = `${userId}.svg`
-    await this.s3Service.uploadFile(key, svg, env.S3_BUCKET_AVATARS, 'image/svg+xml')
+    await this.s3Service.uploadFile(key, svg, this.config.bucket, 'image/svg+xml')
     await this.removeStaleVariant(`${userId}.webp`)
     this.logger.debug(`Default avatar stored: ${key}`)
 
@@ -139,7 +145,7 @@ export class AvatarService {
 
     for (const candidate of candidates) {
       try {
-        const buffer = await this.s3Service.getFileBytes(candidate.key, env.S3_BUCKET_AVATARS)
+        const buffer = await this.s3Service.getFileBytes(candidate.key, this.config.bucket)
         if (!buffer) continue
         return { buffer, contentType: candidate.contentType }
       } catch (error) {

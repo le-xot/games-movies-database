@@ -13,7 +13,7 @@
 
 ```
 server/
-├── container.ts   # composition root: создать сервисы, повесить хуки, вернуть порты
+├── container.ts   # composition root: читает `env`, создаёт сервисы с конфигом, вешает хуки, возвращает порты
 ├── lifecycle.ts   # реестр хуков onModuleInit / onApplicationBootstrap / onModuleDestroy
 ├── shutdown.ts    # graceful shutdown: markDraining → app.stop → ws drain → container.close
 ├── wiring/        # порты по доменам: query/body → аргументы сервиса

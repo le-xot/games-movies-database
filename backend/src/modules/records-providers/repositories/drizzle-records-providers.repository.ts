@@ -1,7 +1,7 @@
 import { records } from '@gmdb/database/schema'
 import { and, eq } from 'drizzle-orm'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { RecordDomain } from '@backend/modules/record/entities/record-domain.entity'
+import type { RecordDomain } from '@backend/modules/record/record.types'
 import type { RecordGenre } from '@gmdb/contract'
 
 export class DrizzleRecordsProvidersRepository {

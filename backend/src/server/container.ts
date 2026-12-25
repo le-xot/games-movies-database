@@ -114,7 +114,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
     }),
   )
 
-  const avatars = lifecycle.add(new AvatarService(s3))
+  const avatars = lifecycle.add(new AvatarService(s3, { bucket: env.S3_BUCKET_AVATARS }))
   const users = lifecycle.add(
     new UserService(
       new DrizzleUserRepository(drizzle),
@@ -138,13 +138,26 @@ export function createContainer(options: ContainerOptions = {}): Container {
   const ratingRepository = lifecycle.add(new DrizzleRatingRepository(drizzle))
   const ratings = lifecycle.add(new RatingService(ratingRepository, events))
 
-  const twitch = lifecycle.add(new TwitchService())
+  const twitch = lifecycle.add(
+    new TwitchService({
+      clientId: env.TWITCH_CLIENT_ID,
+      clientSecret: env.TWITCH_CLIENT_SECRET,
+      callbackUrl: env.TWITCH_CALLBACK_URL,
+    }),
+  )
   const providers = lifecycle.add(
-    new RecordsProvidersService(new DrizzleRecordsProvidersRepository(drizzle), twitch),
+    new RecordsProvidersService(new DrizzleRecordsProvidersRepository(drizzle), twitch, {
+      kinopoiskApiKey: env.KINOPOISK_API,
+      twitchClientId: env.TWITCH_CLIENT_ID,
+    }),
   )
   const recordRepository = lifecycle.add(new DrizzleRecordRepository(drizzle))
   const imgService = lifecycle.add(
-    new ImgService(s3, env.PROXY, new DrizzleImgUrlRepository(drizzle)),
+    new ImgService(
+      s3,
+      { bucket: env.S3_BUCKET_IMAGES, proxyBase: env.PROXY },
+      new DrizzleImgUrlRepository(drizzle),
+    ),
   )
   const records = lifecycle.add(
     new RecordService(recordRepository, providers, events, imgService, ratingRepository),
@@ -153,7 +166,12 @@ export function createContainer(options: ContainerOptions = {}): Container {
     new SuggestionService(new DrizzleSuggestionRepository(drizzle), providers, events),
   )
   const limits = lifecycle.add(new LimitService(new DrizzleLimitRepository(drizzle)))
-  const steam = lifecycle.add(new SteamService(providers, recordRepository, events))
+  const steam = lifecycle.add(
+    new SteamService(providers, recordRepository, events, {
+      apiKey: env.STEAM_API_KEY,
+      steamId: env.STEAM_ID,
+    }),
+  )
   const artifacts = lifecycle.add(
     new ArtifactsService({
       baseUrl: env.ARTIFACTS_API_URL,
@@ -180,9 +198,27 @@ export function createContainer(options: ContainerOptions = {}): Container {
     wordle.handleUserUpdated()
   })
   const wordlePractice = lifecycle.add(new WordlePracticeService(redisClient, dictionary))
-  const telegramService = lifecycle.add(new TelegramService())
-  const kick = lifecycle.add(new KickService())
-  const github = lifecycle.add(new GitHubService())
+  const telegramService = lifecycle.add(
+    new TelegramService({
+      clientId: env.TELEGRAM_CLIENT_ID,
+      clientSecret: env.TELEGRAM_CLIENT_SECRET,
+      redirectUri: env.TELEGRAM_OIDC_REDIRECT_URI,
+    }),
+  )
+  const kick = lifecycle.add(
+    new KickService({
+      clientId: env.KICK_CLIENT_ID,
+      clientSecret: env.KICK_CLIENT_SECRET,
+      callbackUrl: env.KICK_CALLBACK_URL,
+    }),
+  )
+  const github = lifecycle.add(
+    new GitHubService({
+      clientId: env.GITHUB_CLIENT_ID,
+      clientSecret: env.GITHUB_CLIENT_SECRET,
+      callbackUrl: env.GITHUB_CALLBACK_URL,
+    }),
+  )
   const authService = lifecycle.add(new AuthService(env.JWT_SECRET, users, twitch, kick, github))
   const telegramBot = lifecycle.add(
     new TelegramBotService({
@@ -365,6 +401,19 @@ export function createContainer(options: ContainerOptions = {}): Container {
         telegram: telegramService,
         telegramBot,
         telegramLink,
+        telegramBotToken: env.TELEGRAM_BOT_TOKEN,
+        devLoginEnabled: env.NODE_ENV !== 'production',
+        oauthConfig: {
+          twitchClientId: env.TWITCH_CLIENT_ID ?? '',
+          twitchCallbackUrl: env.TWITCH_CALLBACK_URL,
+          kickClientId: env.KICK_CLIENT_ID ?? '',
+          kickCallbackUrl: env.KICK_CALLBACK_URL ?? '',
+          githubClientId:
+            env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET ? env.GITHUB_CLIENT_ID : '',
+          githubCallbackUrl: env.GITHUB_CALLBACK_URL ?? '',
+          telegramCallbackUrl: env.TELEGRAM_CALLBACK_URL,
+          production: env.NODE_ENV === 'production',
+        },
       }),
       ...wordlePorts({ wordle, wordlePractice, wordleNotifications }),
       ...cocktailPorts({ cocktails }),

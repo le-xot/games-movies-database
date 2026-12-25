@@ -1,10 +1,10 @@
 import { RecordGenre, RecordStatus, RecordType } from '@gmdb/contract'
-import { env } from '@backend/utils/env'
-import { BadRequestError } from '@backend/utils/errors'
+import { BadGatewayError, BadRequestError } from '@backend/utils/errors'
+import { fetchJson, HttpRequestError } from '@backend/utils/http-client'
 import { Logger } from '@backend/utils/logger'
 import { isRecord } from '@backend/utils/type-guards'
 import type { DrizzleRecordsProvidersRepository } from './repositories/drizzle-records-providers.repository'
-import type { RecordDomain } from '@backend/modules/record/entities/record-domain.entity'
+import type { RecordDomain } from '@backend/modules/record/record.types'
 import type { TwitchService } from '@backend/modules/twitch/twitch.service'
 
 interface PreparedData {
@@ -86,6 +86,11 @@ interface LinkProvider {
   routes: LinkRoute[]
 }
 
+export interface RecordsProvidersConfig {
+  kinopoiskApiKey?: string | undefined
+  twitchClientId?: string | undefined
+}
+
 export class RecordsProvidersService {
   private readonly logger = new Logger(RecordsProvidersService.name)
   private readonly linkProviders: LinkProvider[] = [
@@ -156,6 +161,7 @@ export class RecordsProvidersService {
   constructor(
     private readonly repo: DrizzleRecordsProvidersRepository,
     private readonly twitch: TwitchService,
+    private readonly config: RecordsProvidersConfig = {},
   ) {}
 
   private readonly writtenStatusMessages: Record<RecordStatus, string> = {
@@ -220,16 +226,23 @@ export class RecordsProvidersService {
   }
 
   private async fetchShikimori(id: number): Promise<PreparedData> {
-    const response = await fetch(`https://shikimori.one/api/animes/${id}`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(10_000),
-    })
-    if (!response.ok) {
-      this.logger.warn(`Shikimori API error status=${response.status} id=${id}`)
-      throw new BadRequestError(`Не удалось получить данные из API Shikimori: ${response.status}`)
+    let anime: unknown
+    try {
+      anime = await fetchJson(`https://shikimori.one/api/animes/${id}`, {
+        headers: { Accept: 'application/json' },
+        timeoutMs: 10_000,
+      })
+    } catch (error) {
+      if (error instanceof HttpRequestError) {
+        if (error.isHttpError) {
+          this.logger.warn(`Shikimori API error status=${error.status} id=${id}`)
+          throw new BadRequestError(`Не удалось получить данные из API Shikimori: ${error.status}`)
+        }
+        this.logger.warn(`Shikimori API request failed id=${id}: ${error.message}`)
+      }
+      throw new BadGatewayError('Не удалось подключиться к API Shikimori')
     }
 
-    const anime: unknown = await response.json()
     if (!isShikimoriAnime(anime)) {
       throw new BadRequestError('Не удалось получить данные из API Shikimori')
     }
@@ -265,19 +278,24 @@ export class RecordsProvidersService {
     const apiKey = this.getKinopoiskApiKey()
     if (!apiKey) throw new BadRequestError('API ключ для Кинопоиска не настроен')
 
-    const response = await fetch(`https://kinopoiskapiunofficial.tech/api/v2.2/${path}`, {
-      headers: {
-        accept: 'application/json',
-        'X-API-KEY': apiKey,
-      },
-      signal: AbortSignal.timeout(10_000),
-    })
-    if (!response.ok) {
-      this.logger.warn(`Kinopoisk API error status=${response.status} path=${path}`)
-      throw new BadRequestError(`Не удалось получить данные из API Кинопоиска: ${response.status}`)
+    try {
+      return await fetchJson(`https://kinopoiskapiunofficial.tech/api/v2.2/${path}`, {
+        headers: {
+          accept: 'application/json',
+          'X-API-KEY': apiKey,
+        },
+        timeoutMs: 10_000,
+      })
+    } catch (error) {
+      if (error instanceof HttpRequestError) {
+        if (error.isHttpError) {
+          this.logger.warn(`Kinopoisk API error status=${error.status} path=${path}`)
+          throw new BadRequestError(`Не удалось получить данные из API Кинопоиска: ${error.status}`)
+        }
+        this.logger.warn(`Kinopoisk API request failed path=${path}: ${error.message}`)
+      }
+      throw new BadGatewayError('Не удалось подключиться к API Кинопоиска')
     }
-
-    return (await response.json()) as unknown
   }
 
   private mapKinopoiskFilm(film: KinopoiskFilm, fallbackId?: number): PreparedData {
@@ -318,22 +336,29 @@ export class RecordsProvidersService {
     if (!clientId) throw new BadRequestError('TWITCH_CLIENT_ID не настроен')
 
     const accessToken = await this.twitch.getAppAccessToken()
-    const response = await fetch('https://api.igdb.com/v4/games', {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Client-ID': clientId,
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: `fields name,cover.url,slug; where ${where};`,
-      signal: AbortSignal.timeout(10_000),
-    })
-    if (!response.ok) {
-      this.logger.warn(`IGDB API error status=${response.status} where=${where}`)
-      throw new BadRequestError(`Не удалось получить данные из API IGDB: ${response.status}`)
+    let data: unknown
+    try {
+      data = await fetchJson('https://api.igdb.com/v4/games', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Client-ID': clientId,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: `fields name,cover.url,slug; where ${where};`,
+        timeoutMs: 10_000,
+      })
+    } catch (error) {
+      if (error instanceof HttpRequestError) {
+        if (error.isHttpError) {
+          this.logger.warn(`IGDB API error status=${error.status} where=${where}`)
+          throw new BadRequestError(`Не удалось получить данные из API IGDB: ${error.status}`)
+        }
+        this.logger.warn(`IGDB API request failed where=${where}: ${error.message}`)
+      }
+      throw new BadGatewayError('Не удалось подключиться к API IGDB')
     }
 
-    const data: unknown = await response.json()
     const game = Array.isArray(data) ? data[0] : undefined
     if (!game) throw new BadRequestError('Игра не найдена в API IGDB')
     if (!isIgdbGame(game)) throw new BadRequestError('Не удалось получить данные из API IGDB')
@@ -365,25 +390,32 @@ export class RecordsProvidersService {
 
     const body = `fields game; where uid = "${appId}" & external_game_source = 1; limit 1;`
 
-    const externalResp = await fetch('https://api.igdb.com/v4/external_games', {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Client-ID': clientId,
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'text/plain; charset=UTF-8',
-      },
-      body,
-      signal: AbortSignal.timeout(10_000),
-    })
-    if (!externalResp.ok) {
-      this.logger.warn(`IGDB external_games API error status=${externalResp.status} appId=${appId}`)
-      throw new BadRequestError(
-        `Не удалось получить данные external_games IGDB: ${externalResp.status}`,
-      )
+    let externalData: unknown
+    try {
+      externalData = await fetchJson('https://api.igdb.com/v4/external_games', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Client-ID': clientId,
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'text/plain; charset=UTF-8',
+        },
+        body,
+        timeoutMs: 10_000,
+      })
+    } catch (error) {
+      if (error instanceof HttpRequestError) {
+        if (error.isHttpError) {
+          this.logger.warn(`IGDB external_games API error status=${error.status} appId=${appId}`)
+          throw new BadRequestError(
+            `Не удалось получить данные external_games IGDB: ${error.status}`,
+          )
+        }
+        this.logger.warn(`IGDB external_games request failed appId=${appId}: ${error.message}`)
+      }
+      throw new BadGatewayError('Не удалось подключиться к API IGDB')
     }
 
-    const externalData: unknown = await externalResp.json()
     const externalGame = Array.isArray(externalData) ? externalData[0] : undefined
     if (!isRecord(externalGame) || typeof externalGame.game !== 'number') {
       throw new BadRequestError('Игра не найдена в IGDB по Steam ID')
@@ -394,12 +426,12 @@ export class RecordsProvidersService {
 
   /** Test seam: override to simulate a missing external API key. */
   protected getKinopoiskApiKey(): string | undefined {
-    return env.KINOPOISK_API
+    return this.config.kinopoiskApiKey
   }
 
   /** Test seam: override to simulate a missing Twitch client id. */
   protected getTwitchClientId(): string | undefined {
-    return env.TWITCH_CLIENT_ID
+    return this.config.twitchClientId
   }
 
   private matchGroup(match: RegExpMatchArray, index: number): string {

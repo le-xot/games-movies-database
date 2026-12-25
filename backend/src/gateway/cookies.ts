@@ -7,6 +7,9 @@ export interface CookieOptions {
   maxAge?: number
 }
 
+export const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
+export const CROSS_SITE_TOKEN_TTL_SECONDS = 24 * 60 * 60
+
 function attributeName(value: string): string {
   return value
     .toLowerCase()
@@ -18,9 +21,6 @@ function attributeName(value: string): string {
 /**
  * Собирает `Set-Cookie` вручную: Elysia не несёт cookie-парсер, а тащить
  * Express-мидлварь ради двух флагов — лишнее.
- *
- * Формат совпадает с тем, что ставил `cookie-parser` в Nest: `Path`, `Max-Age`,
- * `HttpOnly`, `Secure`, `SameSite`.
  */
 export function serializeCookie(name: string, value: string, options: CookieOptions = {}): string {
   const parts = [`${name}=${encodeURIComponent(value)}`]
@@ -42,4 +42,45 @@ export function clearCookie(name: string, options: Omit<CookieOptions, 'maxAge'>
     ...options,
     maxAge: 0,
   })
+}
+
+/**
+ * Cookie сессии. `crossSite` нужен входу из Telegram Mini App: фрейм с чужого
+ * домена требует `SameSite=None; Secure; Partitioned`.
+ */
+export function serializeTokenCookie(
+  token: string,
+  options: { production: boolean; crossSite?: boolean },
+): string {
+  if (options.crossSite) {
+    return serializeCookie('token', token, {
+      httpOnly: true,
+      sameSite: 'none',
+      secure: true,
+      partitioned: true,
+      path: '/',
+      maxAge: CROSS_SITE_TOKEN_TTL_SECONDS,
+    })
+  }
+
+  return serializeCookie('token', token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: options.production,
+    path: '/',
+    maxAge: TOKEN_TTL_SECONDS,
+  })
+}
+
+/** Гасит обычную и кросс-сайтовую `Partitioned` cookie сессии (включая dev HTTPS-туннель Mini App). */
+export function clearTokenCookies(production: boolean): string[] {
+  return [
+    clearCookie('token', { httpOnly: true, secure: production, sameSite: 'lax' }),
+    clearCookie('token', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'none',
+      partitioned: true,
+    }),
+  ]
 }

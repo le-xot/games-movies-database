@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import { RecordGenre, RecordStatus, RecordType } from '@gmdb/contract'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { makeRecordRow } from '@backend/__tests__/helpers/record-fixture'
+import { BadGatewayError } from '@backend/utils/errors'
 import { RecordsProvidersService } from '../records-providers.service'
 import { DrizzleRecordsProvidersRepository } from '../repositories/drizzle-records-providers.repository'
-import type { RecordDomain } from '@backend/modules/record/entities/record-domain.entity'
+import type { RecordDomain } from '@backend/modules/record/record.types'
 
 const makeMockTwitch = () => ({ getAppAccessToken: mock(() => Promise.resolve('token')) })
 
@@ -766,6 +767,20 @@ describe('RecordsProvidersService', () => {
         ).rejects.toThrow('Не удалось получить данные из API Shikimori')
       } finally {
         restoreFetch()
+      }
+    })
+
+    it('wraps network failures in BadGatewayError instead of crashing with TypeError', async () => {
+      setupRepo(mockRepo)
+      const originalFetch = globalThis.fetch
+      globalThis.fetch = mock(() => Promise.reject(new TypeError('network down'))) as any
+
+      try {
+        await expect(
+          service.prepareData({ link: 'https://shikimori.one/animes/1' }),
+        ).rejects.toThrow(BadGatewayError)
+      } finally {
+        globalThis.fetch = originalFetch
       }
     })
   })

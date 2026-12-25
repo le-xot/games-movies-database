@@ -1,26 +1,22 @@
-import { UserRole } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
-import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
-import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
-import { accountEnumModels, PG_INT_ID } from '@backend/gateway/models'
+import { ADMIN_ROLES, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
+import { standardErrors } from '@backend/gateway/errors'
+import { LimitType as limitTypeSchema, PG_INT_ID } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
-const { LimitType: limitTypeSchema } = accountEnumModels
+const ChangeLimitDTO = t.Object({
+  name: limitTypeSchema,
+  quantity: PG_INT_ID,
+})
 
-export const limitModels = {
-  ChangeLimitDTO: t.Object({
-    name: limitTypeSchema,
-    quantity: PG_INT_ID,
-  }),
-  LimitEntity: t.Object({
-    name: limitTypeSchema,
-    quantity: t.Number(),
-  }),
-}
+const LimitEntity = t.Object({
+  name: limitTypeSchema,
+  quantity: t.Number(),
+})
 
-export type ChangeLimitInput = typeof limitModels.ChangeLimitDTO.static
-export type Limit = typeof limitModels.LimitEntity.static
+export type ChangeLimitInput = typeof ChangeLimitDTO.static
+export type Limit = typeof LimitEntity.static
 
 export interface LimitsService {
   list(): Promise<Limit[]>
@@ -33,25 +29,21 @@ export interface LimitRouteDeps {
   rateLimit: RateLimiter
 }
 
-const ADMIN = [UserRole.ADMIN] as const
-
 export function limitRoutes({ limits, auth, rateLimit }: LimitRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
 
   return new Elysia({ name: 'limits' })
-    .model({ ...apiErrorModels, ...authModels, ...accountEnumModels, ...limitModels })
     .get(
       '/limits',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.public)
-
-        await requireAuthenticated(auth, ctx.request, ADMIN)
+        await requireAuthenticated(auth, ctx.request, ADMIN_ROLES)
 
         return await limits.list()
       },
       {
         response: {
-          200: t.Array(limitModels.LimitEntity),
+          200: t.Array(LimitEntity),
           ...standardErrors(),
         },
       },
@@ -60,15 +52,14 @@ export function limitRoutes({ limits, auth, rateLimit }: LimitRouteDeps) {
       '/limits',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.write)
-
-        await requireAuthenticated(auth, ctx.request, ADMIN)
+        await requireAuthenticated(auth, ctx.request, ADMIN_ROLES)
 
         return await limits.change(ctx.body)
       },
       {
-        body: 'ChangeLimitDTO' as const,
+        body: ChangeLimitDTO,
         response: {
-          200: 'LimitEntity' as const,
+          200: LimitEntity,
           ...standardErrors(),
         },
       },

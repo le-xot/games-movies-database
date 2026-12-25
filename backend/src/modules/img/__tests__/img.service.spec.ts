@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
+import { ImageVariant } from '@gmdb/contract'
 import {
   makeOversizedPngHeaderFixture,
   makePngFixture,
 } from '@backend/__tests__/helpers/image-fixtures'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { S3Service } from '@backend/modules/s3/s3.service'
-import { env } from '@backend/utils/env'
 import { BadRequestError } from '@backend/utils/errors'
 import { MAX_IMAGE_BYTES } from '../img-url-safety'
-import { ImgVariant } from '../img-variant'
 import { ImgService } from '../img.service'
+
+const TEST_BUCKET = 'test-images'
 
 function makeImageFixture(): Promise<Buffer> {
   return new Bun.Image(makePngFixture(120, 180)).jpeg({ quality: 92 }).buffer()
@@ -56,7 +57,7 @@ describe('ImgService', () => {
 
   beforeEach(async () => {
     mockS3 = createMock(S3Service)
-    service = new ImgService(mockS3, undefined, { exists: async () => true })
+    service = new ImgService(mockS3, { bucket: TEST_BUCKET }, { exists: async () => true })
     fixture = await makeImageFixture()
   })
 
@@ -95,7 +96,7 @@ describe('ImgService', () => {
         expect(mockS3.uploadFile).toHaveBeenCalledWith(
           cacheKey(url),
           expect.any(Buffer),
-          env.S3_BUCKET_IMAGES,
+          TEST_BUCKET,
           'image/webp',
         )
       } finally {
@@ -136,7 +137,7 @@ describe('ImgService', () => {
       const { restore } = installFetch(fixture)
 
       try {
-        const result = await service.getImageContent(toBase64(url), ImgVariant.AVATAR)
+        const result = await service.getImageContent(toBase64(url), ImageVariant.avatar)
 
         expect(result.contentType).toBe('image/webp')
         const meta = await new Bun.Image(result.buffer).metadata()
@@ -145,7 +146,7 @@ describe('ImgService', () => {
         expect(mockS3.uploadFile).toHaveBeenCalledWith(
           `${createHash('sha256').update(url).digest('hex')}_avatar.webp`,
           expect.any(Buffer),
-          env.S3_BUCKET_IMAGES,
+          TEST_BUCKET,
           'image/webp',
         )
       } finally {
@@ -159,11 +160,11 @@ describe('ImgService', () => {
       const { restore } = installFetch(fixture)
 
       try {
-        await service.getImageContent(toBase64(url), ImgVariant.AVATAR)
+        await service.getImageContent(toBase64(url), ImageVariant.avatar)
 
         expect(mockS3.getFileBytes).toHaveBeenCalledWith(
           `${createHash('sha256').update(url).digest('hex')}_avatar.webp`,
-          env.S3_BUCKET_IMAGES,
+          TEST_BUCKET,
         )
       } finally {
         restore()
@@ -182,7 +183,7 @@ describe('ImgService', () => {
       try {
         await service.getImageContent(
           toBase64('https://93.184.216.34/avatar.jpg'),
-          ImgVariant.AVATAR,
+          ImageVariant.avatar,
         )
       } finally {
         restore()
@@ -282,9 +283,11 @@ describe('ImgService', () => {
     it('passes a timeout signal when fetching via PROXY', async () => {
       mockS3.getFileBytes = mock(() => Promise.resolve(null))
       mockS3.uploadFile = mock(() => Promise.resolve()) as any
-      const proxiedService = new ImgService(mockS3, 'https://proxy.example.com/fetch', {
-        exists: async () => true,
-      })
+      const proxiedService = new ImgService(
+        mockS3,
+        { bucket: TEST_BUCKET, proxyBase: 'https://proxy.example.com/fetch' },
+        { exists: async () => true },
+      )
       const { fetchMock, restore } = installFetch(fixture)
 
       try {
@@ -300,7 +303,11 @@ describe('ImgService', () => {
 
     it('rejects arbitrary disallowed hosts when not present in DB', async () => {
       mockS3.getFileBytes = mock(() => Promise.resolve(null))
-      const strictService = new ImgService(mockS3, undefined, { exists: async () => false })
+      const strictService = new ImgService(
+        mockS3,
+        { bucket: TEST_BUCKET },
+        { exists: async () => false },
+      )
       const { fetchMock, restore } = installFetch(fixture)
 
       try {
@@ -313,16 +320,39 @@ describe('ImgService', () => {
       }
     })
 
+    it('deduplicates concurrent fetches for the same uncached image key', async () => {
+      mockS3.getFileBytes = mock(() => Promise.resolve(null))
+      mockS3.uploadFile = mock(() => Promise.resolve()) as any
+      const url = 'https://93.184.216.34/concurrent.jpg'
+      const { fetchMock, restore } = installFetch(fixture)
+
+      try {
+        const [first, second] = await Promise.all([
+          service.getImageContent(toBase64(url)),
+          service.getImageContent(toBase64(url)),
+        ])
+        expect(first.contentType).toBe('image/webp')
+        expect(second.contentType).toBe('image/webp')
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+      } finally {
+        restore()
+      }
+    })
+
     it('allows non-allowlisted public hosts when trustedCaller is true (admin poster update)', async () => {
       mockS3.getFileBytes = mock(() => Promise.resolve(null))
       mockS3.uploadFile = mock(() => Promise.resolve()) as any
-      const strictService = new ImgService(mockS3, undefined, { exists: async () => false })
+      const strictService = new ImgService(
+        mockS3,
+        { bucket: TEST_BUCKET },
+        { exists: async () => false },
+      )
       const { fetchMock, restore } = installFetch(fixture)
 
       try {
         const result = await strictService.getImageContent(
           toBase64('https://93.184.216.34/custom-admin-poster.jpg'),
-          ImgVariant.POSTER,
+          ImageVariant.poster,
           { trustedCaller: true },
         )
         expect(result.contentType).toBe('image/webp')

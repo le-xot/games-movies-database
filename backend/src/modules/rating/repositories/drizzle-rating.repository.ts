@@ -1,12 +1,8 @@
 import crypto from 'node:crypto'
 import { recordRatings, records, users } from '@gmdb/database/schema'
 import { and, count, desc, eq, inArray } from 'drizzle-orm'
-import { emptyFriendsCounts, getTopGrade } from '../entities/rating-domain.entity'
-import type {
-  FriendsAggregate,
-  FriendsCounts,
-  RatingDomain,
-} from '../entities/rating-domain.entity'
+import { emptyFriendsCounts, getTopGrade } from '../rating.types'
+import type { FriendsAggregate, FriendsCounts, RatingDomain } from '../rating.types'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 import type { RecordGrade } from '@gmdb/contract'
 import type { SelectRow } from '@gmdb/database'

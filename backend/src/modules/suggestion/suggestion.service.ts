@@ -3,8 +3,8 @@ import { emitWs, type DomainEvents } from '@backend/utils/domain-events'
 import { BadRequestError, ForbiddenError, NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
-import type { SuggestionRulesDomain } from '@backend/modules/suggestion/entities/suggestion-rules.entity'
 import type { DrizzleSuggestionRepository } from '@backend/modules/suggestion/repositories/drizzle-suggestion.repository'
+import type { SuggestionRulesDomain } from '@backend/modules/suggestion/suggestion.types'
 
 const GENRE_PERMISSION_MESSAGES: Record<RecordGenre, string> = {
   [RecordGenre.ANIME]: 'Прошу пока аниме не советовать',

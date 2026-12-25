@@ -80,8 +80,8 @@
   второй делает `static` типом `Date`, а по проводу придёт строка.
 - **`t.Unsafe` в схемах ответа запрещён** — ломает рантайм-валидацию TypeBox.
 - **`null` в ответе** Elysia отдаёт пустым телом; для nullable нужен явный `Response('null')`.
-- **Числа в query**: если в схеме есть `t.Ref`, Elysia перестаёт приводить строки к числу —
-  для этого есть `coerceQueryNumbers` (`gateway/query.ts`).
+- **Прямые схемы TypeBox**: в роутах используются прямые ссылки на TypeBox-константы без `t.Ref` и
+  реестров `.model(...)`, поэтому Elysia сама приводит query-параметры к числам и массивам.
 - **Enum'ы — из `@gmdb/contract`.** TypeBox-схемы собираются штатным `t.Enum` (`gateway/models.ts`),
   `pgEnum` — те же константы; совпадение множеств проверяет `gateway/__tests__/enum-sources.spec.ts`.
   Порядок значений в БД исторический, порядок отображения задаёт контракт.
@@ -119,9 +119,9 @@
   задаётся один раз в `main.ts` через `configureLogger`.
 - `console.*` вне логгера разрешён только в `main.ts`, скриптах и тестовых харнессах —
   это проверяет oxlint (`eslint/no-console`) в `.oxlintrc.json`.
-- `process.env` читается только в `utils/env.ts`; сервисы получают значения через
-  `env.*` или конструктор (`DrizzleService(env.DATASOURCE_URL)`). Нарушение ловит
-  `backend/src/__tests__/architecture.spec.ts`.
+- `process.env` читается только в `utils/env.ts`, а сам `utils/env.ts` импортируется только в
+  `main.ts` и `server/container.ts` — сервисы получают типизированный конфиг через конструктор.
+  Нарушение ловит `backend/src/__tests__/architecture.spec.ts`.
 
 ## WebSocket
 

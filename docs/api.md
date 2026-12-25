@@ -136,14 +136,14 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 
 ## Пользователи
 
-| Метод    | Путь                  | Доступ | Лимит  | Описание                     |
-| -------- | --------------------- | ------ | ------ | ---------------------------- |
-| `GET`    | `/users/users`        | admin  | public | список пользователей (админ) |
-| `GET`    | `/users/owner`        | public | public | профиль админа (владельца)   |
-| `GET`    | `/users/:id`          | admin  | public | карточка пользователя        |
-| `GET`    | `/users/:id/accounts` | admin  | public | привязки пользователя        |
-| `DELETE` | `/users/:id`          | admin  | write  | удалить пользователя         |
-| `POST`   | `/users/:id/merge`    | admin  | write  | склеить аккаунты             |
+| Метод    | Путь                  | Доступ | Лимит  | Описание                                  |
+| -------- | --------------------- | ------ | ------ | ----------------------------------------- |
+| `GET`    | `/users`              | admin  | public | список пользователей с `accounts` (админ) |
+| `GET`    | `/users/owner`        | public | public | профиль админа (владельца)                |
+| `GET`    | `/users/:id`          | admin  | public | карточка пользователя                     |
+| `GET`    | `/users/:id/accounts` | admin  | public | привязки пользователя                     |
+| `DELETE` | `/users/:id`          | admin  | write  | удалить пользователя                      |
+| `POST`   | `/users/:id/merge`    | admin  | write  | склеить аккаунты                          |
 
 ## Статистика, очередь, лимиты
 
@@ -181,7 +181,7 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 | `POST`  | `/wordle/practice/guess`   | public | wordlePractice | попытка в тренировке                            |
 | `POST`  | `/wordle/practice/give-up` | public | wordlePractice | сдаться в тренировке и раскрыть слово           |
 | `GET`   | `/wordle/notifications`    | user   | public         | статус подписки                                 |
-| `PATCH` | `/wordle/notifications`    | user   | public         | вкл/выкл и время слотов (МСК)                   |
+| `PATCH` | `/wordle/notifications`    | user   | write          | вкл/выкл и время слотов (МСК)                   |
 
 ## Погода и Telegram-уведомления
 
@@ -189,7 +189,7 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 | -------- | -------------------------------- | ------ | ----------- | ------------------------------------------------------------------------------------- |
 | `GET`    | `/weather`                       | public | public      | текущая погода для виджета на главной (`503`, пока кэш не прогрет)                    |
 | `POST`   | `/telegram/notifications/link`   | user   | write       | единый deep-link для привязки Telegram-чата к аккаунту                                |
-| `DELETE` | `/telegram/notifications`        | user   | public      | отвязать Telegram-чат от уведомлений аккаунта                                         |
+| `DELETE` | `/telegram/notifications`        | user   | write       | отвязать Telegram-чат от уведомлений аккаунта                                         |
 | `GET`    | `/weather/cities?q=...`          | user   | public      | поиск города (Open-Meteo Geocoding, язык `ru`)                                        |
 | `GET`    | `/weather/notifications`         | user   | public      | статус и настройки ежедневной рассылки погоды                                         |
 | `PATCH`  | `/weather/notifications`         | user   | write       | обновить `enabled`, `extended`, `cityId` (проверка на сервере), `sendTime`            |

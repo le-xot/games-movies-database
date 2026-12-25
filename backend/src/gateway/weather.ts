@@ -1,16 +1,14 @@
-import { UserRole } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
-import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
-import { apiErrorModels, errorBody, publicErrors, standardErrors } from '@backend/gateway/errors'
+import {
+  ADMIN_ROLES,
+  requireAuthenticated,
+  USER_ROLES,
+  type Authenticator,
+} from '@backend/gateway/auth'
+import { ApiErrorModel, publicErrors, standardErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
+import { ServiceUnavailableError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import type {
-  WeatherCity,
-  WeatherNotificationStatus,
-  WeatherNotificationUpdate,
-  WeatherPreviewInput,
-  WeatherPreviewResult,
-} from '@backend/modules/weather/entities/weather-notification.entity'
 
 const WEATHER_PREVIEW_FOCUS = {
   clothing: 'clothing',
@@ -18,112 +16,108 @@ const WEATHER_PREVIEW_FOCUS = {
   joke: 'joke',
 } as const
 
-/**
- * Описание погодного ответа в TypeBox — единственный источник формы на проводе.
- * Имена моделей фиксированы контрактом `$ref`: от них зависят типы фронта.
- */
-export const weatherModels = {
-  WeatherMainDTO: t.Object({
-    temp: t.Number(),
-    feels_like: t.Number(),
-    humidity: t.Number(),
-    pressure: t.Number(),
-  }),
-  WeatherConditionDTO: t.Object({
-    main: t.String(),
-    description: t.String(),
-  }),
-  WeatherWindDTO: t.Object({
-    speed: t.Number(),
-  }),
-  WeatherCloudsDTO: t.Object({
-    all: t.Number(),
-  }),
-  WeatherSysDTO: t.Object({
-    sunrise: t.Number(),
-    sunset: t.Number(),
-  }),
-  WeatherDTO: t.Object({
-    main: t.Ref('WeatherMainDTO'),
-    weather: t.Array(t.Ref('WeatherConditionDTO')),
-    wind: t.Ref('WeatherWindDTO'),
-    visibility: t.Number(),
-    clouds: t.Ref('WeatherCloudsDTO'),
-    sys: t.Ref('WeatherSysDTO'),
-    name: t.String(),
-  }),
-  WeatherCityDTO: t.Object({
-    id: t.Number(),
-    name: t.String(),
-    region: t.Nullable(t.String()),
-    country: t.Nullable(t.String()),
-    latitude: t.Number(),
-    longitude: t.Number(),
-    timezone: t.String(),
-    utcOffset: t.String(),
-    population: t.Number(),
-  }),
-  WeatherNotificationsStatusDTO: t.Object({
-    available: t.Boolean(),
-    connected: t.Boolean(),
-    telegramUsername: t.Nullable(t.String()),
-    enabled: t.Boolean(),
-    extended: t.Boolean(),
-    cityId: t.Nullable(t.Number()),
-    cityName: t.Nullable(t.String()),
-    region: t.Nullable(t.String()),
-    timezone: t.Nullable(t.String()),
-    utcOffset: t.Nullable(t.String()),
-    sendTime: t.String(),
-  }),
-  WeatherNotificationsUpdateDTO: t.Object({
-    enabled: t.Optional(t.Boolean()),
-    extended: t.Optional(t.Boolean()),
-    cityId: t.Optional(t.Number()),
-    sendTime: t.Optional(t.String()),
-  }),
-  WeatherNotificationsTestDTO: t.Object({
-    ok: t.Boolean(),
-  }),
-  WeatherPreviewFocus: t.Enum(WEATHER_PREVIEW_FOCUS),
-  WeatherPreviewRequestDTO: t.Object({
-    city: t.Optional(t.String()),
-    cityId: t.Optional(t.Number()),
-    date: t.Optional(t.String()),
-    focus: t.Optional(t.Ref('WeatherPreviewFocus')),
-    extended: t.Optional(t.Boolean()),
-    send: t.Optional(t.Boolean()),
-  }),
-  WeatherPreviewResponseDTO: t.Object({
-    city: t.String(),
-    date: t.String(),
-    focus: t.Ref('WeatherPreviewFocus'),
-    extended: t.Boolean(),
-    text: t.String(),
-    length: t.Number(),
-    llmUsed: t.Boolean(),
-    holidays: t.Array(t.String()),
-    sent: t.Boolean(),
-  }),
-}
+const WeatherMainDTO = t.Object({
+  temp: t.Number(),
+  feels_like: t.Number(),
+  humidity: t.Number(),
+  pressure: t.Number(),
+})
 
-export type {
-  WeatherCity,
-  WeatherNotificationStatus,
-} from '@backend/modules/weather/entities/weather-notification.entity'
+const WeatherConditionDTO = t.Object({
+  main: t.String(),
+  description: t.String(),
+})
 
-/** Тип ответа собирается из статических типов схем (Ref'ы внутри модели дают unknown). */
-export type WeatherResponse = {
-  main: typeof weatherModels.WeatherMainDTO.static
-  weather: (typeof weatherModels.WeatherConditionDTO.static)[]
-  wind: typeof weatherModels.WeatherWindDTO.static
-  visibility: number
-  clouds: typeof weatherModels.WeatherCloudsDTO.static
-  sys: typeof weatherModels.WeatherSysDTO.static
-  name: string
-}
+const WeatherWindDTO = t.Object({
+  speed: t.Number(),
+})
 
-/** Что гейтвею нужно от доменного слоя. Ни Nest, ни HTTP здесь нет. */
+const WeatherCloudsDTO = t.Object({
+  all: t.Number(),
+})
+
+const WeatherSysDTO = t.Object({
+  sunrise: t.Number(),
+  sunset: t.Number(),
+})
+
+const WeatherDTO = t.Object({
+  main: WeatherMainDTO,
+  weather: t.Array(WeatherConditionDTO),
+  wind: WeatherWindDTO,
+  visibility: t.Number(),
+  clouds: WeatherCloudsDTO,
+  sys: WeatherSysDTO,
+  name: t.String(),
+})
+
+const WeatherCityDTO = t.Object({
+  id: t.Number(),
+  name: t.String(),
+  region: t.Nullable(t.String()),
+  country: t.Nullable(t.String()),
+  latitude: t.Number(),
+  longitude: t.Number(),
+  timezone: t.String(),
+  utcOffset: t.String(),
+  population: t.Number(),
+})
+
+const WeatherNotificationsStatusDTO = t.Object({
+  available: t.Boolean(),
+  connected: t.Boolean(),
+  telegramUsername: t.Nullable(t.String()),
+  enabled: t.Boolean(),
+  extended: t.Boolean(),
+  cityId: t.Nullable(t.Number()),
+  cityName: t.Nullable(t.String()),
+  region: t.Nullable(t.String()),
+  timezone: t.Nullable(t.String()),
+  utcOffset: t.Nullable(t.String()),
+  sendTime: t.String(),
+})
+
+const WeatherNotificationsUpdateDTO = t.Object({
+  enabled: t.Optional(t.Boolean()),
+  extended: t.Optional(t.Boolean()),
+  cityId: t.Optional(t.Number()),
+  sendTime: t.Optional(t.String()),
+})
+
+const WeatherNotificationsTestDTO = t.Object({
+  ok: t.Boolean(),
+})
+
+const WeatherPreviewFocus = t.Enum(WEATHER_PREVIEW_FOCUS)
+
+const WeatherPreviewRequestDTO = t.Object({
+  city: t.Optional(t.String()),
+  cityId: t.Optional(t.Number()),
+  date: t.Optional(t.String()),
+  focus: t.Optional(WeatherPreviewFocus),
+  extended: t.Optional(t.Boolean()),
+  send: t.Optional(t.Boolean()),
+})
+
+const WeatherPreviewResponseDTO = t.Object({
+  city: t.String(),
+  date: t.String(),
+  focus: WeatherPreviewFocus,
+  extended: t.Boolean(),
+  text: t.String(),
+  length: t.Number(),
+  llmUsed: t.Boolean(),
+  holidays: t.Array(t.String()),
+  sent: t.Boolean(),
+})
+
+export type WeatherResponse = typeof WeatherDTO.static
+export type WeatherCity = typeof WeatherCityDTO.static
+export type WeatherNotificationStatus = typeof WeatherNotificationsStatusDTO.static
+export type WeatherNotificationUpdate = typeof WeatherNotificationsUpdateDTO.static
+export type WeatherPreviewInput = typeof WeatherPreviewRequestDTO.static
+export type WeatherPreviewResult = typeof WeatherPreviewResponseDTO.static
+
 export interface WeatherReader {
   getWeatherData(): Promise<WeatherResponse | null>
 }
@@ -146,9 +140,6 @@ export interface WeatherRouteDeps {
   rateLimit: RateLimiter
 }
 
-const USER_ROLES = [UserRole.USER, UserRole.ADMIN] as const
-const ADMIN_ROLES = [UserRole.ADMIN] as const
-
 export function weatherRoutes({
   weather,
   weatherNotifications,
@@ -162,25 +153,23 @@ export function weatherRoutes({
     await requireAuthenticated(auth, request, ADMIN_ROLES)
 
   return new Elysia({ name: 'weather' })
-    .model({ ...apiErrorModels, ...authModels, ...weatherModels })
     .get(
       '/weather',
-      async ({ set, request, server, route }) => {
+      async ({ request, server, route }) => {
         await limit({ request, server, route }, RATE_LIMITS.public)
 
         const data = await weather.getWeatherData()
 
         if (!data) {
-          set.status = 503
-          return errorBody(503, 'Weather data is not available yet')
+          throw new ServiceUnavailableError('Weather data is not available yet')
         }
 
         return data
       },
       {
         response: {
-          200: 'WeatherDTO' as const,
-          503: 'ApiErrorDto' as const,
+          200: WeatherDTO,
+          503: ApiErrorModel,
           ...publicErrors(),
         },
       },
@@ -196,7 +185,7 @@ export function weatherRoutes({
       {
         query: t.Object({ q: t.String({ maxLength: 100 }) }),
         response: {
-          200: t.Array(t.Ref('WeatherCityDTO')),
+          200: t.Array(WeatherCityDTO),
           ...standardErrors(),
         },
       },
@@ -210,7 +199,7 @@ export function weatherRoutes({
       },
       {
         response: {
-          200: 'WeatherNotificationsStatusDTO' as const,
+          200: WeatherNotificationsStatusDTO,
           ...standardErrors(),
         },
       },
@@ -226,9 +215,9 @@ export function weatherRoutes({
         )
       },
       {
-        body: 'WeatherNotificationsUpdateDTO' as const,
+        body: WeatherNotificationsUpdateDTO,
         response: {
-          200: 'WeatherNotificationsStatusDTO' as const,
+          200: WeatherNotificationsStatusDTO,
           ...standardErrors(),
         },
       },
@@ -242,7 +231,7 @@ export function weatherRoutes({
       },
       {
         response: {
-          200: 'WeatherNotificationsTestDTO' as const,
+          200: WeatherNotificationsTestDTO,
           ...standardErrors(),
         },
       },
@@ -253,15 +242,12 @@ export function weatherRoutes({
         await limit(ctx, RATE_LIMITS.write)
         const admin = await requireAdmin(ctx.request)
 
-        return await weatherNotifications.preview(
-          admin.id,
-          (ctx.body as WeatherPreviewInput | undefined) ?? {},
-        )
+        return await weatherNotifications.preview(admin.id, ctx.body ?? {})
       },
       {
-        body: t.Optional(t.Ref('WeatherPreviewRequestDTO')),
+        body: t.Optional(WeatherPreviewRequestDTO),
         response: {
-          200: 'WeatherPreviewResponseDTO' as const,
+          200: WeatherPreviewResponseDTO,
           ...standardErrors(),
         },
       },

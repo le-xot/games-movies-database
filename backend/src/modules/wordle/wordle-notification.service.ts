@@ -26,20 +26,20 @@ import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { computeWordleStats } from '@backend/modules/wordle/wordle.stats'
 import { BadRequestError, NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
-import { redisSend } from '@backend/utils/redis'
+import { claimRedisKey, deleteRedisKey } from '@backend/utils/redis'
+import { DAY_MS } from '@backend/utils/time'
 import type { TelegramNotificationChatRecord } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import type { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
 import type { TelegramCommandContext } from '@backend/modules/telegram/telegram-bot.types'
 import type { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
+import type { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
 import type {
   WordleNotificationStatus,
   WordleNotificationUpdate,
-} from '@backend/modules/wordle/entities/wordle-notification.entity'
-import type { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
+} from '@backend/modules/wordle/wordle-notification.types'
 import type { WordleGameStatus } from '@gmdb/contract'
 import type { RedisClient } from 'bun'
 
-const DAY_MS = 24 * 60 * 60 * 1000
 export const DEDUP_TTL_SECONDS = 259_200
 export const DEDUP_KEY_PREFIX = 'wordle:notify'
 
@@ -238,28 +238,16 @@ export class WordleNotificationService {
     return `${DEDUP_KEY_PREFIX}:${slot}:${date}:${userId}`
   }
 
-  private async claimSend(key: string): Promise<boolean> {
-    try {
-      const result = await redisSend(this.redis, 'SET', [
-        key,
-        '1',
-        'EX',
-        String(DEDUP_TTL_SECONDS),
-        'NX',
-      ])
-      return result === 'OK'
-    } catch (error) {
+  private claimSend(key: string): Promise<boolean> {
+    return claimRedisKey(this.redis, key, DEDUP_TTL_SECONDS, (error) => {
       this.logger.warn(`Redis unavailable, skipping send to prevent duplicates: ${String(error)}`)
-      return false
-    }
+    })
   }
 
-  private async releaseClaim(key: string): Promise<void> {
-    try {
-      await redisSend(this.redis, 'DEL', [key])
-    } catch (error) {
+  private releaseClaim(key: string): Promise<void> {
+    return deleteRedisKey(this.redis, key, (error) => {
       this.logger.warn(`Redis unavailable, clearing sent marker skipped: ${String(error)}`)
-    }
+    })
   }
 
   async getStatus(userId: string): Promise<WordleNotificationStatus> {

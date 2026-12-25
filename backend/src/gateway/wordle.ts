@@ -1,39 +1,109 @@
 import crypto from 'node:crypto'
-import { UserRole, WordleGameStatus, WordleHistoryStatus, WordleLetterState } from '@gmdb/contract'
+import { WordleGameStatus, WordleHistoryStatus, WordleLetterState } from '@gmdb/contract'
 import { Value } from '@sinclair/typebox/value'
 import { Elysia, t } from 'elysia'
 import {
-  authModels,
-  type Authenticator,
   readCookie,
   requireAuthenticated,
   requireRole,
   resolveUser,
+  USER_ROLES,
+  type Authenticator,
 } from '@backend/gateway/auth'
 import { serializeCookie } from '@backend/gateway/cookies'
-import { standardErrors, apiErrorModels, publicErrors } from '@backend/gateway/errors'
+import { publicErrors, standardErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { BadRequestError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-import type {
-  WordleNotificationStatus,
-  WordleNotificationUpdate,
-} from '@backend/modules/wordle/entities/wordle-notification.entity'
-import type {
-  WordleLeaderboard,
-  WordlePracticeState,
-  WordleState,
-  WordleStats,
-} from '@backend/modules/wordle/entities/wordle.entity'
 
-const wordleGameStatusSchema = t.Enum(WordleGameStatus)
-const wordleLetterStateSchema = t.Enum(WordleLetterState)
+export const WordleGameStatusSchema = t.Enum(WordleGameStatus)
+export const WordleLetterStateSchema = t.Enum(WordleLetterState)
+export const WordleHistoryStatusSchema = t.Enum(WordleHistoryStatus)
+
+const WordleGuessDTO = t.Object({
+  word: t.String(),
+})
+
 const wordleGuessStateSchema = t.Object({
   word: t.String(),
-  states: t.Array(wordleLetterStateSchema),
+  states: t.Array(WordleLetterStateSchema),
 })
+
+const WordleDailyGuessDTO = t.Object({
+  states: t.Array(WordleLetterStateSchema),
+})
+
+const WordleStateDTO = t.Object({
+  date: t.String(),
+  status: WordleGameStatusSchema,
+  attempts: t.Number(),
+  maxAttempts: t.Number(),
+  wordLength: t.Number(),
+  guesses: t.Array(wordleGuessStateSchema),
+  answer: t.Nullable(t.String()),
+  yesterdayAnswer: t.String(),
+  msUntilNextWord: t.Number(),
+})
+
+const WordleHistoryDayDTO = t.Object({
+  date: t.String(),
+  status: WordleHistoryStatusSchema,
+  attempts: t.Nullable(t.Number()),
+})
+
+const WordleStatsDTO = t.Object({
+  played: t.Number(),
+  wins: t.Number(),
+  winRate: t.Number(),
+  avgAttempts: t.Number(),
+  currentStreak: t.Number(),
+  maxStreak: t.Number(),
+  distribution: t.Array(t.Number()),
+  totalPlayers: t.Number(),
+  rank: t.Nullable(t.Number()),
+  history: t.Array(WordleHistoryDayDTO),
+})
+
+const WordleLeaderboardEntryDTO = t.Object({
+  userId: t.String(),
+  login: t.String(),
+  profileImageUrl: t.String(),
+  color: t.String(),
+  avatarFrameId: t.Nullable(t.String()),
+  played: t.Number(),
+  wins: t.Number(),
+  winRate: t.Number(),
+  avgAttempts: t.Number(),
+  currentStreak: t.Number(),
+  maxStreak: t.Number(),
+})
+
+const WordleDailyLeaderboardEntryDTO = t.Object({
+  userId: t.String(),
+  login: t.String(),
+  profileImageUrl: t.String(),
+  color: t.String(),
+  avatarFrameId: t.Nullable(t.String()),
+  status: WordleGameStatusSchema,
+  attempts: t.Number(),
+  guesses: t.Array(WordleDailyGuessDTO),
+})
+
+const WordleDailyLeaderboardDTO = t.Object({
+  entries: t.Array(WordleDailyLeaderboardEntryDTO),
+  total: t.Number(),
+})
+
+const WordleLeaderboardDTO = t.Object({
+  entries: t.Array(WordleLeaderboardEntryDTO),
+  totalPlayers: t.Number(),
+  totalGames: t.Number(),
+  winsToday: t.Number(),
+  today: WordleDailyLeaderboardDTO,
+})
+
 const wordlePracticeStateSchema = t.Object({
-  status: wordleGameStatusSchema,
+  status: WordleGameStatusSchema,
   attempts: t.Number(),
   maxAttempts: t.Number(),
   wordLength: t.Number(),
@@ -43,109 +113,30 @@ const wordlePracticeStateSchema = t.Object({
   sessionSolved: t.Number(),
 })
 
-export const wordleModels = {
-  WordleGameStatus: wordleGameStatusSchema,
-  WordleLetterState: wordleLetterStateSchema,
-  WordleHistoryStatus: t.Enum(WordleHistoryStatus),
-  WordleGuessDTO: t.Object({
-    word: t.String(),
-  }),
-  WordleGuessStateDTO: wordleGuessStateSchema,
-  WordleDailyGuessDTO: t.Object({
-    states: t.Array(t.Ref('WordleLetterState')),
-  }),
-  WordleStateDTO: t.Object({
-    date: t.String(),
-    status: t.Ref('WordleGameStatus'),
-    attempts: t.Number(),
-    maxAttempts: t.Number(),
-    wordLength: t.Number(),
-    guesses: t.Array(t.Ref('WordleGuessStateDTO')),
-    answer: t.Nullable(t.String()),
-    yesterdayAnswer: t.String(),
-    msUntilNextWord: t.Number(),
-  }),
-  WordleHistoryDayDTO: t.Object({
-    date: t.String(),
-    status: t.Ref('WordleHistoryStatus'),
-    attempts: t.Nullable(t.Number()),
-  }),
-  WordleStatsDTO: t.Object({
-    played: t.Number(),
-    wins: t.Number(),
-    winRate: t.Number(),
-    avgAttempts: t.Number(),
-    currentStreak: t.Number(),
-    maxStreak: t.Number(),
-    distribution: t.Array(t.Number()),
-    totalPlayers: t.Number(),
-    rank: t.Nullable(t.Number()),
-    history: t.Array(t.Ref('WordleHistoryDayDTO')),
-  }),
-  WordleLeaderboardEntryDTO: t.Object({
-    userId: t.String(),
-    login: t.String(),
-    profileImageUrl: t.String(),
-    color: t.String(),
-    avatarFrameId: t.Nullable(t.String()),
-    played: t.Number(),
-    wins: t.Number(),
-    winRate: t.Number(),
-    avgAttempts: t.Number(),
-    currentStreak: t.Number(),
-    maxStreak: t.Number(),
-  }),
-  WordleDailyLeaderboardEntryDTO: t.Object({
-    userId: t.String(),
-    login: t.String(),
-    profileImageUrl: t.String(),
-    color: t.String(),
-    avatarFrameId: t.Nullable(t.String()),
-    status: t.Ref('WordleGameStatus'),
-    attempts: t.Number(),
-    guesses: t.Array(t.Ref('WordleDailyGuessDTO')),
-  }),
-  WordleDailyLeaderboardDTO: t.Object({
-    entries: t.Array(t.Ref('WordleDailyLeaderboardEntryDTO')),
-    total: t.Number(),
-  }),
-  WordleLeaderboardDTO: t.Object({
-    entries: t.Array(t.Ref('WordleLeaderboardEntryDTO')),
-    totalPlayers: t.Number(),
-    totalGames: t.Number(),
-    winsToday: t.Number(),
-    today: t.Ref('WordleDailyLeaderboardDTO'),
-  }),
-  WordlePracticeStateDTO: wordlePracticeStateSchema,
-}
+const WordleNotificationsStatusDTO = t.Object({
+  available: t.Boolean(),
+  connected: t.Boolean(),
+  morningEnabled: t.Boolean(),
+  morningTime: t.String(),
+  eveningEnabled: t.Boolean(),
+  eveningTime: t.String(),
+  telegramUsername: t.Nullable(t.String()),
+})
 
-export const wordleNotificationModels = {
-  WordleNotificationsStatusDTO: t.Object({
-    available: t.Boolean(),
-    connected: t.Boolean(),
-    morningEnabled: t.Boolean(),
-    morningTime: t.String(),
-    eveningEnabled: t.Boolean(),
-    eveningTime: t.String(),
-    telegramUsername: t.Nullable(t.String()),
-  }),
-  WordleNotificationsUpdateDTO: t.Object({
-    morningEnabled: t.Optional(t.Boolean()),
-    eveningEnabled: t.Optional(t.Boolean()),
-    morningTime: t.Optional(t.String()),
-    eveningTime: t.Optional(t.String()),
-  }),
-}
+const WordleNotificationsUpdateDTO = t.Object({
+  morningEnabled: t.Optional(t.Boolean()),
+  eveningEnabled: t.Optional(t.Boolean()),
+  morningTime: t.Optional(t.String()),
+  eveningTime: t.Optional(t.String()),
+})
 
-// Порт и типы фронта: доменные формы Wordle (проводную форму держат модели выше).
-export type {
-  WordleGuessState,
-  WordleLeaderboard,
-  WordlePracticeState,
-  WordleState,
-  WordleStats,
-} from '@backend/modules/wordle/entities/wordle.entity'
-export type { WordleNotificationStatus } from '@backend/modules/wordle/entities/wordle-notification.entity'
+export type WordleGuessState = typeof wordleGuessStateSchema.static
+export type WordleState = typeof WordleStateDTO.static
+export type WordleStats = typeof WordleStatsDTO.static
+export type WordleLeaderboard = typeof WordleLeaderboardDTO.static
+export type WordlePracticeState = typeof wordlePracticeStateSchema.static
+export type WordleNotificationStatus = typeof WordleNotificationsStatusDTO.static
+export type WordleNotificationUpdate = typeof WordleNotificationsUpdateDTO.static
 
 export interface WordleServicePort {
   getState(userId: string): Promise<WordleState>
@@ -170,7 +161,6 @@ export interface WordleRouteDeps {
   rateLimit: RateLimiter
 }
 
-const USER_ROLES = [UserRole.USER, UserRole.ADMIN] as const
 const PRACTICE_GUEST_COOKIE = 'wordle_practice_sid'
 const PRACTICE_GUEST_TTL_SECONDS = 86_400
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -214,10 +204,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
     return { sessionId: `guest:${sid}`, setCookie }
   }
 
-  const wordleRouteModels = { ...apiErrorModels, ...authModels, ...wordleModels }
-
   return new Elysia({ name: 'wordle' })
-    .model({ ...wordleRouteModels, ...wordleNotificationModels })
     .get(
       '/wordle/state',
       async (ctx) => {
@@ -226,7 +213,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         return await wordle.getState((await requirePlayer(ctx.request)).id)
       },
       {
-        response: { 200: 'WordleStateDTO' as const, ...standardErrors() },
+        response: { 200: WordleStateDTO, ...standardErrors() },
       },
     )
     .post(
@@ -237,8 +224,8 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         return await wordle.makeGuess((await requirePlayer(ctx.request)).id, ctx.body.word)
       },
       {
-        body: 'WordleGuessDTO' as const,
-        response: { 200: 'WordleStateDTO' as const, ...standardErrors() },
+        body: WordleGuessDTO,
+        response: { 200: WordleStateDTO, ...standardErrors() },
       },
     )
     .get(
@@ -249,7 +236,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         return await wordle.getStats((await requirePlayer(ctx.request)).id)
       },
       {
-        response: { 200: 'WordleStatsDTO' as const, ...standardErrors() },
+        response: { 200: WordleStatsDTO, ...standardErrors() },
       },
     )
     .get(
@@ -260,7 +247,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         return await wordle.getLeaderboard()
       },
       {
-        response: { 200: 'WordleLeaderboardDTO' as const, ...publicErrors() },
+        response: { 200: WordleLeaderboardDTO, ...publicErrors() },
       },
     )
     .get(
@@ -271,10 +258,6 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         const session = await resolvePracticeSession(ctx.request, false)
         const state = session ? await wordle.getPracticeState(session.sessionId) : null
 
-        // Elysia отдаёт `null` пустым телом, а фронт читает JSON, поэтому для
-        // отсутствующего раунда отдаём явный JSON `null`. В обоих случаях
-        // возвращаем `Response`, но непустое состояние явно чистим и проверяем
-        // через TypeBox.
         if (state === null) {
           return new Response('null', { headers: { 'content-type': 'application/json' } })
         }
@@ -304,7 +287,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         return await wordle.startPractice(session.sessionId)
       },
       {
-        response: { 200: 'WordlePracticeStateDTO' as const, ...standardErrors() },
+        response: { 200: wordlePracticeStateSchema, ...standardErrors() },
       },
     )
     .post(
@@ -318,8 +301,8 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         return await wordle.makePracticeGuess(session.sessionId, ctx.body.word)
       },
       {
-        body: 'WordleGuessDTO' as const,
-        response: { 200: 'WordlePracticeStateDTO' as const, ...standardErrors() },
+        body: WordleGuessDTO,
+        response: { 200: wordlePracticeStateSchema, ...standardErrors() },
       },
     )
     .post(
@@ -333,7 +316,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         return await wordle.giveUpPractice(session.sessionId)
       },
       {
-        response: { 200: 'WordlePracticeStateDTO' as const, ...standardErrors() },
+        response: { 200: wordlePracticeStateSchema, ...standardErrors() },
       },
     )
     .get(
@@ -344,7 +327,7 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         return await wordleNotifications.getStatus((await requirePlayer(ctx.request)).id)
       },
       {
-        response: { 200: 'WordleNotificationsStatusDTO' as const, ...standardErrors() },
+        response: { 200: WordleNotificationsStatusDTO, ...standardErrors() },
       },
     )
     .patch(
@@ -358,8 +341,8 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         )
       },
       {
-        body: 'WordleNotificationsUpdateDTO' as const,
-        response: { 200: 'WordleNotificationsStatusDTO' as const, ...standardErrors() },
+        body: WordleNotificationsUpdateDTO,
+        response: { 200: WordleNotificationsStatusDTO, ...standardErrors() },
       },
     )
 }

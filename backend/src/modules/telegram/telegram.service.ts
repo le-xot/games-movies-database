@@ -1,8 +1,8 @@
 import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { env } from '@backend/utils/env'
 import { BadGatewayError, ServiceUnavailableError, UnauthorizedError } from '@backend/utils/errors'
+import { fetchJson, HttpRequestError } from '@backend/utils/http-client'
 import { Logger } from '@backend/utils/logger'
 import {
   TELEGRAM_OIDC_ISSUER,
@@ -12,12 +12,20 @@ import {
 import { buildTelegramAuthorizeUrl, createPkcePair, mapTelegramOidcClaims } from './telegram.utils'
 import type { TelegramProfile } from './telegram.types'
 
+export interface TelegramOidcConfig {
+  clientId?: string | undefined
+  clientSecret?: string | undefined
+  redirectUri?: string | undefined
+}
+
 export class TelegramService {
   private readonly logger = new Logger(TelegramService.name)
   private readonly jwks = createRemoteJWKSet(new URL(TELEGRAM_OIDC_JWKS_URL))
 
+  constructor(private readonly config: TelegramOidcConfig = {}) {}
+
   get isConfigured(): boolean {
-    return Boolean(env.TELEGRAM_CLIENT_ID && env.TELEGRAM_CLIENT_SECRET)
+    return Boolean(this.config.clientId && this.config.clientSecret)
   }
 
   assertConfigured(): void {
@@ -33,7 +41,7 @@ export class TelegramService {
     const { verifier, challenge } = createPkcePair()
     const url = buildTelegramAuthorizeUrl({
       clientId,
-      redirectUri: env.TELEGRAM_OIDC_REDIRECT_URI,
+      redirectUri: this.config.redirectUri ?? '',
       state,
       codeChallenge: challenge,
     })
@@ -46,30 +54,34 @@ export class TelegramService {
 
     const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString('base64')
 
-    const response = await fetch(TELEGRAM_OIDC_TOKEN_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Authorization: `Basic ${credentials}`,
-      },
-      body: new URLSearchParams({
-        grant_type: 'authorization_code',
-        code,
-        redirect_uri: env.TELEGRAM_OIDC_REDIRECT_URI,
-        client_id: clientId,
-        code_verifier: codeVerifier,
-      }).toString(),
-      signal: AbortSignal.timeout(15_000),
-    })
-
-    if (!response.ok) {
-      const body = await response.text()
-      this.logger.warn(`Telegram token exchange failed (${response.status}): ${body.slice(0, 200)}`)
+    let data: { id_token?: string }
+    try {
+      data = await fetchJson<{ id_token?: string }>(TELEGRAM_OIDC_TOKEN_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Authorization: `Basic ${credentials}`,
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: this.config.redirectUri ?? '',
+          client_id: clientId,
+          code_verifier: codeVerifier,
+        }).toString(),
+        timeoutMs: 15_000,
+      })
+    } catch (error) {
+      if (error instanceof HttpRequestError) {
+        const detail = error.isHttpError
+          ? `(${error.status}): ${error.bodyText.slice(0, 200)}`
+          : error.message
+        this.logger.warn(`Telegram token exchange failed ${detail}`)
+      }
       throw new BadGatewayError('Telegram token exchange failed')
     }
 
-    const data = (await response.json()) as { id_token?: string }
-    if (!data.id_token) {
+    if (!data?.id_token) {
       throw new BadGatewayError('Telegram did not return an id_token')
     }
 
@@ -80,7 +92,7 @@ export class TelegramService {
     try {
       const { payload } = await jwtVerify(idToken, this.jwks, {
         issuer: TELEGRAM_OIDC_ISSUER,
-        ...(env.TELEGRAM_CLIENT_ID ? { audience: env.TELEGRAM_CLIENT_ID } : {}),
+        ...(this.config.clientId ? { audience: this.config.clientId } : {}),
       })
       return mapTelegramOidcClaims(payload)
     } catch (error) {
@@ -92,8 +104,8 @@ export class TelegramService {
   private requireCredentials(): { clientId: string; clientSecret: string } {
     this.assertConfigured()
 
-    const clientId = env.TELEGRAM_CLIENT_ID
-    const clientSecret = env.TELEGRAM_CLIENT_SECRET
+    const clientId = this.config.clientId
+    const clientSecret = this.config.clientSecret
     if (!clientId || !clientSecret) {
       throw new ServiceUnavailableError('Telegram auth is not configured')
     }

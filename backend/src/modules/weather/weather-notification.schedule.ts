@@ -1,4 +1,4 @@
-const MINUTES_PER_DAY = 24 * 60
+import { formatHhMm, MINUTES_PER_DAY, parseHhMm } from '@backend/utils/time'
 
 export const DEFAULT_WEATHER_SEND_TIME = '08:00'
 export const PREPARE_LEAD_MINUTES = 3
@@ -12,18 +12,12 @@ export interface LocalClock {
 }
 
 export function parseSendTime(raw: string | null | undefined): number | null {
-  if (!raw) return null
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(raw.trim())
-  if (!match) return null
-  return Number(match[1]) * 60 + Number(match[2])
+  return parseHhMm(raw)?.totalMinutes ?? null
 }
 
 export function normalizeSendTime(raw: string | null | undefined): string | null {
-  const minutes = parseSendTime(raw)
-  if (minutes === null) return null
-  const hours = Math.floor(minutes / 60)
-  const mins = minutes % 60
-  return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`
+  const parsed = parseHhMm(raw)
+  return parsed ? formatHhMm(parsed.hours, parsed.minutes) : null
 }
 
 export function isValidTimeZone(timezone: string): boolean {

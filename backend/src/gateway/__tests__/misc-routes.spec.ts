@@ -119,15 +119,32 @@ describe('users', () => {
     expect(await response.json()).toEqual({ owner: null })
   })
 
-  it('requires admin auth for GET /users/users', async () => {
-    const guestRes = await build(null).handle(request('/users/users', {}, false))
+  it('requires admin auth for GET /users and returns embedded accounts', async () => {
+    const sampleUser = { ...ADMIN, accounts: [] }
+    const makeGateway = (user: GatewayUser | null) =>
+      createTestGateway({
+        auth: { resolve: async () => user },
+        users: {
+          getAll: async () => [sampleUser],
+          getOwner: async () => null,
+          getById: async () => null,
+          getAccounts: async () => [],
+          remove: async () => {},
+          merge: async () => {
+            throw new Error('not used')
+          },
+        },
+      })
+
+    const guestRes = await makeGateway(null).handle(request('/users', {}, false))
     expect(guestRes.status).toBe(401)
 
-    const userRes = await build(USER).handle(request('/users/users'))
+    const userRes = await makeGateway(USER).handle(request('/users'))
     expect(userRes.status).toBe(403)
 
-    const adminRes = await build(ADMIN).handle(request('/users/users'))
+    const adminRes = await makeGateway(ADMIN).handle(request('/users'))
     expect(adminRes.status).toBe(200)
+    expect(await adminRes.json()).toEqual([sampleUser])
   })
 
   it('returns 404 for an unknown user', async () => {

@@ -2,7 +2,7 @@ import { RecordStatus } from '@gmdb/contract'
 import { records } from '@gmdb/database/schema'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
+import type { RecordWithRelations } from '@backend/modules/record/record.types'
 import type { RecordType } from '@gmdb/contract'
 
 export class DrizzleQueueRepository {

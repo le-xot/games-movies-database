@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { RecordGrade } from '@gmdb/contract'
-import { emptyFriendsCounts, getTopGrade } from '../entities/rating-domain.entity'
+import { emptyFriendsCounts, getTopGrade } from '../rating.types'
 
 describe('getTopGrade', () => {
   it('returns null when counts are empty', () => {

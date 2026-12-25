@@ -70,7 +70,7 @@ describe('архитектура backend', () => {
 
     for (const file of files) {
       const text = await readFile(file, 'utf8')
-      for (const match of text.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)) {
+      for (const match of text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
         const target = resolveSpecifier(file, match[1] ?? '')
         if (target) imported.add(target)
       }
@@ -87,8 +87,8 @@ describe('архитектура backend', () => {
 
   /**
    * Class-DTO и class-Entity — наследие Nest: инстансов не было, формы
-   * дублировали TypeBox. Доменные формы живут интерфейсами в `entities/`;
-   * новая `.dto.ts` или `export class *(DTO|Dto|Entity)` — регресс.
+   * дублировали TypeBox. Доменные формы живут интерфейсами в `{module}.types.ts`;
+   * новые `.dto.ts`, `.entity.ts` или `export class *(DTO|Dto|Entity)` — регресс.
    */
   it('в домене нет class-DTO и class-Entity', async () => {
     const files = await collectTypeScriptFiles(join(SOURCE_ROOT, 'modules'))
@@ -96,7 +96,7 @@ describe('архитектура backend', () => {
 
     for (const file of files) {
       const rel = relative(SOURCE_ROOT, file)
-      if (rel.endsWith('.dto.ts')) {
+      if (rel.endsWith('.dto.ts') || rel.endsWith('.entity.ts')) {
         offenders.push(rel)
         continue
       }
@@ -176,6 +176,51 @@ describe('архитектура backend', () => {
 
       const text = await readFile(file, 'utf8')
       if (/\bprocess\.env\b/.test(text)) offenders.push(rel)
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('в гейтвее нет t.Ref и реестров .model(...)', async () => {
+    const gatewayFiles = (await collectTypeScriptFiles(join(SOURCE_ROOT, 'gateway'))).filter(
+      (file) => !file.endsWith('.spec.ts'),
+    )
+    const offenders: string[] = []
+
+    for (const file of gatewayFiles) {
+      const text = await readFile(file, 'utf8')
+      const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+      if (/\b(?:t|Type)\.Ref\s*\(|\.\s*model\s*\(/.test(code)) {
+        offenders.push(relative(SOURCE_ROOT, file))
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('импортирует utils/env.ts только в main.ts и server/container.ts', async () => {
+    const files = await collectTypeScriptFiles(SOURCE_ROOT)
+    const allowed = new Set(['main.ts', 'server/container.ts', 'utils/env.ts'])
+    const envFile = join(SOURCE_ROOT, 'utils/env.ts')
+    const offenders: string[] = []
+
+    for (const file of files) {
+      const rel = relative(SOURCE_ROOT, file)
+      if (
+        allowed.has(rel) ||
+        rel.endsWith('.spec.ts') ||
+        /(^|\/)(__tests__|__integration__|__e2e__)\//.test(rel)
+      ) {
+        continue
+      }
+
+      const text = await readFile(file, 'utf8')
+      for (const match of text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+        if (resolveSpecifier(file, match[1] ?? '') === envFile) {
+          offenders.push(rel)
+          break
+        }
+      }
     }
 
     expect(offenders.sort()).toEqual([])

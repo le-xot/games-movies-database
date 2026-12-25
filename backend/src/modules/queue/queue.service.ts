@@ -1,6 +1,6 @@
 import { RecordGenre, RecordType } from '@gmdb/contract'
 import type { DrizzleQueueRepository } from './repositories/drizzle-queue.repository'
-import type { Queue, QueueItem } from '@backend/modules/queue/queue.entity'
+import type { Queue, QueueItem } from '@backend/modules/queue/queue.types'
 
 export class QueueService {
   constructor(private readonly queueRepository: DrizzleQueueRepository) {}

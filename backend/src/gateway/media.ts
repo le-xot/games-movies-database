@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { ImageVariant } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
-import { apiErrorModels, errorBody, publicErrors } from '@backend/gateway/errors'
+import { publicErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
+import { NotFoundError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
 export interface ImageReader {
@@ -29,14 +30,13 @@ export function mediaRoutes({ images, avatars, rateLimit }: MediaRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
 
   return new Elysia({ name: 'media' })
-    .model({ ...apiErrorModels })
     .get(
       '/img',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.img)
 
         const query = ctx.query
-        const variant = query.variant ?? 'poster'
+        const variant = query.variant ?? ImageVariant.poster
         const etag = `"${createHash('sha256').update(`${query.urlEncoded}:${variant}`).digest('hex')}"`
 
         if (ctx.request.headers.get('if-none-match') === etag) {
@@ -75,11 +75,7 @@ export function mediaRoutes({ images, avatars, rateLimit }: MediaRouteDeps) {
         const avatar = await avatars.getAvatar(ctx.params.userId)
 
         if (!avatar) {
-          // Контракт обещает `ApiErrorDto` на 404 — пустое тело ему противоречит.
-          return new Response(JSON.stringify(errorBody(404, 'Not Found')), {
-            status: 404,
-            headers: { 'content-type': 'application/json; charset=utf-8' },
-          })
+          throw new NotFoundError('Not Found')
         }
 
         const headers: Record<string, string> = {

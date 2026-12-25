@@ -1,6 +1,4 @@
-import type { WordleLetterState } from '@backend/modules/wordle/wordle.scoring'
-import type { WordleHistoryStatus } from '@backend/modules/wordle/wordle.stats'
-import type { WordleGameStatus } from '@gmdb/contract'
+import type { WordleGameStatus, WordleHistoryStatus, WordleLetterState } from '@gmdb/contract'
 
 /**
  * Доменные типы Wordle: их отдают сервисы и на них же типизированы порты

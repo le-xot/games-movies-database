@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { Logger } from '@backend/utils/logger'
 import { WeatherService } from '../weather.service'
-import type { WeatherSnapshot } from '../entities/weather.entity'
+import type { WeatherSnapshot } from '../weather.types'
 import type { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
 
 const validWeather: WeatherSnapshot = {
@@ -86,5 +86,24 @@ describe('WeatherService', () => {
     expect(errorSpy).toHaveBeenCalledTimes(2)
     expect(errorSpy.mock.calls[0]?.[0]).toBe('Failed to fetch weather data:')
     expect(String(errorSpy.mock.calls[0]?.[1])).toContain('503')
+  })
+
+  it('deduplicates concurrent refresh calls via Singleflight', async () => {
+    const { promise: gate, resolve } = Promise.withResolvers<WeatherSnapshot>()
+    const getCurrentSnapshot = mock(() => gate)
+    const openMeteo = { getCurrentSnapshot } as unknown as OpenMeteoService
+    const service = new WeatherService(openMeteo, {
+      lat: '54.7783',
+      lon: '56.0735',
+      city: 'Уфа',
+    })
+
+    const first = service.refresh()
+    const second = service.refresh()
+    resolve(validWeather)
+    await Promise.all([first, second])
+
+    expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
+    expect(await service.getWeatherData()).toEqual(validWeather)
   })
 })

@@ -1,5 +1,5 @@
 import { limits } from '@gmdb/database/schema'
-import type { LimitDomain } from '../entities/limit.entity'
+import type { LimitDomain } from '../limit.types'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 import type { LimitType } from '@gmdb/contract'
 

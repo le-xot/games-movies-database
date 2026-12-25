@@ -1,12 +1,14 @@
-import { UserRole } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
-import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
-import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
+import {
+  requireAuthenticated,
+  USER_ROLES,
+  UserEntity,
+  type Authenticator,
+} from '@backend/gateway/auth'
+import { standardErrors } from '@backend/gateway/errors'
 import { PG_INT_ID } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-
-const { UserEntity } = authModels
 
 export const LikeEntity = t.Object({
   id: t.String(),
@@ -16,16 +18,12 @@ export const LikeEntity = t.Object({
   createdAt: t.String(),
 })
 
-export const likeModels = {
-  LikeCreateDTO: t.Object({
-    recordId: PG_INT_ID,
-  }),
-  LikeEntity,
-}
+const LikeCreateDTO = t.Object({
+  recordId: PG_INT_ID,
+})
 
 export type Like = typeof LikeEntity.static
 
-/** Что гейтвею нужно от домена лайков. */
 export interface LikesService {
   createLike(userId: string, recordId: number): Promise<Like>
   deleteLike(userId: string, recordId: number): Promise<void>
@@ -37,13 +35,10 @@ export interface LikeRouteDeps {
   rateLimit: RateLimiter
 }
 
-const USER_ROLES = [UserRole.USER, UserRole.ADMIN] as const
-
 export function likeRoutes({ likes, auth, rateLimit }: LikeRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
 
   return new Elysia({ name: 'likes' })
-    .model({ ...apiErrorModels, ...authModels, ...likeModels })
     .post(
       '/likes',
       async ({ request, server, route, body }) => {
@@ -54,9 +49,9 @@ export function likeRoutes({ likes, auth, rateLimit }: LikeRouteDeps) {
         return await likes.createLike(user.id, body.recordId)
       },
       {
-        body: 'LikeCreateDTO',
+        body: LikeCreateDTO,
         response: {
-          200: 'LikeEntity' as const,
+          200: LikeEntity,
           ...standardErrors(),
         },
       },

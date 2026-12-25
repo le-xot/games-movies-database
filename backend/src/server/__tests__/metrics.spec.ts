@@ -162,7 +162,7 @@ describe('Prometheus metrics', () => {
       onPublished: (event) => metrics.recordWsEvent(event),
     })
 
-    emitter.emit(WsEvents.UPDATE_LIKES, { id: 1 })
+    emitter.emit(WsEvents.UPDATE_LIKES, { recordId: 1, userId: 'u1', action: 'created' })
 
     expect(published).toHaveLength(1)
     expect(metrics.render()).toContain(

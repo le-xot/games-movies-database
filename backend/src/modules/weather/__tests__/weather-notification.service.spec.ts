@@ -17,7 +17,7 @@ import {
 import type {
   WeatherCity,
   WeatherDailyForecast,
-} from '@backend/modules/weather/entities/weather-notification.entity'
+} from '@backend/modules/weather/weather-notification.types'
 import type { RedisClient } from 'bun'
 
 const BOT_INFO = {

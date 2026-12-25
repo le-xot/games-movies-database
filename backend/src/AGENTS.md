@@ -43,15 +43,15 @@ backend/src/
 
 ## CONVENTIONS
 
-- **Роут = модель + ответ по кодам.** Модели TypeBox (`RecordEntity`, `ApiErrorDto`)
+- **Роут = прямая TypeBox-схема + ответ по кодам.** Модели TypeBox (`RecordEntity`, `ApiErrorModel`)
   объявлены в самом гейтвее; `api-types.ts` — ручные алиасы для фронта, генерации нет.
-  От имён моделей зависит `$ref` внутри приложения.
-- **Модели регистрируются в том плагине, где объявлен роут.** Ссылка `200: 'X'`
-  проверяется по реестру того `Elysia`, на котором висит роут.
-- **Порядок middleware**: лимит → auth → роли. Тесты это фиксируют.
+  Схемы передаются напрямую в `body:` и `response:` (без `.model(...)` и `t.Ref(...)`),
+  поэтому Elysia сама приводит query-числа и массивы.
+- **Порядок middleware**: лимит → auth → роли (`USER_ROLES` / `ADMIN_ROLES` из `gateway/auth.ts`).
+- **Ошибки**: публичные роуты без auth используют `publicErrors()`, защищённые — `standardErrors()`.
 - **`onTransform` только на уровне плагина**: в опциях роута Elysia его игнорирует.
-- **Числа в query**: если в схеме есть `t.Ref`, Elysia перестаёт приводить строки к
-  числу — используйте `coerceQueryNumbers` (см. `gateway/query.ts`).
+- **Внешние HTTP-вызовы и конфиг**: `utils/http-client.ts` (`fetchJson`, `fetchText`,
+  `Singleflight`); `utils/env.ts` импортируется только в `main.ts` и `server/container.ts`.
 - **Домен не знает про HTTP-слой.** Гейтвей получает порты (`WeatherReader`,
   `LikesService`), а не классы Nest.
   Из `modules/` гейтвею разрешены только чистые функции и константы — это проверяет
@@ -69,7 +69,9 @@ backend/src/
 - **SQL в сервисах**: доменный сервис не импортирует `DrizzleService`/`@gmdb/database/schema` —
   только через репозиторий; проверяет `__tests__/architecture.spec.ts`.
 - **`console.*` в коде** — только `utils/logger.ts`, `main.ts` и скрипты; oxlint это ловит.
-- **`process.env`** — только в `utils/env.ts`; иначе падает `__tests__/architecture.spec.ts`.
+- **`process.env` / `utils/env.ts`**: `process.env` — только в `utils/env.ts`, а сам `env` —
+  только в `main.ts` и `server/container.ts` (сервисы получают конфиг в конструктор); иначе
+  падает `__tests__/architecture.spec.ts`.
 - **`t.Unsafe` в схемах ответа**: ломает рантайм-валидацию TypeBox («Unknown type»),
   выглядит валидным в типах и падает 500 на живом запросе.
 - **`null` в ответе**: Elysia отдаёт пустое тело — для nullable-ответов нужен явный

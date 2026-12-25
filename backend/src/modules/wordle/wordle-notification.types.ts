@@ -13,8 +13,8 @@ export interface WordleNotificationStatus {
 }
 
 export interface WordleNotificationUpdate {
-  morningEnabled?: boolean
-  eveningEnabled?: boolean
-  morningTime?: string
-  eveningTime?: string
+  morningEnabled?: boolean | undefined
+  eveningEnabled?: boolean | undefined
+  morningTime?: string | undefined
+  eveningTime?: string | undefined
 }

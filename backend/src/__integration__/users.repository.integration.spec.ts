@@ -22,7 +22,7 @@ import { createTestDb, TEST_DATASOURCE_URL } from './helpers/db'
 import { seedLike, seedRecord, seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { CreateUserData } from '@backend/modules/user/entities/user-domain.entity'
+import type { CreateUserData } from '@backend/modules/user/user.types'
 
 function userData(overrides: Partial<CreateUserData> = {}): CreateUserData {
   return {
@@ -416,5 +416,23 @@ setupIntegrationSuite('DrizzleUserRepository (integration)', ({ db }) => {
       .where(eq(wordleNotificationSubscriptions.userId, targetNoChat.id))
     expect(survivingSub?.morningEnabled).toBe(false)
     expect(survivingSub?.eveningEnabled).toBe(true)
+  })
+
+  it('findAllWithAccounts returns users with linked accounts ordered by account id', async () => {
+    const user = await seedUser(db, 'with-accounts-1')
+    await repository.linkPlatformAccount(user.id, {
+      platform: 'KICK',
+      platformUserId: 'kick-1',
+      platformLogin: 'kick-login',
+    })
+    await repository.linkPlatformAccount(user.id, {
+      platform: 'GITHUB',
+      platformUserId: 'gh-1',
+      platformLogin: 'gh-login',
+    })
+
+    const all = await repository.findAllWithAccounts()
+    const found = all.find((entry) => entry.id === user.id)
+    expect(found?.accounts.map((acc) => acc.platform)).toEqual(['KICK', 'GITHUB'])
   })
 })

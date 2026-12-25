@@ -1,21 +1,18 @@
-import { UserRole, type AccountPlatform } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
 import {
+  ADMIN_ROLES,
+  requireAuthenticated,
   UserEntity,
-  authModels,
   type Authenticator,
   type GatewayUser,
-  requireAuthenticated,
 } from '@backend/gateway/auth'
-import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
-import { accountEnumModels } from '@backend/gateway/models'
+import { publicErrors, standardErrors } from '@backend/gateway/errors'
+import { AccountPlatform as accountPlatformSchema } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { NotFoundError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
-const { AccountPlatform: accountPlatformSchema } = accountEnumModels
-
-const UserAccountEntitySchema = t.Object({
+export const UserAccountEntity = t.Object({
   id: t.Number(),
   userId: t.String(),
   platform: accountPlatformSchema,
@@ -23,6 +20,11 @@ const UserAccountEntitySchema = t.Object({
   platformLogin: t.String(),
   platformAvatar: t.Nullable(t.String()),
   createdAt: t.String(),
+})
+
+const UserWithAccountsEntitySchema = t.Object({
+  ...UserEntity.properties,
+  accounts: t.Array(UserAccountEntity),
 })
 
 const OwnerProfileEntitySchema = t.Object({
@@ -35,53 +37,29 @@ const OwnerProfileResponseSchema = t.Object({
   owner: t.Nullable(OwnerProfileEntitySchema),
 })
 
-export const userModels = {
-  OwnerProfileEntity: OwnerProfileEntitySchema,
-  OwnerProfileResponse: OwnerProfileResponseSchema,
-  UserAccountEntity: UserAccountEntitySchema,
-  MergeUsersDto: t.Object({
-    sourceUserId: t.String({ minLength: 1 }),
-  }),
-  MergeUsersResultEntity: t.Object({
-    accountsMoved: t.Number(),
-    accountsDropped: t.Number(),
-    likesMoved: t.Number(),
-    likesDropped: t.Number(),
-    ratingsMoved: t.Number(),
-    ratingsDropped: t.Number(),
-    suggestionsMoved: t.Number(),
-    wordleGamesMoved: t.Number(),
-    wordleGamesDropped: t.Number(),
-  }),
-}
+const MergeUsersDto = t.Object({
+  sourceUserId: t.String({ minLength: 1 }),
+})
 
-export interface UserAccount {
-  id: number
-  userId: string
-  platform: AccountPlatform
-  platformUserId: string
-  platformLogin: string
-  platformAvatar: string | null
-  createdAt: string
-}
+const MergeUsersResultEntity = t.Object({
+  accountsMoved: t.Number(),
+  accountsDropped: t.Number(),
+  likesMoved: t.Number(),
+  likesDropped: t.Number(),
+  ratingsMoved: t.Number(),
+  ratingsDropped: t.Number(),
+  suggestionsMoved: t.Number(),
+  wordleGamesMoved: t.Number(),
+  wordleGamesDropped: t.Number(),
+})
 
-export interface MergeResult {
-  accountsMoved: number
-  accountsDropped: number
-  likesMoved: number
-  likesDropped: number
-  ratingsMoved: number
-  ratingsDropped: number
-  suggestionsMoved: number
-  wordleGamesMoved: number
-  wordleGamesDropped: number
-}
-
+export type UserAccount = typeof UserAccountEntity.static
+export type GatewayUserWithAccounts = typeof UserWithAccountsEntitySchema.static
+export type MergeResult = typeof MergeUsersResultEntity.static
 export type OwnerProfile = typeof OwnerProfileEntitySchema.static
 
-/** Что гейтвею нужно от домена пользователей. */
 export interface UsersService {
-  getAll(): Promise<GatewayUser[]>
+  getAll(): Promise<GatewayUserWithAccounts[]>
   getOwner(): Promise<OwnerProfile | null>
   getById(id: string): Promise<GatewayUser | null>
   getAccounts(id: string): Promise<UserAccount[]>
@@ -95,29 +73,21 @@ export interface UserRouteDeps {
   rateLimit: RateLimiter
 }
 
-const ADMIN = [UserRole.ADMIN] as const
-
 export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
 
   return new Elysia({ name: 'users' })
-    .model({
-      ...apiErrorModels,
-      ...authModels,
-      ...accountEnumModels,
-      ...userModels,
-    })
     .get(
-      '/users/users',
+      '/users',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.public)
-        await requireAuthenticated(auth, ctx.request, ADMIN)
+        await requireAuthenticated(auth, ctx.request, ADMIN_ROLES)
 
         return await users.getAll()
       },
       {
         response: {
-          200: t.Array(UserEntity),
+          200: t.Array(UserWithAccountsEntitySchema),
           ...standardErrors(),
         },
       },
@@ -132,7 +102,7 @@ export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
       {
         response: {
           200: OwnerProfileResponseSchema,
-          ...standardErrors(),
+          ...publicErrors(),
         },
       },
     )
@@ -140,14 +110,14 @@ export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
       '/users/:id/accounts',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.public)
-        await requireAuthenticated(auth, ctx.request, ADMIN)
+        await requireAuthenticated(auth, ctx.request, ADMIN_ROLES)
 
         return await users.getAccounts(ctx.params.id)
       },
       {
         params: t.Object({ id: t.String() }),
         response: {
-          200: t.Array(UserAccountEntitySchema),
+          200: t.Array(UserAccountEntity),
           ...standardErrors(),
         },
       },
@@ -156,7 +126,7 @@ export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
       '/users/:id',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.public)
-        await requireAuthenticated(auth, ctx.request, ADMIN)
+        await requireAuthenticated(auth, ctx.request, ADMIN_ROLES)
 
         const user = await users.getById(ctx.params.id)
         if (!user) throw new NotFoundError(`User ${ctx.params.id} not found`)
@@ -166,7 +136,7 @@ export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
       {
         params: t.Object({ id: t.String() }),
         response: {
-          200: 'UserEntity' as const,
+          200: UserEntity,
           ...standardErrors(),
         },
       },
@@ -175,7 +145,7 @@ export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
       '/users/:id',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.write)
-        await requireAuthenticated(auth, ctx.request, ADMIN)
+        await requireAuthenticated(auth, ctx.request, ADMIN_ROLES)
         ctx.set.status = 204
 
         await users.remove(ctx.params.id)
@@ -192,16 +162,16 @@ export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
       '/users/:id/merge',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.write)
-        await requireAuthenticated(auth, ctx.request, ADMIN)
+        await requireAuthenticated(auth, ctx.request, ADMIN_ROLES)
         ctx.set.status = 201
 
         return await users.merge(ctx.params.id, ctx.body.sourceUserId)
       },
       {
         params: t.Object({ id: t.String() }),
-        body: 'MergeUsersDto' as const,
+        body: MergeUsersDto,
         response: {
-          201: 'MergeUsersResultEntity' as const,
+          201: MergeUsersResultEntity,
           ...standardErrors(),
         },
       },

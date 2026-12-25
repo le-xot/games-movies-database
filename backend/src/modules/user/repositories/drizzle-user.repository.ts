@@ -21,7 +21,8 @@ import type {
   MergeUsersResult,
   UpdateUserData,
   UserDomain,
-} from '@backend/modules/user/entities/user-domain.entity'
+  UserWithAccounts,
+} from '@backend/modules/user/user.types'
 import type { AccountPlatform } from '@gmdb/contract'
 
 export class DrizzleUserRepository {
@@ -98,8 +99,15 @@ export class DrizzleUserRepository {
     return user
   }
 
-  async findAll(): Promise<UserDomain[]> {
-    return await this.drizzle.db.select().from(users)
+  async findAllWithAccounts(): Promise<UserWithAccounts[]> {
+    return await this.drizzle.db.query.users.findMany({
+      with: {
+        accounts: {
+          orderBy: [asc(userAccounts.id)],
+        },
+      },
+      orderBy: [asc(users.createdAt), asc(users.id)],
+    })
   }
 
   async findAdmin(): Promise<UserDomain | null> {

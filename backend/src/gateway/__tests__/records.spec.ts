@@ -177,6 +177,15 @@ describe('records routes', () => {
     expect(records.getAll).toHaveBeenCalledWith(expect.objectContaining({ status: ['QUEUE'] }))
   })
 
+  it('coerces page and limit query params to numbers natively', async () => {
+    const { gateway, records } = build()
+
+    const response = await gateway.handle(request('/records?page=2&limit=5'))
+
+    expect(response.status).toBe(200)
+    expect(records.getAll).toHaveBeenCalledWith(expect.objectContaining({ page: 2, limit: 5 }))
+  })
+
   it('forbids a non-admin to create a record', async () => {
     const { gateway, records } = build({ user: USER })
 
@@ -257,6 +266,33 @@ describe('ratings friends', () => {
           total: 2,
         },
       ],
+    })
+  })
+
+  it('coerces repeated grade filters and numeric pagination natively on GET /ratings/my', async () => {
+    const getMy = mock(async () => ({ items: [], total: 0 }))
+    const gateway = createTestGateway({
+      auth: { resolve: async () => USER },
+      ratings: {
+        rate: async () => {
+          throw new Error('rate не заглушен')
+        },
+        unrate: async () => {},
+        getMy,
+        getUser: async () => ({ items: [], total: 0 }),
+        getFriends: async () => ({ members: [] }),
+      },
+    })
+
+    const response = await gateway.handle(
+      request('/ratings/my?grade=RECOMMEND&grade=LIKE&page=2&limit=5'),
+    )
+
+    expect(response.status).toBe(200)
+    expect(getMy).toHaveBeenCalledWith(USER.id, {
+      grade: ['RECOMMEND', 'LIKE'],
+      page: 2,
+      limit: 5,
     })
   })
 })

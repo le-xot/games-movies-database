@@ -1,20 +1,11 @@
-import { UserRole } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
-import { type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
-import { apiErrorModels, standardErrors } from '@backend/gateway/errors'
+import { ADMIN_ROLES, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
+import { standardErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
-import {
-  ARTIFACT_ID_REGEX,
-  ARTIFACTS_MAX_LIMIT,
-  type ArtifactDeleteResult,
-  type ArtifactItem,
-  type ArtifactsListResult,
-} from '@backend/modules/artifacts/artifacts.types'
+import { ARTIFACT_ID_REGEX, ARTIFACTS_MAX_LIMIT } from '@backend/modules/artifacts/artifacts.types'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
-export type { ArtifactItem, ArtifactsListResult as ArtifactsListResponse, ArtifactDeleteResult }
-
-export const ArtifactItemDto = t.Object({
+const ArtifactItemDto = t.Object({
   id: t.String(),
   url: t.String(),
   title: t.Nullable(t.String()),
@@ -26,21 +17,23 @@ export const ArtifactItemDto = t.Object({
   expiresAt: t.Nullable(t.String()),
 })
 
-export const artifactModels = {
-  ArtifactItemDto,
-  ArtifactsListResponseDTO: t.Object({
-    artifacts: t.Array(ArtifactItemDto),
-    cursor: t.Nullable(t.String()),
-    listComplete: t.Boolean(),
-  }),
-  ArtifactDeleteResponseDTO: t.Object({
-    deleted: t.Boolean(),
-    id: t.String(),
-  }),
-}
+const ArtifactsListResponseDTO = t.Object({
+  artifacts: t.Array(ArtifactItemDto),
+  cursor: t.Nullable(t.String()),
+  listComplete: t.Boolean(),
+})
+
+const ArtifactDeleteResponseDTO = t.Object({
+  deleted: t.Boolean(),
+  id: t.String(),
+})
+
+export type ArtifactItem = typeof ArtifactItemDto.static
+export type ArtifactsListResponse = typeof ArtifactsListResponseDTO.static
+export type ArtifactDeleteResult = typeof ArtifactDeleteResponseDTO.static
 
 export interface ArtifactsPort {
-  list(options?: { limit?: number; cursor?: string }): Promise<ArtifactsListResult>
+  list(options?: { limit?: number; cursor?: string }): Promise<ArtifactsListResponse>
   remove(id: string): Promise<ArtifactDeleteResult>
 }
 
@@ -50,17 +43,12 @@ export interface ArtifactsRouteDeps {
   rateLimit: RateLimiter
 }
 
-const ADMIN = [UserRole.ADMIN] as const
-
 export function artifactRoutes({ artifacts, auth, rateLimit }: ArtifactsRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
-  const requireAdmin = async (request: Request) => await requireAuthenticated(auth, request, ADMIN)
+  const requireAdmin = async (request: Request) =>
+    await requireAuthenticated(auth, request, ADMIN_ROLES)
 
   return new Elysia({ name: 'artifacts' })
-    .model({
-      ...apiErrorModels,
-      ...artifactModels,
-    })
     .get(
       '/artifacts',
       async (ctx) => {
@@ -79,7 +67,7 @@ export function artifactRoutes({ artifacts, auth, rateLimit }: ArtifactsRouteDep
           cursor: t.Optional(t.String({ maxLength: 1024 })),
         }),
         response: {
-          200: 'ArtifactsListResponseDTO' as const,
+          200: ArtifactsListResponseDTO,
           ...standardErrors(),
         },
       },
@@ -97,7 +85,7 @@ export function artifactRoutes({ artifacts, auth, rateLimit }: ArtifactsRouteDep
           id: t.String({ pattern: ARTIFACT_ID_REGEX.source }),
         }),
         response: {
-          200: 'ArtifactDeleteResponseDTO' as const,
+          200: ArtifactDeleteResponseDTO,
           ...standardErrors(),
         },
       },

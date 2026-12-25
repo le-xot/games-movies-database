@@ -7,7 +7,7 @@ import type {
   RecordSortOptions,
   RecordWithRelations,
   UpdateRecordData,
-} from '@backend/modules/record/entities/record-domain.entity'
+} from '@backend/modules/record/record.types'
 
 export class DrizzleRecordRepository {
   constructor(private readonly drizzle: DrizzleService) {}

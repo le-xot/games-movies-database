@@ -1,14 +1,12 @@
 import { Elysia, t } from 'elysia'
-import { apiErrorModels, publicErrors } from '@backend/gateway/errors'
-import { recordEnumModels } from '@backend/gateway/models'
+import { publicErrors } from '@backend/gateway/errors'
+import {
+  RecordGenre as recordGenreSchema,
+  RecordGrade as recordGradeSchema,
+  RecordStatus as recordStatusSchema,
+} from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-
-const {
-  RecordGenre: recordGenreSchema,
-  RecordGrade: recordGradeSchema,
-  RecordStatus: recordStatusSchema,
-} = recordEnumModels
 
 export const genreCountSchema = t.Object({
   genre: recordGenreSchema,
@@ -48,15 +46,6 @@ export const RecordsStatsDTO = t.Object({
   byFriendsGenreGrade: t.Array(genreGradeCountSchema),
 })
 
-export const statsModels = {
-  GenreCountDTO: genreCountSchema,
-  StatusCountDTO: statusCountSchema,
-  GradeCountDTO: gradeCountSchema,
-  GenreStatusCountDTO: genreStatusCountSchema,
-  GenreGradeCountDTO: genreGradeCountSchema,
-  RecordsStatsDTO,
-}
-
 export type GenreCountDTO = typeof genreCountSchema.static
 export type StatusCountDTO = typeof statusCountSchema.static
 export type GradeCountDTO = typeof gradeCountSchema.static
@@ -76,20 +65,18 @@ export interface StatsRouteDeps {
 export function statsRoutes({ stats, rateLimit }: StatsRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
 
-  return new Elysia({ name: 'stats' })
-    .model({ ...apiErrorModels, ...recordEnumModels, ...statsModels })
-    .get(
-      '/stats/records',
-      async ({ request, server, route }) => {
-        await limit({ request, server, route }, RATE_LIMITS.public)
+  return new Elysia({ name: 'stats' }).get(
+    '/stats/records',
+    async ({ request, server, route }) => {
+      await limit({ request, server, route }, RATE_LIMITS.public)
 
-        return await stats.getRecordsStats()
+      return await stats.getRecordsStats()
+    },
+    {
+      response: {
+        200: RecordsStatsDTO,
+        ...publicErrors(),
       },
-      {
-        response: {
-          200: 'RecordsStatsDTO' as const,
-          ...publicErrors(),
-        },
-      },
-    )
+    },
+  )
 }

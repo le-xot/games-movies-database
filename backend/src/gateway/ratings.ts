@@ -1,21 +1,17 @@
 import { UserRole, type RecordGrade } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
 import {
-  authModels,
-  resolveUser,
-  type Authenticator,
   requireAuthenticated,
+  resolveUser,
+  USER_ROLES,
+  UserEntity,
+  type Authenticator,
 } from '@backend/gateway/auth'
-import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
-import { PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
-import { coerceQueryNumbers, collectArrayQuery } from '@backend/gateway/query'
+import { publicErrors, standardErrors } from '@backend/gateway/errors'
+import { PG_INT_ID, RecordGrade as recordGradeSchema } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
-import { recordModels } from '@backend/gateway/records'
+import { RecordEntity } from '@backend/gateway/records'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
-
-const { RecordGrade: recordGradeSchema } = recordEnumModels
-const { UserEntity } = authModels
-const { RecordEntity } = recordModels
 
 export const RatingEntity = t.Object({
   id: t.String(),
@@ -42,32 +38,30 @@ export const FriendsMemberEntity = t.Object({
   total: t.Number(),
 })
 
-export const ratingModels = {
-  RatingUpsertDTO: t.Object({
-    grade: recordGradeSchema,
-  }),
-  RatingEntity,
-  UserRatedRecordEntity,
-  GetUserRatingsEntity: t.Object({
-    items: t.Array(UserRatedRecordEntity),
-    total: t.Number(),
-  }),
-  FriendsMemberEntity,
-  GetFriendsEntity: t.Object({
-    members: t.Array(FriendsMemberEntity),
-  }),
-}
+const RatingUpsertDTO = t.Object({
+  grade: recordGradeSchema,
+})
 
-export interface RatingsQuery {
-  page?: number | undefined
-  limit?: number | undefined
-  grade?: RecordGrade[] | undefined
-}
+const GetUserRatingsEntity = t.Object({
+  items: t.Array(UserRatedRecordEntity),
+  total: t.Number(),
+})
 
+const GetFriendsEntity = t.Object({
+  members: t.Array(FriendsMemberEntity),
+})
+
+const RatingsQuerySchema = t.Object({
+  grade: t.Optional(t.Array(recordGradeSchema)),
+  page: t.Optional(t.Number({ minimum: 1, maximum: 10_000, multipleOf: 1 })),
+  limit: t.Optional(t.Number({ minimum: 1, maximum: 100, multipleOf: 1 })),
+})
+
+export type RatingsQuery = typeof RatingsQuerySchema.static
 export type Rating = typeof RatingEntity.static
 export type RatedRecord = typeof UserRatedRecordEntity.static
-export type RatingsPage = typeof ratingModels.GetUserRatingsEntity.static
-export type Friends = typeof ratingModels.GetFriendsEntity.static
+export type RatingsPage = typeof GetUserRatingsEntity.static
+export type Friends = typeof GetFriendsEntity.static
 export type FriendMember = typeof FriendsMemberEntity.static
 
 export interface RatingsService {
@@ -84,31 +78,12 @@ export interface RatingRouteDeps {
   rateLimit: RateLimiter
 }
 
-const USER_ROLES = [UserRole.USER, UserRole.ADMIN] as const
 const RATER_ROLES = [UserRole.USER] as const
 
 export function ratingRoutes({ ratings, auth, rateLimit }: RatingRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
 
-  const querySchema = t.Object({
-    grade: t.Optional(t.Array(recordGradeSchema)),
-    page: t.Optional(t.Number({ minimum: 1, maximum: 10_000, multipleOf: 1 })),
-    limit: t.Optional(t.Number({ minimum: 1, maximum: 100, multipleOf: 1 })),
-  })
-
   return new Elysia({ name: 'ratings' })
-    .model({
-      ...apiErrorModels,
-      ...authModels,
-      ...recordEnumModels,
-      ...recordModels,
-      ...ratingModels,
-    })
-    .onTransform(({ request, query }) => {
-      const values = query as Record<string, unknown>
-      collectArrayQuery(request, values, ['grade'])
-      coerceQueryNumbers(request, values, ['page', 'limit'])
-    })
     .put(
       '/ratings/:recordId',
       async (ctx) => {
@@ -119,9 +94,9 @@ export function ratingRoutes({ ratings, auth, rateLimit }: RatingRouteDeps) {
       },
       {
         params: t.Object({ recordId: PG_INT_ID }),
-        body: 'RatingUpsertDTO' as const,
+        body: RatingUpsertDTO,
         response: {
-          200: 'RatingEntity' as const,
+          200: RatingEntity,
           ...standardErrors(),
         },
       },
@@ -151,9 +126,9 @@ export function ratingRoutes({ ratings, auth, rateLimit }: RatingRouteDeps) {
         return await ratings.getMy(user.id, ctx.query)
       },
       {
-        query: querySchema,
+        query: RatingsQuerySchema,
         response: {
-          200: 'GetUserRatingsEntity' as const,
+          200: GetUserRatingsEntity,
           ...standardErrors(),
         },
       },
@@ -168,10 +143,10 @@ export function ratingRoutes({ ratings, auth, rateLimit }: RatingRouteDeps) {
       },
       {
         params: t.Object({ id: t.String() }),
-        query: querySchema,
+        query: RatingsQuerySchema,
         response: {
-          200: 'GetUserRatingsEntity' as const,
-          ...standardErrors(),
+          200: GetUserRatingsEntity,
+          ...publicErrors(),
         },
       },
     )
@@ -184,8 +159,8 @@ export function ratingRoutes({ ratings, auth, rateLimit }: RatingRouteDeps) {
       },
       {
         response: {
-          200: 'GetFriendsEntity' as const,
-          ...standardErrors(),
+          200: GetFriendsEntity,
+          ...publicErrors(),
         },
       },
     )

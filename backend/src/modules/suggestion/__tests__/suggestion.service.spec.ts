@@ -5,8 +5,8 @@ import { makeRecordRow } from '@backend/__tests__/helpers/record-fixture'
 import { BadRequestError, ForbiddenError, NotFoundError } from '@backend/utils/errors'
 import { DrizzleSuggestionRepository } from '../repositories/drizzle-suggestion.repository'
 import { SuggestionService } from '../suggestion.service'
-import type { LimitDomain } from '@backend/modules/limit/entities/limit.entity'
-import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
+import type { LimitDomain } from '@backend/modules/limit/limit.types'
+import type { RecordWithRelations } from '@backend/modules/record/record.types'
 
 const makeRecord = (overrides?: Partial<RecordWithRelations>): RecordWithRelations =>
   makeRecordRow(overrides)

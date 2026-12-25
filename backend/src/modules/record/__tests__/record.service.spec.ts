@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
-import { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@gmdb/contract'
+import { ImageVariant, RecordGenre, RecordGrade, RecordStatus, RecordType } from '@gmdb/contract'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { makeRecordRow } from '@backend/__tests__/helpers/record-fixture'
-import { ImgVariant } from '@backend/modules/img/img-variant'
 import { DrizzleRatingRepository } from '@backend/modules/rating/repositories/drizzle-rating.repository'
 import { NotFoundError } from '@backend/utils/errors'
 import { RecordService } from '../record.service'
 import { DrizzleRecordRepository } from '../repositories/drizzle-record.repository'
-import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
+import type { RecordWithRelations } from '@backend/modules/record/record.types'
 
 const makeRecord = (overrides?: Partial<RecordWithRelations>): RecordWithRelations =>
   makeRecordRow(overrides)
@@ -205,7 +204,7 @@ describe('RecordService', () => {
       const expectedBase64 = Buffer.from(url, 'utf8').toString('base64')
       expect(mockImgService.getImageContent).toHaveBeenCalledWith(
         expectedBase64,
-        ImgVariant.POSTER,
+        ImageVariant.poster,
         { trustedCaller: true },
       )
       expect(mockRepo.update).toHaveBeenCalledWith(8, { posterUrl: url })
@@ -232,7 +231,7 @@ describe('RecordService', () => {
 
       expect(mockImgService.getImageContent).toHaveBeenCalledWith(
         'aHR0cHM6Ly9leGFtcGxlLmNvbS/Qv9C+0YHRgtC10YAuanBn',
-        ImgVariant.POSTER,
+        ImageVariant.poster,
         { trustedCaller: true },
       )
     })

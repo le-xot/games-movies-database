@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { UserRole } from '@gmdb/contract'
 import { likes, users } from '@gmdb/database/schema'
-import type { CreateRecordData } from '@backend/modules/record/entities/record-domain.entity'
+import type { CreateRecordData } from '@backend/modules/record/record.types'
 import type { InsertRow } from '@gmdb/database'
 import type * as schema from '@gmdb/database/schema'
 import type { BunSQLDatabase } from 'drizzle-orm/bun-sql'

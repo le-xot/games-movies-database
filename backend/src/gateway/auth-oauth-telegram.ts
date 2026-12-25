@@ -1,9 +1,9 @@
 import { Elysia, t } from 'elysia'
-import { authModels, readCookie, requireAuthenticated } from '@backend/gateway/auth'
-import { clearCookies, oauthModels } from '@backend/gateway/auth-oauth-helpers'
+import { readCookie, requireAuthenticated } from '@backend/gateway/auth'
+import { clearCookies, TelegramWebAppAuthDto } from '@backend/gateway/auth-oauth-helpers'
 import { clearCookie, serializeCookie, type CookieOptions } from '@backend/gateway/cookies'
-import { apiErrorModels, standardErrors } from '@backend/gateway/errors'
-import { commonModels } from '@backend/gateway/models'
+import { publicErrors, standardErrors } from '@backend/gateway/errors'
+import { SuccessResponseDTO } from '@backend/gateway/models'
 import { assertOAuthState } from '@backend/modules/auth/auth.oauth-state'
 import {
   TELEGRAM_OIDC_LINKING_COOKIE,
@@ -26,15 +26,13 @@ function telegramCookies(
   linking = false,
 ): string[] {
   const ttl = TELEGRAM_OIDC_TTL_SECONDS
-  const cookies = [
+  return [
     serializeCookie(TELEGRAM_OIDC_STATE_COOKIE, state, options(ttl)),
     serializeCookie(TELEGRAM_OIDC_VERIFIER_COOKIE, codeVerifier, options(ttl)),
     linking
       ? serializeCookie(TELEGRAM_OIDC_LINKING_COOKIE, '1', options(ttl, false))
       : clearCookie(TELEGRAM_OIDC_LINKING_COOKIE, { secure: production, sameSite: 'lax' }),
   ]
-
-  return cookies
 }
 
 function telegramClearCookies(production: boolean): string[] {
@@ -50,9 +48,7 @@ export function telegramOAuthRoutes(
 ) {
   return (
     new Elysia({ name: 'auth-oauth-telegram' })
-      .model({ ...apiErrorModels, ...authModels, ...oauthModels, ...commonModels })
-      // Хук уровня плагина: в опциях роута Elysia его игнорирует. При отказе
-      // пользователя `code` не приходит — подставляем пустые значения.
+      // Хук уровня плагина: при отказе пользователя `code` не приходит — подставляем пустые значения.
       .onTransform(({ query }) => {
         if (query.code === undefined) query.code = ''
         if (query.state === undefined) query.state = ''
@@ -70,7 +66,7 @@ export function telegramOAuthRoutes(
 
           return redirect(request.url)
         },
-        { response: { 302: t.Void(), ...standardErrors() } },
+        { response: { 302: t.Void(), ...publicErrors() } },
       )
       .get(
         '/auth/telegram/link',
@@ -146,9 +142,6 @@ export function telegramOAuthRoutes(
           response: { 302: t.Void(), ...standardErrors() },
         },
       )
-      // Вход из Telegram Mini App: браузерной навигации нет, `initData` приходит
-      // подписанной строкой. Токен ставим той же cookie, что и OIDC-вход, —
-      // дальше SPA живёт как обычно и не знает, откуда пришла сессия.
       .post(
         '/auth/telegram/webapp',
         async (ctx) => {
@@ -158,15 +151,13 @@ export function telegramOAuthRoutes(
           if (!profile) throw new UnauthorizedError('Не удалось подтвердить вход через Telegram')
 
           const token = await oauth.loginTelegram(profile)
-          // Telegram Web встраивает Mini App во фрейм чужого домена — cookie
-          // должна быть кросс-сайтовой, иначе следующий /me придёт гостем.
           setToken(ctx.set, token, { crossSite: true })
 
           return { success: true as const }
         },
         {
-          body: 'TelegramWebAppAuthDto' as const,
-          response: { 200: 'SuccessResponseDTO' as const, ...standardErrors() },
+          body: TelegramWebAppAuthDto,
+          response: { 200: SuccessResponseDTO, ...standardErrors() },
         },
       )
   )

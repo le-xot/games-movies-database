@@ -1,17 +1,16 @@
-import { UserRole, type RecordGrade, type RecordStatus } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
-import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
-import { standardErrors, apiErrorModels } from '@backend/gateway/errors'
-import { likeModels } from '@backend/gateway/likes'
-import { PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
+import { ADMIN_ROLES, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
+import { standardErrors } from '@backend/gateway/errors'
+import {
+  PG_INT_ID,
+  RecordGrade as recordGradeSchema,
+  RecordStatus as recordStatusSchema,
+} from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
-import { recordModels, type GatewayRecord } from '@backend/gateway/records'
+import { RecordEntity, type GatewayRecord } from '@backend/gateway/records'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
-const { RecordGrade: recordGradeSchema, RecordStatus: recordStatusSchema } = recordEnumModels
-const { RecordEntity } = recordModels
-
-export const SteamGameDto = t.Object({
+const SteamGameDto = t.Object({
   appid: t.Number(),
   name: t.String(),
   img_icon_url: t.String(),
@@ -19,56 +18,37 @@ export const SteamGameDto = t.Object({
   playtime_forever: t.Number(),
 })
 
-export const SteamImportGameDto = t.Object({
+const SteamImportGameDto = t.Object({
   appId: PG_INT_ID,
   status: recordStatusSchema,
   grade: t.Optional(t.Nullable(recordGradeSchema)),
 })
 
-export const SteamImportFailureDto = t.Object({
+const SteamImportFailureDto = t.Object({
   appId: t.Number(),
   reason: t.String(),
 })
 
-export const steamModels = {
-  SteamGameDto,
-  SteamGamesResponseDTO: t.Object({
-    games: t.Array(SteamGameDto),
-    existingAppIds: t.Array(t.String()),
-  }),
-  SteamImportGameDto,
-  SteamImportDTO: t.Object({
-    games: t.Array(SteamImportGameDto, { maxItems: 100 }),
-  }),
-  SteamImportFailureDto,
-  SteamImportResultDTO: t.Object({
-    created: t.Array(RecordEntity),
-    failed: t.Array(SteamImportFailureDto),
-  }),
-}
+const SteamGamesResponseDTO = t.Object({
+  games: t.Array(SteamGameDto),
+  existingAppIds: t.Array(t.String()),
+})
 
-export interface SteamGame {
-  appid: number
-  name: string
-  img_icon_url: string
-  header_image: string
-  playtime_forever: number
-}
+const SteamImportDTO = t.Object({
+  games: t.Array(SteamImportGameDto, { maxItems: 100 }),
+})
 
-export interface SteamImportGame {
-  appId: number
-  status: RecordStatus
-  grade?: RecordGrade | null | undefined
-}
+const SteamImportResultDTO = t.Object({
+  created: t.Array(RecordEntity),
+  failed: t.Array(SteamImportFailureDto),
+})
 
-export interface SteamGamesPage {
-  games: SteamGame[]
-  existingAppIds: string[]
-}
-
-export interface SteamImportResult {
+export type SteamGame = typeof SteamGameDto.static
+export type SteamImportGame = typeof SteamImportGameDto.static
+export type SteamGamesPage = typeof SteamGamesResponseDTO.static
+export type SteamImportResult = {
   created: GatewayRecord[]
-  failed: { appId: number; reason: string }[]
+  failed: (typeof SteamImportFailureDto.static)[]
 }
 
 export interface SteamPort {
@@ -82,22 +62,12 @@ export interface SteamRouteDeps {
   rateLimit: RateLimiter
 }
 
-const ADMIN = [UserRole.ADMIN] as const
-
 export function steamRoutes({ steam, auth, rateLimit }: SteamRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
-
-  const requireAdmin = async (request: Request) => await requireAuthenticated(auth, request, ADMIN)
+  const requireAdmin = async (request: Request) =>
+    await requireAuthenticated(auth, request, ADMIN_ROLES)
 
   return new Elysia({ name: 'steam' })
-    .model({
-      ...apiErrorModels,
-      ...authModels,
-      ...recordEnumModels,
-      ...recordModels,
-      ...likeModels,
-      ...steamModels,
-    })
     .get(
       '/steam/games',
       async (ctx) => {
@@ -107,7 +77,7 @@ export function steamRoutes({ steam, auth, rateLimit }: SteamRouteDeps) {
         return await steam.getGames()
       },
       {
-        response: { 200: 'SteamGamesResponseDTO' as const, ...standardErrors() },
+        response: { 200: SteamGamesResponseDTO, ...standardErrors() },
       },
     )
     .post(
@@ -117,11 +87,11 @@ export function steamRoutes({ steam, auth, rateLimit }: SteamRouteDeps) {
         const user = await requireAdmin(ctx.request)
         ctx.set.status = 201
 
-        return await steam.importGames((ctx.body as { games: SteamImportGame[] }).games, user.id)
+        return await steam.importGames(ctx.body.games, user.id)
       },
       {
-        body: 'SteamImportDTO' as const,
-        response: { 201: 'SteamImportResultDTO' as const, ...standardErrors() },
+        body: SteamImportDTO,
+        response: { 201: SteamImportResultDTO, ...standardErrors() },
       },
     )
 }

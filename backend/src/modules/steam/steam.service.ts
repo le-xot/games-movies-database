@@ -1,10 +1,10 @@
 import { RecordGenre, RecordStatus, RecordType, WsEvents } from '@gmdb/contract'
 import { emitWs, type DomainEvents } from '@backend/utils/domain-events'
-import { env } from '@backend/utils/env'
+import { fetchJson, HttpRequestError } from '@backend/utils/http-client'
 import { Logger } from '@backend/utils/logger'
 import { isRecord } from '@backend/utils/type-guards'
-import type { SteamGame, SteamImportGame } from './steam.entity'
-import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
+import type { SteamGame, SteamImportGame } from './steam.types'
+import type { RecordWithRelations } from '@backend/modules/record/record.types'
 import type { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
 import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
 
@@ -19,8 +19,8 @@ export class SteamService {
   ) {}
 
   async getOwnedGames(): Promise<SteamGame[]> {
-    const apiKey = this.config.apiKey ?? env.STEAM_API_KEY
-    const steamId = this.config.steamId ?? env.STEAM_ID
+    const apiKey = this.config.apiKey
+    const steamId = this.config.steamId
     if (!apiKey || !steamId) {
       this.logger.warn('STEAM_API_KEY or STEAM_ID not configured')
       return []
@@ -35,14 +35,13 @@ export class SteamService {
 
     let data: unknown
     try {
-      const response = await fetch(url.toString(), { signal: AbortSignal.timeout(10_000) })
-      if (!response.ok) {
-        this.logger.error(`Steam API error: ${response.status}`)
-        return []
-      }
-      data = await response.json()
+      data = await fetchJson(url, { timeoutMs: 10_000 })
     } catch (error) {
-      this.logger.error(`Steam API request failed: ${String(error)}`)
+      if (error instanceof HttpRequestError && error.isHttpError) {
+        this.logger.error(`Steam API error: ${error.status}`)
+      } else {
+        this.logger.error(`Steam API request failed: ${String(error)}`)
+      }
       return []
     }
 
@@ -70,6 +69,17 @@ export class SteamService {
     }
 
     return games
+  }
+
+  async getGamesWithDuplicates(): Promise<{ games: SteamGame[]; existingAppIds: string[] }> {
+    const [games, existing] = await Promise.all([this.getOwnedGames(), this.findDuplicateGames()])
+
+    return {
+      games,
+      existingAppIds: games
+        .filter((game) => this.isDuplicate(game, existing))
+        .map((game) => String(game.appid)),
+    }
   }
 
   async findDuplicateGames(): Promise<RecordWithRelations[]> {
@@ -196,20 +206,17 @@ export class SteamService {
     appId: number,
   ): Promise<{ name: string; header_image: string } | null> {
     try {
-      const response = await fetch(
+      const data = await fetchJson(
         `https://store.steampowered.com/api/appdetails?appids=${appId}`,
-        { signal: AbortSignal.timeout(10_000) },
+        { timeoutMs: 10_000 },
       )
-      if (!response.ok) return null
-      const data: unknown = await response.json()
-      if (!data || typeof data !== 'object') return null
-      const app = (data as Record<string, unknown>)[String(appId)]
-      if (!app || typeof app !== 'object') return null
-      const entry = app as { success?: unknown; data?: unknown }
-      if (entry.success !== true || !entry.data || typeof entry.data !== 'object') return null
-      const details = entry.data as { name?: unknown; header_image?: unknown }
-      if (typeof details.name !== 'string' || typeof details.header_image !== 'string') return null
-      return { name: details.name, header_image: details.header_image }
+      if (!isRecord(data)) return null
+      const app = data[String(appId)]
+      if (!isRecord(app) || app.success !== true || !isRecord(app.data)) return null
+      if (typeof app.data.name !== 'string' || typeof app.data.header_image !== 'string') {
+        return null
+      }
+      return { name: app.data.name, header_image: app.data.header_image }
     } catch {
       return null
     }

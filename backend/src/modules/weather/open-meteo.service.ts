@@ -2,14 +2,15 @@ import {
   formatUtcOffset,
   isValidTimeZone,
 } from '@backend/modules/weather/weather-notification.schedule'
+import { fetchJson, HttpRequestError } from '@backend/utils/http-client'
 import { Logger } from '@backend/utils/logger'
 import { isRecord } from '@backend/utils/type-guards'
 import type {
   WeatherCity,
   WeatherDailyForecast,
   WeatherDaypartForecast,
-} from '@backend/modules/weather/entities/weather-notification.entity'
-import type { WeatherSnapshot } from '@backend/modules/weather/entities/weather.entity'
+} from '@backend/modules/weather/weather-notification.types'
+import type { WeatherSnapshot } from '@backend/modules/weather/weather.types'
 
 const GEOCODING_BASE_URL = 'https://geocoding-api.open-meteo.com/v1'
 const FORECAST_BASE_URL = 'https://api.open-meteo.com/v1/forecast'
@@ -262,12 +263,12 @@ function setBoundedCache<K, V>(
 
 export class OpenMeteoService {
   private readonly logger = new Logger(OpenMeteoService.name)
-  private readonly fetchImpl: typeof fetch
+  private readonly fetchImpl: typeof fetch | undefined
   private readonly forecastCache = new Map<string, CacheEntry<WeatherDailyForecast>>()
   private readonly cityCache = new Map<number, CacheEntry<WeatherCity>>()
 
   constructor(options?: { fetch?: typeof fetch }) {
-    this.fetchImpl = options?.fetch ?? fetch
+    this.fetchImpl = options?.fetch
   }
 
   async searchCities(query: string): Promise<WeatherCity[]> {
@@ -281,16 +282,11 @@ export class OpenMeteoService {
     url.searchParams.set('format', 'json')
 
     try {
-      const response = await this.fetchImpl(url.toString(), {
+      const data = await fetchJson(url, {
         headers: { 'User-Agent': USER_AGENT },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        fetchImpl: this.fetchImpl,
       })
-      if (!response.ok) {
-        this.logger.warn(`Open-Meteo geocoding search failed (${response.status})`)
-        return []
-      }
-
-      const data: unknown = await response.json()
       if (!isRecord(data) || !Array.isArray(data.results)) return []
 
       const cities: WeatherCity[] = []
@@ -309,7 +305,11 @@ export class OpenMeteoService {
       }
       return cities
     } catch (error) {
-      this.logger.warn(`Open-Meteo geocoding search error: ${String(error)}`)
+      if (error instanceof HttpRequestError && error.isHttpError) {
+        this.logger.warn(`Open-Meteo geocoding search failed (${error.status})`)
+      } else {
+        this.logger.warn(`Open-Meteo geocoding search error: ${String(error)}`)
+      }
       return []
     }
   }
@@ -327,16 +327,11 @@ export class OpenMeteoService {
     url.searchParams.set('language', 'ru')
 
     try {
-      const response = await this.fetchImpl(url.toString(), {
+      const data = await fetchJson(url, {
         headers: { 'User-Agent': USER_AGENT },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        fetchImpl: this.fetchImpl,
       })
-      if (!response.ok) {
-        this.logger.warn(`Open-Meteo geocoding get(${cityId}) failed (${response.status})`)
-        return null
-      }
-
-      const data: unknown = await response.json()
       const city = parseCity(data)
       if (!city) return null
 
@@ -350,7 +345,11 @@ export class OpenMeteoService {
       )
       return city
     } catch (error) {
-      this.logger.warn(`Open-Meteo geocoding get(${cityId}) error: ${String(error)}`)
+      if (error instanceof HttpRequestError && error.isHttpError) {
+        this.logger.warn(`Open-Meteo geocoding get(${cityId}) failed (${error.status})`)
+      } else {
+        this.logger.warn(`Open-Meteo geocoding get(${cityId}) error: ${String(error)}`)
+      }
       return null
     }
   }
@@ -402,16 +401,11 @@ export class OpenMeteoService {
     }
 
     try {
-      const response = await this.fetchImpl(url.toString(), {
+      const data = await fetchJson(url, {
         headers: { 'User-Agent': USER_AGENT },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        fetchImpl: this.fetchImpl,
       })
-      if (!response.ok) {
-        this.logger.warn(`Open-Meteo forecast failed (${response.status})`)
-        return null
-      }
-
-      const data: unknown = await response.json()
       const forecast = parseForecast(data, timezone)
       if (!forecast) {
         this.logger.warn('Open-Meteo returned an unexpected forecast format')
@@ -431,7 +425,11 @@ export class OpenMeteoService {
       )
       return forecast
     } catch (error) {
-      this.logger.warn(`Open-Meteo forecast error: ${String(error)}`)
+      if (error instanceof HttpRequestError && error.isHttpError) {
+        this.logger.warn(`Open-Meteo forecast failed (${error.status})`)
+      } else {
+        this.logger.warn(`Open-Meteo forecast error: ${String(error)}`)
+      }
       return null
     }
   }
@@ -463,16 +461,22 @@ export class OpenMeteoService {
     url.searchParams.set('timeformat', 'unixtime')
     url.searchParams.set('timezone', 'auto')
 
-    const response = await this.fetchImpl(url.toString(), {
-      headers: { 'User-Agent': USER_AGENT },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    })
-
-    if (!response.ok) {
-      throw new Error(`Open-Meteo current weather request failed (${response.status})`)
+    let data: unknown
+    try {
+      data = await fetchJson(url, {
+        headers: { 'User-Agent': USER_AGENT },
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        fetchImpl: this.fetchImpl,
+      })
+    } catch (error) {
+      if (error instanceof HttpRequestError && error.isHttpError) {
+        throw new Error(`Open-Meteo current weather request failed (${error.status})`, {
+          cause: error,
+        })
+      }
+      throw error
     }
 
-    const data: unknown = await response.json()
     const snapshot = parseCurrentSnapshot(data, cityName)
     if (!snapshot) {
       throw new Error('Unexpected Open-Meteo current weather response')

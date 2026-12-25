@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { likes, records } from '@gmdb/database/schema'
 import { and, eq } from 'drizzle-orm'
-import type { LikeDomain } from '../entities/like-domain.entity'
+import type { LikeDomain } from '../like.types'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 
 export class DrizzleLikeRepository {

@@ -76,4 +76,21 @@ describe('HolidaysService', () => {
     expect(result).toEqual(['День пряника', 'День сетевика'])
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
+
+  it('deduplicates concurrent cache-miss fetches for the same date via Singleflight', async () => {
+    const redis = { send: mock(() => Promise.resolve(null)) }
+    const { promise: gate, resolve } = Promise.withResolvers<Response>()
+    const fetchMock = mock(() => gate)
+    const service = new HolidaysService(redis as unknown as RedisClient, {
+      fetch: fetchMock as unknown as typeof fetch,
+    })
+
+    const first = service.getHolidays('2026-12-07')
+    const second = service.getHolidays('2026-12-07')
+    resolve(new Response(MY_CALEND_HTML, { status: 200 }))
+    const results = await Promise.all([first, second])
+
+    expect(results[0]).toEqual(results[1])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
 })

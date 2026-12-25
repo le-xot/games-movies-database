@@ -1,3 +1,4 @@
+import { fetchText, HttpRequestError, Singleflight } from '@backend/utils/http-client'
 import { Logger } from '@backend/utils/logger'
 import { redisSend } from '@backend/utils/redis'
 import type { RedisClient } from 'bun'
@@ -96,13 +97,14 @@ function parseDateParts(localDate: string): { year: string; month: number; day: 
  */
 export class HolidaysService {
   private readonly logger = new Logger(HolidaysService.name)
-  private readonly fetchImpl: typeof fetch
+  private readonly fetchImpl: typeof fetch | undefined
+  private readonly fetchFlight = new Singleflight<string, string[]>()
 
   constructor(
     private readonly redis: RedisClient,
     options?: { fetch?: typeof fetch },
   ) {
-    this.fetchImpl = options?.fetch ?? fetch
+    this.fetchImpl = options?.fetch
   }
 
   async getHolidays(localDate: string): Promise<string[]> {
@@ -112,13 +114,18 @@ export class HolidaysService {
     const cached = await this.readCache(localDate)
     if (cached !== null) return cached
 
-    let holidays = await this.fetchMyCalend(parts.day, parts.month)
-    if (holidays.length === 0) {
-      holidays = await this.fetchCalendRu(localDate)
-    }
+    return await this.fetchFlight.run(localDate, async () => {
+      const rechecked = await this.readCache(localDate)
+      if (rechecked !== null) return rechecked
 
-    await this.writeCache(localDate, holidays)
-    return holidays
+      let holidays = await this.fetchMyCalend(parts.day, parts.month)
+      if (holidays.length === 0) {
+        holidays = await this.fetchCalendRu(localDate)
+      }
+
+      await this.writeCache(localDate, holidays)
+      return holidays
+    })
   }
 
   private async fetchMyCalend(day: number, month: number): Promise<string[]> {
@@ -127,17 +134,18 @@ export class HolidaysService {
 
     const url = `https://my-calend.ru/holidays/${day}-${monthSlug}`
     try {
-      const response = await this.fetchImpl(url, {
+      const html = await fetchText(url, {
         headers: { 'User-Agent': USER_AGENT },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        fetchImpl: this.fetchImpl,
       })
-      if (!response.ok) {
-        this.logger.warn(`my-calend.ru returned ${response.status} for ${day}-${monthSlug}`)
-        return []
-      }
-      return parseMyCalendHtml(await response.text())
+      return parseMyCalendHtml(html)
     } catch (error) {
-      this.logger.warn(`my-calend.ru request failed: ${String(error)}`)
+      if (error instanceof HttpRequestError && error.isHttpError) {
+        this.logger.warn(`my-calend.ru returned ${error.status} for ${day}-${monthSlug}`)
+      } else {
+        this.logger.warn(`my-calend.ru request failed: ${String(error)}`)
+      }
       return []
     }
   }
@@ -145,17 +153,18 @@ export class HolidaysService {
   private async fetchCalendRu(localDate: string): Promise<string[]> {
     const url = `https://www.calend.ru/day/${localDate}/`
     try {
-      const response = await this.fetchImpl(url, {
+      const html = await fetchText(url, {
         headers: { 'User-Agent': USER_AGENT },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        fetchImpl: this.fetchImpl,
       })
-      if (!response.ok) {
-        this.logger.warn(`calend.ru returned ${response.status} for ${localDate}`)
-        return []
-      }
-      return parseCalendRuHtml(await response.text())
+      return parseCalendRuHtml(html)
     } catch (error) {
-      this.logger.warn(`calend.ru request failed: ${String(error)}`)
+      if (error instanceof HttpRequestError && error.isHttpError) {
+        this.logger.warn(`calend.ru returned ${error.status} for ${localDate}`)
+      } else {
+        this.logger.warn(`calend.ru request failed: ${String(error)}`)
+      }
       return []
     }
   }

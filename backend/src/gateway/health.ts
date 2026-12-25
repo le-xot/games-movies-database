@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { apiErrorModels, publicErrors } from '@backend/gateway/errors'
+import { ApiErrorModel, publicErrors } from '@backend/gateway/errors'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
 import { ServiceUnavailableError } from '@backend/utils/errors'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
@@ -8,11 +8,9 @@ export interface HealthPort {
   isReady(): Promise<boolean>
 }
 
-export const healthModels = {
-  HealthResponseDTO: t.Object({
-    status: t.String(),
-  }),
-}
+const HealthResponseDTO = t.Object({
+  status: t.String(),
+})
 
 export function healthRoutes({
   health,
@@ -24,7 +22,6 @@ export function healthRoutes({
   const limit = rateLimitGuard(rateLimit)
 
   return new Elysia({ name: 'health' })
-    .model({ ...apiErrorModels, ...healthModels })
     .get(
       '/health',
       async ({ request, server, route }) => {
@@ -34,14 +31,14 @@ export function healthRoutes({
       },
       {
         response: {
-          200: 'HealthResponseDTO' as const,
+          200: HealthResponseDTO,
           ...publicErrors(),
         },
       },
     )
     .get('/health/live', () => ({ status: 'ok' }), {
       response: {
-        200: 'HealthResponseDTO' as const,
+        200: HealthResponseDTO,
         ...publicErrors(),
       },
     })
@@ -56,8 +53,8 @@ export function healthRoutes({
       },
       {
         response: {
-          200: 'HealthResponseDTO' as const,
-          503: 'ApiErrorDto' as const,
+          200: HealthResponseDTO,
+          503: ApiErrorModel,
           ...publicErrors(),
         },
       },

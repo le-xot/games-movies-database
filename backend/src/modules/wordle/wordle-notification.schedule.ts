@@ -1,7 +1,12 @@
-const MSK_OFFSET_MS = 3 * 60 * 60 * 1000
-const DAY_MS = 24 * 60 * 60 * 1000
-const MINUTE_MS = 60 * 1000
-const MINUTES_PER_DAY = 24 * 60
+import {
+  DAY_MS,
+  formatHhMm,
+  MINUTE_MS,
+  MINUTES_PER_DAY,
+  MOSCOW_OFFSET_MS,
+  parseHhMm,
+} from '@backend/utils/time'
+
 const EVENING_CATCH_UP_CUTOFF_MINUTES = 23 * 60 + 30
 const LATE_EVENING_CATCH_UP_WINDOW_MINUTES = 30
 
@@ -35,10 +40,8 @@ export function minutesToSlotTime(totalMinutes: number): SlotTime {
 }
 
 export function parseSlotTime(raw: string | null): SlotTime | null {
-  if (!raw) return null
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(raw.trim())
-  if (!match) return null
-  return { hours: Number(match[1]), minutes: Number(match[2]) }
+  const parsed = parseHhMm(raw)
+  return parsed ? { hours: parsed.hours, minutes: parsed.minutes } : null
 }
 
 export function resolveSlots(
@@ -73,11 +76,11 @@ export function resolveUserSlots(
 }
 
 export function formatSlotTime(slot: SlotTime): string {
-  return `${String(slot.hours).padStart(2, '0')}:${String(slot.minutes).padStart(2, '0')}`
+  return formatHhMm(slot.hours, slot.minutes)
 }
 
 export function moscowMinutesOfDay(now: Date): number {
-  const shifted = now.getTime() + MSK_OFFSET_MS
+  const shifted = now.getTime() + MOSCOW_OFFSET_MS
   const msInDay = ((shifted % DAY_MS) + DAY_MS) % DAY_MS
   return Math.floor(msInDay / MINUTE_MS)
 }

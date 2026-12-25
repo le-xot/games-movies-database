@@ -21,28 +21,14 @@ export function useAdminUsers() {
     isLoading.value = true
     error.value = null
     try {
-      const data = await unwrap(api.users.users.get())
+      const data = await unwrap(api.users.get())
       users.value = data
-      await fetchAllAccounts()
+      accounts.value = Object.fromEntries(data.map((user) => [user.id, user.accounts]))
     } catch (err) {
       console.error('Failed to fetch users:', err)
       error.value = 'Не удалось загрузить пользователей'
     } finally {
       isLoading.value = false
-    }
-  }
-
-  async function fetchAllAccounts() {
-    const results = await Promise.allSettled(
-      users.value.map(async (user) => {
-        const data = await unwrap(api.users({ id: user.id }).accounts.get())
-        return { userId: user.id, accounts: data }
-      }),
-    )
-    for (const result of results) {
-      if (result.status === 'fulfilled') {
-        accounts.value[result.value.userId] = result.value.accounts
-      }
     }
   }
 

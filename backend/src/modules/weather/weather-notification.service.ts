@@ -24,7 +24,7 @@ import {
 import { BadRequestError, NotFoundError, TooManyRequestsError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import { hitRateLimit } from '@backend/utils/rate-limit'
-import { redisSend } from '@backend/utils/redis'
+import { claimRedisKey, deleteRedisKey, redisSend } from '@backend/utils/redis'
 import type { LlmService } from '@backend/modules/llm/llm.service'
 import type { TelegramNotificationChatRecord } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import type { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
@@ -33,6 +33,9 @@ import type {
   TelegramCommandContext,
 } from '@backend/modules/telegram/telegram-bot.types'
 import type { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
+import type { HolidaysService } from '@backend/modules/weather/holidays.service'
+import type { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
+import type { DrizzleWeatherNotificationRepository } from '@backend/modules/weather/repositories/drizzle-weather-notification.repository'
 import type {
   WeatherCity,
   WeatherNotificationStatus,
@@ -40,10 +43,7 @@ import type {
   WeatherPreviewFocus,
   WeatherPreviewInput,
   WeatherPreviewResult,
-} from '@backend/modules/weather/entities/weather-notification.entity'
-import type { HolidaysService } from '@backend/modules/weather/holidays.service'
-import type { OpenMeteoService } from '@backend/modules/weather/open-meteo.service'
-import type { DrizzleWeatherNotificationRepository } from '@backend/modules/weather/repositories/drizzle-weather-notification.repository'
+} from '@backend/modules/weather/weather-notification.types'
 import type { RedisClient } from 'bun'
 
 export const WEATHER_DEDUP_KEY_PREFIX = 'weather:notify'
@@ -798,22 +798,16 @@ export class WeatherNotificationService {
     await this.deleteKey(`${WEATHER_PREPARE_LOCK_PREFIX}:${localDate}:${userId}`)
   }
 
-  private async claimKey(key: string, ttlSeconds: number): Promise<boolean> {
-    try {
-      const result = await redisSend(this.redis, 'SET', [key, '1', 'EX', String(ttlSeconds), 'NX'])
-      return result === 'OK'
-    } catch (error) {
+  private claimKey(key: string, ttlSeconds: number): Promise<boolean> {
+    return claimRedisKey(this.redis, key, ttlSeconds, (error) => {
       this.logger.warn(`Redis unavailable, skipping claim to prevent duplicates: ${String(error)}`)
-      return false
-    }
+    })
   }
 
-  private async deleteKey(key: string): Promise<void> {
-    try {
-      await redisSend(this.redis, 'DEL', [key])
-    } catch (error) {
+  private deleteKey(key: string): Promise<void> {
+    return deleteRedisKey(this.redis, key, (error) => {
       this.logger.warn(`Redis unavailable while deleting key ${key}: ${String(error)}`)
-    }
+    })
   }
 
   private async checkNowRateLimit(chatId: string): Promise<boolean> {

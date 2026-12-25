@@ -30,3 +30,31 @@ export function redisSend(
 ): Promise<unknown> {
   return withRedisTimeout(client.send(command, args) as Promise<unknown>, timeoutMs)
 }
+
+/** Fail-closed Redis dedup claim: returns false when already claimed or when Redis fails. */
+export async function claimRedisKey(
+  client: RedisSender,
+  key: string,
+  ttlSeconds: number,
+  onError?: (error: unknown) => void,
+): Promise<boolean> {
+  try {
+    const result = await redisSend(client, 'SET', [key, '1', 'EX', String(ttlSeconds), 'NX'])
+    return result === 'OK'
+  } catch (error) {
+    onError?.(error)
+    return false
+  }
+}
+
+export async function deleteRedisKey(
+  client: RedisSender,
+  key: string,
+  onError?: (error: unknown) => void,
+): Promise<void> {
+  try {
+    await redisSend(client, 'DEL', [key])
+  } catch (error) {
+    onError?.(error)
+  }
+}

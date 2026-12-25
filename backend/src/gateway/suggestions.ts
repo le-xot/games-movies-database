@@ -1,42 +1,40 @@
-import { UserRole, type RecordGenre } from '@gmdb/contract'
+import { type RecordGenre } from '@gmdb/contract'
 import { Elysia, t } from 'elysia'
-import { authModels, type Authenticator, requireAuthenticated } from '@backend/gateway/auth'
-import { apiErrorModels, publicErrors, standardErrors } from '@backend/gateway/errors'
-import { likeModels } from '@backend/gateway/likes'
-import { PG_INT_ID, recordEnumModels } from '@backend/gateway/models'
+import {
+  ADMIN_ROLES,
+  requireAuthenticated,
+  USER_ROLES,
+  type Authenticator,
+} from '@backend/gateway/auth'
+import { publicErrors, standardErrors } from '@backend/gateway/errors'
+import { PG_INT_ID, RecordGenre as recordGenreSchema } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
-import { recordModels, type GatewayRecord } from '@backend/gateway/records'
+import { RecordEntity, type GatewayRecord } from '@backend/gateway/records'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 
-const { RecordGenre: recordGenreSchema } = recordEnumModels
-const { RecordEntity } = recordModels
+export const UserSuggestionDTO = t.Object({
+  link: t.String({ minLength: 1, maxLength: 2048 }),
+})
 
-export const suggestionModels = {
-  UserSuggestionDTO: t.Object({
-    link: t.String({ minLength: 1, maxLength: 2048 }),
-  }),
-  UserSuggestionResponseDTO: t.Object({
-    title: t.String(),
-    genre: recordGenreSchema,
-  }),
-  SuggestionRuleEntity: t.Object({
-    genre: recordGenreSchema,
-    permission: t.Boolean(),
-  }),
-  UpdateSuggestionRuleDTO: t.Object({
-    genre: recordGenreSchema,
-    permission: t.Boolean(),
-  }),
-}
+export const UserSuggestionResponseDTO = t.Object({
+  title: t.String(),
+  genre: recordGenreSchema,
+})
 
-export type SuggestionResponse = { title: string; genre: RecordGenre }
-export type SuggestionRule = typeof suggestionModels.SuggestionRuleEntity.static
+const SuggestionRuleEntity = t.Object({
+  genre: recordGenreSchema,
+  permission: t.Boolean(),
+})
 
-export interface CreateSuggestionInput {
-  link: string
-}
+const UpdateSuggestionRuleDTO = t.Object({
+  genre: recordGenreSchema,
+  permission: t.Boolean(),
+})
 
-/** Что гейтвею нужно от домена предложений. */
+export type SuggestionResponse = typeof UserSuggestionResponseDTO.static
+export type SuggestionRule = typeof SuggestionRuleEntity.static
+export type CreateSuggestionInput = typeof UserSuggestionDTO.static
+
 export interface SuggestionsService {
   list(): Promise<GatewayRecord[]>
   create(input: CreateSuggestionInput & { userId: string }): Promise<SuggestionResponse>
@@ -51,21 +49,10 @@ export interface SuggestionRouteDeps {
   rateLimit: RateLimiter
 }
 
-const USER_ROLES = [UserRole.USER, UserRole.ADMIN] as const
-const ADMIN = [UserRole.ADMIN] as const
-
 export function suggestionRoutes({ suggestions, auth, rateLimit }: SuggestionRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
 
   return new Elysia({ name: 'suggestions' })
-    .model({
-      ...apiErrorModels,
-      ...authModels,
-      ...recordEnumModels,
-      ...recordModels,
-      ...likeModels,
-      ...suggestionModels,
-    })
     .get(
       '/suggestions',
       async (ctx) => {
@@ -89,7 +76,7 @@ export function suggestionRoutes({ suggestions, auth, rateLimit }: SuggestionRou
       },
       {
         response: {
-          200: t.Array(suggestionModels.SuggestionRuleEntity),
+          200: t.Array(SuggestionRuleEntity),
           ...publicErrors(),
         },
       },
@@ -98,14 +85,14 @@ export function suggestionRoutes({ suggestions, auth, rateLimit }: SuggestionRou
       '/suggestions/rules',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.write)
-        await requireAuthenticated(auth, ctx.request, ADMIN)
+        await requireAuthenticated(auth, ctx.request, ADMIN_ROLES)
 
         return await suggestions.setRule(ctx.body.genre, ctx.body.permission)
       },
       {
-        body: 'UpdateSuggestionRuleDTO' as const,
+        body: UpdateSuggestionRuleDTO,
         response: {
-          200: 'SuggestionRuleEntity' as const,
+          200: SuggestionRuleEntity,
           ...standardErrors(),
         },
       },
@@ -122,9 +109,9 @@ export function suggestionRoutes({ suggestions, auth, rateLimit }: SuggestionRou
         })
       },
       {
-        body: 'UserSuggestionDTO' as const,
+        body: UserSuggestionDTO,
         response: {
-          200: 'UserSuggestionResponseDTO' as const,
+          200: UserSuggestionResponseDTO,
           ...standardErrors(),
         },
       },

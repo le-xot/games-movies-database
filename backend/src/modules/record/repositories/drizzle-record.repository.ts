@@ -23,6 +23,7 @@ export class DrizzleRecordRepository {
           link: data.link,
           status: data.status,
           type: data.type,
+          grade: data.grade ?? null,
           extra: data.extra,
         })
         .returning()

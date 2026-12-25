@@ -18,6 +18,28 @@ describe('hitRateLimit', () => {
     expect(result).toEqual({ allowed: true, retryAfterSeconds: 42 })
   })
 
+  it('passes only the TTL argument and heals keys missing expiry in Lua script', async () => {
+    let capturedCommand = ''
+    let capturedArgs: string[] = []
+
+    const result = await hitRateLimit(
+      {
+        send: async (command, args) => {
+          capturedCommand = command
+          capturedArgs = args.map(String)
+          return [2, 60_000]
+        },
+      },
+      'rl:test:1.2.3.4',
+      CONFIG,
+    )
+
+    expect(result).toEqual({ allowed: true, retryAfterSeconds: 60 })
+    expect(capturedCommand).toBe('EVAL')
+    expect(capturedArgs[0]).toContain('ttl < 0')
+    expect(capturedArgs.slice(1)).toEqual(['1', 'rl:test:1.2.3.4', '60000'])
+  })
+
   it('blocks a request over the limit', async () => {
     const result = await hitRateLimit(
       client(async () => [6, 1_000]),

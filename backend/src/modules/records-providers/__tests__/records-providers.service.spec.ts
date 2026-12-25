@@ -49,8 +49,6 @@ function setupRepo(
   repo: DrizzleRecordsProvidersRepository,
   options: {
     existingRecord?: RecordDomain | null
-    permission?: boolean
-    rule?: { genre: RecordGenre; permission: boolean } | null
   } = {},
 ) {
   const findRecordByLinkAndGenre = mock(() =>
@@ -58,16 +56,7 @@ function setupRepo(
   ) as unknown as DrizzleRecordsProvidersRepository['findRecordByLinkAndGenre']
   repo.findRecordByLinkAndGenre = findRecordByLinkAndGenre
 
-  const findSuggestionRulesByGenre = mock(() =>
-    Promise.resolve(
-      options.rule !== undefined
-        ? options.rule
-        : { genre: RecordGenre.ANIME, permission: options.permission ?? true },
-    ),
-  ) as unknown as DrizzleRecordsProvidersRepository['findSuggestionRulesByGenre']
-  repo.findSuggestionRulesByGenre = findSuggestionRulesByGenre
-
-  return { findRecordByLinkAndGenre, findSuggestionRulesByGenre }
+  return { findRecordByLinkAndGenre }
 }
 
 describe('RecordsProvidersService', () => {
@@ -521,7 +510,7 @@ describe('RecordsProvidersService', () => {
 
   describe('prepareData — igdb', () => {
     it('fetches game by slug and maps fields', async () => {
-      const { findSuggestionRulesByGenre } = setupRepo(mockRepo)
+      setupRepo(mockRepo)
 
       const restoreFetch = installFetch((url) => {
         expect(url).toContain('api.igdb.com/v4/games')
@@ -534,7 +523,6 @@ describe('RecordsProvidersService', () => {
         expect(result.genre).toBe(RecordGenre.GAME)
         expect(result.posterUrl).toBe('https:/t_cover_big/cover.jpg')
         expect(result.link).toBe('https://www.igdb.com/games/portal')
-        expect(findSuggestionRulesByGenre).toHaveBeenCalledWith(RecordGenre.GAME)
       } finally {
         restoreFetch()
       }
@@ -649,33 +637,11 @@ describe('RecordsProvidersService', () => {
     })
   })
 
-  describe('checkGenrePermission — suggestion rules validation', () => {
-    it('throws when findSuggestionRulesByGenre returns null', async () => {
-      setupRepo(mockRepo, { rule: null })
-
-      const restoreFetch = installFetch(shikimoriResponder(shikimoriAnime()))
-
-      try {
-        await expect(
-          service.prepareData({ link: 'https://shikimori.one/animes/1' }),
-        ).rejects.toThrow('Прошу пока аниме не советовать')
-      } finally {
-        restoreFetch()
-      }
-    })
-
-    it('throws when findSuggestionRulesByGenre returns permission=false', async () => {
-      setupRepo(mockRepo, { permission: false })
-
-      const restoreFetch = installFetch(shikimoriResponder(shikimoriAnime()))
-
-      try {
-        await expect(
-          service.prepareData({ link: 'https://shikimori.one/animes/1' }),
-        ).rejects.toThrow('Прошу пока аниме не советовать')
-      } finally {
-        restoreFetch()
-      }
+  describe('fetchIGDBFromSteam validation', () => {
+    it('rejects non-numeric Steam app IDs before calling IGDB', async () => {
+      await expect(service.fetchIGDBFromSteam('620" | id > 0;')).rejects.toThrow(
+        'Некорректный Steam App ID',
+      )
     })
   })
 
@@ -691,19 +657,6 @@ describe('RecordsProvidersService', () => {
           'https://shikimori.one/animes/99',
           RecordGenre.ANIME,
         )
-      } finally {
-        restoreFetch()
-      }
-    })
-
-    it('calls findSuggestionRulesByGenre with ANIME genre for shikimori link', async () => {
-      const { findSuggestionRulesByGenre } = setupRepo(mockRepo)
-
-      const restoreFetch = installFetch(shikimoriResponder(shikimoriAnime()))
-
-      try {
-        await service.prepareData({ link: 'https://shikimori.one/animes/99' })
-        expect(findSuggestionRulesByGenre).toHaveBeenCalledWith(RecordGenre.ANIME)
       } finally {
         restoreFetch()
       }

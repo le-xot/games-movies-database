@@ -17,14 +17,17 @@ describe('UserService', () => {
   let mockEventEmitter: { emit: ReturnType<typeof mock> }
   let mockAvatarService: {
     generateAndStoreDefaultAvatar: ReturnType<typeof mock>
+    deleteUserAvatars: ReturnType<typeof mock>
   }
   let mockStats: { countRatings: ReturnType<typeof mock>; maxWordleStreak: ReturnType<typeof mock> }
 
   beforeEach(() => {
     mockRepo = createMock(DrizzleUserRepository)
+    mockRepo.findByLogin = mock(() => Promise.resolve(null))
     mockEventEmitter = { emit: mock(() => {}) }
     mockAvatarService = {
       generateAndStoreDefaultAvatar: mock(() => Promise.resolve('/api/avatar/user-1?t=1')),
+      deleteUserAvatars: mock(() => Promise.resolve()),
     }
     mockStats = {
       countRatings: mock(() => Promise.resolve(0)),
@@ -105,19 +108,45 @@ describe('UserService', () => {
       })
     })
 
-    it('skips avatar generation when user has custom avatar', async () => {
+    it('skips avatar generation, DB update and UPDATE_USERS emit when nothing changed on login', async () => {
       const customUser: UserDomain = { ...baseUser, hasCustomAvatar: true }
       mockRepo.findByPlatformId = mock(() => Promise.resolve(customUser)) as any
       const update = mock(() => Promise.resolve(customUser)) as any
       mockRepo.update = update
 
-      await service.upsertUser('user-1', { login: 'new-login' }, 'TWITCH')
+      const result = await service.upsertUser('user-1', { login: 'new-login' }, 'TWITCH')
 
+      expect(result).toEqual(customUser)
       expect(mockAvatarService.generateAndStoreDefaultAvatar).not.toHaveBeenCalled()
-      expect(update).toHaveBeenCalledWith('user-1', {
-        role: undefined,
-        color: undefined,
-      })
+      expect(update).not.toHaveBeenCalled()
+      expect(mockEventEmitter.emit).not.toHaveBeenCalled()
+    })
+
+    it('disambiguates colliding login on first OAuth signup while preserving platformLogin', async () => {
+      const createdUser: UserDomain = {
+        ...baseUser,
+        id: 'user-3',
+        login: 'taken_kick',
+        profileImageUrl: '',
+      }
+      mockRepo.findByPlatformId = mock(() => Promise.resolve(null)) as any
+      mockRepo.findByLogin = mock((login: string) =>
+        Promise.resolve(login === 'taken' ? baseUser : null),
+      ) as any
+      const create = mock(() => Promise.resolve(createdUser)) as any
+      mockRepo.create = create
+      mockRepo.update = mock(() =>
+        Promise.resolve({ ...createdUser, profileImageUrl: '/api/avatar/user-3?t=1' }),
+      ) as any
+
+      await service.upsertUser('kick-9', { login: 'taken' }, 'KICK')
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          login: 'taken_kick',
+          platformLogin: 'taken',
+        }),
+      )
     })
 
     it('keeps empty url when generation fails on login', async () => {

@@ -482,4 +482,11 @@ describe('WeatherNotificationService', () => {
     expect(sentPreview.sent).toBe(true)
     expect(sent[0]?.chatId).toBe('99')
   })
+
+  it('fails closed when Redis errors while claiming deduplication lock', async () => {
+    const { service, redis } = createHarness()
+    redis.send = mock(() => Promise.reject(new Error('redis down')))
+
+    expect(await service['claimKey']('weather:notify:2026-12-05:user-1', 3600)).toBe(false)
+  })
 })

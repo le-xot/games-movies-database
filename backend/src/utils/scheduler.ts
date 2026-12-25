@@ -49,6 +49,7 @@ export class Scheduler {
   private readonly logger = new Logger(Scheduler.name)
   private readonly entries: JobEntry[] = []
   private readonly names = new Set<string>()
+  private readonly activeRuns = new Set<Promise<void>>()
   private timer: ReturnType<typeof setTimeout> | null = null
   private started = false
   private lastTickMinute = 0
@@ -95,11 +96,14 @@ export class Scheduler {
     this.scheduleNextTick(current)
   }
 
-  onModuleDestroy(): void {
+  async onModuleDestroy(): Promise<void> {
     this.started = false
     if (this.timer) {
       clearTimeout(this.timer)
       this.timer = null
+    }
+    if (this.activeRuns.size > 0) {
+      await Promise.allSettled([...this.activeRuns])
     }
   }
 
@@ -138,42 +142,50 @@ export class Scheduler {
     }
   }
 
-  private async execute(
+  private execute(
     entry: JobEntry,
     fn: (now: Date) => Promise<void> | void,
     at: Date,
   ): Promise<void> {
     if (entry.inFlight) {
       this.logger.debug(`Job "${entry.job.name}" is still running — skipping tick`)
-      return
+      return Promise.resolve()
     }
 
     entry.inFlight = true
     const startedAt = Bun.nanoseconds()
     let status: 'ok' | 'error' = 'ok'
-    try {
-      if (this.tracer?.isEnabled()) {
-        await this.tracer.runWithSpan(
-          {
-            name: `scheduler.${entry.job.name}`,
-            kind: 'INTERNAL',
-            attributes: { 'scheduler.job': entry.job.name },
-          },
-          () => fn(at),
-        )
-      } else {
-        await fn(at)
+    const runPromise = (async () => {
+      try {
+        if (this.tracer?.isEnabled()) {
+          await this.tracer.runWithSpan(
+            {
+              name: `scheduler.${entry.job.name}`,
+              kind: 'INTERNAL',
+              attributes: { 'scheduler.job': entry.job.name },
+            },
+            () => fn(at),
+          )
+        } else {
+          await fn(at)
+        }
+      } catch (error) {
+        status = 'error'
+        this.logger.error(`Job "${entry.job.name}" failed:`, error)
+      } finally {
+        entry.inFlight = false
+        this.onJobEnd?.({
+          job: entry.job.name,
+          status,
+          durationSeconds: (Bun.nanoseconds() - startedAt) / 1e9,
+        })
       }
-    } catch (error) {
-      status = 'error'
-      this.logger.error(`Job "${entry.job.name}" failed:`, error)
-    } finally {
-      entry.inFlight = false
-      this.onJobEnd?.({
-        job: entry.job.name,
-        status,
-        durationSeconds: (Bun.nanoseconds() - startedAt) / 1e9,
-      })
-    }
+    })()
+
+    this.activeRuns.add(runPromise)
+    void runPromise.finally(() => {
+      this.activeRuns.delete(runPromise)
+    })
+    return runPromise
   }
 }

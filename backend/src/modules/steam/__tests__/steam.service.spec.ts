@@ -31,7 +31,7 @@ describe('SteamService', () => {
   })
 
   describe('importGames', () => {
-    it('records the importing user as owner of created records', async () => {
+    it('does not attach viewer suggestionOwnership to admin-imported records', async () => {
       mockRecordRepo.findAll = mock(() => Promise.resolve([]))
       const created = makeRecord({ id: 80 })
       mockRecordRepo.create = mock(() => Promise.resolve(created))
@@ -39,7 +39,7 @@ describe('SteamService', () => {
       await service.importGames([{ appId: 555, status: RecordStatus.DONE }], 'user-1')
 
       expect(mockRecordRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: 'user-1' }),
+        expect.not.objectContaining({ userId: expect.anything() }),
       )
     })
 
@@ -122,18 +122,29 @@ describe('SteamService', () => {
       globalThis.fetch = originalFetch
     })
 
-    it('sets grade when provided', async () => {
+    it('sets grade directly on create without a second update and emits update-queue for QUEUE/PROGRESS', async () => {
       mockRecordRepo.findAll = mock(() => Promise.resolve([]))
-      const created = makeRecord({ id: 60 })
+      const created = makeRecord({
+        id: 60,
+        status: RecordStatus.PROGRESS,
+        type: RecordType.WRITTEN,
+        grade: 'LIKE',
+      })
       mockRecordRepo.create = mock(() => Promise.resolve(created))
-      mockRecordRepo.update = mock(() => Promise.resolve(created))
 
       await service.importGames(
-        [{ appId: 777, status: RecordStatus.DONE, grade: 'LIKE' }],
+        [{ appId: 777, status: RecordStatus.PROGRESS, grade: 'LIKE' }],
         'user-1',
       )
 
-      expect(mockRecordRepo.update).toHaveBeenCalledWith(60, { grade: 'LIKE' })
+      expect(mockRecordRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ status: RecordStatus.PROGRESS, grade: 'LIKE' }),
+      )
+      expect(mockRecordRepo.update).not.toHaveBeenCalled()
+      expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+        'update-queue',
+        expect.objectContaining({ id: 60, action: 'created' }),
+      )
     })
 
     it('skips games whose title matches an existing record', async () => {

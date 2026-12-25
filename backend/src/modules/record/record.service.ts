@@ -20,7 +20,6 @@ import type {
   RecordWithRelations,
   UpdateRecordData,
 } from '@backend/modules/record/entities/record-domain.entity'
-import type { RecordEntity } from '@backend/modules/record/record.entity'
 import type { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
 import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
 import type { DomainEvents } from '@backend/utils/domain-events'
@@ -59,6 +58,22 @@ export class RecordService {
     })
   }
 
+  private isInQueue(record: { type: RecordType | null; status: RecordStatus | null }): boolean {
+    return (
+      record.type === RecordType.WRITTEN &&
+      (record.status === RecordStatus.QUEUE || record.status === RecordStatus.PROGRESS)
+    )
+  }
+
+  private async attachFriendsSingle(
+    record: RecordWithRelations,
+    userId?: string,
+  ): Promise<RecordWithFriends> {
+    const [attached] = await this.attachFriends([record], userId)
+    if (!attached) throw new NotFoundError('Record not found')
+    return attached
+  }
+
   private emitQueueEvent(id: number, action: UpdateQueuePayload['action']) {
     emitWs(this.eventEmitter, WsEvents.UPDATE_QUEUE, { id, action })
   }
@@ -75,7 +90,7 @@ export class RecordService {
     emitWs(this.eventEmitter, WsEvents.UPDATE_RECORDS, { genre: genre ?? undefined, id, action })
   }
 
-  async createRecordFromLink(data: CreateRecordFromLinkInput): Promise<RecordEntity> {
+  async createRecordFromLink(data: CreateRecordFromLinkInput): Promise<RecordWithFriends> {
     const preparedData = await this.recordsProviderService.prepareData({
       link: data.link,
     })
@@ -86,18 +101,17 @@ export class RecordService {
       type: data.type || RecordType.WRITTEN,
     })
 
-    if (createdData.status === RecordStatus.QUEUE && createdData.type === RecordType.WRITTEN)
-      this.emitQueueEvent(createdData.id, 'created')
+    if (this.isInQueue(createdData)) this.emitQueueEvent(createdData.id, 'created')
     if (createdData.type === RecordType.SUGGESTION)
       this.emitSuggestionsEvent(createdData.id, 'created')
     this.emitRecordsEvent(createdData.id, createdData.genre, 'created')
     this.logger.log(
       `Record created id=${createdData.id} type=${createdData.type} status=${createdData.status}`,
     )
-    return createdData
+    return await this.attachFriendsSingle(createdData)
   }
 
-  async patchRecord(id: number, data: UpdateRecordData): Promise<RecordEntity> {
+  async patchRecord(id: number, data: UpdateRecordData): Promise<RecordWithFriends> {
     const foundedRecord = await this.recordRepository.findById(id)
     if (!foundedRecord) {
       throw new NotFoundError('Record not found')
@@ -111,21 +125,16 @@ export class RecordService {
       this.emitSuggestionsEvent(updatedRecord.id, 'updated')
     }
 
-    if (
-      (foundedRecord.status === RecordStatus.QUEUE &&
-        updatedRecord.status !== RecordStatus.QUEUE) ||
-      (updatedRecord.status === RecordStatus.QUEUE && updatedRecord.type === RecordType.WRITTEN) ||
-      (foundedRecord.type === RecordType.WRITTEN && updatedRecord.type !== RecordType.WRITTEN)
-    ) {
+    if (this.isInQueue(foundedRecord) || this.isInQueue(updatedRecord)) {
       this.emitQueueEvent(updatedRecord.id, 'updated')
     }
 
     this.emitRecordsEvent(updatedRecord.id, updatedRecord.genre, 'updated')
     this.logger.log(`Record patched id=${id}`)
-    return updatedRecord
+    return await this.attachFriendsSingle(updatedRecord)
   }
 
-  async updatePoster(id: number, url: string): Promise<RecordEntity> {
+  async updatePoster(id: number, url: string): Promise<RecordWithFriends> {
     const record = await this.recordRepository.findById(id)
     if (!record) {
       throw new NotFoundError('Record not found')
@@ -139,7 +148,7 @@ export class RecordService {
     this.emitRecordsEvent(updatedRecord.id, updatedRecord.genre, 'updated')
 
     this.logger.log(`Poster updated for record id=${id}`)
-    return updatedRecord
+    return await this.attachFriendsSingle(updatedRecord)
   }
 
   async deleteRecord(id: number): Promise<void> {
@@ -155,7 +164,7 @@ export class RecordService {
       this.emitSuggestionsEvent(foundedRecord.id, 'deleted')
     }
 
-    if (foundedRecord.status === RecordStatus.QUEUE && foundedRecord.type === RecordType.WRITTEN) {
+    if (this.isInQueue(foundedRecord)) {
       this.emitQueueEvent(foundedRecord.id, 'deleted')
     }
     this.emitRecordsEvent(foundedRecord.id, foundedRecord.genre, 'deleted')

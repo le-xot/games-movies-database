@@ -125,9 +125,41 @@ describe('Scheduler', () => {
     expect(everyMinute).toHaveBeenCalledTimes(5)
     expect(everyFive).toHaveBeenCalledTimes(2)
 
-    scheduler.onModuleDestroy()
+    await scheduler.onModuleDestroy()
     await jest.advanceTimersByTimeAsync(300_000)
     expect(everyMinute).toHaveBeenCalledTimes(5)
     expect(everyFive).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits for in-flight jobs to finish before resolving onModuleDestroy', async () => {
+    let release!: () => void
+    let finished = false
+    const scheduler = new Scheduler().register({
+      name: 'draining-job',
+      everyMinutes: 1,
+      run: () =>
+        new Promise<void>((resolve) => {
+          release = () => {
+            finished = true
+            resolve()
+          }
+        }),
+    })
+
+    const tickPromise = scheduler.tick(new Date('2026-09-20T10:00:00.000Z'))
+    let destroyResolved = false
+    const destroyPromise = scheduler.onModuleDestroy().then(() => {
+      destroyResolved = true
+    })
+
+    await Promise.resolve()
+    expect(destroyResolved).toBe(false)
+    expect(finished).toBe(false)
+
+    release()
+    await destroyPromise
+    await tickPromise
+    expect(destroyResolved).toBe(true)
+    expect(finished).toBe(true)
   })
 })

@@ -13,7 +13,7 @@ import {
 } from '@gmd/database/schema'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { UserRole } from '@backend/enums'
-import { BadRequestError } from '@backend/utils/errors'
+import { BadRequestError, NotFoundError } from '@backend/utils/errors'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 import type { AccountPlatform } from '@backend/enums'
 import type {
@@ -173,12 +173,18 @@ export class DrizzleUserRepository {
 
   async mergeUsers(targetId: string, sourceId: string): Promise<MergeUsersResult> {
     return await this.drizzle.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT id FROM users WHERE id IN (${targetId}, ${sourceId}) ORDER BY id FOR UPDATE`,
+      )
       const mergedUsers = await tx
         .select()
         .from(users)
         .where(inArray(users.id, [targetId, sourceId]))
       const targetUser = mergedUsers.find((user) => user.id === targetId)
       const sourceUser = mergedUsers.find((user) => user.id === sourceId)
+      if (!targetUser || !sourceUser) {
+        throw new NotFoundError('User not found')
+      }
 
       const targetAccounts = await tx
         .select({ platform: userAccounts.platform })
@@ -274,7 +280,7 @@ export class DrizzleUserRepository {
       if (ratingsToMove.length > 0) {
         await tx
           .update(recordRatings)
-          .set({ userId: targetId })
+          .set({ userId: targetId, updatedAt: sql`${recordRatings.updatedAt}` })
           .where(
             inArray(
               recordRatings.id,
@@ -358,34 +364,36 @@ export class DrizzleUserRepository {
           .where(eq(telegramNotificationChats.id, sourceChat.id))
       }
 
-      const [targetWordleSub] = await tx
-        .select({ id: wordleNotificationSubscriptions.id })
-        .from(wordleNotificationSubscriptions)
-        .where(eq(wordleNotificationSubscriptions.userId, targetId))
-      const [sourceWordleSub] = await tx
-        .select({ id: wordleNotificationSubscriptions.id })
-        .from(wordleNotificationSubscriptions)
-        .where(eq(wordleNotificationSubscriptions.userId, sourceId))
-      if (sourceWordleSub && !targetWordleSub) {
-        await tx
-          .update(wordleNotificationSubscriptions)
-          .set({ userId: targetId })
-          .where(eq(wordleNotificationSubscriptions.id, sourceWordleSub.id))
-      }
+      if (!targetChat) {
+        const [targetWordleSub] = await tx
+          .select({ id: wordleNotificationSubscriptions.id })
+          .from(wordleNotificationSubscriptions)
+          .where(eq(wordleNotificationSubscriptions.userId, targetId))
+        const [sourceWordleSub] = await tx
+          .select({ id: wordleNotificationSubscriptions.id })
+          .from(wordleNotificationSubscriptions)
+          .where(eq(wordleNotificationSubscriptions.userId, sourceId))
+        if (sourceWordleSub && !targetWordleSub) {
+          await tx
+            .update(wordleNotificationSubscriptions)
+            .set({ userId: targetId })
+            .where(eq(wordleNotificationSubscriptions.id, sourceWordleSub.id))
+        }
 
-      const [targetWeatherSub] = await tx
-        .select({ id: weatherNotificationSubscriptions.id })
-        .from(weatherNotificationSubscriptions)
-        .where(eq(weatherNotificationSubscriptions.userId, targetId))
-      const [sourceWeatherSub] = await tx
-        .select({ id: weatherNotificationSubscriptions.id })
-        .from(weatherNotificationSubscriptions)
-        .where(eq(weatherNotificationSubscriptions.userId, sourceId))
-      if (sourceWeatherSub && !targetWeatherSub) {
-        await tx
-          .update(weatherNotificationSubscriptions)
-          .set({ userId: targetId })
-          .where(eq(weatherNotificationSubscriptions.id, sourceWeatherSub.id))
+        const [targetWeatherSub] = await tx
+          .select({ id: weatherNotificationSubscriptions.id })
+          .from(weatherNotificationSubscriptions)
+          .where(eq(weatherNotificationSubscriptions.userId, targetId))
+        const [sourceWeatherSub] = await tx
+          .select({ id: weatherNotificationSubscriptions.id })
+          .from(weatherNotificationSubscriptions)
+          .where(eq(weatherNotificationSubscriptions.userId, sourceId))
+        if (sourceWeatherSub && !targetWeatherSub) {
+          await tx
+            .update(weatherNotificationSubscriptions)
+            .set({ userId: targetId })
+            .where(eq(weatherNotificationSubscriptions.id, sourceWeatherSub.id))
+        }
       }
 
       const mergedFrames = Array.from(

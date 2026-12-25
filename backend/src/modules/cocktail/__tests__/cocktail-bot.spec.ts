@@ -1,7 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
 import { CocktailMethod } from '@gmdb/contract'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
-import { AccountPlatform } from '@backend/enums'
 import {
   OPEN_SITE_BUTTON_TEXT,
   buildConnectRequiredText,
@@ -13,6 +12,7 @@ import {
 } from '@backend/modules/cocktail/cocktail-bot.service'
 import { CocktailService } from '@backend/modules/cocktail/cocktail.service'
 import { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
+import { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
 import { UserService } from '@backend/modules/user/user.service'
 import type { MatchedCocktail } from '@backend/modules/cocktail/cocktail.types'
 import type { TelegramCommandHandler } from '@backend/modules/telegram/telegram-bot.types'
@@ -50,9 +50,11 @@ function createService(
   } = {},
 ) {
   const telegram = createMock(TelegramBotService)
+  const telegramLink = createMock(TelegramLinkService)
   const cocktails = createMock(CocktailService)
   const users = createMock(UserService)
   const sent: SentMessage[] = []
+  const resolvedUser = options.user === undefined ? { id: 'user-1' } : options.user
 
   telegram.sendMessage = mock(
     async (chatId: string, text: string, button?: { text: string; url: string }) => {
@@ -60,15 +62,16 @@ function createService(
       return true
     },
   )
-  users.getUserByPlatformId = mock(() =>
-    Promise.resolve((options.user === undefined ? { id: 'user-1' } : options.user) as never),
+  telegramLink.resolveOrBindUser = mock(() =>
+    Promise.resolve(resolvedUser ? ({ userId: resolvedUser.id, chatId: '42' } as never) : null),
   )
+  users.getUserById = mock(() => Promise.resolve(resolvedUser as never))
   cocktails.getBar = mock(() => Promise.resolve({ ingredientIds: options.bar ?? ['gin'] }))
   cocktails.match = mock(() => Promise.resolve(options.results ?? [makeCocktail()]))
 
-  const bot = new CocktailBotService(telegram, cocktails, users, CONFIG)
+  const bot = new CocktailBotService(telegram, telegramLink, cocktails, users, CONFIG)
 
-  return { bot, telegram, cocktails, users, sent }
+  return { bot, telegram, telegramLink, cocktails, users, sent }
 }
 
 function handler(telegram: TelegramBotService): TelegramCommandHandler {
@@ -91,11 +94,17 @@ async function runBar(telegram: TelegramBotService, payload: string | null): Pro
 
 describe('CocktailBotService /bar', () => {
   it('просит привязать аккаунт и ведёт на сайт, если telegram не привязан', async () => {
-    const { telegram, cocktails, users, sent } = createService({ user: null })
+    const { telegram, telegramLink, cocktails, sent } = createService({ user: null })
 
     await runBar(telegram, null)
 
-    expect(users.getUserByPlatformId).toHaveBeenCalledWith(AccountPlatform.TELEGRAM, '7')
+    expect(telegramLink.resolveOrBindUser).toHaveBeenCalledWith({
+      command: 'bar',
+      payload: null,
+      chatId: '42',
+      fromId: '7',
+      username: 'ivan',
+    })
     expect(cocktails.getBar).not.toHaveBeenCalled()
     expect(sent).toEqual([
       {

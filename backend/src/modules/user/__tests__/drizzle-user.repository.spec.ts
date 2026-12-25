@@ -3,9 +3,12 @@ import {
   likes,
   recordRatings,
   suggestionOwnerships,
+  telegramNotificationChats,
   userAccounts,
   users,
+  weatherNotificationSubscriptions,
   wordleGames,
+  wordleNotificationSubscriptions,
 } from '@gmd/database/schema'
 import { UserRole } from '@backend/enums'
 import { DrizzleUserRepository } from '../repositories/drizzle-user.repository'
@@ -28,6 +31,7 @@ function createTxMock(
   const deletes: DeleteCall[] = []
 
   const tx = {
+    execute: mock(() => Promise.resolve(undefined)),
     select: mock(() => ({
       from: mock((table: unknown) => ({
         where: mock(() => Promise.resolve(selectQueues.get(table)?.shift() ?? [])),
@@ -200,8 +204,31 @@ describe('DrizzleUserRepository', () => {
       const result = await repository.mergeUsers('target', 'source')
 
       expect(result).toMatchObject({ ratingsMoved: 1, ratingsDropped: 1 })
-      expect(updates).toContainEqual({ table: recordRatings, values: { userId: 'target' } })
+      expect(updates).toContainEqual({
+        table: recordRatings,
+        values: expect.objectContaining({ userId: 'target', updatedAt: expect.anything() }),
+      })
       expect(deletes.filter((call) => call.table === recordRatings)).toHaveLength(1)
+    })
+
+    it('does not move source notification subscriptions onto target existing telegram chat', async () => {
+      selectResponses.set(users, [
+        [
+          { id: 'target', role: UserRole.USER },
+          { id: 'source', role: UserRole.USER },
+        ],
+      ])
+      selectResponses.set(telegramNotificationChats, [[{ id: 1 }], [{ id: 2 }]])
+      selectResponses.set(wordleNotificationSubscriptions, [[], [{ id: 20 }]])
+      selectResponses.set(weatherNotificationSubscriptions, [[], [{ id: 30 }]])
+
+      const { repository, updates } = createRepository(selectResponses)
+
+      await repository.mergeUsers('target', 'source')
+
+      expect(updates.some((call) => call.table === telegramNotificationChats)).toBe(false)
+      expect(updates.some((call) => call.table === wordleNotificationSubscriptions)).toBe(false)
+      expect(updates.some((call) => call.table === weatherNotificationSubscriptions)).toBe(false)
     })
   })
 

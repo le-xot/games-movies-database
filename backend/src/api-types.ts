@@ -11,6 +11,7 @@
 export type { GatewayUser as UserEntity } from '@backend/gateway/auth'
 export type { Limit as LimitEntity } from '@backend/gateway/limits'
 export type { GatewayRecord as RecordEntity } from '@backend/gateway/records'
+export type { SuggestionRule as SuggestionRuleEntity } from '@backend/gateway/suggestions'
 export type { GenreCountDTO, StatusCountDTO } from '@backend/gateway/stats'
 export type {
   MergeResult as MergeUsersResultEntity,

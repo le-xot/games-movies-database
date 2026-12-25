@@ -125,11 +125,13 @@ describe('wordle', () => {
     expect(await response.json()).toBeNull()
   })
 
-  it('serves an existing practice session', async () => {
-    const response = await build({ user: USER, practice: PRACTICE }).gateway.handle(
+  it('serves an existing practice session and strips unexpected fields via TypeBox', async () => {
+    const withExtra = { ...PRACTICE, secretLeak: 'should-be-stripped' } as typeof PRACTICE
+    const response = await build({ user: USER, practice: withExtra }).gateway.handle(
       request('/wordle/practice'),
     )
 
+    expect(response.status).toBe(200)
     expect(await response.json()).toEqual(PRACTICE)
   })
 

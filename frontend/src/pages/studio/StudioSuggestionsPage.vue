@@ -9,8 +9,16 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { LIMITS_QUERY_KEY } from '@/composables/query-keys'
-import { LimitType, unwrap, type LimitEntity } from '@/lib/api'
+import { Switch } from '@/components/ui/switch'
+import { LIMITS_QUERY_KEY, SUGGESTION_RULES_QUERY_KEY } from '@/composables/query-keys'
+import {
+  LimitType,
+  unwrap,
+  type LimitEntity,
+  type RecordGenre,
+  type SuggestionRuleEntity,
+} from '@/lib/api'
+import { GENRES } from '@/lib/genre-registry'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
 import SuggestionCard from '@/pages/suggestion/components/SuggestionCard.vue'
 import { useSuggestion } from '@/pages/suggestion/composables/use-suggestion'
@@ -25,6 +33,7 @@ const queryCache = useQueryCache()
 const sortBy = useLocalStorage<SuggestionSortBy>(STORAGE_KEYS.suggestionSortBy, 'date')
 const limitQuantity = ref('')
 const isSavingLimit = ref(false)
+const togglingGenres = ref<Set<RecordGenre>>(new Set())
 
 const {
   data: limitsData,
@@ -36,6 +45,51 @@ const {
   placeholderData: (previous) => previous,
   query: () => unwrap(api.limits.get()),
 })
+
+const {
+  data: rulesData,
+  isLoading: isLoadingRules,
+  error: rulesError,
+  refetch: refetchRules,
+} = useQuery<SuggestionRuleEntity[]>({
+  key: [SUGGESTION_RULES_QUERY_KEY],
+  placeholderData: (previous) => previous,
+  query: () => unwrap(api.suggestions.rules.get()),
+})
+
+const ruleByGenre = computed(
+  () => new Map((rulesData.value ?? []).map((rule) => [rule.genre, rule.permission])),
+)
+
+function isGenreAllowed(genre: RecordGenre): boolean {
+  return ruleByGenre.value.get(genre) ?? true
+}
+
+async function toggleGenreRule(genre: RecordGenre) {
+  if (togglingGenres.value.has(genre)) return
+  const nextPermission = !isGenreAllowed(genre)
+  const pending = new Set(togglingGenres.value)
+  pending.add(genre)
+  togglingGenres.value = pending
+  try {
+    const updated = await unwrap(api.suggestions.rules.patch({ genre, permission: nextPermission }))
+    queryCache.setQueryData<SuggestionRuleEntity[]>([SUGGESTION_RULES_QUERY_KEY], (previous) => {
+      if (!previous) return [updated]
+      const exists = previous.some((item) => item.genre === updated.genre)
+      return exists
+        ? previous.map((item) => (item.genre === updated.genre ? updated : item))
+        : [...previous, updated]
+    })
+  } catch (err) {
+    toast.error('Не удалось обновить правило', {
+      description: await parseApiError(err, 'Попробуй ещё раз'),
+    })
+  } finally {
+    const next = new Set(togglingGenres.value)
+    next.delete(genre)
+    togglingGenres.value = next
+  }
+}
 
 const savedLimit = computed(
   () => limitsData.value?.find((item) => item.name === LimitType.SUGGESTION)?.quantity ?? null,
@@ -125,44 +179,81 @@ async function saveSuggestionLimit() {
     </header>
 
     <Card>
-      <CardContent class="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex flex-col gap-0.5">
-          <span class="text-sm font-medium">Лимит предложек</span>
-          <span class="text-muted-foreground text-xs">
-            Сколько активных советов доступно зрителям
-          </span>
-        </div>
-        <div v-if="isLoadingLimit && savedLimit === null" class="flex items-center gap-2">
-          <Skeleton class="h-9 w-24" aria-hidden="true" />
-          <Skeleton class="h-9 w-24" aria-hidden="true" />
-        </div>
-        <ErrorRetry
-          v-else-if="limitError && savedLimit === null"
-          variant="bar"
-          message="Не удалось загрузить лимит"
-          @retry="refetchLimits()"
-        />
-        <form
-          v-else
-          class="flex items-center gap-2"
-          novalidate
-          @submit.prevent="saveSuggestionLimit"
-        >
-          <Input
-            v-model="limitQuantity"
-            type="number"
-            min="1"
-            step="1"
-            placeholder="5"
-            aria-label="Лимит предложек"
-            class="w-24"
-            :disabled="isSavingLimit"
+      <CardContent class="flex flex-col gap-5 pt-6">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-sm font-medium">Лимит предложек</span>
+            <span class="text-muted-foreground text-xs">
+              Сколько активных советов доступно зрителям
+            </span>
+          </div>
+          <div v-if="isLoadingLimit && savedLimit === null" class="flex items-center gap-2">
+            <Skeleton class="h-9 w-24" aria-hidden="true" />
+            <Skeleton class="h-9 w-24" aria-hidden="true" />
+          </div>
+          <ErrorRetry
+            v-else-if="limitError && savedLimit === null"
+            variant="bar"
+            message="Не удалось загрузить лимит"
+            @retry="refetchLimits()"
           />
-          <Button type="submit" variant="outline" :disabled="isSavingLimit || isLimitUnchanged">
-            <Loader2 v-if="isSavingLimit" class="mr-2 size-4 animate-spin" />
-            <span>Сохранить</span>
-          </Button>
-        </form>
+          <form
+            v-else
+            class="flex items-center gap-2"
+            novalidate
+            @submit.prevent="saveSuggestionLimit"
+          >
+            <Input
+              v-model="limitQuantity"
+              type="number"
+              min="1"
+              step="1"
+              placeholder="5"
+              aria-label="Лимит предложек"
+              class="w-24"
+              :disabled="isSavingLimit"
+            />
+            <Button type="submit" variant="outline" :disabled="isSavingLimit || isLimitUnchanged">
+              <Loader2 v-if="isSavingLimit" class="mr-2 size-4 animate-spin" />
+              <span>Сохранить</span>
+            </Button>
+          </form>
+        </div>
+
+        <div class="border-border/60 flex flex-col gap-3 border-t pt-4">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-sm font-medium">Приём советов по категориям</span>
+            <span class="text-muted-foreground text-xs">
+              Отключает только предложки зрителей — добавление записей вручную и Steam Sync работают
+              всегда
+            </span>
+          </div>
+          <div v-if="isLoadingRules && !rulesData" class="flex flex-wrap gap-3">
+            <Skeleton v-for="entry in GENRES" :key="entry.genre" class="h-9 w-36" />
+          </div>
+          <ErrorRetry
+            v-else-if="rulesError && !rulesData"
+            variant="bar"
+            message="Не удалось загрузить правила"
+            @retry="refetchRules()"
+          />
+          <div v-else class="flex flex-wrap gap-2.5">
+            <div
+              v-for="entry in GENRES"
+              :key="entry.genre"
+              class="border-border/60 bg-background/40 flex items-center gap-2.5 rounded-lg border px-3 py-2"
+            >
+              <component :is="entry.icon" class="text-muted-foreground size-4 shrink-0" />
+              <span class="text-sm">{{ entry.label }}</span>
+              <Switch
+                :model-value="isGenreAllowed(entry.genre)"
+                :disabled="togglingGenres.has(entry.genre)"
+                :aria-label="`Приём советов: ${entry.label}`"
+                @update:model-value="toggleGenreRule(entry.genre)"
+              />
+            </div>
+          </div>
+        </div>
       </CardContent>
     </Card>
 

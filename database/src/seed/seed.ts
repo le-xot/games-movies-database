@@ -1,7 +1,8 @@
 import process from 'node:process'
+import { RecordGenre } from '@gmdb/contract'
 import { drizzle } from 'drizzle-orm/bun-sql'
 import { createSqlClient } from '../lib/connection'
-import { cocktailIngredients, cocktailRecipeItems, cocktails } from '../schema'
+import { cocktailIngredients, cocktailRecipeItems, cocktails, suggestionRules } from '../schema'
 import { CATALOG } from './catalog'
 import { validateCatalog } from './validate'
 import { seedWordle } from './wordle/seed-wordle'
@@ -80,16 +81,27 @@ async function seedCocktails(sql: SQL): Promise<boolean> {
   return true
 }
 
+async function seedSuggestionRules(sql: SQL): Promise<boolean> {
+  const db = drizzle(sql)
+  await db
+    .insert(suggestionRules)
+    .values(Object.values(RecordGenre).map((genre) => ({ genre, permission: true })))
+    .onConflictDoNothing({ target: suggestionRules.genre })
+  console.log('✅ Suggestion rules seeded (existing values preserved)')
+  return true
+}
+
 /**
- * Одноразовый бутстрап справочников (каталог коктейлей и словарь Вордли).
+ * Одноразовый бутстрап справочников (каталог коктейлей, словарь Вордли, правила советов).
  *
  * Источник правды — прод-база: каждый бутстрап наполняет только пустые
- * таблицы, а на непустых молча выходит с кодом 0.
+ * таблицы или недостающие строки, а существующие значения сохраняет.
  */
 export async function runSeed(sql: SQL): Promise<boolean> {
   const cocktailsOk = await seedCocktails(sql)
   const wordleOk = await seedWordle(sql)
-  return cocktailsOk && wordleOk
+  const rulesOk = await seedSuggestionRules(sql)
+  return cocktailsOk && wordleOk && rulesOk
 }
 
 async function main() {

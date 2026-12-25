@@ -787,8 +787,8 @@ export class WeatherNotificationService {
       const result = await redisSend(this.redis, 'SET', [key, '1', 'EX', String(ttlSeconds), 'NX'])
       return result === 'OK'
     } catch (error) {
-      this.logger.warn(`Redis unavailable, deduplication skipped: ${String(error)}`)
-      return true
+      this.logger.warn(`Redis unavailable, skipping claim to prevent duplicates: ${String(error)}`)
+      return false
     }
   }
 

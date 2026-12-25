@@ -47,80 +47,41 @@ export const useSuggestion = defineQuery(() => {
 
   const { mutateAsync: submitSuggestion } = useMutation({
     key: [SUGGESTION_QUERY_KEY, 'submit'],
-    mutation: async (link: string) => {
-      try {
-        error.value = null
-        return await assertOk(api.suggestions.post({ link }))
-      } catch (err) {
-        error.value = await parseApiError(err, 'Неизвестная ошибка')
-        throw err
-      }
-    },
+    mutation: (link: string) => assertOk(api.suggestions.post({ link })),
   })
 
   const { mutateAsync: patchSuggestion } = useMutation({
-    key: [SUGGESTION_QUERY_KEY, 'delete'],
-    mutation: async (id: number) => {
-      try {
-        error.value = null
-        return await assertOk(
-          api.records({ id }).patch({
-            status: RecordStatus.NOTINTERESTED,
-            type: RecordType.WRITTEN,
-          }),
-        )
-      } catch (err) {
-        error.value = await parseApiError(err, 'Неизвестная ошибка')
-        throw err
-      }
-    },
+    key: [SUGGESTION_QUERY_KEY, 'reject'],
+    mutation: (id: number) =>
+      assertOk(
+        api.records({ id }).patch({
+          status: RecordStatus.NOTINTERESTED,
+          type: RecordType.WRITTEN,
+        }),
+      ),
   })
 
   const { mutateAsync: deleteSuggestion } = useMutation({
     key: [SUGGESTION_QUERY_KEY, 'delete'],
-    mutation: async (id: number) => {
-      try {
-        error.value = null
-        return await assertOk(api.records({ id }).delete())
-      } catch (err) {
-        error.value = await parseApiError(err, 'Неизвестная ошибка')
-        throw err
-      }
-    },
+    mutation: (id: number) => assertOk(api.records({ id }).delete()),
   })
 
   const { mutateAsync: approveSuggestion } = useMutation({
     key: [SUGGESTION_QUERY_KEY, 'approve'],
-    mutation: async (id: number) => {
-      try {
-        error.value = null
-        return await assertOk(api.records({ id }).patch({ type: RecordType.WRITTEN }))
-      } catch (err) {
-        error.value = await parseApiError(err, 'Неизвестная ошибка')
-        throw err
-      }
-    },
+    mutation: (id: number) => assertOk(api.records({ id }).patch({ type: RecordType.WRITTEN })),
   })
 
   const { mutateAsync: deleteOwnSuggestion } = useMutation({
     key: [SUGGESTION_QUERY_KEY, 'delete-own'],
-    mutation: async (id: number) => {
-      try {
-        error.value = null
-        return await assertOk(api.suggestions({ id }).delete())
-      } catch (err) {
-        error.value = await parseApiError(err, 'Неизвестная ошибка')
-        throw err
-      }
-    },
+    mutation: (id: number) => assertOk(api.suggestions({ id }).delete()),
   })
 
   async function handlePatchSuggestion(id: number) {
     try {
       await patchSuggestion(id)
       toast('Успешно', { description: 'Совет отмечен как не интересный' })
-    } catch {
-      toast.error('Ошибка', { description: error.value || 'Не удалось удалить совет' })
+    } catch (err) {
+      toast.error('Ошибка', { description: await parseApiError(err, 'Не удалось удалить совет') })
     }
   }
 
@@ -128,8 +89,8 @@ export const useSuggestion = defineQuery(() => {
     try {
       await deleteSuggestion(id)
       toast('Успешно', { description: 'Совет удален' })
-    } catch {
-      toast.error('Ошибка', { description: error.value || 'Не удалось удалить совет' })
+    } catch (err) {
+      toast.error('Ошибка', { description: await parseApiError(err, 'Не удалось удалить совет') })
     }
   }
 
@@ -137,8 +98,8 @@ export const useSuggestion = defineQuery(() => {
     try {
       await deleteOwnSuggestion(id)
       toast('Успешно', { description: 'Совет удален' })
-    } catch {
-      toast.error('Ошибка', { description: error.value || 'Не удалось удалить совет' })
+    } catch (err) {
+      toast.error('Ошибка', { description: await parseApiError(err, 'Не удалось удалить совет') })
     }
   }
 
@@ -146,8 +107,8 @@ export const useSuggestion = defineQuery(() => {
     try {
       await approveSuggestion(id)
       toast('Успешно', { description: 'Совет одобрен' })
-    } catch {
-      toast.error('Ошибка', { description: error.value || 'Не удалось одобрить совет' })
+    } catch (err) {
+      toast.error('Ошибка', { description: await parseApiError(err, 'Не удалось одобрить совет') })
     }
   }
 

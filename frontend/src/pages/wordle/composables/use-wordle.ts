@@ -2,7 +2,12 @@ import { defineQuery, useMutation, useQuery, useQueryCache } from '@pinia/colada
 import { storeToRefs } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
-import { WORDLE_LEADERBOARD_KEY } from '@/composables/query-keys'
+import {
+  WORDLE_LEADERBOARD_KEY,
+  WORDLE_PRACTICE_KEY,
+  WORDLE_STATE_KEY,
+  WORDLE_STATS_KEY,
+} from '@/composables/query-keys'
 import { WordleGameStatus, WordleHistoryStatus, unwrap } from '@/lib/api'
 import {
   LETTER_STATE_RANK,
@@ -28,10 +33,6 @@ import type {
   WordleStatsDTO,
 } from '@/lib/api'
 
-export const WORDLE_STATE_KEY = 'wordle/state'
-export const WORDLE_STATS_KEY = 'wordle/stats'
-export const WORDLE_PRACTICE_KEY = 'wordle/practice'
-
 export type WordleMode = 'daily' | 'practice'
 
 /**
@@ -48,7 +49,9 @@ export function isInitialStateLoad(loading: boolean, state: unknown): boolean {
 export const useWordle = defineQuery(() => {
   const api = useApi()
   const queryCache = useQueryCache()
-  const { isLoggedIn } = storeToRefs(useUser())
+  const { isLoggedIn, currentUserId } = storeToRefs(useUser())
+  const stateQueryKey = () => [WORDLE_STATE_KEY, currentUserId.value ?? 'guest'] as const
+  const statsQueryKey = () => [WORDLE_STATS_KEY, currentUserId.value ?? 'guest'] as const
 
   const isGuest = computed(() => !isLoggedIn.value)
   const mode = ref<WordleMode>(isLoggedIn.value ? 'daily' : 'practice')
@@ -81,16 +84,17 @@ export const useWordle = defineQuery(() => {
   const {
     data: state,
     isLoading: isDailyStateLoading,
+    error: stateError,
     refetch: refetchState,
   } = useQuery<WordleStateDTO>({
-    key: [WORDLE_STATE_KEY],
+    key: stateQueryKey,
     query: () => unwrap(api.wordle.state.get()),
     enabled: () => isLoggedIn.value,
     gcTime: false,
   })
 
   const { data: stats, refetch: refetchStats } = useQuery<WordleStatsDTO>({
-    key: [WORDLE_STATS_KEY],
+    key: statsQueryKey,
     query: () => unwrap(api.wordle.stats.get()),
     enabled: () => isLoggedIn.value,
     gcTime: false,
@@ -106,8 +110,8 @@ export const useWordle = defineQuery(() => {
     key: [WORDLE_STATE_KEY, 'guess'],
     mutation: (word: string) => unwrap(api.wordle.guess.post({ word })),
     onSuccess: (data) => {
-      queryCache.setQueryData([WORDLE_STATE_KEY], data)
-      void queryCache.invalidateQueries({ key: [WORDLE_STATS_KEY] }).catch(() => {})
+      queryCache.setQueryData(stateQueryKey(), data)
+      void queryCache.invalidateQueries({ key: statsQueryKey() }).catch(() => {})
       void queryCache.invalidateQueries({ key: [WORDLE_LEADERBOARD_KEY] }).catch(() => {})
     },
   })
@@ -330,7 +334,7 @@ export const useWordle = defineQuery(() => {
     const weightedTotal = distribution.reduce((sum, count, i) => sum + count * (i + 1), 0)
     const avgAttempts = wins === 0 ? 0 : Math.round((weightedTotal / wins) * 10) / 10
 
-    queryCache.setQueryData([WORDLE_STATS_KEY], {
+    queryCache.setQueryData(statsQueryKey(), {
       ...current,
       played,
       wins,
@@ -366,6 +370,7 @@ export const useWordle = defineQuery(() => {
   return reactive({
     isGuest,
     state,
+    stateError,
     stats,
     leaderboard,
     mode,

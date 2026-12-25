@@ -1,4 +1,3 @@
-import { AccountPlatform } from '@backend/enums'
 import {
   MINI_APP_MENU_TEXT,
   buildMiniAppText,
@@ -13,6 +12,7 @@ import { Logger } from '@backend/utils/logger'
 import type { TelegramButton } from '@backend/modules/telegram/telegram-bot.service'
 import type { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
 import type { TelegramCommandContext } from '@backend/modules/telegram/telegram-bot.types'
+import type { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
 import type { UserService } from '@backend/modules/user/user.service'
 import type { WordleService } from '@backend/modules/wordle/wordle.service'
 
@@ -33,6 +33,7 @@ export class WordleMiniAppService {
 
   constructor(
     private readonly telegram: TelegramBotService,
+    private readonly telegramLink: TelegramLinkService,
     private readonly users: UserService,
     private readonly wordle: WordleService,
     config: WordleMiniAppConfig,
@@ -79,10 +80,11 @@ export class WordleMiniAppService {
    * тогда отдаём нейтральный текст.
    */
   private async resolveText(context: TelegramCommandContext): Promise<string> {
-    if (!context.fromId) return buildMiniAppText(null)
+    if (!context.chatId && !context.fromId) return buildMiniAppText(null)
 
     try {
-      const user = await this.users.getUserByPlatformId(AccountPlatform.TELEGRAM, context.fromId)
+      const chat = await this.telegramLink.resolveOrBindUser(context)
+      const user = chat ? await this.users.getUserById(chat.userId) : null
       if (!user) return buildMiniAppText(null)
 
       return buildMiniAppText(await this.wordle.getState(user.id))

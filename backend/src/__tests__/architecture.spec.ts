@@ -86,11 +86,11 @@ describe('архитектура backend', () => {
   })
 
   /**
-   * Class-DTO — наследие Nest: инстансов не было, формы дублировали TypeBox.
-   * Доменные формы живут интерфейсами в `entities/`; новая `.dto.ts` или
-   * `export class *DTO` — регресс (B-12).
+   * Class-DTO и class-Entity — наследие Nest: инстансов не было, формы
+   * дублировали TypeBox. Доменные формы живут интерфейсами в `entities/`;
+   * новая `.dto.ts` или `export class *(DTO|Dto|Entity)` — регресс.
    */
-  it('в домене нет class-DTO', async () => {
+  it('в домене нет class-DTO и class-Entity', async () => {
     const files = await collectTypeScriptFiles(join(SOURCE_ROOT, 'modules'))
     const offenders: string[] = []
 
@@ -102,7 +102,10 @@ describe('архитектура backend', () => {
       }
 
       const text = await readFile(file, 'utf8')
-      if (/export class \w+DTO\b/.test(text) || /new \w+DTO\(/.test(text)) {
+      if (
+        /export class \w+(?:DTO|Dto|Entity)\b/.test(text) ||
+        /new \w+(?:DTO|Dto|Entity)\(/.test(text)
+      ) {
         offenders.push(rel)
       }
     }

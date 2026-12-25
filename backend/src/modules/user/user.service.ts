@@ -73,9 +73,16 @@ export class UserService {
 
     if (foundUser) {
       if (foundUser.hasCustomAvatar || foundUser.profileImageUrl) {
+        const nextRole =
+          data.role !== undefined && data.role !== foundUser.role ? data.role : undefined
+        const nextColor =
+          data.color !== undefined && data.color !== foundUser.color ? data.color : undefined
+        if (nextRole === undefined && nextColor === undefined) {
+          return foundUser
+        }
         const updatedUser = await this.userRepository.update(foundUser.id, {
-          role: data.role,
-          color: data.color,
+          role: nextRole,
+          color: nextColor,
         })
         this.emitUserUpdate(foundUser.id, 'updated')
         return updatedUser
@@ -95,8 +102,18 @@ export class UserService {
       return updatedUser
     }
 
+    const baseLogin = data.login.trim() || `${platform.toLowerCase()}_user`
+    let resolvedLogin = baseLogin
+    const loginTaken = await this.userRepository.findByLogin(resolvedLogin)
+    if (loginTaken) {
+      resolvedLogin = `${baseLogin}_${platform.toLowerCase()}`
+      if (await this.userRepository.findByLogin(resolvedLogin)) {
+        resolvedLogin = `${baseLogin}_${crypto.randomUUID().slice(0, 6)}`
+      }
+    }
+
     const createdUser = await this.userRepository.create({
-      login: data.login,
+      login: resolvedLogin,
       role: data.role ?? UserRole.USER,
       profileImageUrl: '',
       color: data.color ?? '#333333',
@@ -106,7 +123,7 @@ export class UserService {
       platformAvatar: data.platformAvatar,
     })
 
-    const profileImageUrl = await this.safeGenerateDefaultAvatar(createdUser.id, data.login, '')
+    const profileImageUrl = await this.safeGenerateDefaultAvatar(createdUser.id, resolvedLogin, '')
     const user = await this.userRepository.update(createdUser.id, { profileImageUrl })
 
     this.emitUserUpdate(user.id, 'created')
@@ -146,7 +163,7 @@ export class UserService {
     }
 
     await this.userRepository.deleteWithCascade(id)
-    await this.avatarService.deleteUserAvatars?.(id)
+    await this.avatarService.deleteUserAvatars(id)
 
     this.emitUserUpdate(id, 'deleted')
     this.logger.log(`User deleted userId=${id}`)
@@ -166,7 +183,7 @@ export class UserService {
     }
 
     const result = await this.userRepository.mergeUsers(targetId, sourceId)
-    await this.avatarService.deleteUserAvatars?.(sourceId)
+    await this.avatarService.deleteUserAvatars(sourceId)
 
     this.emitUserUpdate(targetId, 'updated')
     this.emitUserUpdate(sourceId, 'deleted')

@@ -76,14 +76,6 @@ function isIgdbGame(value: unknown): value is IgdbGame {
 
 const KINOPOISK_SERIES_TYPES = ['TV_SERIES', 'MINI_SERIES', 'TV_SHOW']
 
-const GENRE_PERMISSION_MESSAGES: Record<RecordGenre, string> = {
-  [RecordGenre.ANIME]: 'Прошу пока аниме не советовать',
-  [RecordGenre.CARTOON]: 'Прошу пока мультфильмы не советовать',
-  [RecordGenre.SERIES]: 'Прошу пока сериалы не советовать',
-  [RecordGenre.MOVIE]: 'Прошу пока фильмы не советовать',
-  [RecordGenre.GAME]: 'Прошу пока игры не советовать',
-}
-
 interface LinkRoute {
   pattern: RegExp
   fetch: (match: RegExpMatchArray) => Promise<PreparedData>
@@ -227,16 +219,7 @@ export class RecordsProvidersService {
     return hostname.replace(/^www\./i, '')
   }
 
-  private async checkGenrePermission(genre: RecordGenre) {
-    const rule = await this.repo.findSuggestionRulesByGenre(genre)
-    if (!rule?.permission) {
-      throw new BadRequestError(GENRE_PERMISSION_MESSAGES[genre])
-    }
-  }
-
   private async fetchShikimori(id: number): Promise<PreparedData> {
-    await this.checkGenrePermission(RecordGenre.ANIME)
-
     const response = await fetch(`https://shikimori.one/api/animes/${id}`, {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(10_000),
@@ -297,8 +280,8 @@ export class RecordsProvidersService {
     return (await response.json()) as unknown
   }
 
-  private async mapKinopoiskFilm(film: KinopoiskFilm, fallbackId?: number): Promise<PreparedData> {
-    const genre = await this.mapKinopoiskGenre(film.genres, film.type)
+  private mapKinopoiskFilm(film: KinopoiskFilm, fallbackId?: number): PreparedData {
+    const genre = this.mapKinopoiskGenre(film.genres, film.type)
     const path = KINOPOISK_SERIES_TYPES.includes(film.type) ? 'series' : 'film'
 
     return {
@@ -309,37 +292,28 @@ export class RecordsProvidersService {
     }
   }
 
-  private async mapKinopoiskGenre(
-    genres: Array<{ genre: string }>,
-    type: string,
-  ): Promise<RecordGenre> {
+  private mapKinopoiskGenre(genres: Array<{ genre: string }>, type: string): RecordGenre {
     if (!genres?.length) throw new BadRequestError('Не удалось определить жанр из API Кинопоиска')
 
     if (genres.some((g) => g.genre.toLowerCase() === 'аниме')) {
-      await this.checkGenrePermission(RecordGenre.ANIME)
       return RecordGenre.ANIME
     }
 
     if (genres.some((g) => g.genre.toLowerCase() === 'мультфильм')) {
-      await this.checkGenrePermission(RecordGenre.CARTOON)
       return RecordGenre.CARTOON
     }
 
     return this.mapKinopoiskType(type)
   }
 
-  private async mapKinopoiskType(type: string): Promise<RecordGenre> {
+  private mapKinopoiskType(type: string): RecordGenre {
     if (KINOPOISK_SERIES_TYPES.includes(type)) {
-      await this.checkGenrePermission(RecordGenre.SERIES)
       return RecordGenre.SERIES
     }
-    await this.checkGenrePermission(RecordGenre.MOVIE)
     return RecordGenre.MOVIE
   }
 
   private async fetchIGDBGame(where: string): Promise<PreparedData> {
-    await this.checkGenrePermission(RecordGenre.GAME)
-
     const clientId = this.getTwitchClientId()
     if (!clientId) throw new BadRequestError('TWITCH_CLIENT_ID не настроен')
 
@@ -380,6 +354,10 @@ export class RecordsProvidersService {
   }
 
   async fetchIGDBFromSteam(appId: string) {
+    if (!/^\d+$/.test(appId)) {
+      throw new BadRequestError('Некорректный Steam App ID')
+    }
+
     const clientId = this.getTwitchClientId()
     if (!clientId) throw new BadRequestError('TWITCH_CLIENT_ID не настроен')
 

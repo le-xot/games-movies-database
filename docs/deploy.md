@@ -21,7 +21,7 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 
 Приложение разворачивается в Kubernetes (неймспейс `lexot`) через **Argo CD** (`games-movies-database`, ветка `production`, путь `deploy/kubernetes`) с расшифровкой секретов через **KSOPS**:
 
-- **migrations** (`migrations.yaml`, Argo CD `Sync` Job, `sync-wave: -1`) — one-shot `migrate-and-seed` (миграции Drizzle + бутстрап каталога коктейлей), запускается после создания секретов в wave `-2` и до обновления подов в wave `0`
+- **migrations** (`migrations.yaml`, Argo CD `Sync` Job, `sync-wave: -1`) — one-shot `migrate-and-seed` (миграции Drizzle + бутстрап каталога коктейлей, словаря Вордли и дефолтных `suggestion_rules`), запускается после создания секретов в wave `-2` и до обновления подов в wave `0`
 - **backend** (`backend.yaml`, порт `3000`) — API (`/api/*`), WebSocket (`/ws`), liveness `/api/health/live`, readiness `/api/health/ready`, внутренний Prometheus `/metrics` (вне Traefik) и опциональные OTel-трейсы (`OTEL_EXPORTER_OTLP_ENDPOINT`), получает `Secret/gmd-env`
 - **frontend** (`frontend.yaml`, `replicas: 2` + `PDB`, порт `8080` + внутренний `9090/metrics` через `METRICS_PORT`) — лёгкий Bun-сервер статики и SEO (`frontend/server/`), healthcheck `/healthz`, секретов не получает
 - **redis** (`redis.yaml`, `redis:7-alpine`, порт `6379`) — rate limiting внутри неймспейса

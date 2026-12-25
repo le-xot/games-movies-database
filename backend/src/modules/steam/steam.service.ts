@@ -1,7 +1,8 @@
-import { RecordGenre, RecordType } from '@backend/enums'
+import { RecordGenre, RecordStatus, RecordType } from '@backend/enums'
 import { WsEvents, emitWs } from '@backend/modules/websocket/websocket.events'
 import { env } from '@backend/utils/enviroments'
 import { Logger } from '@backend/utils/logger'
+import { isRecord } from '@backend/utils/type-guards'
 import type { SteamGame, SteamImportGame } from './steam.entity'
 import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'
 import type { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
@@ -15,8 +16,7 @@ interface SteamOwnedGamesResponse {
       appid: number
       name: string
       playtime_forever: number
-      header_image: string
-      img_icon_url: string
+      img_icon_url?: string
     }[]
   }
 }
@@ -43,17 +43,30 @@ export class SteamService {
     url.searchParams.set('include_played_free_games', '1')
     url.searchParams.set('format', 'json')
 
-    const response = await fetch(url.toString(), { signal: AbortSignal.timeout(10_000) })
-    if (!response.ok) {
-      this.logger.error(`Steam API error: ${response.status}`)
+    let data: unknown
+    try {
+      const response = await fetch(url.toString(), { signal: AbortSignal.timeout(10_000) })
+      if (!response.ok) {
+        this.logger.error(`Steam API error: ${response.status}`)
+        return []
+      }
+      data = await response.json()
+    } catch (error) {
+      this.logger.error(`Steam API request failed: ${String(error)}`)
       return []
     }
 
-    const data = (await response.json()) as SteamOwnedGamesResponse
-    return (data.response.games ?? []).map((game) => ({
+    if (!isRecord(data) || !isRecord(data.response) || !Array.isArray(data.response.games)) {
+      this.logger.warn('Steam API returned unexpected owned games payload')
+      return []
+    }
+
+    return (data.response.games as SteamOwnedGamesResponse['response']['games']).map((game) => ({
       ...game,
-      header_image: `https://cdn.akamai.steamstatic.com/${game.header_image}`,
-      img_icon_url: `https://media.steampowered.com/steamcommunity/public/images/apps/${game.appid}/${game.img_icon_url}.jpg`,
+      header_image: `https://cdn.akamai.steamstatic.com/steam/apps/${game.appid}/header.jpg`,
+      img_icon_url: game.img_icon_url
+        ? `https://media.steampowered.com/steamcommunity/public/images/apps/${game.appid}/${game.img_icon_url}.jpg`
+        : '',
     }))
   }
 
@@ -132,21 +145,16 @@ export class SteamService {
           continue
         }
 
-        const record = await this.recordRepository.create({
+        const savedRecord = await this.recordRepository.create({
           title,
           posterUrl,
           link,
           genre: RecordGenre.GAME,
           type: RecordType.WRITTEN,
           status: game.status,
+          grade: game.grade ?? null,
           extra: { steamAppId: appIdStr },
-          userId,
         })
-
-        let savedRecord = record
-        if (game.grade) {
-          savedRecord = await this.recordRepository.update(record.id, { grade: game.grade })
-        }
 
         importedAppIds.add(appIdStr)
         existingGames.push(savedRecord)
@@ -156,6 +164,15 @@ export class SteamService {
           id: savedRecord.id,
           action: 'created',
         })
+        if (
+          savedRecord.status === RecordStatus.QUEUE ||
+          savedRecord.status === RecordStatus.PROGRESS
+        ) {
+          emitWs(this.eventEmitter, WsEvents.UPDATE_QUEUE, {
+            id: savedRecord.id,
+            action: 'created',
+          })
+        }
 
         created.push(savedRecord)
       } catch (error) {
@@ -167,6 +184,9 @@ export class SteamService {
       }
     }
 
+    this.logger.log(
+      `Steam import finished userId=${userId} created=${created.length} failed=${failed.length}`,
+    )
     return { created, failed }
   }
 

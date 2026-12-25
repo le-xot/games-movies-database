@@ -1,11 +1,19 @@
-import { LimitType, RecordStatus, RecordType } from '@backend/enums'
+import { LimitType, RecordGenre, RecordStatus, RecordType } from '@backend/enums'
 import { WsEvents, emitWs } from '@backend/modules/websocket/websocket.events'
 import { BadRequestError, ForbiddenError, NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
-import type { RecordGenre } from '@backend/enums'
 import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
+import type { SuggestionRulesDomain } from '@backend/modules/suggestion/entities/suggestion-rules.entity'
 import type { DrizzleSuggestionRepository } from '@backend/modules/suggestion/repositories/drizzle-suggestion.repository'
 import type { DomainEvents } from '@backend/utils/domain-events'
+
+const GENRE_PERMISSION_MESSAGES: Record<RecordGenre, string> = {
+  [RecordGenre.ANIME]: 'Прошу пока аниме не советовать',
+  [RecordGenre.CARTOON]: 'Прошу пока мультфильмы не советовать',
+  [RecordGenre.SERIES]: 'Прошу пока сериалы не советовать',
+  [RecordGenre.MOVIE]: 'Прошу пока фильмы не советовать',
+  [RecordGenre.GAME]: 'Прошу пока игры не советовать',
+}
 
 export class SuggestionService {
   private readonly logger = new Logger(SuggestionService.name)
@@ -36,6 +44,11 @@ export class SuggestionService {
     const preparedData = await this.recordsProviderService.prepareData({
       link: data.link,
     })
+
+    const rule = await this.suggestionRepository.findRuleByGenre(preparedData.genre)
+    if (rule && !rule.permission) {
+      throw new BadRequestError(GENRE_PERMISSION_MESSAGES[preparedData.genre])
+    }
 
     const createdRecord = await this.suggestionRepository.createSuggestion(
       {
@@ -68,26 +81,41 @@ export class SuggestionService {
     })
   }
 
-  async deleteUserSuggestion(id: number, userId: string): Promise<void> {
-    const suggestion = await this.suggestionRepository.findSuggestionById(id)
+  async getRules(): Promise<SuggestionRulesDomain[]> {
+    const rows = await this.suggestionRepository.findAllRules()
+    const map = new Map(rows.map((row) => [row.genre, row.permission]))
+    return Object.values(RecordGenre).map((genre) => ({
+      genre,
+      permission: map.get(genre) ?? true,
+    }))
+  }
 
-    if (!suggestion) {
+  async setRule(genre: RecordGenre, permission: boolean): Promise<SuggestionRulesDomain> {
+    const updated = await this.suggestionRepository.upsertRule(genre, permission)
+    this.logger.log(`Suggestion rule updated genre=${genre} permission=${String(permission)}`)
+    return updated
+  }
+
+  async deleteUserSuggestion(id: number, userId: string): Promise<void> {
+    const result = await this.suggestionRepository.deleteOwnedSuggestion(id, userId)
+
+    if (result.outcome === 'not_found') {
       throw new NotFoundError('Предложение не найдено')
     }
-
-    const owner = await this.suggestionRepository.findSuggestionOwner(id)
-    if (!owner || owner.userId !== userId) {
+    if (result.outcome === 'forbidden') {
       throw new ForbiddenError('Вы можете удалять только свои предложения')
     }
-
-    if (suggestion.type !== RecordType.SUGGESTION) {
+    if (result.outcome === 'not_suggestion') {
       throw new BadRequestError('Запись не является предложением')
     }
 
-    await this.suggestionRepository.deleteSuggestion(id)
-
     emitWs(this.eventEmitter, WsEvents.UPDATE_SUGGESTIONS, {
       id,
+      action: 'deleted',
+    })
+    emitWs(this.eventEmitter, WsEvents.UPDATE_RECORDS, {
+      id,
+      genre: result.genre ?? undefined,
       action: 'deleted',
     })
     this.logger.log(`Suggestion deleted id=${id} userId=${userId}`)

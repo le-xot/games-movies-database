@@ -213,7 +213,8 @@ describe('RecordService', () => {
         'update-records',
         expect.objectContaining({ id: 8, genre: RecordGenre.ANIME, action: 'updated' }),
       )
-      expect(result).toEqual(updated)
+      expect(result).toMatchObject(updated)
+      expect(result.friendsTotal).toBe(0)
     })
 
     it('encodes non-ASCII poster URLs as UTF-8 base64', async () => {
@@ -257,6 +258,41 @@ describe('RecordService', () => {
         'update-records',
         expect.objectContaining({ id: 3, action: 'deleted' }),
       )
+    })
+
+    it('emits update-queue when creating, patching, or deleting a PROGRESS record', async () => {
+      const created = makeRecord({
+        id: 21,
+        type: RecordType.WRITTEN,
+        status: RecordStatus.PROGRESS,
+      })
+      mockRecordsProvider.prepareData = mock(() =>
+        Promise.resolve({ title: 'WIP', posterUrl: '', genre: RecordGenre.GAME }),
+      )
+      mockRepo.create = mock(() => Promise.resolve(created))
+      mockRepo.findById = mock(() => Promise.resolve(created))
+      mockRepo.update = mock(() => Promise.resolve({ ...created, status: RecordStatus.DONE }))
+      mockRepo.delete = mock(() => Promise.resolve())
+
+      await service.createRecordFromLink({ link: 'https://example.com/wip' })
+      expect(mockEventEmitter.emit).toHaveBeenCalledWith('update-queue', {
+        id: 21,
+        action: 'created',
+      })
+
+      mockEventEmitter.emit.mockClear()
+      await service.patchRecord(21, { status: RecordStatus.DONE })
+      expect(mockEventEmitter.emit).toHaveBeenCalledWith('update-queue', {
+        id: 21,
+        action: 'updated',
+      })
+
+      mockEventEmitter.emit.mockClear()
+      await service.deleteRecord(21)
+      expect(mockEventEmitter.emit).toHaveBeenCalledWith('update-queue', {
+        id: 21,
+        action: 'deleted',
+      })
     })
 
     it('emits update-suggestions on SUGGESTION type delete', async () => {

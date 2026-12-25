@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { resolveFrame } from '@/lib/user-customization'
 import { cn } from '@/lib/utils'
+import { getImageUrl } from '@/utils/image'
 import type { AvatarVariants } from '@/components/ui/avatar'
 import type { HTMLAttributes } from 'vue'
 
@@ -50,6 +51,13 @@ const ringWidth = computed(() => {
 })
 
 const initial = computed(() => props.login.charAt(0).toUpperCase())
+
+const avatarSrc = computed(() => {
+  const url = props.profileImageUrl
+  if (!url) return ''
+  if (/^https?:\/\//i.test(url)) return getImageUrl(url)
+  return url
+})
 </script>
 
 <template>
@@ -66,7 +74,7 @@ const initial = computed(() => props.login.charAt(0).toUpperCase())
     "
   >
     <Avatar :shape="shape" class="size-full">
-      <AvatarImage :src="profileImageUrl" :alt="login" />
+      <AvatarImage :src="avatarSrc" :alt="login" />
       <AvatarFallback :class="fallbackClass">{{ initial }}</AvatarFallback>
     </Avatar>
   </span>

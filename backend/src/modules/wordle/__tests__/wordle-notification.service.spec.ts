@@ -180,7 +180,7 @@ describe('WordleNotificationService через настоящий роутинг
 
   it('выключает напоминания по /wordle_notification_off, не отвязывая общий чат', async () => {
     const { telegram, telegramLink, notifications } = createRoutedService()
-    telegramLink.getChatByChatId = mock(() => Promise.resolve(makeChat() as never))
+    telegramLink.resolveOrBindUser = mock(() => Promise.resolve(makeChat() as never))
     notifications.findByUserId = mock(() => Promise.resolve(makeSubscription() as never))
 
     await telegram.handleUpdate(textUpdate('/wordle_notification_off'))
@@ -513,12 +513,26 @@ describe('WordleNotificationService commands & settings', () => {
     expect(button).toEqual({ text: 'Открыть сайт', url: 'https://example.test' })
   })
 
+  it('fails closed when Redis errors while claiming send lock', async () => {
+    const { service, redis } = createService()
+    redis.send = mock(() => Promise.reject(new Error('redis down')))
+
+    expect(await service['claimSend']('wordle:notify:morning:2026-01-01:user-1')).toBe(false)
+  })
+
   it('disables slots on wordle_notification_off and reports when already disabled', async () => {
     const { service, telegram, telegramLink, notifications } = createService()
-    telegramLink.getChatByChatId = mock(() => Promise.resolve(makeChat() as never))
+    telegramLink.resolveOrBindUser = mock(() => Promise.resolve(makeChat() as never))
     notifications.findByUserId = mock(() => Promise.resolve(makeSubscription() as never))
+    const context = {
+      command: 'wordle_notification_off',
+      payload: null,
+      chatId: '42',
+      fromId: '7',
+      username: null,
+    }
 
-    await service['handleUnsubscribe']('42')
+    await service['handleUnsubscribe'](context)
 
     expect(notifications.updateSettings).toHaveBeenCalledWith('user-1', {
       morningEnabled: false,
@@ -528,7 +542,7 @@ describe('WordleNotificationService commands & settings', () => {
     notifications.findByUserId = mock(() =>
       Promise.resolve(makeSubscription({ morningEnabled: false, eveningEnabled: false }) as never),
     )
-    await service['handleUnsubscribe']('42')
+    await service['handleUnsubscribe'](context)
     const texts = sentCalls(telegram).map((call) => call[1])
     expect(texts.some((text) => text.includes('и так выключены'))).toBe(true)
   })

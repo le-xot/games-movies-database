@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { UserRole, WordleGameStatus, WordleHistoryStatus, WordleLetterState } from '@gmdb/contract'
+import { Value } from '@sinclair/typebox/value'
 import { Elysia, t } from 'elysia'
 import {
   authModels,
@@ -25,17 +26,31 @@ import type {
   WordleStats,
 } from '@backend/modules/wordle/entities/wordle.entity'
 
+const wordleGameStatusSchema = t.Enum(WordleGameStatus)
+const wordleLetterStateSchema = t.Enum(WordleLetterState)
+const wordleGuessStateSchema = t.Object({
+  word: t.String(),
+  states: t.Array(wordleLetterStateSchema),
+})
+const wordlePracticeStateSchema = t.Object({
+  status: wordleGameStatusSchema,
+  attempts: t.Number(),
+  maxAttempts: t.Number(),
+  wordLength: t.Number(),
+  guesses: t.Array(wordleGuessStateSchema),
+  answer: t.Nullable(t.String()),
+  sessionStreak: t.Number(),
+  sessionSolved: t.Number(),
+})
+
 export const wordleModels = {
-  WordleGameStatus: t.Enum(WordleGameStatus),
-  WordleLetterState: t.Enum(WordleLetterState),
+  WordleGameStatus: wordleGameStatusSchema,
+  WordleLetterState: wordleLetterStateSchema,
   WordleHistoryStatus: t.Enum(WordleHistoryStatus),
   WordleGuessDTO: t.Object({
     word: t.String(),
   }),
-  WordleGuessStateDTO: t.Object({
-    word: t.String(),
-    states: t.Array(t.Ref('WordleLetterState')),
-  }),
+  WordleGuessStateDTO: wordleGuessStateSchema,
   WordleDailyGuessDTO: t.Object({
     states: t.Array(t.Ref('WordleLetterState')),
   }),
@@ -101,16 +116,7 @@ export const wordleModels = {
     winsToday: t.Number(),
     today: t.Ref('WordleDailyLeaderboardDTO'),
   }),
-  WordlePracticeStateDTO: t.Object({
-    status: t.Ref('WordleGameStatus'),
-    attempts: t.Number(),
-    maxAttempts: t.Number(),
-    wordLength: t.Number(),
-    guesses: t.Array(t.Ref('WordleGuessStateDTO')),
-    answer: t.Nullable(t.String()),
-    sessionStreak: t.Number(),
-    sessionSolved: t.Number(),
-  }),
+  WordlePracticeStateDTO: wordlePracticeStateSchema,
 }
 
 export const wordleNotificationModels = {
@@ -265,20 +271,24 @@ export function wordleRoutes({ wordle, wordleNotifications, auth, rateLimit }: W
         const session = await resolvePracticeSession(ctx.request, false)
         const state = session ? await wordle.getPracticeState(session.sessionId) : null
 
-        // Elysia отдаёт `null` пустым телом, а Nest — телом `null`. Фронт
-        // читает ответ как JSON, поэтому пустое тело — сломанный контракт.
-        // Возвращаем готовый Response в обеих ветках: он обходит валидацию,
-        // но схема всё равно описана и даёт типы фронту.
+        // Elysia отдаёт `null` пустым телом, а фронт читает JSON, поэтому для
+        // отсутствующего раунда отдаём явный JSON `null`. В обоих случаях
+        // возвращаем `Response`, но непустое состояние явно чистим и проверяем
+        // через TypeBox.
         if (state === null) {
           return new Response('null', { headers: { 'content-type': 'application/json' } })
         }
 
-        return Response.json(state)
+        const cleaned = Value.Clean(wordlePracticeStateSchema, structuredClone(state))
+        if (!Value.Check(wordlePracticeStateSchema, cleaned)) {
+          throw new Error('Invalid WordlePracticeState response')
+        }
+        return Response.json(cleaned)
       },
       {
         response: {
-          200: t.Nullable(t.Ref('WordlePracticeStateDTO')),
-          ...standardErrors(),
+          200: t.Nullable(wordlePracticeStateSchema),
+          ...publicErrors(),
         },
       },
     )

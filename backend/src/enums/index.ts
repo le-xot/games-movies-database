@@ -1,8 +1,0 @@
-export { AccountPlatform } from './account-platform.enum'
-export { LimitType } from './limit-type.enum'
-export { RecordGenre } from './record-genre.enum'
-export { RecordGrade } from './record-grade.enum'
-export { RecordStatus } from './record-status.enum'
-export { RecordType } from './record-type.enum'
-export { UserRole } from './user-role.enum'
-export { WordleGameStatus } from './wordle-game-status.enum'

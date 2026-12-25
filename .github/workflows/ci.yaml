@@ -281,6 +281,9 @@ jobs:
       - name: Prepare test env
         run: cp backend/.env.example backend/.env
 
+      - name: Test contract
+        run: bun --filter=./contract run test
+
       - name: Test database architecture
         run: bun --filter=./database run test
 

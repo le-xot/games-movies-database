@@ -1,5 +1,5 @@
 {
-  "name": "lexot-website",
+  "name": "@gmdb/monorepo",
   "private": true,
   "workspaces": [
     "frontend",
@@ -18,10 +18,10 @@
     "start:backend": "bun --filter=./backend run start",
     "db:generate": "bun --filter=./database run generate",
     "db:migrate": "bun --filter=./database run migrate",
-    "db:baseline": "bun --filter=./database run baseline",
     "db:seed": "bun --filter=./database run seed",
     "db:cleanup-test-dbs": "bun scripts/cleanup-test-dbs.ts",
-    "test": "bun run test:database && bun run test:backend && bun run test:frontend",
+    "test": "bun run test:contract && bun run test:database && bun run test:backend && bun run test:frontend",
+    "test:contract": "bun --filter=./contract run test",
     "test:database": "bun --filter=./database run test",
     "test:backend": "bun --filter=./backend run test",
     "test:frontend": "bun --filter=./frontend run test",
@@ -44,6 +44,7 @@
     "infra:stop": "docker compose -f docker-compose.dev.yml down"
   },
   "devDependencies": {
+    "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "oxlint": "1.98.0",
     "tsrs": "7.1.0",

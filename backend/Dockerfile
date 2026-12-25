@@ -1,6 +1,6 @@
 FROM oven/bun:1.5.0-alpine AS builder
 WORKDIR /app
-COPY package.json bun.lock bunfig.toml ./
+COPY package.json bun.lock bunfig.toml tsconfig.base.json ./
 COPY backend/package.json ./backend/
 COPY frontend/package.json ./frontend/
 COPY database/package.json ./database/

@@ -162,6 +162,13 @@
       "when": 1798218980605,
       "tag": "0022_suggestion_rules_primary_key",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798223091084,
+      "tag": "0023_drop_prisma_migrations",
+      "breakpoints": true
     }
   ]
 }

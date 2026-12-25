@@ -27,7 +27,6 @@ import { computeWordleStats } from '@backend/modules/wordle/wordle.stats'
 import { BadRequestError, NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import { redisSend } from '@backend/utils/redis'
-import type { WordleGameStatus } from '@backend/enums'
 import type { TelegramNotificationChatRecord } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import type { TelegramBotService } from '@backend/modules/telegram/telegram-bot.service'
 import type { TelegramCommandContext } from '@backend/modules/telegram/telegram-bot.types'
@@ -37,6 +36,7 @@ import type {
   WordleNotificationUpdate,
 } from '@backend/modules/wordle/entities/wordle-notification.entity'
 import type { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
+import type { WordleGameStatus } from '@gmdb/contract'
 import type { RedisClient } from 'bun'
 
 const DAY_MS = 24 * 60 * 60 * 1000

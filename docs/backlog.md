@@ -29,3 +29,11 @@ bun lint --no-script --type-aware --runExternalCode --max-warnings=0
 2. Удалить `oxlint` и `tsrs` из `devDependencies` в корневом `package.json`, обновить `bun.lock` и проверить `"$schema"` в `.oxlintrc.json` (сейчас указывает на `./node_modules/oxlint/configuration_schema.json`).
 3. Обновить упоминания `oxlint` в `AGENTS.md`, `backend/src/AGENTS.md`, `docs/architecture.md`, `docs/getting-started.md` и `scripts/stop-verify-hook.ts` (и при необходимости `scripts/verify.ts` / тесты).
 4. Прогнать `bun run verify` и удалить этот пункт из `docs/backlog.md`.
+
+## Обновить корневой `typescript` с `6.0.3` до `7.x` после отказа `@vue/compiler-sfc` от `ts.sys`
+
+**Статус:** ждём релиз `@vue/compiler-sfc` без зависимости от JS Compiler API TypeScript 6.
+
+- В корневом `package.json` намеренно закреплён `"typescript": "6.0.3"`, хотя все 4 воркспейса используют `"typescript": "7.1.2"`.
+- Во время `vite build` поднятый в корень `@vue/compiler-sfc` вызывает `require('typescript')` для JS-API TypeScript 6 (`ts.sys`, `ts.findConfigFile`, `ts.resolveModuleName`), которого нет в нативном `typescript@7.x` (экспортирует только `./lib/version.cjs`).
+- Когда `@vue/compiler-sfc` перестанет требовать `ts.sys`, поднять `typescript` в корневом `package.json` до `7.1.2+`, прогнать `bun --filter=./frontend run build:ci && bun run verify` и удалить этот пункт.

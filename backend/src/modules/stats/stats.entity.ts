@@ -1,4 +1,4 @@
-import type { RecordGenre, RecordGrade, RecordStatus } from '@backend/enums'
+import type { RecordGenre, RecordGrade, RecordStatus } from '@gmdb/contract'
 
 export interface GenreCount {
   genre: RecordGenre

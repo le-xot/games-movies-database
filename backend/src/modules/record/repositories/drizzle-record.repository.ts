@@ -1,4 +1,4 @@
-import { likes, recordRatings, records, suggestionOwnerships } from '@gmd/database/schema'
+import { likes, recordRatings, records, suggestionOwnerships } from '@gmdb/database/schema'
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 import type {

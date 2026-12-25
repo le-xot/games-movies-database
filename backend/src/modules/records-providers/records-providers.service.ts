@@ -1,5 +1,5 @@
-import { RecordGenre, RecordStatus, RecordType } from '@backend/enums'
-import { env } from '@backend/utils/enviroments'
+import { RecordGenre, RecordStatus, RecordType } from '@gmdb/contract'
+import { env } from '@backend/utils/env'
 import { BadRequestError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import { isRecord } from '@backend/utils/type-guards'

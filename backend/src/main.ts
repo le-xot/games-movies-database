@@ -6,7 +6,7 @@ import { createHttpServer } from '@backend/server/http'
 import { createMetricsCollector } from '@backend/server/metrics'
 import { createShutdownHandler } from '@backend/server/shutdown'
 import { parseCorsOrigins } from '@backend/utils/cors-origins'
-import { env } from '@backend/utils/enviroments'
+import { env } from '@backend/utils/env'
 import { Logger, configureLogger } from '@backend/utils/logger'
 import { Tracer } from '@backend/utils/tracing'
 

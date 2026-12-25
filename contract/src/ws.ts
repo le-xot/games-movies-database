@@ -2,11 +2,6 @@ import type { RecordGenre, RecordGrade } from './enums'
 
 /**
  * Контракт WebSocket-событий: единственный источник и для бэкенда, и для фронта.
- *
- * Раньше эти типы были продублированы в
- * `backend/src/modules/websocket/websocket.events.ts` и
- * `frontend/src/types/socket-events.ts`, а расхождение ловил отдельный скрипт
- * `scripts/check-socket-contract.ts`. Теперь расходиться нечему.
  */
 
 export const WsEvents = {
@@ -58,20 +53,6 @@ export interface UpdateWordlePayload {
   userId: string
   action: 'finished'
 }
-
-/** События, которые сервер отправляет клиенту. */
-export type ServerToClientEvents = {
-  [WsEvents.UPDATE_RECORDS]: (payload: UpdateRecordsPayload) => void
-  [WsEvents.UPDATE_SUGGESTIONS]: (payload: UpdateSuggestionsPayload) => void
-  [WsEvents.UPDATE_QUEUE]: (payload: UpdateQueuePayload) => void
-  [WsEvents.UPDATE_LIKES]: (payload: UpdateLikesPayload) => void
-  [WsEvents.UPDATE_RATINGS]: (payload: UpdateRatingsPayload) => void
-  [WsEvents.UPDATE_USERS]: (payload: UpdateUsersPayload) => void
-  [WsEvents.UPDATE_WORDLE]: (payload: UpdateWordlePayload) => void
-}
-
-/** Клиент ничего на сервер не отправляет. */
-export type ClientToServerEvents = Record<string, never>
 
 /** Сопоставление имени события и его payload — для проверки `emit`. */
 export interface WsEventMap {

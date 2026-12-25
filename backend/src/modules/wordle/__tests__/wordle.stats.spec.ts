@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { WordleGameStatus } from '@backend/enums'
+import { WordleGameStatus } from '@gmdb/contract'
 import {
   buildDailyLeaderboard,
   buildHistory,

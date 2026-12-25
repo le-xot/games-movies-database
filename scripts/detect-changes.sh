@@ -51,7 +51,7 @@ else
       scripts/* | .oxlintrc.json | .oxfmtrc.json | .editorconfig | .githooks/* | .agents/*)
         scripts=true
         ;;
-      package.json)
+      package.json | tsconfig.base.json)
         migrations=true
         backend=true
         frontend=true

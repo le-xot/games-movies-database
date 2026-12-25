@@ -1,4 +1,5 @@
 import { Logger } from '@backend/utils/logger'
+import type { WsEventMap } from '@gmdb/contract'
 
 const eventsLogger = new Logger('DomainEvents')
 type Listener = (payload: never) => void
@@ -41,4 +42,12 @@ export class DomainEvents {
 
     return true
   }
+}
+
+export function emitWs<K extends keyof WsEventMap>(
+  emitter: Pick<DomainEvents, 'emit'>,
+  event: K,
+  payload: WsEventMap[K],
+): boolean {
+  return emitter.emit(event, payload)
 }

@@ -114,6 +114,7 @@ SINGLE='value'
         'typecheck:backend',
         'typecheck:frontend',
         'typecheck:scripts',
+        'test:contract',
         'test:database',
         'test:backend',
         'test:frontend',
@@ -162,11 +163,18 @@ SINGLE='value'
     it('includes db:drift and test:database when database changed', () => {
       const targets = classifyChangedFiles(['database/src/schema/records.ts'], REPO_ROOT)
       const names = planChecks(targets, 'affected', true).map((c) => c.name)
+      expect(names).toContain('test:contract')
       expect(names).toContain('test:database')
       expect(names).toContain('db:drift')
       expect(names).toContain('typecheck:frontend')
       expect(names).not.toContain('test:frontend')
       expect(names).not.toContain('test:scripts')
+    })
+
+    it('includes test:contract when contract changed', () => {
+      const targets = classifyChangedFiles(['contract/src/enums.ts'], REPO_ROOT)
+      const names = planChecks(targets, 'affected', true).map((c) => c.name)
+      expect(names).toContain('test:contract')
     })
 
     it('plans test:k8s when deploy/kubernetes manifests change', () => {
@@ -273,12 +281,45 @@ SINGLE='value'
         const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
           entries: { idx: number; tag: string }[]
         }
-        const removed = journal.entries.pop()
+        const canonicalize = (value: unknown): unknown => {
+          if (Array.isArray(value)) return value.map(canonicalize)
+          if (value && typeof value === 'object') {
+            return Object.fromEntries(
+              Object.entries(value as Record<string, unknown>)
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([key, entry]) => [key, canonicalize(entry)]),
+            )
+          }
+          return value
+        }
+        const readSnapshotSchema = (idx: number) => {
+          const snapshotIdx = String(idx).padStart(4, '0')
+          const raw = JSON.parse(
+            readFileSync(join(tempMigrations, 'meta', `${snapshotIdx}_snapshot.json`), 'utf8'),
+          ) as Record<string, unknown>
+          const { id: _id, prevId: _prevId, ...rest } = raw
+          return JSON.stringify(canonicalize(rest))
+        }
+        const dropEntryFiles = (entry: { idx: number; tag: string }) => {
+          rmSync(join(tempMigrations, `${entry.tag}.sql`), { force: true })
+          const snapshotIdx = String(entry.idx).padStart(4, '0')
+          rmSync(join(tempMigrations, 'meta', `${snapshotIdx}_snapshot.json`), { force: true })
+        }
+
+        let removed = journal.entries.pop()
+        expect(removed).toBeDefined()
+        // Custom SQL-only migrations leave the Drizzle schema snapshot unchanged; peel them off too.
+        while (
+          removed &&
+          journal.entries.length > 0 &&
+          readSnapshotSchema(removed.idx) === readSnapshotSchema(journal.entries.at(-1)!.idx)
+        ) {
+          dropEntryFiles(removed)
+          removed = journal.entries.pop()
+        }
         expect(removed).toBeDefined()
         writeFileSync(journalPath, `${JSON.stringify(journal, null, 2)}\n`)
-        rmSync(join(tempMigrations, `${removed!.tag}.sql`), { force: true })
-        const snapshotIdx = String(removed!.idx).padStart(4, '0')
-        rmSync(join(tempMigrations, 'meta', `${snapshotIdx}_snapshot.json`), { force: true })
+        dropEntryFiles(removed!)
 
         const result = runDbDriftCheck(driftSpec, {
           rootDir: REPO_ROOT,

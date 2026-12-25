@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
 import crypto from 'node:crypto'
-import { wordleGames } from '@gmd/database/schema'
-import { WordleGameStatus } from '@backend/enums'
+import { WordleGameStatus } from '@gmdb/contract'
+import { wordleGames } from '@gmdb/database/schema'
 import { DrizzleTelegramChatRepository } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import { DrizzleWeatherNotificationRepository } from '@backend/modules/weather/repositories/drizzle-weather-notification.repository'
 import { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
@@ -37,9 +37,6 @@ setupIntegrationSuite('Notification repositories (integration)', ({ db }) => {
     await chats.upsert({ userId: bob.id, chatId: 'chat-200', telegramUsername: 'bob_tg' })
     expect(await chats.findByUserId(alice.id)).toBeNull()
     expect((await chats.findByChatId('chat-200'))?.userId).toBe(bob.id)
-
-    await chats.deleteByChatId('chat-200')
-    expect(await chats.findByUserId(bob.id)).toBeNull()
 
     await chats.upsert({ userId: alice.id, chatId: 'chat-300', telegramUsername: null })
     await chats.deleteByUserId(alice.id)
@@ -152,8 +149,5 @@ setupIntegrationSuite('Notification repositories (integration)', ({ db }) => {
     const finishedGames = await wordle.findFinishedGamesByUserIds([winner.id, loser.id, playing.id])
     expect(finishedGames.map((g) => g.userId).sort()).toEqual([winner.id, loser.id].sort())
     expect(await wordle.findFinishedGamesByUserIds([])).toEqual([])
-
-    await wordle.deleteByUserId(winner.id)
-    expect(await wordle.findByUserId(winner.id)).toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { cocktailIngredients, cocktailRecipeItems, cocktails } from '@gmd/database/schema'
+import { cocktailIngredients, cocktailRecipeItems, cocktails } from '@gmdb/database/schema'
 import { DrizzleCocktailRepository } from '@backend/modules/cocktail/repositories/drizzle-cocktail.repository'
 import { seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'

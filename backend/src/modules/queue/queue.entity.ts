@@ -1,4 +1,4 @@
-import type { RecordGenre, RecordType } from '@backend/enums'
+import type { RecordGenre, RecordType } from '@gmdb/contract'
 
 /** Очередь в домене: даты — ISO-строки, без локали и формата презентации. */
 export interface QueueItem {

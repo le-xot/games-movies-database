@@ -46,7 +46,6 @@ Nest здесь больше нет: модуль — это папка с се�
 | **twitch**            | 1     | Twitch API client for metadata and validation                           |
 | **user**              | 5     | User CRUD, profile management, косметика, склейка, update-users events  |
 | **weather**           | 9     | Open-Meteo (виджет + геокодинг), праздники и ежедневные Telegram-сводки |
-| **websocket**         | 1     | Типы WS-событий (транспорт — `gateway/ws.ts`)                           |
 | **wordle**            | 17    | Слово дня, тренировка, лидерборды, статистика, Mini App и уведомления   |
 
 ## MODULE INTERACTIONS
@@ -82,4 +81,4 @@ Nest здесь больше нет: модуль — это папка с се�
 - **Direct Socket Calls**: сервисы эмитят события через `DomainEvents`, а не трогают WebSocket напрямую.
 - **Guard Sprawl**: не переписывайте проверку доступа; используйте `requireUser` / `requireRole` из `gateway/auth.ts`.
 - **Throttler**: `@nestjs/throttler` удалён — лимиты ставятся `enforceRateLimit` с пресетами `RATE_LIMITS` в роутах гейтвея.
-- **Provider Leaks**: Keep external API keys in `.env` and validate via `env` из `backend/src/utils/enviroments.ts`.
+- **Provider Leaks**: Keep external API keys in `.env` and validate via `env` из `backend/src/utils/env.ts`.

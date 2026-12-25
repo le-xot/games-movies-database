@@ -1,11 +1,10 @@
-import { LimitType, RecordGenre, RecordStatus, RecordType } from '@backend/enums'
-import { WsEvents, emitWs } from '@backend/modules/websocket/websocket.events'
+import { LimitType, RecordGenre, RecordStatus, RecordType, WsEvents } from '@gmdb/contract'
+import { emitWs, type DomainEvents } from '@backend/utils/domain-events'
 import { BadRequestError, ForbiddenError, NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
 import type { SuggestionRulesDomain } from '@backend/modules/suggestion/entities/suggestion-rules.entity'
 import type { DrizzleSuggestionRepository } from '@backend/modules/suggestion/repositories/drizzle-suggestion.repository'
-import type { DomainEvents } from '@backend/utils/domain-events'
 
 const GENRE_PERMISSION_MESSAGES: Record<RecordGenre, string> = {
   [RecordGenre.ANIME]: 'Прошу пока аниме не советовать',

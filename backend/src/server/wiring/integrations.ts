@@ -3,7 +3,7 @@ import {
   toTelegramProfile,
   verifyTelegramWebAppInitData,
 } from '@backend/modules/telegram/telegram-webapp'
-import { env } from '@backend/utils/enviroments'
+import { env } from '@backend/utils/env'
 import type { GatewayDeps } from '@backend/gateway'
 import type { ArtifactsService } from '@backend/modules/artifacts/artifacts.service'
 import type { AuthService } from '@backend/modules/auth/auth.service'

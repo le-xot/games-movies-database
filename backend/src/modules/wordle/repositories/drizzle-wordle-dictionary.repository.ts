@@ -1,4 +1,4 @@
-import { wordleDailyWords, wordleWords } from '@gmd/database/schema'
+import { wordleDailyWords, wordleWords } from '@gmdb/database/schema'
 import { eq } from 'drizzle-orm'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 

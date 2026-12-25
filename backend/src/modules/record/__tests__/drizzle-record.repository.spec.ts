@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
-import { suggestionOwnerships } from '@gmd/database/schema'
-import { RecordGenre, RecordStatus, RecordType } from '@backend/enums'
+import { RecordGenre, RecordStatus, RecordType } from '@gmdb/contract'
+import { suggestionOwnerships } from '@gmdb/database/schema'
 import { DrizzleRecordRepository } from '../repositories/drizzle-record.repository'
 
 interface InsertCall {

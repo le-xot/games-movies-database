@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router'
 import { GENRES } from '@/lib/genre-registry'
 import { isTelegramEnvironment } from '@/lib/telegram-webapp'
@@ -210,11 +211,24 @@ export const EXPECTED_ROUTE_NAMES: readonly (keyof RouteMap)[] = [
 export function createAppRouter(history: RouterHistory = defaultHistory()) {
   const router = createRouter({
     history,
-    scrollBehavior: () => ({ top: 0 }),
     routes: ROUTES,
   })
 
-  router.afterEach((to) => {
+  if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+    window.history.scrollRestoration = 'manual'
+  }
+
+  router.afterEach((to, _from, failure) => {
+    if (failure) return
+
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      void nextTick(() => {
+        if (router.currentRoute.value.fullPath === to.fullPath) {
+          window.scrollTo({ top: 0, left: 0 })
+        }
+      })
+    }
+
     const title = to.meta.title
     if (!title) return
 

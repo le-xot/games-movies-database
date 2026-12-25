@@ -9,8 +9,8 @@ import {
   suggestionOwnerships,
   users,
   wordleGames,
-} from '@gmd/database/schema'
-import { runSeed } from '@gmd/database/seed'
+} from '@gmdb/database/schema'
+import { runSeed } from '@gmdb/database/seed'
 import { SQL } from 'bun'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/bun-sql'

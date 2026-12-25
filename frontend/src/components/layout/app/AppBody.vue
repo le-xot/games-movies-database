@@ -20,7 +20,7 @@ const contentWidthClass = computed(() => {
   return 'max-w-[90rem] p-4 sm:p-6'
 })
 
-// Контейнер скроллится не окном, поэтому scrollBehavior роутера его не трогает.
+// Контейнер скроллится отдельно от окна, поэтому сбрасываем его скролл при смене маршрута.
 watch(
   () => route.fullPath,
   () => bodyRef.value?.scrollTo({ top: 0 }),

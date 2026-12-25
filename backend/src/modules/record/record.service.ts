@@ -1,17 +1,17 @@
 import { Buffer } from 'node:buffer'
-import { RecordStatus, RecordType } from '@backend/enums'
-import { ImgVariant } from '@backend/modules/img/img-variant'
-import { emptyFriendsCounts } from '@backend/modules/rating/entities/rating-domain.entity'
 import {
+  RecordStatus,
+  RecordType,
   WsEvents,
-  emitWs,
   type UpdateQueuePayload,
   type UpdateRecordsPayload,
   type UpdateSuggestionsPayload,
-} from '@backend/modules/websocket/websocket.events'
+} from '@gmdb/contract'
+import { ImgVariant } from '@backend/modules/img/img-variant'
+import { emptyFriendsCounts } from '@backend/modules/rating/entities/rating-domain.entity'
+import { emitWs, type DomainEvents } from '@backend/utils/domain-events'
 import { NotFoundError } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
-import type { RecordGenre, RecordGrade } from '@backend/enums'
 import type { ImgService } from '@backend/modules/img/img.service'
 import type { DrizzleRatingRepository } from '@backend/modules/rating/repositories/drizzle-rating.repository'
 import type {
@@ -22,7 +22,7 @@ import type {
 } from '@backend/modules/record/entities/record-domain.entity'
 import type { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
 import type { RecordsProvidersService } from '@backend/modules/records-providers/records-providers.service'
-import type { DomainEvents } from '@backend/utils/domain-events'
+import type { RecordGenre, RecordGrade } from '@gmdb/contract'
 
 export class RecordService {
   private readonly logger = new Logger(RecordService.name)

@@ -1,7 +1,7 @@
-import { telegramNotificationChats } from '@gmd/database/schema'
+import { telegramNotificationChats } from '@gmdb/database/schema'
 import { and, eq, ne } from 'drizzle-orm'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { SelectRow } from '@gmd/database'
+import type { SelectRow } from '@gmdb/database'
 
 export type TelegramNotificationChatRecord = SelectRow<'telegramNotificationChats'>
 
@@ -56,11 +56,5 @@ export class DrizzleTelegramChatRepository {
     await this.drizzle.db
       .delete(telegramNotificationChats)
       .where(eq(telegramNotificationChats.userId, userId))
-  }
-
-  async deleteByChatId(chatId: string): Promise<void> {
-    await this.drizzle.db
-      .delete(telegramNotificationChats)
-      .where(eq(telegramNotificationChats.chatId, chatId))
   }
 }

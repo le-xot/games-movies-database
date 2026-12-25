@@ -53,7 +53,7 @@ cp database/.env.example database/.env
 bun db:migrate
 ```
 
-Схема описана в `database/src/schema/`, SQL-миграции генерируются командой `bun db:generate` (руками `database/migrations/` не правятся). Если база ранее управлялась Prisma, однократно выполните `bun db:baseline`. Для наполнения каталога коктейлей, словаря Вордли и дефолтных правил советов (`suggestion_rules`) есть `bun db:seed` (существующие данные не перезаписываются).
+Схема описана в `database/src/schema/`, SQL-миграции генерируются командой `bun db:generate` (руками `database/migrations/` не правятся). Для наполнения каталога коктейлей, словаря Вордли и дефолтных правил советов (`suggestion_rules`) есть `bun db:seed` (существующие данные не перезаписываются).
 
 ### 5. Запуск приложения
 
@@ -80,7 +80,6 @@ bun dev
 | `bun infra:stop`              | Остановка dev-инфраструктуры                                                                                                |
 | `bun db:generate`             | Генерация SQL-миграции из изменений схемы                                                                                   |
 | `bun db:migrate`              | Применение миграций к базе данных                                                                                           |
-| `bun db:baseline`             | Однократный baseline существующей Prisma-базы                                                                               |
 | `bun db:seed`                 | Идемпотентный бутстрап справочников: каталог коктейлей, словарь Вордли и дефолтные `suggestion_rules`                       |
 | `bun run db:cleanup-test-dbs` | Удалить осиротевшие тестовые БД `lists_*_test` от удалённых worktree (`--dry-run` для предпросмотра)                        |
 | `bun lint`                    | Проверка кода `oxlint`                                                                                                      |
@@ -97,6 +96,7 @@ bun dev
 
 | Команда                            | Описание                                                                                          |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `bun run test:contract`            | Unit-тесты общего контракта `@gmdb/contract` (`contract/src/__tests__/`)                          |
 | `bun run test:database`            | Архитектурные тесты схемы БД и безопасности миграций (`database/src/__tests__/`)                  |
 | `cd backend && bun test`           | Unit-тесты backend (без БД и внешних сервисов)                                                    |
 | `bun --filter=./frontend run test` | Unit-тесты frontend (`bun test src` + `frontend/server/`: коалесцер WS, палитра, статистика, SEO) |

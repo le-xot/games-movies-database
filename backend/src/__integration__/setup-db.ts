@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { runMigrations } from '@gmd/database/migrations'
+import { runMigrations } from '@gmdb/database/migrations'
 import { SQL } from 'bun'
 import { assertTestDatabase } from './helpers/db'
 

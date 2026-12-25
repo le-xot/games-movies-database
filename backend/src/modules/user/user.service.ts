@@ -1,13 +1,9 @@
-import { UserRole } from '@backend/enums'
+import { UserRole, WsEvents, type UpdateUsersPayload } from '@gmdb/contract'
 import {
   earnedAvatarFrames,
   mergeUnlockedFrames,
 } from '@backend/modules/user/customization.achievements'
-import {
-  WsEvents,
-  emitWs,
-  type UpdateUsersPayload,
-} from '@backend/modules/websocket/websocket.events'
+import { emitWs } from '@backend/utils/domain-events'
 import {
   BadRequestError,
   ConflictError,
@@ -15,7 +11,6 @@ import {
   NotFoundError,
 } from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
-import type { AccountPlatform } from '@backend/enums'
 import type { AvatarService } from '@backend/modules/avatar/avatar.service'
 import type {
   LinkPlatformData,
@@ -28,6 +23,7 @@ import type {
 import type { DrizzleCustomizationStatsRepository } from '@backend/modules/user/repositories/drizzle-customization-stats.repository'
 import type { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
 import type { DomainEvents } from '@backend/utils/domain-events'
+import type { AccountPlatform } from '@gmdb/contract'
 
 export class UserService {
   private readonly logger = new Logger(UserService.name)

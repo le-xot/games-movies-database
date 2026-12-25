@@ -8,11 +8,7 @@ async function main() {
   if (!sql) return
 
   try {
-    const migrated = await applyMigrations(sql)
-    if (!migrated) {
-      process.exitCode = 1
-      return
-    }
+    await applyMigrations(sql)
 
     const seeded = await runSeed(sql)
     if (!seeded) {

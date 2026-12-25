@@ -31,7 +31,7 @@ Nest, Socket.IO, Swagger и кодоген контракта выпилены: 
    - кэш-ключи — `frontend/src/composables/query-keys.ts`; WS — `frontend/src/composables/ws-handlers.ts`.
 2. **Направление зависимостей:** `server → gateway → modules`. Гейтвей знает только порты; домен не знает HTTP и ходит в БД только через репозитории.
 3. **Ошибки, auth, лимиты:** только `HttpError` (`backend/src/utils/errors.ts`); порядок в роуте: `rateLimitGuard` → auth → роли; ключ лимита из `ctx.route`.
-4. **Жизненный цикл, логи, env:** сервисы через `lifecycle.add(new X(...))`; логи — `Logger` (`console.*` запрещён); `process.env` — только в `backend/src/utils/enviroments.ts`.
+4. **Жизненный цикл, логи, env:** сервисы через `lifecycle.add(new X(...))`; логи — `Logger` (`console.*` запрещён); `process.env` — только в `backend/src/utils/env.ts`.
 5. **Удаление вместо наслоения:** новый канон = миграция всех вызывающих + удаление старого + тест-ловушка в том же PR. Абстракция без двух реальных вызывающих не нужна (Deletion Test).
 6. **Схема — не тип:** форму ответа держит TypeBox-схема (`t.Enum`, без `t.Unsafe` и без `*.dto.ts`/class-DTO).
 7. **Стиль и стек:** только Bun; oxlint + `bun fmt` (`.oxfmtrc.json`: single quotes, без `;`, 100 chars, сортировка импортов); иконки только `@lucide/vue` / `vue3-simple-icons`; не коммитить `backend/.env` и расшифрованные K8s-секреты.
@@ -70,12 +70,12 @@ bun infra:start                # Dev-инфра: postgres + redis + rustfs + dbx
 bun lint / bun lint:fix        # oxlint
 bun format / bun format:check  # bun fmt (читает .oxfmtrc.json)
 bun typecheck                  # bun check -b (все воркспейсы, включая --runExternalCode во frontend) + scripts
-bun test                       # database + backend + frontend (включая frontend/server)
+bun test                       # contract + database + backend + frontend (включая frontend/server)
 bun run test:integration       # Интеграционные тесты на Postgres (нужен bun infra:start)
 bun run test:e2e               # Playwright E2E (нужны postgres + redis: bun infra:start)
 bun run test:scripts           # Тесты scripts/ + doc-drift
 bun run release auto --dry-run # Подготовка SemVer-тега vX.Y.Z (auto = minor/patch; major — только по запросу; --push деплоит прод)
-bun db:generate / bun db:migrate / bun db:baseline / bun run db:cleanup-test-dbs
+bun db:generate / bun db:migrate / bun run db:cleanup-test-dbs
 bun run hooks:install          # Включить .githooks (pre-commit: bun fmt --staged; pre-push: verify --affected)
 ```
 

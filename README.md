@@ -29,7 +29,7 @@ Bun-монорепозиторий из четырёх воркспейсов:
 - `frontend/` — Vue 3 SPA (Vite, Tailwind CSS 4, shadcn-vue, Pinia, Eden-клиент) и лёгкий Bun-сервер статики/SEO (`frontend/server/`) для продакшена
 - `backend/` — Elysia API сервер, нативный WebSocket и доменные модули
 - `contract/` — общий пакет `@gmdb/contract` (enum'ы, WS-события, каталог косметики, расчёт оценок) без внешних зависимостей
-- `database/` — схема Drizzle ORM, SQL-миграции и скрипты `migrate` / `baseline` / `seed`
+- `database/` — схема Drizzle ORM, SQL-миграции и скрипты `migrate` / `seed`
 
 ## Документация
 

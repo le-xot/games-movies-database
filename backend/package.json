@@ -1,5 +1,5 @@
 {
-  "name": "backend",
+  "name": "@gmdb/backend",
   "version": "2.0.1",
   "private": true,
   "type": "module",
@@ -13,8 +13,8 @@
     "dev": "bun run --watch --no-clear-screen ./src/main.ts"
   },
   "dependencies": {
-    "@gmd/database": "workspace:*",
     "@gmdb/contract": "workspace:*",
+    "@gmdb/database": "workspace:*",
     "@grammyjs/commands": "1.4.0",
     "@logtape/logtape": "2.4.3",
     "@logtape/pretty": "2.4.3",

@@ -1,5 +1,5 @@
 {
-  "name": "frontend",
+  "name": "@gmdb/frontend",
   "version": "2.0.0",
   "private": true,
   "type": "module",
@@ -19,7 +19,6 @@
     "@lucide/vue": "1.94.0",
     "@pinia/colada": "2.0.3",
     "@tanstack/vue-virtual": "3.14.3",
-    "@vue/devtools-api": "8.2.1",
     "@vueuse/core": "15.1.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
@@ -39,7 +38,6 @@
     "@vitejs/plugin-vue": "6.1.2",
     "@vue/content-mapper": "4.0.0-alpha.13",
     "@vue/tsconfig": "0.9.1",
-    "elysia": "1.4.32",
     "tailwindcss": "4.3.5",
     "tw-animate-css": "1.5.0",
     "typescript": "7.1.2",

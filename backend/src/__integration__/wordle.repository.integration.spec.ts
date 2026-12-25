@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
 import crypto from 'node:crypto'
-import { wordleDailyWords, wordleGames, wordleWords } from '@gmd/database/schema'
+import { wordleDailyWords, wordleGames, wordleWords } from '@gmdb/database/schema'
 import { DrizzleTelegramChatRepository } from '@backend/modules/telegram/repositories/drizzle-telegram-chat.repository'
 import { DrizzleWordleDictionaryRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-dictionary.repository'
 import { DrizzleWordleNotificationRepository } from '@backend/modules/wordle/repositories/drizzle-wordle-notification.repository'
@@ -144,7 +144,6 @@ setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
     const byDate = await repository.findFinishedWithUsersByDate('2026-09-29')
     expect(byDate.map((row) => row.game.id)).toEqual([won.id])
 
-    expect(await repository.countWinsByDate('2026-09-29')).toBe(1)
     expect(await repository.findByUserAndDate(loser.id, '2026-09-29')).not.toBeNull()
     expect(inProgress.status).toBe('IN_PROGRESS')
   })
@@ -233,9 +232,6 @@ setupIntegrationSuite('Wordle repositories (integration)', ({ db }) => {
     )
     expect(await notifications.findFinishedGamesByUserIds([winner.id])).toHaveLength(1)
     expect(await notifications.findFinishedGamesByUserIds([])).toHaveLength(0)
-
-    await notifications.deleteByUserId(winner.id)
-    expect(await notifications.findByUserId(winner.id)).toBeNull()
     expect(await db.select().from(wordleGames)).toHaveLength(2)
   })
 

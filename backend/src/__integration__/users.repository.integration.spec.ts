@@ -1,5 +1,6 @@
 import { expect, it } from 'bun:test'
 import crypto from 'node:crypto'
+import { RecordGrade, UserRole } from '@gmdb/contract'
 import {
   cocktailBarItems,
   cocktailIngredients,
@@ -13,10 +14,9 @@ import {
   weatherNotificationSubscriptions,
   wordleGames,
   wordleNotificationSubscriptions,
-} from '@gmd/database/schema'
+} from '@gmdb/database/schema'
 import { SQL } from 'bun'
 import { eq, sql } from 'drizzle-orm'
-import { RecordGrade, UserRole } from '@backend/enums'
 import { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
 import { createTestDb, TEST_DATASOURCE_URL } from './helpers/db'
 import { seedLike, seedRecord, seedUser } from './helpers/fixtures'

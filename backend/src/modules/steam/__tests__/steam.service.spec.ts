@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import { RecordGenre, RecordStatus, RecordType } from '@gmdb/contract'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { makeRecordRow } from '@backend/__tests__/helpers/record-fixture'
-import { RecordGenre, RecordStatus, RecordType } from '@backend/enums'
 import { DrizzleRecordRepository } from '@backend/modules/record/repositories/drizzle-record.repository'
 import { SteamService } from '../steam.service'
 import type { RecordWithRelations } from '@backend/modules/record/entities/record-domain.entity'

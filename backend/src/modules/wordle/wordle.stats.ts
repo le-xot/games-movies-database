@@ -1,5 +1,4 @@
-import { WordleHistoryStatus } from '@gmdb/contract'
-import { WordleGameStatus } from '@backend/enums'
+import { WordleGameStatus, WordleHistoryStatus } from '@gmdb/contract'
 import { daysBetween, shiftDateKey } from '@backend/modules/wordle/wordle.date'
 import type { WordleLetterState } from '@backend/modules/wordle/wordle.scoring'
 

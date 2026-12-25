@@ -1,5 +1,5 @@
-import type { SelectRow } from '@gmd/database'
 import type { FriendsCounts, RecordGrade } from '@gmdb/contract'
+import type { SelectRow } from '@gmdb/database'
 
 export {
   FRIENDS_GRADE_ORDER,

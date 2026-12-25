@@ -1,4 +1,4 @@
-import * as schema from '@gmd/database/schema'
+import * as schema from '@gmdb/database/schema'
 import { SQL } from 'bun'
 import { drizzle, type BunSQLDatabase } from 'drizzle-orm/bun-sql'
 import { Logger } from '@backend/utils/logger'

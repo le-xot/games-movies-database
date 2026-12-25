@@ -8,7 +8,7 @@ import {
   MAX_IMAGE_BYTES,
 } from '@backend/modules/img/img-url-safety'
 import { ImgVariant } from '@backend/modules/img/img-variant'
-import { env } from '@backend/utils/enviroments'
+import { env } from '@backend/utils/env'
 import { BadRequestError } from '@backend/utils/errors'
 import { assertPixelLimit, getImageErrorCode, MAX_IMAGE_PIXELS } from '@backend/utils/image-limits'
 import { Logger } from '@backend/utils/logger'

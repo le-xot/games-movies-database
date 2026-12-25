@@ -40,9 +40,6 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       deleteLike: async () => {
         throw new Error('deleteLike не заглушен')
       },
-      getLikesByRecordId: async () => ({ likes: [], total: 0 }),
-      getLikesByUserId: async () => ({ likes: [], total: 0 }),
-      getLikes: async () => ({ likes: [], total: 0 }),
     },
     records: {
       createFromLink: async () => {

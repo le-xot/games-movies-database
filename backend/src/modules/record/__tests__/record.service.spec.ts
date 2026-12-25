@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@gmdb/contract'
 import { createMock } from '@backend/__tests__/helpers/mock-factory'
 import { makeRecordRow } from '@backend/__tests__/helpers/record-fixture'
-import { RecordGenre, RecordGrade, RecordStatus, RecordType } from '@backend/enums'
 import { ImgVariant } from '@backend/modules/img/img-variant'
 import { DrizzleRatingRepository } from '@backend/modules/rating/repositories/drizzle-rating.repository'
 import { NotFoundError } from '@backend/utils/errors'

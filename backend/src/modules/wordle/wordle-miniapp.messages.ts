@@ -1,4 +1,4 @@
-import { WordleGameStatus } from '@backend/enums'
+import { WordleGameStatus } from '@gmdb/contract'
 
 /**
  * Адрес Mini App.

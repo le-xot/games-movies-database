@@ -1,4 +1,4 @@
-import { cocktailBarItems, cocktailIngredients } from '@gmd/database/schema'
+import { cocktailBarItems, cocktailIngredients } from '@gmdb/database/schema'
 import { asc, eq } from 'drizzle-orm'
 import type { CocktailRepository } from '../cocktail.service'
 import type { CatalogCocktail, CatalogIngredient } from '../cocktail.types'

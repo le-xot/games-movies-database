@@ -1,7 +1,7 @@
-import { telegramNotificationChats, weatherNotificationSubscriptions } from '@gmd/database/schema'
+import { telegramNotificationChats, weatherNotificationSubscriptions } from '@gmdb/database/schema'
 import { eq } from 'drizzle-orm'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { SelectRow } from '@gmd/database'
+import type { SelectRow } from '@gmdb/database'
 
 export type WeatherNotificationSubscriptionRecord = SelectRow<'weatherNotificationSubscriptions'>
 

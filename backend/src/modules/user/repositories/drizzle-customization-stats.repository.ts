@@ -1,6 +1,6 @@
-import { recordRatings, wordleGames } from '@gmd/database/schema'
+import { WordleGameStatus } from '@gmdb/contract'
+import { recordRatings, wordleGames } from '@gmdb/database/schema'
 import { and, count, eq, ne } from 'drizzle-orm'
-import { WordleGameStatus } from '@backend/enums'
 import { getMoscowDateKey } from '@backend/modules/wordle/wordle.date'
 import { computeWordleStats } from '@backend/modules/wordle/wordle.stats'
 import type { DrizzleService } from '@backend/database/drizzle.service'

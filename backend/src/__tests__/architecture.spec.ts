@@ -126,7 +126,7 @@ describe('архитектура backend', () => {
 
     for (const file of files) {
       const text = await readFile(file, 'utf8')
-      if (text.includes('@backend/database/drizzle.service') || text.includes('@gmd/database')) {
+      if (text.includes('@backend/database/drizzle.service') || text.includes('@gmdb/database')) {
         offenders.push(relative(SOURCE_ROOT, file))
       }
     }
@@ -159,21 +159,18 @@ describe('архитектура backend', () => {
   })
 
   /**
-   * Конфигурация читается в одном месте — `utils/enviroments.ts`. Тестовые
+   * Конфигурация читается в одном месте — `utils/env.ts`. Тестовые
    * харнессы (`__tests__`, `__integration__`, `__e2e__`) — исключение: они
    * получают DSN из окружения раннера, а не из конфигурации приложения.
    */
-  it('читает process.env только через utils/enviroments.ts', async () => {
+  it('читает process.env только через utils/env.ts', async () => {
     const files = await collectTypeScriptFiles(SOURCE_ROOT)
     const offenders: string[] = []
 
     for (const file of files) {
       const rel = relative(SOURCE_ROOT, file)
       // Тестовые харнессы — в любом вложенном каталоге (`modules/x/__tests__`).
-      if (
-        rel === 'utils/enviroments.ts' ||
-        /(^|\/)(__tests__|__integration__|__e2e__)\//.test(rel)
-      ) {
+      if (rel === 'utils/env.ts' || /(^|\/)(__tests__|__integration__|__e2e__)\//.test(rel)) {
         continue
       }
 

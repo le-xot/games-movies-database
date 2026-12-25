@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { parseEnv } from '@backend/utils/enviroments'
+import { parseEnv } from '@backend/utils/env'
 
 const BASE_ENV = {
   DATASOURCE_URL: 'postgresql://user:pass@localhost:5432/lists',

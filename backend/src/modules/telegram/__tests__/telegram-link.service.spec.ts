@@ -90,14 +90,21 @@ describe('TelegramLinkService', () => {
     expect(sent[0]?.[1]).toContain('Telegram подключён')
   })
 
-  it('supports legacy /start wordle_<token> links and reports expired tokens', async () => {
+  it('reports expired /start notify_<token> links and ignores non-notify /start payloads', async () => {
     const { telegram, chats, redis, sent } = createService()
     redis.send = mock(() => Promise.resolve(null))
 
     await telegram.handleUpdate(startUpdate('wordle_expired'))
-
+    expect(redis.send).not.toHaveBeenCalled()
     expect(chats.upsert).not.toHaveBeenCalled()
-    expect(sent[0]?.[1]).toContain('устарела')
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.[1]).toBe(telegram.helpText())
+
+    await telegram.handleUpdate(startUpdate('notify_expired'))
+    expect(redis.send).toHaveBeenCalledTimes(1)
+    expect(chats.upsert).not.toHaveBeenCalled()
+    expect(sent).toHaveLength(2)
+    expect(sent[1]?.[1]).toContain('устарела')
   })
 
   it('resolves chat-bound and Telegram OIDC users without mutating chats in resolveUserId', async () => {

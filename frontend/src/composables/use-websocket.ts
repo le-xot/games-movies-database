@@ -1,9 +1,4 @@
-import {
-  parseWsMessage,
-  type ClientToServerEvents,
-  type ServerToClientEvents,
-  type WsMessage,
-} from '@gmdb/contract'
+import { parseWsMessage, type WsMessage } from '@gmdb/contract'
 import { useQueryCache } from '@pinia/colada'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { createEventCoalescer } from '@/composables/use-event-coalescer'
@@ -192,5 +187,3 @@ export function useWebSocket() {
     disconnect,
   }
 }
-
-export type { ClientToServerEvents, ServerToClientEvents }

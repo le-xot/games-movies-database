@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { UserRole } from '@gmdb/contract'
 import {
   cocktailBarItems,
   likes,
@@ -10,12 +11,10 @@ import {
   weatherNotificationSubscriptions,
   wordleGames,
   wordleNotificationSubscriptions,
-} from '@gmd/database/schema'
+} from '@gmdb/database/schema'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
-import { UserRole } from '@backend/enums'
 import { BadRequestError, NotFoundError } from '@backend/utils/errors'
 import type { DrizzleService } from '@backend/database/drizzle.service'
-import type { AccountPlatform } from '@backend/enums'
 import type {
   CreateUserData,
   LinkPlatformData,
@@ -23,6 +22,7 @@ import type {
   UpdateUserData,
   UserDomain,
 } from '@backend/modules/user/entities/user-domain.entity'
+import type { AccountPlatform } from '@gmdb/contract'
 
 export class DrizzleUserRepository {
   constructor(private readonly drizzle: DrizzleService) {}

@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { records } from '@gmd/database/schema'
+import { records } from '@gmdb/database/schema'
 import { DrizzleQueueRepository } from '@backend/modules/queue/repositories/drizzle-queue.repository'
 import { seedRecord } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'

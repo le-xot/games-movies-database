@@ -19,6 +19,7 @@ export const useConfirmDialog = defineStore('global/confirm-dialog', () => {
 
   function openConfirm(state: ConfirmDialogState) {
     activeSession += 1
+    isPending.value = false
     dialogState.value = state
     isOpen.value = true
   }
@@ -37,7 +38,9 @@ export const useConfirmDialog = defineStore('global/confirm-dialog', () => {
     } catch (err) {
       console.error('Confirm dialog action failed:', err)
     } finally {
-      isPending.value = false
+      if (activeSession === session) {
+        isPending.value = false
+      }
     }
   }
 

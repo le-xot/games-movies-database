@@ -6,10 +6,9 @@ import { RecordGenre } from '@/lib/api'
 
 function build() {
   const invalidate = mock((_key: string[]) => {})
-  const refetchUser = mock(() => {})
-  const handlers = buildWsHandlers({ invalidate, refetchUser })
+  const handlers = buildWsHandlers({ invalidate })
 
-  return { handlers, invalidate, refetchUser }
+  return { handlers, invalidate }
 }
 
 describe('buildWsHandlers', () => {
@@ -29,8 +28,8 @@ describe('buildWsHandlers', () => {
     expect(invalidate).toHaveBeenCalledWith([RECORDS_QUERY_KEYS[RecordGenre.ANIME]])
   })
 
-  it('инвалидирует статические группы и рефетчит пользователя', () => {
-    const { handlers, invalidate, refetchUser } = build()
+  it('инвалидирует статические группы, включая пользователя', () => {
+    const { handlers, invalidate } = build()
 
     handlers.suggestions?.()
     handlers.stats?.()
@@ -45,6 +44,5 @@ describe('buildWsHandlers', () => {
     expect(invalidate).toHaveBeenCalledWith(['studio-users'])
     expect(invalidate).toHaveBeenCalledWith(['account-connections'])
     expect(invalidate).toHaveBeenCalledWith([USER_QUERY_KEY])
-    expect(refetchUser).toHaveBeenCalledTimes(1)
   })
 })

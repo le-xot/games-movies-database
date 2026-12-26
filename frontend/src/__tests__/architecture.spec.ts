@@ -74,7 +74,7 @@ async function collectFiles(dir: string): Promise<string[]> {
 }
 
 const COLADA_API_PATTERN =
-  /\b(?:useQuery|defineQuery|useInfiniteQuery|createRecordsStore|useRecordsList|useMutation|defineMutation|useQueryCache)\b/
+  /\b(?:useQuery|defineQuery|useInfiniteQuery|createRecordsStore|useRecordsList|useMutation|defineMutation|useQueryCache|invalidateQueries|setQueryData|getQueryData)\b/
 const QUERY_CALL_PATTERN =
   /\b(?:useQuery|defineQuery|useInfiniteQuery|createRecordsStore|useRecordsList)\b/
 const CANONICAL_KEY_SOURCES = new Set([
@@ -87,6 +87,75 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+function skipStringLiteral(code: string, start: number): number {
+  const quote = code[start]
+  let i = start + 1
+  while (i < code.length) {
+    if (code[i] === '\\') {
+      i += 2
+      continue
+    }
+    if (code[i] === quote) return i + 1
+    i += 1
+  }
+  return i
+}
+
+function skipBalancedAngleBrackets(code: string, start: number): number {
+  let depth = 0
+  let i = start
+  while (i < code.length) {
+    const ch = code[i]
+    if (ch === "'" || ch === '"' || ch === '`') {
+      i = skipStringLiteral(code, i)
+      continue
+    }
+    if (ch === '<') {
+      depth += 1
+    } else if (ch === '>' && code[i - 1] !== '=') {
+      depth -= 1
+      if (depth === 0) return i + 1
+    }
+    i += 1
+  }
+  return -1
+}
+
+function extractCallArgs(code: string, callPattern: RegExp): string[] {
+  const calls: string[] = []
+  for (const match of code.matchAll(callPattern)) {
+    let i = match.index + match[0].length
+    while (i < code.length && /\s/.test(code[i] ?? '')) i += 1
+
+    if (code[i] === '<') {
+      const afterGenerics = skipBalancedAngleBrackets(code, i)
+      if (afterGenerics === -1) continue
+      i = afterGenerics
+      while (i < code.length && /\s/.test(code[i] ?? '')) i += 1
+    }
+
+    if (code[i] !== '(') continue
+    const argsStart = i + 1
+    let depth = 1
+    i = argsStart
+    while (i < code.length && depth > 0) {
+      const ch = code[i]
+      if (ch === "'" || ch === '"' || ch === '`') {
+        i = skipStringLiteral(code, i)
+        continue
+      }
+      if (ch === '(') depth += 1
+      else if (ch === ')') depth -= 1
+      i += 1
+    }
+
+    if (depth === 0) {
+      calls.push(code.slice(argsStart, i - 1))
+    }
+  }
+  return calls
+}
+
 function findHardcodedQueryKeyOffenders(
   code: string,
   options?: { requireCanonicalImport?: boolean },
@@ -97,12 +166,18 @@ function findHardcodedQueryKeyOffenders(
   const inlineArrayLiteralRoot =
     /\b(?:key|queryKey)\s*:\s*(?:\([^)]*\)\s*=>\s*(?:\{\s*return\s*)?)?\(?\s*\[\s*['"`]/
   const inlineStringQueryKey = /\bqueryKey\s*:\s*(?:\([^)]*\)\s*=>\s*(?:\{\s*return\s*)?)?\s*['"`]/
-  const cacheLiteralRoot = /\b(?:setQueryData|getQueryData)\s*(?:<[^>]*>)?\s*\(\s*\[\s*['"`]/
+  const cacheDataCalls = extractCallArgs(code, /\b(?:setQueryData|getQueryData)\b/g).map((args) =>
+    args.trimStart(),
+  )
+  const keyedMutationOrInvalidateCalls = extractCallArgs(
+    code,
+    /\b(?:useMutation|defineMutation|invalidateQueries)\b/g,
+  )
 
   if (inlineArrayLiteralRoot.test(code) || inlineStringQueryKey.test(code)) {
     reasons.push('строковый литерал в корне key/queryKey')
   }
-  if (cacheLiteralRoot.test(code)) {
+  if (cacheDataCalls.some((args) => /^\[\s*['"`]/.test(args))) {
     reasons.push('строковый литерал в корне setQueryData/getQueryData')
   }
 
@@ -137,13 +212,11 @@ function findHardcodedQueryKeyOffenders(
   for (const builder of localArrayBuilders) {
     const escaped = escapeRegex(builder)
     const isKeyHelper = /key/i.test(builder)
+    const builderInCacheCall = new RegExp(`^${escaped}\\b`)
     const usedAsKey =
       new RegExp(
         `\\b(?:key|queryKey)\\s*:\\s*(?:\\([^)]*\\)\\s*=>\\s*(?:\\{\\s*return\\s*)?)?${escaped}\\b`,
-      ).test(code) ||
-      new RegExp(`\\b(?:setQueryData|getQueryData)\\s*(?:<[^>]*>)?\\s*\\(\\s*${escaped}\\b`).test(
-        code,
-      )
+      ).test(code) || cacheDataCalls.some((args) => builderInCacheCall.test(args))
     if (isKeyHelper || usedAsKey) {
       reasons.push(`локальный билдер ${builder} возвращает неканонический корень query-ключа`)
     }
@@ -151,6 +224,7 @@ function findHardcodedQueryKeyOffenders(
 
   for (const name of localStringConsts) {
     const escaped = escapeRegex(name)
+    const constInCacheCall = new RegExp(`^\\[\\s*${escaped}\\b`)
     const usedAsKeyRoot =
       new RegExp(
         `\\b(?:key|queryKey)\\s*:\\s*(?:\\([^)]*\\)\\s*=>\\s*(?:\\{\\s*return\\s*)?)?\\(?\\s*\\[\\s*${escaped}\\b`,
@@ -158,19 +232,22 @@ function findHardcodedQueryKeyOffenders(
       new RegExp(
         `\\bqueryKey\\s*:\\s*(?:\\([^)]*\\)\\s*=>\\s*(?:\\{\\s*return\\s*)?)?\\s*${escaped}\\b`,
       ).test(code) ||
-      new RegExp(
-        `\\b(?:setQueryData|getQueryData)\\s*(?:<[^>]*>)?\\s*\\(\\s*\\[\\s*${escaped}\\b`,
-      ).test(code)
+      cacheDataCalls.some((args) => constInCacheCall.test(args))
     if (usedAsKeyRoot) {
       reasons.push(`локальная строковая константа ${name} используется как корень query-ключа`)
     }
   }
 
-  if (options?.requireCanonicalImport !== false && QUERY_CALL_PATTERN.test(code)) {
+  const requiresCanonicalImport =
+    QUERY_CALL_PATTERN.test(code) ||
+    cacheDataCalls.length > 0 ||
+    keyedMutationOrInvalidateCalls.some((args) => /\bkey\s*:/.test(args))
+
+  if (options?.requireCanonicalImport !== false && requiresCanonicalImport) {
     const specs = extractImportSpecifiers(code)
     if (!specs.some((spec) => CANONICAL_KEY_SOURCES.has(spec))) {
       reasons.push(
-        'вызов запроса без импорта корня из composables/query-keys, lib/genre-keys или lib/genre-registry',
+        'вызов запроса/мутации/кэша без импорта корня из composables/query-keys, lib/genre-keys или lib/genre-registry',
       )
     }
   }
@@ -288,6 +365,57 @@ describe('архитектура frontend', () => {
       useMutation({ key: ['hardcoded-mutation'], mutation: async () => {} })
     `
     expect(findHardcodedQueryKeyOffenders(mutationLiteral).length).toBeGreaterThan(0)
+
+    const cacheSetNestedGeneric = `
+      import { useQueryCache } from '@pinia/colada'
+      import { USER_QUERY_KEY } from '@/composables/query-keys'
+      const queryCache = useQueryCache()
+      void USER_QUERY_KEY
+      queryCache.setQueryData<Array<Foo>>(['bad'], [])
+    `
+    expect(findHardcodedQueryKeyOffenders(cacheSetNestedGeneric)).toEqual([
+      'строковый литерал в корне setQueryData/getQueryData',
+    ])
+
+    const mutationWithoutCanonicalImport = `
+      import { useMutation } from '@pinia/colada'
+      import { EXTERNAL_KEY } from '@/lib/other'
+      useMutation({ key: [EXTERNAL_KEY], mutation: async () => {} })
+    `
+    expect(findHardcodedQueryKeyOffenders(mutationWithoutCanonicalImport).length).toBeGreaterThan(0)
+
+    const defineMutationWithoutCanonicalImport = `
+      import { defineMutation } from '@pinia/colada'
+      import { EXTERNAL_KEY } from '@/lib/other'
+      defineMutation({ key: [EXTERNAL_KEY], mutation: async () => {} })
+    `
+    expect(
+      findHardcodedQueryKeyOffenders(defineMutationWithoutCanonicalImport).length,
+    ).toBeGreaterThan(0)
+
+    const invalidateWithoutCanonicalImport = `
+      import { useQueryCache } from '@pinia/colada'
+      import { EXTERNAL_KEY } from '@/lib/other'
+      const queryCache = useQueryCache()
+      queryCache.invalidateQueries({ key: [EXTERNAL_KEY] })
+    `
+    expect(findHardcodedQueryKeyOffenders(invalidateWithoutCanonicalImport).length).toBeGreaterThan(
+      0,
+    )
+
+    const cacheSetWithoutCanonicalImport = `
+      import { useQueryCache } from '@pinia/colada'
+      import { EXTERNAL_KEY } from '@/lib/other'
+      const queryCache = useQueryCache()
+      queryCache.setQueryData<Array<Foo>>(EXTERNAL_KEY, [])
+    `
+    expect(findHardcodedQueryKeyOffenders(cacheSetWithoutCanonicalImport).length).toBeGreaterThan(0)
+
+    const unkeyedMutationWithoutCanonicalImport = `
+      import { useMutation } from '@pinia/colada'
+      useMutation({ mutation: async () => {} })
+    `
+    expect(findHardcodedQueryKeyOffenders(unkeyedMutationWithoutCanonicalImport)).toEqual([])
 
     const validUsage = `
       import { useQuery, useQueryCache } from '@pinia/colada'

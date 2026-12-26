@@ -173,4 +173,53 @@ describe('useConfirmDialog', () => {
     expect(dialog.isOpen).toBe(true)
     expect(dialog.dialogState?.title).toBe('Step 2')
   })
+
+  it('scopes isPending to activeSession when overlapping dialogs open and settle', async () => {
+    const dialog = useConfirmDialog()
+    let resolveFirst!: () => void
+    let resolveSecond!: () => void
+
+    dialog.openConfirm({
+      title: 'Session 1',
+      onConfirm: () =>
+        new Promise<void>((resolve) => {
+          resolveFirst = resolve
+        }),
+    })
+
+    const firstConfirm = dialog.confirm()
+    expect(dialog.isOpen).toBe(true)
+    expect(dialog.isPending).toBe(true)
+
+    // Открывается второй диалог, пока первый ещё выполняется: состояние pending сбрасывается.
+    dialog.openConfirm({
+      title: 'Session 2',
+      onConfirm: () =>
+        new Promise<void>((resolve) => {
+          resolveSecond = resolve
+        }),
+    })
+
+    expect(dialog.isOpen).toBe(true)
+    expect(dialog.isPending).toBe(false)
+    expect(dialog.dialogState?.title).toBe('Session 2')
+
+    const secondConfirm = dialog.confirm()
+    expect(dialog.isPending).toBe(true)
+
+    // Завершение первого промиса не должно закрывать второй диалог и сбрасывать его isPending.
+    resolveFirst()
+    await firstConfirm
+
+    expect(dialog.isOpen).toBe(true)
+    expect(dialog.isPending).toBe(true)
+    expect(dialog.dialogState?.title).toBe('Session 2')
+
+    // Завершение второго промиса закрывает диалог и снимает isPending.
+    resolveSecond()
+    await secondConfirm
+
+    expect(dialog.isOpen).toBe(false)
+    expect(dialog.isPending).toBe(false)
+  })
 })

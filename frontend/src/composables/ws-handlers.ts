@@ -16,10 +16,10 @@ import type { CoalescerKey } from '@/composables/websocket-resync'
 export interface WsHandlerDeps {
   /** Инвалидировать группу кэша по её префиксу. */
   invalidate: (key: string[]) => void
-  refetchUser: () => void
 }
 
 const STATIC_HANDLERS = {
+  user: () => USER_QUERY_KEY,
   suggestions: () => SUGGESTION_QUERY_KEY,
   stats: () => STATS_QUERY_KEY,
   owner: () => OWNER_QUERY_KEY,
@@ -37,12 +37,7 @@ const STATIC_HANDLERS = {
  * проверяется тестом `ws-handlers.spec.ts`.
  */
 export function buildWsHandlers(deps: WsHandlerDeps): Record<CoalescerKey, () => void> {
-  const handlers: Record<string, () => void> = {
-    user: () => {
-      deps.refetchUser()
-      deps.invalidate([USER_QUERY_KEY])
-    },
-  }
+  const handlers: Record<string, () => void> = {}
 
   for (const [key, queryKey] of Object.entries(STATIC_HANDLERS)) {
     handlers[key] = () => deps.invalidate([queryKey()])

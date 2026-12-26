@@ -24,7 +24,7 @@ export interface RecordsList<TItem> {
   items: ComputedRef<TItem[]>
   total: ComputedRef<number>
   error: Ref<string | null>
-  isLoading: Ref<boolean>
+  isLoading: ComputedRef<boolean>
   hasNextPage: Ref<boolean>
   isLoadingNext: Ref<boolean>
   loadNextPage: () => Promise<void>
@@ -56,7 +56,7 @@ export function useRecordsList<TItem>(
 
   const {
     data,
-    isLoading,
+    isLoading: isQueryLoading,
     refetch,
     hasNextPage,
     loadNextPage: loadNextPageRaw,
@@ -111,7 +111,7 @@ export function useRecordsList<TItem>(
     items: computed(() => data.value?.pages.flatMap((page) => page.items) ?? []),
     total: computed(() => data.value?.pages[data.value.pages.length - 1]?.total ?? 0),
     error: listError,
-    isLoading,
+    isLoading: computed(() => isQueryLoading.value && data.value === undefined),
     hasNextPage,
     isLoadingNext,
     loadNextPage,

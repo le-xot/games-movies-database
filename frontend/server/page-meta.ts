@@ -273,6 +273,20 @@ export function getCanonicalPagePaths(): string[] {
   return paths.sort()
 }
 
+/** Редиректы, описанные в `PAGES` (для сверки паритета с `router.ts`). */
+export function getRedirectPageEntries(): Array<{ path: string; canonicalPath: string }> {
+  const entries: Array<{ path: string; canonicalPath: string }> = []
+  for (const [path, meta] of PAGES) {
+    if (meta.canonicalPath) entries.push({ path, canonicalPath: meta.canonicalPath })
+  }
+  return entries.sort((a, b) => a.path.localeCompare(b.path))
+}
+
+/** Статические приватные маршруты и редиректы (для сверки паритета с `router.ts`). */
+export function getKnownPrivateRoutes(): string[] {
+  return [...KNOWN_PRIVATE_ROUTES].sort()
+}
+
 export function isKnownClientRoute(pathname: string): boolean {
   const path = normalizePath(pathname)
   return (

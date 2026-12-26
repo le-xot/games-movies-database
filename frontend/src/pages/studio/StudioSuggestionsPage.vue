@@ -262,7 +262,7 @@ async function saveSuggestionLimit() {
     </Card>
 
     <ErrorRetry
-      v-if="suggestion.error"
+      v-if="suggestion.error && !suggestion.suggestions?.length"
       variant="block"
       message="Не удалось загрузить советы"
       @retry="suggestion.refetchSuggestions()"
@@ -275,7 +275,10 @@ async function saveSuggestionLimit() {
       editable
     />
 
-    <div v-else-if="!suggestion.isLoading" class="text-muted-foreground py-16 text-center">
+    <div
+      v-else-if="!(suggestion.isLoading && !suggestion.suggestions)"
+      class="text-muted-foreground py-16 text-center"
+    >
       Входящих советов пока нет
     </div>
   </div>

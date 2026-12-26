@@ -18,6 +18,7 @@ import {
   MonitorUp,
   Mouse,
   PcCase,
+  Printer3d,
   Smartphone,
   SquareAsterisk,
   Workflow,
@@ -150,7 +151,7 @@ const DEVICES: PartLink[] = [
     icon: SquareAsterisk,
   },
   {
-    name: 'VXE DragonFly R1 PRO',
+    name: 'Lamzu Maya X',
     icon: Mouse,
   },
   {
@@ -180,6 +181,10 @@ const DEVICES: PartLink[] = [
   {
     name: 'Thundeal TD92 Pro',
     icon: Monitor,
+  },
+  {
+    name: 'Bambu Lab A1',
+    icon: Printer3d,
   },
   {
     name: 'Google Pixel 10a',

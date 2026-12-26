@@ -12,7 +12,7 @@ export function useUserRatings() {
   const api = useApi()
   const route = useRoute()
   const userStore = useUser()
-  const { updateTitle } = useTitle()
+  const { setTitle } = useTitle()
 
   const isMine = computed(() => route.name === 'my-ratings')
   const profileUserId = computed(() =>
@@ -24,6 +24,7 @@ export function useUserRatings() {
   const list = useRecordsList(() => ({
     key: [USER_RATINGS_QUERY_KEY, profileUserId.value, gradeFilter.value],
     pageSize: RECORDS_PAGE_SIZE,
+    keepPreviousData: true,
     errorMessage: 'Не удалось загрузить оценки',
     fetchPage: async (page, limit) => {
       if (!profileUserId.value) return { items: [], total: 0 }
@@ -57,7 +58,10 @@ export function useUserRatings() {
       // перетирал бы `meta.title` любой другой страницы.
       if (!onRatingsRoute) return
 
-      updateTitle(mine ? 'Мои оценки' : login ? `Оценки ${login}` : 'Оценки пользователя')
+      setTitle(
+        mine ? 'Мои оценки' : login ? `Оценки ${login}` : 'Оценки пользователя',
+        login && !mine ? { suffix: false } : undefined,
+      )
     },
     { immediate: true },
   )

@@ -39,7 +39,7 @@ function extractSpecifiers(code: string, options?: { skipTypeOnly?: boolean }): 
   const specs: string[] = []
   const cleaned = options?.skipTypeOnly
     ? code.replace(
-        /^\s*(?:import\s+type\s+[\s\S]*?|export\s+type\s+(?:\*(?:\s+as\s+\w+)?|\{[\s\S]*?\}))\s*from\s*['"][^'"]+['"]/gm,
+        /^\s*(?:import\s+type\s+(?:\{[^}]*\}|[^;{}=\n]+)|export\s+type\s+(?:\*(?:\s+as\s+\w+)?|\{[^}]*\}))\s+from\s*['"][^'"]+['"]/gm,
         '',
       )
     : code
@@ -147,7 +147,7 @@ describe('архитектура backend', () => {
 
     for (const file of files) {
       const code = stripTsComments(await readFile(file, 'utf8'))
-      const isSpec = file.endsWith('.spec.ts') || file.endsWith('.check.ts')
+      const isSpec = isTestPath(relative(SOURCE_ROOT, file))
       for (const spec of extractSpecifiers(code)) {
         const target = resolveSpecifier(file, spec)
         if (!target) continue

@@ -239,8 +239,8 @@ export function useStudioRecords() {
     await mutations.updateRecord(id, payload, optimisticBase)
   }
 
-  async function deleteRecord(id: number) {
-    await mutations.deleteRecord(id)
+  async function deleteRecord(id: number): Promise<boolean> {
+    return await mutations.deleteRecord(id)
   }
 
   watchDebounced(

@@ -1,35 +1,29 @@
 <script setup lang="ts">
 import { ArrowUpDown, EyeOff, HandPlatter, ListPlus } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
+import { ref } from 'vue'
 import { toast } from 'vue-sonner'
-import { useDialog } from '@/components/dialog/composables/use-dialog'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
+import SuggestionCard from '@/components/suggestion/SuggestionCard.vue'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useSuggestion } from '@/composables/use-suggestion'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
-import SuggestionCard from '@/pages/suggestion/components/SuggestionCard.vue'
 import SuggestionForm from '@/pages/suggestion/components/SuggestionForm.vue'
 import SupportedServices from '@/pages/suggestion/components/SupportedServices.vue'
-import { useSuggestion } from '@/pages/suggestion/composables/use-suggestion'
 import { useLoginDialog } from '@/stores/use-login-dialog'
 import { useNewRecords } from '@/stores/use-new-records'
 import { useUser } from '@/stores/use-user'
-import type { SuggestionSortBy } from '@/pages/suggestion/composables/suggestion-groups'
+import type { SuggestionSortBy } from '@/composables/suggestion-groups'
 
 const suggestion = useSuggestion()
 const user = useUser()
 const loginDialog = useLoginDialog()
-const dialog = useDialog()
+const isSuggestDialogOpen = ref(false)
 
-/** Диалог — часть страницы: стор больше не тянет Vue-компоненты и модалку. */
 function openSuggestionDialog() {
-  dialog.openDialog({
-    title: 'Поддерживаемые сервисы',
-    customContent: SupportedServices,
-    onSubmit: () => {},
-    onCancel: () => dialog.closeDialog(),
-    component: SuggestionForm,
-  })
+  isSuggestDialogOpen.value = true
 }
 
 function handleSuggestClick() {
@@ -74,7 +68,11 @@ function handleMarkAllAsViewed() {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-baseline gap-2">
             <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">Советы</h1>
-            <Skeleton v-if="suggestion.isLoading" class="h-4 w-8" aria-hidden="true" />
+            <Skeleton
+              v-if="suggestion.isLoading && !suggestion.suggestions"
+              class="h-4 w-8"
+              aria-hidden="true"
+            />
             <span v-else class="text-muted-foreground text-sm">
               {{ suggestion.suggestions?.length ?? 0 }}
             </span>
@@ -118,7 +116,9 @@ function handleMarkAllAsViewed() {
 
     <div
       v-if="
-        !suggestion.isLoading && !suggestion.error && (suggestion.suggestions?.length ?? 0) === 0
+        !(suggestion.isLoading && !suggestion.suggestions) &&
+        !suggestion.error &&
+        (suggestion.suggestions?.length ?? 0) === 0
       "
       class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
     >
@@ -142,5 +142,15 @@ function handleMarkAllAsViewed() {
         <span v-else>Авторизуйтесь, чтобы посоветовать</span>
       </Button>
     </div>
+
+    <Dialog v-model:open="isSuggestDialogOpen">
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle class="w-full text-center">Поддерживаемые сервисы</DialogTitle>
+        </DialogHeader>
+        <SupportedServices class="mb-2" />
+        <SuggestionForm :open="isSuggestDialogOpen" @close="isSuggestDialogOpen = false" />
+      </DialogContent>
+    </Dialog>
   </div>
 </template>

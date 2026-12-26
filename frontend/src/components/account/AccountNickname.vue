@@ -1,19 +1,27 @@
 <script setup lang="ts">
 import { Check, Pencil, X } from '@lucide/vue'
+import { useMutation } from '@pinia/colada'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { USER_QUERY_KEY } from '@/composables/query-keys'
 import { assertOk } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import { useUser } from '@/stores/use-user'
+import { parseApiError } from '@/utils/api-error'
 
 const api = useApi()
 const userStore = useUser()
 const isEditing = ref(false)
 const nicknameInput = ref('')
 const nicknameError = ref('')
-const isSaving = ref(false)
+
+const { mutateAsync: updateNicknameMutation, isLoading: isSaving } = useMutation({
+  key: [USER_QUERY_KEY, 'nickname'],
+  mutation: (login: string) => assertOk(api.auth.me.patch({ login })),
+  onSuccess: () => userStore.refetchUser(),
+})
 
 function startEdit() {
   nicknameInput.value = userStore.user?.login ?? ''
@@ -33,18 +41,14 @@ async function saveNickname() {
     return
   }
 
-  isSaving.value = true
   nicknameError.value = ''
 
   try {
-    await assertOk(api.auth.me.patch({ login }))
-    await userStore.refetchUser()
+    await updateNicknameMutation(login)
     isEditing.value = false
     toast.success('Ник сохранён')
-  } catch {
-    nicknameError.value = 'Ошибка при сохранении'
-  } finally {
-    isSaving.value = false
+  } catch (error) {
+    nicknameError.value = await parseApiError(error, 'Ошибка при сохранении')
   }
 }
 </script>

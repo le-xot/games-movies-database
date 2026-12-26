@@ -1,9 +1,5 @@
 import { WordleGameStatus, WordleLetterState } from '@/lib/api'
-import type {
-  WordleDailyLeaderboardEntryDTO,
-  WordleGuessStateDTO,
-  WordleLeaderboardDTO,
-} from '@/lib/api'
+import type { WordleDailyLeaderboardEntryDTO, WordleGuessStateDTO } from '@/lib/api'
 
 export type WordleLeaderboardMode = 'today' | 'wins' | 'streak'
 export type WordleRailTab = 'today' | 'stats' | 'leaders'
@@ -140,10 +136,6 @@ export function hintLetters(
   }
 
   return hints
-}
-
-export function formatWordleGlobalStats(leaderboard?: WordleLeaderboardDTO): string {
-  return `Игроков ${leaderboard?.totalPlayers ?? 0} · Игр ${leaderboard?.totalGames ?? 0} · Побед сегодня ${leaderboard?.winsToday ?? 0}`
 }
 
 export function formatAttemptOrdinal(attempts: number): string {

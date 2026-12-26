@@ -5,12 +5,38 @@ import { basename, dirname, join, relative, resolve } from 'node:path'
 const FRONTEND_ROOT = resolve(import.meta.dir, '../..')
 const SRC_ROOT = join(FRONTEND_ROOT, 'src')
 const SERVER_ROOT = join(FRONTEND_ROOT, 'server')
+const E2E_ROOT = join(FRONTEND_ROOT, 'e2e')
 
 /** Точки входа, которые подключаются снаружи (index.html / Vite). */
 const ENTRYPOINTS = new Set(['main.ts'])
 
 function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  return source.replace(
+    /(['"`])(?:\\.|(?!\1)[\s\S])*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+    (match, quote: string | undefined) => (quote ? match : ''),
+  )
+}
+
+function extractScriptCode(file: string, source: string): string {
+  if (!file.endsWith('.vue')) return source
+  const blocks: string[] = []
+  for (const match of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+    if (match[1]) blocks.push(match[1])
+  }
+  return blocks.join('\n')
+}
+
+function isTestPath(rel: string): boolean {
+  return rel.endsWith('.spec.ts') || rel.endsWith('.check.ts') || /(^|\/)__tests__\//.test(rel)
+}
+
+function extractImportSpecifiers(code: string): string[] {
+  const specs: string[] = []
+  for (const match of code.matchAll(/(?:from\s+|import\s*\(?\s*)['"]([^'"]+)['"]/g)) {
+    const spec = match[1]
+    if (spec) specs.push(spec)
+  }
+  return specs
 }
 
 function resolveFrontendSpecifier(
@@ -47,6 +73,188 @@ async function collectFiles(dir: string): Promise<string[]> {
   return files
 }
 
+const COLADA_API_PATTERN =
+  /\b(?:useQuery|defineQuery|useInfiniteQuery|createRecordsStore|useRecordsList|useMutation|defineMutation|useQueryCache|invalidateQueries|setQueryData|getQueryData)\b/
+const QUERY_CALL_PATTERN =
+  /\b(?:useQuery|defineQuery|useInfiniteQuery|createRecordsStore|useRecordsList)\b/
+const CANONICAL_KEY_SOURCES = new Set([
+  '@/composables/query-keys',
+  '@/lib/genre-keys',
+  '@/lib/genre-registry',
+])
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function skipStringLiteral(code: string, start: number): number {
+  const quote = code[start]
+  let i = start + 1
+  while (i < code.length) {
+    if (code[i] === '\\') {
+      i += 2
+      continue
+    }
+    if (code[i] === quote) return i + 1
+    i += 1
+  }
+  return i
+}
+
+function skipBalancedAngleBrackets(code: string, start: number): number {
+  let depth = 0
+  let i = start
+  while (i < code.length) {
+    const ch = code[i]
+    if (ch === "'" || ch === '"' || ch === '`') {
+      i = skipStringLiteral(code, i)
+      continue
+    }
+    if (ch === '<') {
+      depth += 1
+    } else if (ch === '>' && code[i - 1] !== '=') {
+      depth -= 1
+      if (depth === 0) return i + 1
+    }
+    i += 1
+  }
+  return -1
+}
+
+function extractCallArgs(code: string, callPattern: RegExp): string[] {
+  const calls: string[] = []
+  for (const match of code.matchAll(callPattern)) {
+    let i = match.index + match[0].length
+    while (i < code.length && /\s/.test(code[i] ?? '')) i += 1
+
+    if (code[i] === '<') {
+      const afterGenerics = skipBalancedAngleBrackets(code, i)
+      if (afterGenerics === -1) continue
+      i = afterGenerics
+      while (i < code.length && /\s/.test(code[i] ?? '')) i += 1
+    }
+
+    if (code[i] !== '(') continue
+    const argsStart = i + 1
+    let depth = 1
+    i = argsStart
+    while (i < code.length && depth > 0) {
+      const ch = code[i]
+      if (ch === "'" || ch === '"' || ch === '`') {
+        i = skipStringLiteral(code, i)
+        continue
+      }
+      if (ch === '(') depth += 1
+      else if (ch === ')') depth -= 1
+      i += 1
+    }
+
+    if (depth === 0) {
+      calls.push(code.slice(argsStart, i - 1))
+    }
+  }
+  return calls
+}
+
+function findHardcodedQueryKeyOffenders(
+  code: string,
+  options?: { requireCanonicalImport?: boolean },
+): string[] {
+  if (!COLADA_API_PATTERN.test(code)) return []
+
+  const reasons: string[] = []
+  const inlineArrayLiteralRoot =
+    /\b(?:key|queryKey)\s*:\s*(?:\([^)]*\)\s*=>\s*(?:\{\s*return\s*)?)?\(?\s*\[\s*['"`]/
+  const inlineStringQueryKey = /\bqueryKey\s*:\s*(?:\([^)]*\)\s*=>\s*(?:\{\s*return\s*)?)?\s*['"`]/
+  const cacheDataCalls = extractCallArgs(code, /\b(?:setQueryData|getQueryData)\b/g).map((args) =>
+    args.trimStart(),
+  )
+  const keyedMutationOrInvalidateCalls = extractCallArgs(
+    code,
+    /\b(?:useMutation|defineMutation|invalidateQueries)\b/g,
+  )
+
+  if (inlineArrayLiteralRoot.test(code) || inlineStringQueryKey.test(code)) {
+    reasons.push('строковый литерал в корне key/queryKey')
+  }
+  if (cacheDataCalls.some((args) => /^\[\s*['"`]/.test(args))) {
+    reasons.push('строковый литерал в корне setQueryData/getQueryData')
+  }
+
+  const localStringConsts = new Set<string>()
+  for (const match of code.matchAll(
+    /\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::\s*string)?\s*=\s*['"`](?:\\.|[^'"`\n])*['"`]/g,
+  )) {
+    const name = match[1]
+    if (name) localStringConsts.add(name)
+  }
+
+  const localArrayBuilders = new Set<string>()
+  for (const match of code.matchAll(
+    /\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:\([^)]*\)\s*=>\s*(?:\{\s*return\s*)?)?\(?\s*\[\s*(?:['"`]|([A-Za-z_$][\w$]*)\b)/g,
+  )) {
+    const fnName = match[1]
+    const rootIdent = match[2]
+    if (fnName && (!rootIdent || localStringConsts.has(rootIdent))) {
+      localArrayBuilders.add(fnName)
+    }
+  }
+  for (const match of code.matchAll(
+    /\bfunction\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)[^{]*\{[\s\S]*?\breturn\s+\[\s*(?:['"`]|([A-Za-z_$][\w$]*)\b)/g,
+  )) {
+    const fnName = match[1]
+    const rootIdent = match[2]
+    if (fnName && (!rootIdent || localStringConsts.has(rootIdent))) {
+      localArrayBuilders.add(fnName)
+    }
+  }
+
+  for (const builder of localArrayBuilders) {
+    const escaped = escapeRegex(builder)
+    const isKeyHelper = /key/i.test(builder)
+    const builderInCacheCall = new RegExp(`^${escaped}\\b`)
+    const usedAsKey =
+      new RegExp(
+        `\\b(?:key|queryKey)\\s*:\\s*(?:\\([^)]*\\)\\s*=>\\s*(?:\\{\\s*return\\s*)?)?${escaped}\\b`,
+      ).test(code) || cacheDataCalls.some((args) => builderInCacheCall.test(args))
+    if (isKeyHelper || usedAsKey) {
+      reasons.push(`локальный билдер ${builder} возвращает неканонический корень query-ключа`)
+    }
+  }
+
+  for (const name of localStringConsts) {
+    const escaped = escapeRegex(name)
+    const constInCacheCall = new RegExp(`^\\[\\s*${escaped}\\b`)
+    const usedAsKeyRoot =
+      new RegExp(
+        `\\b(?:key|queryKey)\\s*:\\s*(?:\\([^)]*\\)\\s*=>\\s*(?:\\{\\s*return\\s*)?)?\\(?\\s*\\[\\s*${escaped}\\b`,
+      ).test(code) ||
+      new RegExp(
+        `\\bqueryKey\\s*:\\s*(?:\\([^)]*\\)\\s*=>\\s*(?:\\{\\s*return\\s*)?)?\\s*${escaped}\\b`,
+      ).test(code) ||
+      cacheDataCalls.some((args) => constInCacheCall.test(args))
+    if (usedAsKeyRoot) {
+      reasons.push(`локальная строковая константа ${name} используется как корень query-ключа`)
+    }
+  }
+
+  const requiresCanonicalImport =
+    QUERY_CALL_PATTERN.test(code) ||
+    cacheDataCalls.length > 0 ||
+    keyedMutationOrInvalidateCalls.some((args) => /\bkey\s*:/.test(args))
+
+  if (options?.requireCanonicalImport !== false && requiresCanonicalImport) {
+    const specs = extractImportSpecifiers(code)
+    if (!specs.some((spec) => CANONICAL_KEY_SOURCES.has(spec))) {
+      reasons.push(
+        'вызов запроса/мутации/кэша без импорта корня из composables/query-keys, lib/genre-keys или lib/genre-registry',
+      )
+    }
+  }
+
+  return reasons
+}
+
 describe('архитектура frontend', () => {
   it('соблюдает нейминг: .vue в PascalCase (кроме app.vue), .ts в kebab-case', async () => {
     const files = [...(await collectFiles(SRC_ROOT)), ...(await collectFiles(SERVER_ROOT))]
@@ -70,21 +278,21 @@ describe('архитектура frontend', () => {
     expect(offenders.sort()).toEqual([])
   })
 
-  it('не объявляет Pinia defineStore в корневом src/composables (вне factories/)', async () => {
-    const composablesDir = join(SRC_ROOT, 'composables')
-    const files = (await collectFiles(composablesDir)).filter(
-      (file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'),
+  it('не объявляет Pinia defineStore вне stores/ и composables/factories/', async () => {
+    const files = (await collectFiles(SRC_ROOT)).filter(
+      (file) => file.endsWith('.ts') || file.endsWith('.vue'),
     )
     const offenders: string[] = []
 
     for (const file of files) {
       const rel = relative(SRC_ROOT, file)
-      if (rel.startsWith('composables/factories/')) continue
+      if (isTestPath(rel)) continue
+      if (rel.startsWith('stores/') || rel.startsWith('composables/factories/')) continue
 
-      const text = await readFile(file, 'utf8')
-      if (/\bdefineStore\b/.test(text)) {
+      const code = stripComments(extractScriptCode(file, await readFile(file, 'utf8')))
+      if (/\bdefineStore\b/.test(code)) {
         offenders.push(
-          `${rel}: Pinia-сторы живут в frontend/src/stores/, не в корневом src/composables/`,
+          `${rel}: Pinia-сторы живут в frontend/src/stores/ (или фабриках composables/factories/)`,
         )
       }
     }
@@ -92,13 +300,209 @@ describe('архитектура frontend', () => {
     expect(offenders.sort()).toEqual([])
   })
 
-  it('не содержит @ts-ignore, @ts-expect-error, @ts-nocheck и eslint/oxlint-disable в прод-коде', async () => {
+  it('держит все корни query-ключей в composables/query-keys.ts или lib/genre-keys.ts', async () => {
+    const files = (await collectFiles(SRC_ROOT)).filter(
+      (file) => file.endsWith('.ts') || file.endsWith('.vue'),
+    )
+    const offenders: string[] = []
+
+    for (const file of files) {
+      const rel = relative(SRC_ROOT, file)
+      if (isTestPath(rel)) continue
+
+      const code = stripComments(extractScriptCode(file, await readFile(file, 'utf8')))
+      const reasons = findHardcodedQueryKeyOffenders(code, {
+        requireCanonicalImport: !rel.startsWith('composables/factories/'),
+      })
+      for (const reason of reasons) {
+        offenders.push(`${rel}: ${reason}`)
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('ловушка query-ключей ловит обходы через хелперы, локальные константы, setQueryData и createRecordsStore', () => {
+    const helperWrapped = `
+      import { useQuery } from '@pinia/colada'
+      import { USER_QUERY_KEY } from '@/composables/query-keys'
+      const customKey = () => ['hardcoded', USER_QUERY_KEY]
+      useQuery({ key: customKey, query: async () => 1 })
+    `
+    expect(findHardcodedQueryKeyOffenders(helperWrapped).length).toBeGreaterThan(0)
+
+    const functionHelperWrapped = `
+      import { useQuery } from '@pinia/colada'
+      import { USER_QUERY_KEY } from '@/composables/query-keys'
+      function buildKey() { return ['hardcoded', USER_QUERY_KEY] }
+      useQuery({ key: buildKey, query: async () => 1 })
+    `
+    expect(findHardcodedQueryKeyOffenders(functionHelperWrapped).length).toBeGreaterThan(0)
+
+    const localConstRoot = `
+      import { useQuery } from '@pinia/colada'
+      import { USER_QUERY_KEY } from '@/composables/query-keys'
+      const LOCAL = 'foo'
+      useQuery({ key: [LOCAL, USER_QUERY_KEY], query: async () => 1 })
+    `
+    expect(findHardcodedQueryKeyOffenders(localConstRoot).length).toBeGreaterThan(0)
+
+    const cacheSetLiteral = `
+      import { useQueryCache } from '@pinia/colada'
+      const queryCache = useQueryCache()
+      queryCache.setQueryData<number>(['foo'], 1)
+    `
+    expect(findHardcodedQueryKeyOffenders(cacheSetLiteral).length).toBeGreaterThan(0)
+
+    const recordsStoreLiteral = `
+      import { createRecordsStore } from '@/composables/factories/create-records-store'
+      createRecordsStore({ queryKey: 'foo', paramsStore })
+    `
+    expect(findHardcodedQueryKeyOffenders(recordsStoreLiteral).length).toBeGreaterThan(0)
+
+    const mutationLiteral = `
+      import { useMutation } from '@pinia/colada'
+      useMutation({ key: ['hardcoded-mutation'], mutation: async () => {} })
+    `
+    expect(findHardcodedQueryKeyOffenders(mutationLiteral).length).toBeGreaterThan(0)
+
+    const cacheSetNestedGeneric = `
+      import { useQueryCache } from '@pinia/colada'
+      import { USER_QUERY_KEY } from '@/composables/query-keys'
+      const queryCache = useQueryCache()
+      void USER_QUERY_KEY
+      queryCache.setQueryData<Array<Foo>>(['bad'], [])
+    `
+    expect(findHardcodedQueryKeyOffenders(cacheSetNestedGeneric)).toEqual([
+      'строковый литерал в корне setQueryData/getQueryData',
+    ])
+
+    const mutationWithoutCanonicalImport = `
+      import { useMutation } from '@pinia/colada'
+      import { EXTERNAL_KEY } from '@/lib/other'
+      useMutation({ key: [EXTERNAL_KEY], mutation: async () => {} })
+    `
+    expect(findHardcodedQueryKeyOffenders(mutationWithoutCanonicalImport).length).toBeGreaterThan(0)
+
+    const defineMutationWithoutCanonicalImport = `
+      import { defineMutation } from '@pinia/colada'
+      import { EXTERNAL_KEY } from '@/lib/other'
+      defineMutation({ key: [EXTERNAL_KEY], mutation: async () => {} })
+    `
+    expect(
+      findHardcodedQueryKeyOffenders(defineMutationWithoutCanonicalImport).length,
+    ).toBeGreaterThan(0)
+
+    const invalidateWithoutCanonicalImport = `
+      import { useQueryCache } from '@pinia/colada'
+      import { EXTERNAL_KEY } from '@/lib/other'
+      const queryCache = useQueryCache()
+      queryCache.invalidateQueries({ key: [EXTERNAL_KEY] })
+    `
+    expect(findHardcodedQueryKeyOffenders(invalidateWithoutCanonicalImport).length).toBeGreaterThan(
+      0,
+    )
+
+    const cacheSetWithoutCanonicalImport = `
+      import { useQueryCache } from '@pinia/colada'
+      import { EXTERNAL_KEY } from '@/lib/other'
+      const queryCache = useQueryCache()
+      queryCache.setQueryData<Array<Foo>>(EXTERNAL_KEY, [])
+    `
+    expect(findHardcodedQueryKeyOffenders(cacheSetWithoutCanonicalImport).length).toBeGreaterThan(0)
+
+    const unkeyedMutationWithoutCanonicalImport = `
+      import { useMutation } from '@pinia/colada'
+      useMutation({ mutation: async () => {} })
+    `
+    expect(findHardcodedQueryKeyOffenders(unkeyedMutationWithoutCanonicalImport)).toEqual([])
+
+    const validUsage = `
+      import { useQuery, useQueryCache } from '@pinia/colada'
+      import { USER_QUERY_KEY } from '@/composables/query-keys'
+      const userKey = () => [USER_QUERY_KEY, 'profile'] as const
+      const queryCache = useQueryCache()
+      useQuery({ key: userKey, query: async () => null })
+      queryCache.setQueryData(userKey(), null)
+    `
+    expect(findHardcodedQueryKeyOffenders(validUsage)).toEqual([])
+  })
+
+  it('изолирует страницы: pages/<pageA> не импортирует pages/<pageB>', async () => {
+    const files = (await collectFiles(SRC_ROOT)).filter(
+      (file) => file.endsWith('.ts') || file.endsWith('.vue'),
+    )
+    const knownFiles = new Set(files)
+    const offenders: string[] = []
+
+    for (const file of files) {
+      const rel = relative(SRC_ROOT, file)
+      const sourcePage = rel.match(/^pages\/([^/]+)\//)?.[1]
+      if (!sourcePage) continue
+
+      const code = stripComments(extractScriptCode(file, await readFile(file, 'utf8')))
+      for (const spec of extractImportSpecifiers(code)) {
+        const target = resolveFrontendSpecifier(file, spec, knownFiles)
+        if (!target) continue
+        const targetRel = relative(SRC_ROOT, target)
+        const targetPage = targetRel.match(/^pages\/([^/]+)\//)?.[1]
+        if (targetPage && targetPage !== sourcePage) {
+          offenders.push(
+            `${rel} -> ${targetRel} (вынеси общий модуль в components/, composables/, stores/ или lib/)`,
+          )
+        }
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('использует useClipboard вместо прямого navigator.clipboard', async () => {
+    const files = (await collectFiles(SRC_ROOT)).filter(
+      (file) => file.endsWith('.ts') || file.endsWith('.vue'),
+    )
+    const offenders: string[] = []
+
+    for (const file of files) {
+      const rel = relative(SRC_ROOT, file)
+      if (isTestPath(rel)) continue
+
+      const raw = await readFile(file, 'utf8')
+      const code = file.endsWith('.vue')
+        ? `${stripComments(extractScriptCode(file, raw))}\n${raw.replace(/<!--[\s\S]*?-->/g, '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')}`
+        : stripComments(raw)
+      if (/\bnavigator\.clipboard\b/.test(code)) {
+        offenders.push(`${rel}: используй useClipboard из @vueuse/core вместо navigator.clipboard`)
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('не использует waitForTimeout в E2E-тестах', async () => {
+    const files = (await collectFiles(E2E_ROOT)).filter((file) => file.endsWith('.ts'))
+    const offenders: string[] = []
+
+    for (const file of files) {
+      const code = stripComments(await readFile(file, 'utf8'))
+      if (/\bwaitForTimeout\b/.test(code)) {
+        offenders.push(
+          `${relative(FRONTEND_ROOT, file)}: замени waitForTimeout на детерминированный expect(...)`,
+        )
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('не содержит @ts-ignore, @ts-expect-error, @ts-nocheck, @vue-* и eslint/oxlint-disable в прод-коде', async () => {
     const files = [...(await collectFiles(SRC_ROOT)), ...(await collectFiles(SERVER_ROOT))].filter(
       (file) => file.endsWith('.ts') || file.endsWith('.vue'),
     )
     const offenders: string[] = []
     const suppressionPattern =
       /@(?:ts-ignore|ts-expect-error|ts-nocheck)\b|\b(?:eslint|oxlint)-disable\b/
+    const vueSuppressionPattern = /@(?:vue-ignore|vue-expect-error|vue-nocheck)\b/
 
     for (const file of files) {
       const rel = relative(FRONTEND_ROOT, file)
@@ -107,7 +511,9 @@ describe('архитектура frontend', () => {
       }
 
       const text = await readFile(file, 'utf8')
-      if (suppressionPattern.test(text)) {
+      const hasForbiddenVueSuppression =
+        !rel.startsWith('src/components/ui/') && vueSuppressionPattern.test(text)
+      if (suppressionPattern.test(text) || hasForbiddenVueSuppression) {
         offenders.push(`${rel}: убери подавление и исправь тип или правило по первопричине`)
       }
     }
@@ -123,11 +529,12 @@ describe('архитектура frontend', () => {
     const imported = new Set<string>()
 
     for (const file of files) {
-      if (file.endsWith('.spec.ts') || file.endsWith('.check.ts')) continue
-      const code = stripComments(await readFile(file, 'utf8'))
-      for (const match of code.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
-        const target = resolveFrontendSpecifier(file, match[1] ?? '', knownFiles)
-        if (target) imported.add(target)
+      const rel = relative(SRC_ROOT, file)
+      if (isTestPath(rel)) continue
+      const code = stripComments(extractScriptCode(file, await readFile(file, 'utf8')))
+      for (const spec of extractImportSpecifiers(code)) {
+        const target = resolveFrontendSpecifier(file, spec, knownFiles)
+        if (target && target !== file) imported.add(target)
       }
     }
 
@@ -135,8 +542,7 @@ describe('архитектура frontend', () => {
       .map((file) => relative(SRC_ROOT, file))
       .filter(
         (rel) =>
-          !rel.endsWith('.spec.ts') &&
-          !rel.endsWith('.check.ts') &&
+          !isTestPath(rel) &&
           !rel.endsWith('.d.ts') &&
           !rel.startsWith('components/ui/') &&
           !ENTRYPOINTS.has(rel) &&

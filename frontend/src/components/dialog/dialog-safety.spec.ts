@@ -37,3 +37,24 @@ describe('XSS guard', () => {
     expect(offenders).toEqual([])
   })
 })
+
+describe('Confirm dialog safety', () => {
+  it('использует Button вместо AlertDialogAction и не дублирует closeConfirm на AlertDialogCancel', async () => {
+    const dialogSource = await readFile(join(import.meta.dir, 'Dialog.vue'), 'utf8')
+
+    expect(dialogSource).not.toContain('AlertDialogAction')
+    expect(dialogSource).toMatch(
+      /import\s+\{[^}]*\bButton\b[^}]*\}\s+from\s+'@\/components\/ui\/button'/,
+    )
+    expect(dialogSource).toMatch(/<AlertDialog\b[^>]*@update:open=/)
+
+    const cancelTag = dialogSource.match(/<AlertDialogCancel\b[^>]*>/)?.[0] ?? ''
+    expect(cancelTag).toContain(':disabled="dialog.isPending"')
+    expect(cancelTag).not.toContain('closeConfirm')
+    expect(cancelTag).not.toMatch(/@click\b/)
+
+    const confirmButtonTag = dialogSource.match(/<Button\b[\s\S]*?>/)?.[0] ?? ''
+    expect(confirmButtonTag).toContain(':disabled="dialog.isPending"')
+    expect(confirmButtonTag).toContain('@click="dialog.confirm()"')
+  })
+})

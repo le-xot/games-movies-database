@@ -93,7 +93,7 @@ export default defineConfig(() => {
               },
               {
                 name: 'genre-stores',
-                test: /\/src\/pages\/(?:anime|cartoon|games|movie|series)\/composables\//,
+                test: /\/src\/pages\/media\/genre-stores\.ts$/,
                 priority: 15,
               },
             ],

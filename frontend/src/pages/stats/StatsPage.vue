@@ -2,16 +2,15 @@
 import { computed, ref, toRefs } from 'vue'
 import { useRouter } from 'vue-router'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
+import { useStats } from '@/composables/use-stats'
 import { RecordGenre, RecordGrade, RecordStatus } from '@/lib/api'
 import { GENRE_REGISTRY } from '@/lib/genre-registry'
 import { GRADE_VOCABULARY, STATUS_VOCABULARY } from '@/lib/record-vocabulary'
-import { GENRE_STORES } from '@/pages/media/genre-stores'
 import StatsArchiveHeader from '@/pages/stats/components/StatsArchiveHeader.vue'
 import StatsGenreBreakdown, {
   type BreakdownMode,
 } from '@/pages/stats/components/StatsGenreBreakdown.vue'
 import StatsGradeMirror from '@/pages/stats/components/StatsGradeMirror.vue'
-import { useStats } from '@/pages/stats/composables/use-stats'
 import {
   ACTIVE_STATUS_ORDER,
   ARCHIVE_STATUS_ORDER,
@@ -122,22 +121,23 @@ const breakdownRows = computed(() =>
   buildBreakdownRows(breakdownEntries.value, breakdownCategories.value),
 )
 
-const isEmpty = computed(() => !isLoading.value && !error.value && total.value === 0)
+const isInitialLoading = computed(() => isLoading.value && !stats.value)
+const isEmpty = computed(() => !isInitialLoading.value && !error.value && total.value === 0)
 
-function handleSelectGenre(genre: RecordGenre) {
-  const paramsStore = GENRE_STORES[genre].useParams()
+async function handleSelectGenre(genre: RecordGenre) {
+  const paramsStore = await GENRE_REGISTRY[genre].loadParams()
   paramsStore.setGradeFilter(null)
   paramsStore.setStatusFilter(null)
   void router.push(GENRE_REGISTRY[genre].path)
 }
 
-function handleSelectSegment(payload: { genre: RecordGenre; key: string }) {
+async function handleSelectSegment(payload: { genre: RecordGenre; key: string }) {
   if (breakdownMode.value === 'friends') {
     void router.push(ROUTER_PATHS.friends)
     return
   }
 
-  const paramsStore = GENRE_STORES[payload.genre].useParams()
+  const paramsStore = await GENRE_REGISTRY[payload.genre].loadParams()
   if (breakdownMode.value === 'status') {
     paramsStore.setStatusFilter([payload.key as RecordStatus])
     paramsStore.setGradeFilter(null)
@@ -151,7 +151,7 @@ function handleSelectSegment(payload: { genre: RecordGenre; key: string }) {
 
 <template>
   <div class="flex flex-col gap-6">
-    <template v-if="isLoading">
+    <template v-if="isInitialLoading">
       <div class="border-border flex flex-col gap-4 border-b pb-6">
         <div class="flex items-baseline justify-between gap-4">
           <div class="bg-secondary h-10 w-48 animate-pulse rounded" />

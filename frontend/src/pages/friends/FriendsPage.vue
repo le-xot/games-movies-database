@@ -8,6 +8,7 @@ import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-s
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import UserAvatar from '@/components/user/UserAvatar.vue'
+import { GRADE_VOCABULARY } from '@/lib/record-vocabulary'
 import { useFriends } from '@/pages/friends/composables/use-friends'
 import {
   activityRanks,
@@ -17,7 +18,6 @@ import {
   sortMembers,
   type FriendsSort,
 } from '@/pages/friends/friends-members'
-import { GRADE_COLORS } from '@/pages/stats/constants/stats-constants'
 import { useUser } from '@/stores/use-user'
 import { getTopGrade } from '@/utils/friends-rating'
 import { pluralRu } from '@/utils/plural-ru'
@@ -28,25 +28,26 @@ const PARTICIPANT_FORMS = ['участник', 'участника', 'участ
 const RATING_FORMS = ['оценка', 'оценки', 'оценок'] as const
 
 const friends = useFriends()
-const { items, isLoading, error } = toRefs(friends)
+const { items, members, isLoading, error } = toRefs(friends)
 const { currentUserId } = storeToRefs(useUser())
 const { gradeTags } = useBadgeSelect()
 
 const query = ref('')
 const sort = ref<FriendsSort>('activity')
 
+const isInitialLoading = computed(() => isLoading.value && !members.value)
 const ranks = computed(() => activityRanks(items.value))
 const visible = computed(() => sortMembers(filterMembers(items.value, query.value), sort.value))
 
 const participantsLabel = computed(() => {
-  if (isLoading.value || error.value) return ''
+  if (isInitialLoading.value || error.value) return ''
   const count = items.value.length
   return `${count} ${pluralRu(count, PARTICIPANT_FORMS)}`
 })
 
 function favoriteColor(member: FriendsMemberEntity): string {
   const grade = getTopGrade(countsOf(member))
-  return grade ? GRADE_COLORS[grade] : NEUTRAL_COLOR
+  return grade ? GRADE_VOCABULARY[grade].tone : NEUTRAL_COLOR
 }
 
 function rankOf(member: FriendsMemberEntity): number | null {
@@ -116,7 +117,7 @@ function retry() {
 
     <ErrorRetry v-if="error" variant="block" :message="error" @retry="retry" />
 
-    <ul v-else-if="isLoading" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul v-else-if="isInitialLoading" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <li
         v-for="n in 6"
         :key="n"
@@ -198,7 +199,7 @@ function retry() {
                 class="h-full"
                 :style="{
                   width: `${segment.share * 100}%`,
-                  backgroundColor: GRADE_COLORS[segment.grade],
+                  backgroundColor: GRADE_VOCABULARY[segment.grade].tone,
                 }"
               />
             </div>

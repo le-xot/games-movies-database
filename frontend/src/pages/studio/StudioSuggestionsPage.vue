@@ -5,12 +5,14 @@ import { useLocalStorage } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
+import SuggestionCard from '@/components/suggestion/SuggestionCard.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { LIMITS_QUERY_KEY, SUGGESTION_RULES_QUERY_KEY } from '@/composables/query-keys'
+import { useSuggestion } from '@/composables/use-suggestion'
 import {
   LimitType,
   unwrap,
@@ -20,11 +22,9 @@ import {
 } from '@/lib/api'
 import { GENRES } from '@/lib/genre-registry'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
-import SuggestionCard from '@/pages/suggestion/components/SuggestionCard.vue'
-import { useSuggestion } from '@/pages/suggestion/composables/use-suggestion'
 import { useApi } from '@/stores/use-api'
 import { parseApiError } from '@/utils/api-error'
-import type { SuggestionSortBy } from '@/pages/suggestion/composables/suggestion-groups'
+import type { SuggestionSortBy } from '@/composables/suggestion-groups'
 
 const suggestion = useSuggestion()
 const api = useApi()
@@ -156,7 +156,11 @@ async function saveSuggestionLimit() {
       <div class="flex flex-col gap-1">
         <div class="flex items-baseline gap-2.5">
           <h1 class="text-2xl font-semibold tracking-tight">Разбор советов</h1>
-          <Skeleton v-if="suggestion.isLoading" class="h-4 w-12" aria-hidden="true" />
+          <Skeleton
+            v-if="suggestion.isLoading && !suggestion.suggestions"
+            class="h-4 w-12"
+            aria-hidden="true"
+          />
           <span v-else class="text-muted-foreground text-sm">
             {{ suggestion.suggestions?.length ?? 0 }}
           </span>
@@ -258,7 +262,7 @@ async function saveSuggestionLimit() {
     </Card>
 
     <ErrorRetry
-      v-if="suggestion.error"
+      v-if="suggestion.error && !suggestion.suggestions?.length"
       variant="block"
       message="Не удалось загрузить советы"
       @retry="suggestion.refetchSuggestions()"
@@ -271,7 +275,10 @@ async function saveSuggestionLimit() {
       editable
     />
 
-    <div v-else-if="!suggestion.isLoading" class="text-muted-foreground py-16 text-center">
+    <div
+      v-else-if="!(suggestion.isLoading && !suggestion.suggestions)"
+      class="text-muted-foreground py-16 text-center"
+    >
       Входящих советов пока нет
     </div>
   </div>

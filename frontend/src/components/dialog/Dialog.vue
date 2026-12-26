@@ -1,41 +1,47 @@
 <script setup lang="ts">
-import { useDialog } from '@/components/dialog/composables/use-dialog'
+import { Loader2 } from '@lucide/vue'
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
+  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { useConfirmDialog } from '@/stores/use-confirm-dialog'
 
-const dialog = useDialog()
+const dialog = useConfirmDialog()
+
+function handleOpenChange(open: boolean) {
+  if (!open) dialog.closeConfirm()
+}
 </script>
 
 <template>
-  <AlertDialog v-model:open="dialog.isOpen">
+  <AlertDialog :open="dialog.isOpen" @update:open="handleOpenChange">
     <AlertDialogContent>
       <AlertDialogHeader>
         <AlertDialogTitle class="w-full text-center">
           {{ dialog.dialogState?.title }}
         </AlertDialogTitle>
-        <div
-          v-if="dialog.dialogState?.description"
-          class="text-muted-foreground text-sm whitespace-pre-line"
-        >
+        <AlertDialogDescription v-if="dialog.dialogState?.description" class="whitespace-pre-line">
           {{ dialog.dialogState.description }}
-        </div>
-        <component
-          :is="dialog.dialogState.customContent"
-          v-if="dialog.dialogState?.customContent"
-          class="mb-2"
-        />
+        </AlertDialogDescription>
       </AlertDialogHeader>
-      <component :is="dialog.dialogState.component" v-if="dialog.dialogState?.component" />
-      <AlertDialogFooter v-if="!dialog.dialogState?.component">
-        <AlertDialogCancel @click="dialog.dialogState?.onCancel?.()"> Отменить </AlertDialogCancel>
-        <AlertDialogAction @click="dialog.submitDialog"> Подтвердить </AlertDialogAction>
+      <AlertDialogFooter>
+        <AlertDialogCancel :disabled="dialog.isPending">
+          {{ dialog.dialogState?.cancelLabel ?? 'Отменить' }}
+        </AlertDialogCancel>
+        <Button
+          :variant="dialog.dialogState?.destructive ? 'destructive' : 'default'"
+          :disabled="dialog.isPending"
+          @click="dialog.confirm()"
+        >
+          <Loader2 v-if="dialog.isPending" class="size-4 animate-spin" />
+          {{ dialog.dialogState?.confirmLabel ?? 'Подтвердить' }}
+        </Button>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>

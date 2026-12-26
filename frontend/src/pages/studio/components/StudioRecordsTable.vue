@@ -99,7 +99,6 @@ function hasEpisodeColumn(genre: RecordGenre | null): boolean {
             <BadgePopover
               :value="item.status ?? undefined"
               kind="status"
-              compact
               editable
               @update="emit('update-status', item, $event)"
             />
@@ -109,7 +108,6 @@ function hasEpisodeColumn(genre: RecordGenre | null): boolean {
             <BadgePopover
               :value="item.grade ?? undefined"
               kind="grade"
-              compact
               editable
               @update="emit('update-grade', item, $event)"
             />

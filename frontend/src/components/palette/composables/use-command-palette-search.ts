@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { RecordDirection, RecordOrderBy, RecordType, unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
+import { parseApiError } from '@/utils/api-error'
 import type { RecordEntity } from '@/lib/api'
 import type { NavItemEntry } from '@/lib/workspaces'
 import type { Ref } from 'vue'
@@ -69,6 +70,7 @@ export function useCommandPaletteSearch(options: {
   const query = ref('')
   const records = ref<RecordEntity[]>([])
   const isLoading = ref(false)
+  const error = ref<string | null>(null)
 
   const guard = createLatestGuard()
   let lastRequestedQuery: string | null = null
@@ -88,17 +90,20 @@ export function useCommandPaletteSearch(options: {
     lastRequestedQuery = normalized
     const token = guard.next()
     isLoading.value = true
+    error.value = null
 
     try {
       const nextRecords = await fetchRecords(normalized)
 
       if (!guard.isLatest(token)) return
       records.value = nextRecords
-    } catch {
-      if (guard.isLatest(token)) {
-        records.value = []
-        lastRequestedQuery = null
-      }
+    } catch (err) {
+      if (!guard.isLatest(token)) return
+      const message = await parseApiError(err, 'Не удалось выполнить поиск')
+      if (!guard.isLatest(token)) return
+      records.value = []
+      error.value = message
+      lastRequestedQuery = null
     } finally {
       if (guard.isLatest(token)) isLoading.value = false
     }
@@ -137,7 +142,11 @@ export function useCommandPaletteSearch(options: {
     options.isOpen,
     (open) => {
       clearDebounce()
-      if (!open) return
+      if (!open) {
+        guard.next()
+        isLoading.value = false
+        return
+      }
       query.value = ''
       void loadRecords('')
     },
@@ -151,6 +160,7 @@ export function useCommandPaletteSearch(options: {
     commandResults,
     records,
     isLoading,
+    error,
     isSearching,
     applySearch,
     hasExecutedSearch,

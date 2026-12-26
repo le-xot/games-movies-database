@@ -16,6 +16,7 @@ export const useFriends = defineQuery(() => {
     refetch,
   } = useQuery<FriendsMemberEntity[]>({
     key: [FRIENDS_QUERY_KEY],
+    placeholderData: (previous) => previous,
     query: async () => {
       error.value = null
       try {
@@ -30,5 +31,5 @@ export const useFriends = defineQuery(() => {
 
   const items = computed(() => members.value ?? [])
 
-  return reactive({ items, isLoading, error, refetch })
+  return reactive({ items, members, isLoading, error, refetch })
 })

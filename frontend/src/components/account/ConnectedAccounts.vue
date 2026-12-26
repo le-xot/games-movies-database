@@ -1,40 +1,31 @@
 <script setup lang="ts">
 import { Plus, Unlink } from '@lucide/vue'
-import { computed, onMounted, ref } from 'vue'
-import { toast } from 'vue-sonner'
+import { computed, ref } from 'vue'
+import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AccountPlatform, assertOk, unwrap } from '@/lib/api'
+import { useTelegramLink } from '@/composables/use-telegram-link'
 import { LOGIN_PLATFORMS, PLATFORM_REGISTRY, type PlatformSlug } from '@/lib/platform-registry'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
 import { ACCOUNT_DIALOG_ON_LOAD_KEY } from '@/stores/use-account-dialog'
-import { useApi } from '@/stores/use-api'
-import type { UserAccountEntity } from '@/lib/api'
+import type { AccountPlatform } from '@/lib/api'
 
-const api = useApi()
-const accounts = ref<UserAccountEntity[]>([])
-const isLoading = ref(true)
+const {
+  accounts,
+  isAccountsInitialLoading,
+  accountsError,
+  refetchAccounts,
+  isUnlinkingAccount,
+  unlinkAccount: unlinkAccountMutation,
+} = useTelegramLink()
+
 const confirmingUnlink = ref<AccountPlatform | null>(null)
-const isUnlinking = ref(false)
 
 const linkedPlatforms = computed(() => new Set(accounts.value.map((a) => a.platform)))
 const unconnectedPlatforms = computed(() =>
   LOGIN_PLATFORMS.filter((item) => !linkedPlatforms.value.has(item.platform)),
 )
 const canUnlink = computed(() => accounts.value.length > 1)
-
-onMounted(loadAccounts)
-
-async function loadAccounts() {
-  try {
-    const data = await unwrap(api.auth.accounts.get())
-    accounts.value = data
-  } catch (error) {
-    console.error('Failed to fetch linked accounts:', error)
-  } finally {
-    isLoading.value = false
-  }
-}
 
 function connectAccount(platform: PlatformSlug) {
   localStorage.setItem(STORAGE_KEYS.loginReturnUrl, window.location.pathname)
@@ -43,20 +34,8 @@ function connectAccount(platform: PlatformSlug) {
 }
 
 async function unlinkAccount(platform: AccountPlatform) {
-  isUnlinking.value = true
-  try {
-    await assertOk(api.auth.accounts({ platform }).delete())
-    accounts.value = accounts.value.filter((a) => a.platform !== platform)
-    toast.success('Аккаунт отвязан', {
-      description: `${PLATFORM_REGISTRY[platform].label} отвязан от профиля`,
-    })
-  } catch (error) {
-    console.error('Failed to unlink account:', error)
-    toast.error('Не удалось отвязать аккаунт')
-  } finally {
-    isUnlinking.value = false
-    confirmingUnlink.value = null
-  }
+  await unlinkAccountMutation(platform)
+  confirmingUnlink.value = null
 }
 </script>
 
@@ -67,13 +46,20 @@ async function unlinkAccount(platform: AccountPlatform) {
       <p class="text-muted-foreground text-xs">Привяжи несколько, чтобы заходить с любого</p>
     </div>
 
-    <div v-if="isLoading" class="flex items-center gap-3 py-2">
+    <div v-if="isAccountsInitialLoading" class="flex items-center gap-3 py-2">
       <Skeleton class="size-8 shrink-0 rounded-lg" />
       <div class="flex flex-col gap-1.5">
         <Skeleton class="h-3.5 w-32" />
         <Skeleton class="h-3 w-20" />
       </div>
     </div>
+
+    <ErrorRetry
+      v-else-if="accountsError && accounts.length === 0"
+      variant="bar"
+      message="Не удалось загрузить привязанные аккаунты"
+      @retry="refetchAccounts()"
+    />
 
     <p v-else-if="!accounts.length" class="text-muted-foreground py-1 text-sm">
       Нет привязанных аккаунтов
@@ -112,7 +98,7 @@ async function unlinkAccount(platform: AccountPlatform) {
               variant="destructive"
               size="sm"
               class="h-7 px-2.5 text-xs"
-              :disabled="isUnlinking"
+              :disabled="isUnlinkingAccount"
               @click="unlinkAccount(account.platform)"
             >
               Да
@@ -121,7 +107,7 @@ async function unlinkAccount(platform: AccountPlatform) {
               variant="ghost"
               size="sm"
               class="text-muted-foreground hover:text-foreground h-7 px-2 text-xs hover:bg-white/[0.06]"
-              :disabled="isUnlinking"
+              :disabled="isUnlinkingAccount"
               @click="confirmingUnlink = null"
             >
               Отмена
@@ -141,7 +127,14 @@ async function unlinkAccount(platform: AccountPlatform) {
       </div>
     </div>
 
-    <div v-if="!isLoading && unconnectedPlatforms.length" class="flex flex-wrap gap-2 pt-1">
+    <div
+      v-if="
+        !isAccountsInitialLoading &&
+        !(accountsError && accounts.length === 0) &&
+        unconnectedPlatforms.length
+      "
+      class="flex flex-wrap gap-2 pt-1"
+    >
       <Button
         v-for="item in unconnectedPlatforms"
         :key="item.slug"

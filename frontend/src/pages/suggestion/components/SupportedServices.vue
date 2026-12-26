@@ -1,19 +1,3 @@
-<template>
-  <div class="supported-services-grid">
-    <a
-      v-for="service in services"
-      :key="service.name"
-      class="service-item"
-      :href="service.url"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <img :src="service.icon" :alt="service.name" class="service-icon" />
-      <span class="service-label">{{ service.name }}</span>
-    </a>
-  </div>
-</template>
-
 <script setup lang="ts">
 const services = [
   { name: 'Kinopoisk', icon: '/icons/services/kinopoisk.svg', url: 'https://www.kinopoisk.ru/' },
@@ -25,49 +9,20 @@ const services = [
 ]
 </script>
 
-<style scoped>
-.supported-services-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
-  gap: 10px;
-  margin: 18px 0 8px 0;
-  width: 100%;
-}
-
-.service-item {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  background: hsl(200 5% 11%);
-  border-radius: 10px;
-  padding: 7px 10px;
-  box-shadow: 0 2px 8px 0 hsla(240 3.7% 15.9% / 0.3);
-  transition:
-    box-shadow 0.2s,
-    background 0.2s;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.service-item:hover {
-  box-shadow: 0 2px 8px 0 hsla(240 3.7% 15.9% / 0.6);
-  background: hsl(204 6.33% 15.49%);
-}
-
-.service-icon {
-  width: 40px;
-  height: 40px;
-  margin-right: 10px;
-  border-radius: 50%;
-}
-
-.service-label {
-  font-size: 0.98rem;
-  font-weight: 500;
-  color: var(--secondary-foreground);
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-</style>
+<template>
+  <div class="mt-4 mb-2 grid w-full grid-cols-[repeat(auto-fit,minmax(142px,1fr))] gap-2.5">
+    <a
+      v-for="service in services"
+      :key="service.name"
+      class="focus-visible:ring-ring flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2.5 py-2 no-underline shadow-sm transition-colors duration-200 hover:border-white/[0.14] hover:bg-white/[0.07] focus-visible:ring-2 focus-visible:outline-none"
+      :href="service.url"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <img :src="service.icon" :alt="service.name" class="size-10 shrink-0 rounded-full" />
+      <span class="text-secondary-foreground truncate text-left text-sm font-medium">
+        {{ service.name }}
+      </span>
+    </a>
+  </div>
+</template>

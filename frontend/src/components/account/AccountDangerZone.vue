@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { Trash2 } from '@lucide/vue'
+import { useMutation } from '@pinia/colada'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { USER_QUERY_KEY } from '@/composables/query-keys'
 import { assertOk } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import { useUser } from '@/stores/use-user'
+import { parseApiError } from '@/utils/api-error'
 
 const DELETE_PHRASE = 'Да, я хочу удалить свой аккаунт'
 
@@ -14,7 +17,11 @@ const api = useApi()
 const userStore = useUser()
 const isConfirming = ref(false)
 const confirmText = ref('')
-const isDeleting = ref(false)
+
+const { mutateAsync: deleteAccountMutation, isLoading: isDeleting } = useMutation({
+  key: [USER_QUERY_KEY, 'delete'],
+  mutation: () => assertOk(api.auth.me.delete()),
+})
 
 const canDelete = computed(() => confirmText.value.trim() === DELETE_PHRASE)
 
@@ -29,18 +36,14 @@ function cancelConfirm() {
 }
 
 async function deleteAccount() {
-  if (!canDelete.value) return
+  if (!canDelete.value || isDeleting.value) return
 
-  isDeleting.value = true
   try {
-    await assertOk(api.auth.me.delete())
+    await deleteAccountMutation()
     await userStore.userLogout()
     window.location.href = '/'
   } catch (error) {
-    console.error('Failed to delete account:', error)
-    toast.error('Не удалось удалить аккаунт')
-  } finally {
-    isDeleting.value = false
+    toast.error(await parseApiError(error, 'Не удалось удалить аккаунт'))
   }
 }
 </script>

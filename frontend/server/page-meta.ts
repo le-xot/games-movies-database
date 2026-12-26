@@ -52,7 +52,7 @@ const PAGES = new Map<string, PageMeta>([
   [
     '/pc',
     {
-      title: 'Железяки Лешота — сетап и периферия',
+      title: 'Сетап Лешота — железо и периферия',
       description:
         'Конфигурация компьютера Лешота: процессор, видеокарта, память, накопители и периферия.',
     },
@@ -165,7 +165,7 @@ const PAGES = new Map<string, PageMeta>([
   [
     '/tg/wordle',
     {
-      title: 'Вордли — игра в слова',
+      title: 'Вордли Лешота — игра в слова',
       description: 'Вордли от Лешота внутри Telegram.',
       indexable: false,
     },
@@ -181,6 +181,30 @@ const PRIVATE_PATHS: readonly RegExp[] = [
   /^\/db\/users\/[^/]+\/ratings(\/|$)/,
   /^\/auth\/callback(\/|$)/,
 ]
+
+/** Точные статические приватные маршруты и редиректы из `router.ts` (отдают 200, не 404). */
+const KNOWN_PRIVATE_ROUTES = new Set<string>([
+  '/studio',
+  '/studio/records',
+  '/studio/suggestions',
+  '/studio/users',
+  '/studio/merge',
+  '/studio/steam',
+  '/studio/artifacts',
+  '/db/admin',
+  '/admin',
+  '/admin/users',
+  '/admin/merge',
+  '/admin/steam',
+  '/admin/artifacts',
+  '/db/ratings/my',
+  '/auth/callback/twitch',
+  '/auth/callback/kick',
+  '/auth/callback/github',
+  '/auth/callback/telegram',
+])
+
+const KNOWN_PARAM_ROUTES: readonly RegExp[] = [/^\/db\/users\/[^/]+\/ratings$/]
 
 /** Адреса, которые попадают в `sitemap.xml` (без редиректов и приватных страниц). */
 const SITEMAP_PATHS: string[] = []
@@ -249,9 +273,27 @@ export function getCanonicalPagePaths(): string[] {
   return paths.sort()
 }
 
-export function hasExplicitPageMeta(pathname: string): boolean {
+/** Редиректы, описанные в `PAGES` (для сверки паритета с `router.ts`). */
+export function getRedirectPageEntries(): Array<{ path: string; canonicalPath: string }> {
+  const entries: Array<{ path: string; canonicalPath: string }> = []
+  for (const [path, meta] of PAGES) {
+    if (meta.canonicalPath) entries.push({ path, canonicalPath: meta.canonicalPath })
+  }
+  return entries.sort((a, b) => a.path.localeCompare(b.path))
+}
+
+/** Статические приватные маршруты и редиректы (для сверки паритета с `router.ts`). */
+export function getKnownPrivateRoutes(): string[] {
+  return [...KNOWN_PRIVATE_ROUTES].sort()
+}
+
+export function isKnownClientRoute(pathname: string): boolean {
   const path = normalizePath(pathname)
-  return PAGES.has(path) || PRIVATE_PATHS.some((re) => re.test(path))
+  return (
+    PAGES.has(path) ||
+    KNOWN_PRIVATE_ROUTES.has(path) ||
+    KNOWN_PARAM_ROUTES.some((re) => re.test(path))
+  )
 }
 
 export function resolvePageMeta(pathname: string): ResolvedPageMeta {

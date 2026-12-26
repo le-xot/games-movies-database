@@ -9,7 +9,6 @@ import {
   type CoalescerKey,
 } from '@/composables/websocket-resync'
 import { buildWsHandlers } from '@/composables/ws-handlers'
-import { useUser } from '@/stores/use-user'
 
 /** Первая пауза перед переподключением и её потолок. */
 const RECONNECT_BASE_MS = 1000
@@ -21,7 +20,6 @@ export function useWebSocket() {
   const socket = ref<WebSocket | null>(null)
   const isConnected = ref(false)
   const queryCache = useQueryCache()
-  const userStore = useUser()
 
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
   let reconnectAttempt = 0
@@ -31,9 +29,6 @@ export function useWebSocket() {
   const handlers = buildWsHandlers({
     invalidate: (key) => {
       void queryCache.invalidateQueries({ key })
-    },
-    refetchUser: () => {
-      void userStore.refetchUser()
     },
   })
 

@@ -21,9 +21,13 @@ export interface GenreEntry {
   deleteConfirmTitle: string
   /** Префикс query-ключа: им пользуются стор и WS-инвалидация. */
   queryKey: string
-  /** Динамический импорт стора, чтобы прогревать данные до клика. */
+  /** Динамический импорт стора записей, чтобы прогревать данные до клика. */
   prefetch: () => Promise<GenreRecordsStore>
+  /** Динамический импорт стора фильтров жанра (например, при переходе со статистики). */
+  loadParams: () => Promise<GenreParamsStore>
 }
+
+const loadGenreStores = () => import('@/pages/media/genre-stores')
 
 export const GENRE_REGISTRY = {
   [RecordGenre.GAME]: {
@@ -36,7 +40,9 @@ export const GENRE_REGISTRY = {
     deleteConfirmTitle: 'Удалить игру?',
     queryKey: GENRE_QUERY_KEYS[RecordGenre.GAME],
     prefetch: (): Promise<GenreRecordsStore> =>
-      import('@/pages/games/composables/use-games').then(({ useGames }) => useGames()),
+      loadGenreStores().then(({ GENRE_STORES }) => GENRE_STORES[RecordGenre.GAME].useRecords()),
+    loadParams: (): Promise<GenreParamsStore> =>
+      loadGenreStores().then(({ GENRE_STORES }) => GENRE_STORES[RecordGenre.GAME].useParams()),
   },
   [RecordGenre.MOVIE]: {
     genre: RecordGenre.MOVIE,
@@ -48,7 +54,9 @@ export const GENRE_REGISTRY = {
     deleteConfirmTitle: 'Удалить кинчик?',
     queryKey: GENRE_QUERY_KEYS[RecordGenre.MOVIE],
     prefetch: (): Promise<GenreRecordsStore> =>
-      import('@/pages/movie/composables/use-movie').then(({ useMovie }) => useMovie()),
+      loadGenreStores().then(({ GENRE_STORES }) => GENRE_STORES[RecordGenre.MOVIE].useRecords()),
+    loadParams: (): Promise<GenreParamsStore> =>
+      loadGenreStores().then(({ GENRE_STORES }) => GENRE_STORES[RecordGenre.MOVIE].useParams()),
   },
   [RecordGenre.ANIME]: {
     genre: RecordGenre.ANIME,
@@ -60,7 +68,9 @@ export const GENRE_REGISTRY = {
     deleteConfirmTitle: 'Удалить анимешку?',
     queryKey: GENRE_QUERY_KEYS[RecordGenre.ANIME],
     prefetch: (): Promise<GenreRecordsStore> =>
-      import('@/pages/anime/composables/use-anime').then(({ useAnime }) => useAnime()),
+      loadGenreStores().then(({ GENRE_STORES }) => GENRE_STORES[RecordGenre.ANIME].useRecords()),
+    loadParams: (): Promise<GenreParamsStore> =>
+      loadGenreStores().then(({ GENRE_STORES }) => GENRE_STORES[RecordGenre.ANIME].useParams()),
   },
   [RecordGenre.CARTOON]: {
     genre: RecordGenre.CARTOON,
@@ -72,7 +82,9 @@ export const GENRE_REGISTRY = {
     deleteConfirmTitle: 'Удалить мультик?',
     queryKey: GENRE_QUERY_KEYS[RecordGenre.CARTOON],
     prefetch: (): Promise<GenreRecordsStore> =>
-      import('@/pages/cartoon/composables/use-cartoon').then(({ useCartoon }) => useCartoon()),
+      loadGenreStores().then(({ GENRE_STORES }) => GENRE_STORES[RecordGenre.CARTOON].useRecords()),
+    loadParams: (): Promise<GenreParamsStore> =>
+      loadGenreStores().then(({ GENRE_STORES }) => GENRE_STORES[RecordGenre.CARTOON].useParams()),
   },
   [RecordGenre.SERIES]: {
     genre: RecordGenre.SERIES,
@@ -84,7 +96,9 @@ export const GENRE_REGISTRY = {
     deleteConfirmTitle: 'Удалить сирик?',
     queryKey: GENRE_QUERY_KEYS[RecordGenre.SERIES],
     prefetch: (): Promise<GenreRecordsStore> =>
-      import('@/pages/series/composables/use-series').then(({ useSeries }) => useSeries()),
+      loadGenreStores().then(({ GENRE_STORES }) => GENRE_STORES[RecordGenre.SERIES].useRecords()),
+    loadParams: (): Promise<GenreParamsStore> =>
+      loadGenreStores().then(({ GENRE_STORES }) => GENRE_STORES[RecordGenre.SERIES].useParams()),
   },
 } as const satisfies Record<RecordGenre, GenreEntry>
 

@@ -142,12 +142,14 @@ describe('useCommandPaletteSearch', () => {
 
     expect(attempts).toBe(1)
     expect(state.hasExecutedSearch('retry')).toBe(false)
+    expect(state.error.value).toBe('network')
 
     state.applySearch('retry')
     await Bun.sleep(10)
 
     expect(attempts).toBe(2)
     expect(state.hasExecutedSearch('retry')).toBe(true)
+    expect(state.error.value).toBeNull()
     scope.stop()
   })
 })

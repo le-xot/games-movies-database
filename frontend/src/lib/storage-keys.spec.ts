@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
-import { STORAGE_KEYS, VERSIONED_STORAGE_KEYS } from '@/lib/storage-keys'
+import { STORAGE_KEYS, STORAGE_SCHEMA_VERSION, VERSIONED_STORAGE_KEYS } from '@/lib/storage-keys'
 
 const SOURCE_ROOT = join(import.meta.dir, '..')
 
@@ -49,7 +49,9 @@ describe('storage keys', () => {
     })
   })
 
-  it('сбрасывает только объявленные ключи', () => {
+  it('сбрасывает только объявленные ключи и фиксирует версию схемы', () => {
+    expect(STORAGE_SCHEMA_VERSION).toBe('3.3.0')
+
     const values = new Set<string>(Object.values(STORAGE_KEYS))
 
     for (const key of VERSIONED_STORAGE_KEYS) {

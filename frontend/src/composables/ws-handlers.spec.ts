@@ -1,15 +1,14 @@
 import { describe, expect, it, mock } from 'bun:test'
-import { RECORDS_QUERY_KEYS } from '@/composables/query-keys'
+import { RECORDS_QUERY_KEYS, USER_QUERY_KEY } from '@/composables/query-keys'
 import { COALESCER_KEYS } from '@/composables/websocket-resync'
 import { buildWsHandlers } from '@/composables/ws-handlers'
 import { RecordGenre } from '@/lib/api'
 
 function build() {
   const invalidate = mock((_key: string[]) => {})
-  const refetchUser = mock(() => {})
-  const handlers = buildWsHandlers({ invalidate, refetchUser })
+  const handlers = buildWsHandlers({ invalidate })
 
-  return { handlers, invalidate, refetchUser }
+  return { handlers, invalidate }
 }
 
 describe('buildWsHandlers', () => {
@@ -29,17 +28,21 @@ describe('buildWsHandlers', () => {
     expect(invalidate).toHaveBeenCalledWith([RECORDS_QUERY_KEYS[RecordGenre.ANIME]])
   })
 
-  it('инвалидирует статические группы и рефетчит пользователя', () => {
-    const { handlers, invalidate, refetchUser } = build()
+  it('инвалидирует статические группы, включая пользователя', () => {
+    const { handlers, invalidate } = build()
 
     handlers.suggestions?.()
     handlers.stats?.()
     handlers['studio-records']?.()
+    handlers['studio-users']?.()
+    handlers['account-connections']?.()
     handlers.user?.()
 
     expect(invalidate).toHaveBeenCalledWith(['suggestion'])
     expect(invalidate).toHaveBeenCalledWith(['stats'])
     expect(invalidate).toHaveBeenCalledWith(['studio-records'])
-    expect(refetchUser).toHaveBeenCalledTimes(1)
+    expect(invalidate).toHaveBeenCalledWith(['studio-users'])
+    expect(invalidate).toHaveBeenCalledWith(['account-connections'])
+    expect(invalidate).toHaveBeenCalledWith([USER_QUERY_KEY])
   })
 })

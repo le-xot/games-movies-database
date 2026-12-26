@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import SteamSyncPanel from '@/pages/admin/components/SteamSyncPanel.vue'
+import SteamSyncPanel from '@/pages/studio/components/SteamSyncPanel.vue'
 </script>
 
 <template>

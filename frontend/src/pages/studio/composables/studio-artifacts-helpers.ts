@@ -1,7 +1,7 @@
 import {
-  formatAdminFullDate,
-  formatAdminShortDate,
-} from '@/pages/admin/composables/admin-date-format'
+  formatStudioFullDate,
+  formatStudioShortDate,
+} from '@/pages/studio/composables/studio-date-format'
 import type { ArtifactItemDto } from '@/lib/api'
 
 const ALLOWED_HTTPS_HOSTS = new Set(['artifacts.le-xot.dev'])
@@ -31,14 +31,14 @@ export function formatArtifactSize(bytes: number | null): string {
 }
 
 export function formatArtifactShortDate(iso: string | null): string {
-  return formatAdminShortDate(iso)
+  return formatStudioShortDate(iso)
 }
 
 export function formatArtifactFullDate(iso: string | null): string {
-  return formatAdminFullDate(iso)
+  return formatStudioFullDate(iso)
 }
 
-export function filterAdminArtifacts(
+export function filterStudioArtifacts(
   artifacts: readonly ArtifactItemDto[],
   query: string,
 ): ArtifactItemDto[] {

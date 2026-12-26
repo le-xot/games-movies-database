@@ -1,12 +1,12 @@
 import { AccountPlatform, UserRole } from '@/lib/api'
 import {
-  formatAdminFullDate,
-  formatAdminShortDate,
-} from '@/pages/admin/composables/admin-date-format'
+  formatStudioFullDate,
+  formatStudioShortDate,
+} from '@/pages/studio/composables/studio-date-format'
 import type { UserEntity } from '@/lib/api'
-import type { UserAccount } from '@/pages/admin/composables/use-admin-users'
+import type { UserAccount } from '@/pages/studio/composables/use-studio-users'
 
-export const ADMIN_PLATFORM_ORDER: readonly AccountPlatform[] = [
+export const STUDIO_PLATFORM_ORDER: readonly AccountPlatform[] = [
   AccountPlatform.TWITCH,
   AccountPlatform.TELEGRAM,
   AccountPlatform.KICK,
@@ -14,7 +14,7 @@ export const ADMIN_PLATFORM_ORDER: readonly AccountPlatform[] = [
 ]
 
 const PLATFORM_RANK = new Map<AccountPlatform, number>(
-  ADMIN_PLATFORM_ORDER.map((platform, index) => [platform, index]),
+  STUDIO_PLATFORM_ORDER.map((platform, index) => [platform, index]),
 )
 
 export function sortUserAccounts(accounts: readonly UserAccount[] | undefined): UserAccount[] {
@@ -24,11 +24,11 @@ export function sortUserAccounts(accounts: readonly UserAccount[] | undefined): 
   )
 }
 
-export type AdminUsersPlatformFilter = 'all' | AccountPlatform
+export type StudioUsersPlatformFilter = 'all' | AccountPlatform
 
-export interface AdminUsersFilterOptions {
+export interface StudioUsersFilterOptions {
   query: string
-  platform: AdminUsersPlatformFilter
+  platform: StudioUsersPlatformFilter
 }
 
 export interface PlatformUserCounts {
@@ -60,10 +60,10 @@ export function computePlatformUserCounts(
   }
 }
 
-export function filterAdminUsers(
+export function filterStudioUsers(
   users: readonly UserEntity[],
   accounts: Readonly<Record<string, UserAccount[]>>,
-  options: AdminUsersFilterOptions,
+  options: StudioUsersFilterOptions,
 ): UserEntity[] {
   const needle = options.query.trim().toLowerCase()
 
@@ -101,9 +101,9 @@ export function filterAdminUsers(
 }
 
 export function formatUserShortDate(iso: string): string {
-  return formatAdminShortDate(iso)
+  return formatStudioShortDate(iso)
 }
 
 export function formatUserFullDate(iso: string): string {
-  return formatAdminFullDate(iso)
+  return formatStudioFullDate(iso)
 }

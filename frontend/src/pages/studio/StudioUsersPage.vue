@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check, Copy, Search, Trash2 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useClipboard } from '@vueuse/core'
+import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
@@ -10,39 +11,35 @@ import { Skeleton } from '@/components/ui/skeleton'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import { UserRole } from '@/lib/api'
 import { PLATFORM_REGISTRY, type PlatformMeta } from '@/lib/platform-registry'
-import PlatformBadge from '@/pages/admin/components/PlatformBadge.vue'
+import PlatformBadge from '@/pages/studio/components/PlatformBadge.vue'
 import {
-  ADMIN_PLATFORM_ORDER,
+  STUDIO_PLATFORM_ORDER,
   computePlatformUserCounts,
-  filterAdminUsers,
+  filterStudioUsers,
   formatUserFullDate,
   formatUserShortDate,
   sortUserAccounts,
-  type AdminUsersPlatformFilter,
-} from '@/pages/admin/composables/admin-users-helpers'
-import { useAdminUsers } from '@/pages/admin/composables/use-admin-users'
+  type StudioUsersPlatformFilter,
+} from '@/pages/studio/composables/studio-users-helpers'
+import { useStudioUsers } from '@/pages/studio/composables/use-studio-users'
 import { pluralRu } from '@/utils/plural-ru'
 
 const USER_FORMS = ['пользователь', 'пользователя', 'пользователей'] as const
-const PLATFORM_FILTERS: readonly PlatformMeta[] = ADMIN_PLATFORM_ORDER.map(
+const PLATFORM_FILTERS: readonly PlatformMeta[] = STUDIO_PLATFORM_ORDER.map(
   (platform) => PLATFORM_REGISTRY[platform],
 )
 
-const { users, accounts, isLoading, error, fetchUsers, deleteUser } = useAdminUsers()
+const { users, accounts, isLoading, error, fetchUsers, deleteUser } = useStudioUsers()
 const query = ref('')
-const platformFilter = ref<AdminUsersPlatformFilter>('all')
+const platformFilter = ref<StudioUsersPlatformFilter>('all')
 
 const revealedIds = ref<Set<string>>(new Set())
-const copiedId = ref<string | null>(null)
-let copyTimer: ReturnType<typeof setTimeout> | null = null
-
-onMounted(async () => {
-  await fetchUsers()
-})
-
-onBeforeUnmount(() => {
-  if (copyTimer) clearTimeout(copyTimer)
-})
+const {
+  copy,
+  copied,
+  text: copiedText,
+  isSupported: isClipboardSupported,
+} = useClipboard({ copiedDuring: 2000 })
 
 const platformCounts = computed(() => computePlatformUserCounts(users.value, accounts.value))
 
@@ -59,7 +56,7 @@ const sortedAccountsByUser = computed(() => {
 })
 
 const filteredUsers = computed(() =>
-  filterAdminUsers(users.value, accounts.value, {
+  filterStudioUsers(users.value, accounts.value, {
     query: query.value,
     platform: platformFilter.value,
   }),
@@ -89,15 +86,22 @@ function toggleId(id: string) {
   revealedIds.value = next
 }
 
+function isIdCopied(id: string): boolean {
+  return copied.value && copiedText.value === id
+}
+
 async function copyId(id: string) {
+  if (!isClipboardSupported.value) {
+    toast.error('Не удалось скопировать ID')
+    return
+  }
   try {
-    await navigator.clipboard.writeText(id)
-    copiedId.value = id
-    if (copyTimer) clearTimeout(copyTimer)
-    copyTimer = setTimeout(() => {
-      if (copiedId.value === id) copiedId.value = null
-    }, 1500)
-    toast.success('ID скопирован')
+    await copy(id)
+    if (copied.value) {
+      toast.success('ID скопирован')
+    } else {
+      toast.error('Не удалось скопировать ID')
+    }
   } catch {
     toast.error('Не удалось скопировать ID')
   }
@@ -268,11 +272,11 @@ async function copyId(id: string) {
                 <button
                   type="button"
                   class="text-muted-foreground/70 hover:text-foreground focus-visible:ring-ring inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:outline-none"
-                  :title="copiedId === user.id ? 'Скопировано' : 'Скопировать ID'"
+                  :title="isIdCopied(user.id) ? 'Скопировано' : 'Скопировать ID'"
                   :aria-label="`Скопировать ID пользователя ${user.login}`"
                   @click="copyId(user.id)"
                 >
-                  <Check v-if="copiedId === user.id" class="size-3 text-emerald-400" />
+                  <Check v-if="isIdCopied(user.id)" class="size-3 text-emerald-400" />
                   <Copy v-else class="size-3" />
                 </button>
               </div>

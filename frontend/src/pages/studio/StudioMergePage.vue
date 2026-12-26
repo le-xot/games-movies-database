@@ -1,15 +1,10 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Skeleton } from '@/components/ui/skeleton'
-import MergeAccountsPanel from '@/pages/admin/components/MergeAccountsPanel.vue'
-import { useAdminUsers } from '@/pages/admin/composables/use-admin-users'
+import MergeAccountsPanel from '@/pages/studio/components/MergeAccountsPanel.vue'
+import { useStudioUsers } from '@/pages/studio/composables/use-studio-users'
 
-const { users, accounts, isLoading, error, fetchUsers } = useAdminUsers()
-
-onMounted(async () => {
-  await fetchUsers()
-})
+const { users, accounts, isLoading, error, fetchUsers } = useStudioUsers()
 </script>
 
 <template>
@@ -29,6 +24,6 @@ onMounted(async () => {
 
     <ErrorRetry v-else-if="error" variant="block" :message="error" @retry="fetchUsers()" />
 
-    <MergeAccountsPanel v-else :users="users" :accounts="accounts" @merged="fetchUsers" />
+    <MergeAccountsPanel v-else :users="users" :accounts="accounts" />
   </div>
 </template>

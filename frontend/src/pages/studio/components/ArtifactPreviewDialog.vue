@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Check, Copy, ExternalLink, Loader2, RotateCw } from '@lucide/vue'
+import { useClipboard } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -14,7 +15,7 @@ import {
   formatArtifactFullDate,
   formatArtifactSize,
   isSafeArtifactUrl,
-} from '@/pages/admin/composables/admin-artifacts-helpers'
+} from '@/pages/studio/composables/studio-artifacts-helpers'
 import type { ArtifactItemDto } from '@/lib/api'
 
 const FRAME_LOAD_TIMEOUT_MS = 12_000
@@ -48,10 +49,20 @@ const displayedSafeUrl = computed(() => {
   return isSafeArtifactUrl(displayedArtifact.value.url) ? displayedArtifact.value.url : null
 })
 
+const {
+  copy,
+  copied,
+  text: copiedText,
+  isSupported: isClipboardSupported,
+} = useClipboard({ copiedDuring: 2000 })
+
+const isUrlCopied = computed(
+  () =>
+    copied.value && Boolean(displayedSafeUrl.value) && copiedText.value === displayedSafeUrl.value,
+)
+
 const isFrameLoading = ref(false)
 const reloadNonce = ref(0)
-const copied = ref(false)
-let copyTimer: ReturnType<typeof setTimeout> | null = null
 let frameLoadTimer: ReturnType<typeof setTimeout> | null = null
 
 function clearFrameLoadTimer() {
@@ -82,7 +93,6 @@ watch(
       displayedArtifact.value = artifact
     }
     reloadNonce.value = 0
-    copied.value = false
     if (artifact && url) {
       startFrameLoading()
     } else {
@@ -93,7 +103,6 @@ watch(
 )
 
 onBeforeUnmount(() => {
-  if (copyTimer) clearTimeout(copyTimer)
   clearFrameLoadTimer()
 })
 
@@ -105,14 +114,17 @@ function reloadFrame() {
 
 async function copyUrl() {
   if (!displayedSafeUrl.value) return
+  if (!isClipboardSupported.value) {
+    toast.error('Не удалось скопировать ссылку')
+    return
+  }
   try {
-    await navigator.clipboard.writeText(displayedSafeUrl.value)
-    copied.value = true
-    if (copyTimer) clearTimeout(copyTimer)
-    copyTimer = setTimeout(() => {
-      copied.value = false
-    }, 1500)
-    toast.success('Ссылка скопирована')
+    await copy(displayedSafeUrl.value)
+    if (copied.value) {
+      toast.success('Ссылка скопирована')
+    } else {
+      toast.error('Не удалось скопировать ссылку')
+    }
   } catch {
     toast.error('Не удалось скопировать ссылку')
   }
@@ -164,9 +176,9 @@ async function copyUrl() {
             class="h-8 gap-1.5"
             @click="copyUrl"
           >
-            <Check v-if="copied" class="size-3.5 text-emerald-400" aria-hidden="true" />
+            <Check v-if="isUrlCopied" class="size-3.5 text-emerald-400" aria-hidden="true" />
             <Copy v-else class="size-3.5" aria-hidden="true" />
-            <span>{{ copied ? 'Скопировано' : 'Ссылка' }}</span>
+            <span>{{ isUrlCopied ? 'Скопировано' : 'Ссылка' }}</span>
           </Button>
 
           <Button v-if="displayedSafeUrl" as-child size="sm" class="h-8 gap-1.5">

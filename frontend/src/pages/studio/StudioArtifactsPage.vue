@@ -11,22 +11,23 @@ import {
   Search,
   Trash2,
 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useClipboard } from '@vueuse/core'
+import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import ArtifactPreviewDialog from '@/pages/admin/components/ArtifactPreviewDialog.vue'
+import ArtifactPreviewDialog from '@/pages/studio/components/ArtifactPreviewDialog.vue'
 import {
-  filterAdminArtifacts,
+  filterStudioArtifacts,
   formatArtifactFullDate,
   formatArtifactShortDate,
   formatArtifactSize,
   isSafeArtifactUrl,
-} from '@/pages/admin/composables/admin-artifacts-helpers'
-import { useAdminArtifacts } from '@/pages/admin/composables/use-admin-artifacts'
+} from '@/pages/studio/composables/studio-artifacts-helpers'
+import { useStudioArtifacts } from '@/pages/studio/composables/use-studio-artifacts'
 import { pluralRu } from '@/utils/plural-ru'
 import type { ArtifactItemDto } from '@/lib/api'
 
@@ -43,22 +44,18 @@ const {
   fetchArtifacts,
   loadMore,
   deleteArtifact,
-} = useAdminArtifacts()
+} = useStudioArtifacts()
 
 const query = ref('')
 const previewArtifact = ref<ArtifactItemDto | null>(null)
-const copiedId = ref<string | null>(null)
-let copyTimer: ReturnType<typeof setTimeout> | null = null
+const {
+  copy,
+  copied,
+  text: copiedText,
+  isSupported: isClipboardSupported,
+} = useClipboard({ copiedDuring: 2000 })
 
-onMounted(async () => {
-  await fetchArtifacts()
-})
-
-onBeforeUnmount(() => {
-  if (copyTimer) clearTimeout(copyTimer)
-})
-
-const filteredArtifacts = computed(() => filterAdminArtifacts(artifacts.value, query.value))
+const filteredArtifacts = computed(() => filterStudioArtifacts(artifacts.value, query.value))
 
 const hasQuery = computed(() => query.value.trim().length > 0)
 
@@ -87,20 +84,27 @@ function handleDelete(artifact: ArtifactItemDto) {
   })
 }
 
+function isUrlCopied(url: string): boolean {
+  return copied.value && copiedText.value === url
+}
+
 async function copyUrl(artifact: ArtifactItemDto) {
   if (!isSafeArtifactUrl(artifact.url)) {
     toast.error('Некорректная ссылка артефакта')
     return
   }
+  if (!isClipboardSupported.value) {
+    toast.error('Не удалось скопировать ссылку')
+    return
+  }
 
   try {
-    await navigator.clipboard.writeText(artifact.url)
-    copiedId.value = artifact.id
-    if (copyTimer) clearTimeout(copyTimer)
-    copyTimer = setTimeout(() => {
-      if (copiedId.value === artifact.id) copiedId.value = null
-    }, 1500)
-    toast.success('Ссылка скопирована')
+    await copy(artifact.url)
+    if (copied.value) {
+      toast.success('Ссылка скопирована')
+    } else {
+      toast.error('Не удалось скопировать ссылку')
+    }
   } catch {
     toast.error('Не удалось скопировать ссылку')
   }
@@ -284,10 +288,10 @@ async function copyUrl(artifact: ArtifactItemDto) {
               size="icon"
               class="text-muted-foreground hover:text-foreground size-8 shrink-0"
               :aria-label="`Скопировать ссылку на ${artifact.title || artifact.id}`"
-              :title="copiedId === artifact.id ? 'Скопировано' : 'Скопировать ссылку'"
+              :title="isUrlCopied(artifact.url) ? 'Скопировано' : 'Скопировать ссылку'"
               @click="copyUrl(artifact)"
             >
-              <Check v-if="copiedId === artifact.id" class="size-4 text-emerald-400" />
+              <Check v-if="isUrlCopied(artifact.url)" class="size-4 text-emerald-400" />
               <Copy v-else class="size-4" />
             </Button>
 

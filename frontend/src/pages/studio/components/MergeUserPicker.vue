@@ -3,10 +3,10 @@ import { SearchIcon, XIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import UserAvatar from '@/components/user/UserAvatar.vue'
-import PlatformBadge from '@/pages/admin/components/PlatformBadge.vue'
-import { sortUserAccounts } from '@/pages/admin/composables/admin-users-helpers'
+import PlatformBadge from '@/pages/studio/components/PlatformBadge.vue'
+import { sortUserAccounts } from '@/pages/studio/composables/studio-users-helpers'
 import type { UserEntity } from '@/lib/api'
-import type { UserAccount } from '@/pages/admin/composables/use-admin-users'
+import type { UserAccount } from '@/pages/studio/composables/use-studio-users'
 
 defineProps<{
   label: string

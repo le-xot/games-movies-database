@@ -2,12 +2,12 @@ import { describe, expect, it } from 'bun:test'
 import { AccountPlatform, UserRole, type UserEntity } from '@/lib/api'
 import {
   computePlatformUserCounts,
-  filterAdminUsers,
+  filterStudioUsers,
   formatUserFullDate,
   formatUserShortDate,
   sortUserAccounts,
-} from '@/pages/admin/composables/admin-users-helpers'
-import type { UserAccount } from '@/pages/admin/composables/use-admin-users'
+} from '@/pages/studio/composables/studio-users-helpers'
+import type { UserAccount } from '@/pages/studio/composables/use-studio-users'
 
 function makeUser(overrides: Partial<UserEntity> & Pick<UserEntity, 'id' | 'login'>): UserEntity {
   return {
@@ -38,7 +38,7 @@ function makeAccount(
   }
 }
 
-describe('admin-users-helpers', () => {
+describe('studio-users-helpers', () => {
   const users: UserEntity[] = [
     makeUser({
       id: 'u-old',
@@ -75,18 +75,18 @@ describe('admin-users-helpers', () => {
   }
 
   it('sorts admins first and then newest registrations first', () => {
-    const result = filterAdminUsers(users, accounts, { query: '', platform: 'all' })
+    const result = filterStudioUsers(users, accounts, { query: '', platform: 'all' })
     expect(result.map((u) => u.id)).toEqual(['u-admin', 'u-new', 'u-old'])
   })
 
   it('filters by linked platform', () => {
-    const telegramUsers = filterAdminUsers(users, accounts, {
+    const telegramUsers = filterStudioUsers(users, accounts, {
       query: '',
       platform: AccountPlatform.TELEGRAM,
     })
     expect(telegramUsers.map((u) => u.id)).toEqual(['u-admin', 'u-new'])
 
-    const kickUsers = filterAdminUsers(users, accounts, {
+    const kickUsers = filterStudioUsers(users, accounts, {
       query: '',
       platform: AccountPlatform.KICK,
     })
@@ -95,15 +95,15 @@ describe('admin-users-helpers', () => {
 
   it('matches query against login, user id and platform login', () => {
     expect(
-      filterAdminUsers(users, accounts, { query: 'justovich', platform: 'all' }).map((u) => u.id),
+      filterStudioUsers(users, accounts, { query: 'justovich', platform: 'all' }).map((u) => u.id),
     ).toEqual(['u-old'])
 
     expect(
-      filterAdminUsers(users, accounts, { query: 'u-new', platform: 'all' }).map((u) => u.id),
+      filterStudioUsers(users, accounts, { query: 'u-new', platform: 'all' }).map((u) => u.id),
     ).toEqual(['u-new'])
 
     expect(
-      filterAdminUsers(users, accounts, {
+      filterStudioUsers(users, accounts, {
         query: 'truekappa',
         platform: AccountPlatform.TELEGRAM,
       }).map((u) => u.id),

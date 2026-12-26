@@ -1,11 +1,19 @@
+import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { useLocalStorage } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
-import { RecordStatus, unwrap } from '@/lib/api'
+import {
+  RECORDS_QUERY_KEYS,
+  STATS_QUERY_KEY,
+  STUDIO_RECORDS_QUERY_KEY,
+  STUDIO_STEAM_QUERY_KEY,
+} from '@/composables/query-keys'
+import { RecordGenre, RecordStatus, unwrap } from '@/lib/api'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
 import { useApi } from '@/stores/use-api'
-import type { SteamGameDto, RecordGrade } from '@/lib/api'
+import { parseApiError } from '@/utils/api-error'
+import type { RecordGrade, SteamGameDto } from '@/lib/api'
 
 /** Steam library row shared with the generated API client. */
 export type SteamGame = SteamGameDto
@@ -20,16 +28,38 @@ type FilterKind = 'all' | 'existing' | 'available' | 'hidden'
 export function useSteamSync() {
   const api = useApi()
   const badgeSelect = useBadgeSelect()
+  const queryCache = useQueryCache()
 
-  const steamGames = ref<SteamGame[]>([])
-  const existingAppIds = ref<Set<string>>(new Set())
   const selected = ref<Map<number, SelectedGame>>(new Map())
   const hiddenAppIds = useLocalStorage<number[]>(STORAGE_KEYS.steamHidden, [])
-  const isLoadingSteam = ref(false)
-  const isImporting = ref(false)
-  const steamLoaded = ref(false)
   const importResult = ref<{ created: number; failed: number } | null>(null)
   const filter = ref<FilterKind>('all')
+
+  const {
+    data: steamData,
+    isLoading: isLoadingSteam,
+    refetch: refetchSteamGames,
+  } = useQuery({
+    key: [STUDIO_STEAM_QUERY_KEY],
+    enabled: false,
+    placeholderData: (previous) => previous,
+    query: () => unwrap(api.steam.games.get()),
+  })
+
+  const { mutateAsync: importGames, isLoading: isImporting } = useMutation({
+    mutation: (games: Array<{ appId: number; status: RecordStatus; grade?: RecordGrade }>) =>
+      unwrap(api.steam.import.post({ games })),
+    onSuccess: () => {
+      void queryCache.invalidateQueries({ key: [STUDIO_RECORDS_QUERY_KEY] })
+      void queryCache.invalidateQueries({ key: [STATS_QUERY_KEY] })
+      void queryCache.invalidateQueries({ key: [RECORDS_QUERY_KEYS[RecordGenre.GAME]] })
+      void queryCache.invalidateQueries({ key: [STUDIO_STEAM_QUERY_KEY] })
+    },
+  })
+
+  const steamGames = computed<SteamGame[]>(() => steamData.value?.games ?? [])
+  const existingAppIds = computed<Set<string>>(() => new Set(steamData.value?.existingAppIds ?? []))
+  const steamLoaded = computed(() => steamData.value !== undefined)
 
   const statusOptions = badgeSelect.statusOptions
   const gradeOptions = [
@@ -90,19 +120,13 @@ export function useSteamSync() {
   })
 
   async function loadSteamGames() {
-    isLoadingSteam.value = true
     importResult.value = null
     try {
-      const data = await unwrap(api.steam.games.get())
-      steamGames.value = data.games
-      existingAppIds.value = new Set(data.existingAppIds)
-      steamLoaded.value = true
+      await refetchSteamGames(true)
       selected.value = new Map()
     } catch (error) {
       console.error('Failed to load Steam games:', error)
-      toast.error('Ошибка загрузки игр из Steam')
-    } finally {
-      isLoadingSteam.value = false
+      toast.error(await parseApiError(error, 'Ошибка загрузки игр из Steam'))
     }
   }
 
@@ -138,24 +162,27 @@ export function useSteamSync() {
 
   async function importSelected() {
     if (selected.value.size === 0) return
-    isImporting.value = true
+    const games = [...selected.value.entries()].map(([appId, opts]) => ({
+      appId,
+      status: opts.status,
+      grade: opts.grade ?? undefined,
+    }))
     try {
-      const games = [...selected.value.entries()].map(([appId, opts]) => ({
-        appId,
-        status: opts.status,
-        grade: opts.grade ?? undefined,
-      }))
-      const data = await unwrap(api.steam.import.post({ games }))
+      const data = await importGames(games)
       importResult.value = { created: data.created.length, failed: data.failed.length }
+      selected.value = new Map()
       toast.success(
         `Импорт завершён: добавлено ${data.created.length}, ошибок ${data.failed.length}`,
       )
-      await loadSteamGames()
+      try {
+        await refetchSteamGames(true)
+      } catch (refreshError) {
+        console.error('Failed to refresh Steam games:', refreshError)
+        toast.error(await parseApiError(refreshError, 'Ошибка загрузки игр из Steam'))
+      }
     } catch (error) {
       console.error('Failed to import games:', error)
-      toast.error('Ошибка импорта игр')
-    } finally {
-      isImporting.value = false
+      toast.error(await parseApiError(error, 'Ошибка импорта игр'))
     }
   }
 

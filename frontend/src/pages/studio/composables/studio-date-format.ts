@@ -12,14 +12,14 @@ const fullDateFormatter = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
 })
 
-export function formatAdminShortDate(iso: string | null): string {
+export function formatStudioShortDate(iso: string | null): string {
   if (!iso) return '—'
   const timestamp = Date.parse(iso)
   if (!Number.isFinite(timestamp)) return '—'
   return shortDateFormatter.format(timestamp).replace(/\s*г\.$/, '')
 }
 
-export function formatAdminFullDate(iso: string | null): string {
+export function formatStudioFullDate(iso: string | null): string {
   if (!iso) return ''
   const timestamp = Date.parse(iso)
   if (!Number.isFinite(timestamp)) return ''

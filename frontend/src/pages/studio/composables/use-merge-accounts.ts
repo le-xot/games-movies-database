@@ -1,10 +1,13 @@
+import { useMutation, useQueryCache } from '@pinia/colada'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import { STUDIO_USERS_QUERY_KEY } from '@/composables/query-keys'
 import { unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import { useConfirmDialog } from '@/stores/use-confirm-dialog'
+import { parseApiError } from '@/utils/api-error'
 import type { MergeUsersResultEntity, UserEntity } from '@/lib/api'
-import type { UserAccount } from '@/pages/admin/composables/use-admin-users'
+import type { UserAccount } from '@/pages/studio/composables/use-studio-users'
 
 export function useMergeAccounts(options: {
   users: () => UserEntity[]
@@ -12,12 +15,20 @@ export function useMergeAccounts(options: {
 }) {
   const api = useApi()
   const dialog = useConfirmDialog()
+  const queryCache = useQueryCache()
 
   const targetId = ref<string | null>(null)
   const sourceId = ref<string | null>(null)
   const targetQuery = ref('')
   const sourceQuery = ref('')
-  const isMerging = ref(false)
+
+  const { mutateAsync: mergeUsers, isLoading: isMerging } = useMutation({
+    mutation: ({ targetUserId, sourceUserId }: { targetUserId: string; sourceUserId: string }) =>
+      unwrap(api.users({ id: targetUserId }).merge.post({ sourceUserId })),
+    onSuccess: async () => {
+      await queryCache.invalidateQueries({ key: [STUDIO_USERS_QUERY_KEY] })
+    },
+  })
 
   const targetUser = computed(
     () => options.users().find((user) => user.id === targetId.value) ?? null,
@@ -86,11 +97,8 @@ export function useMergeAccounts(options: {
     const source = sourceUser.value
     if (!target || !source || target.id === source.id) return null
 
-    isMerging.value = true
     try {
-      const data = await unwrap(
-        api.users({ id: target.id }).merge.post({ sourceUserId: source.id }),
-      )
+      const data = await mergeUsers({ targetUserId: target.id, sourceUserId: source.id })
 
       const droppedTotal =
         data.accountsDropped + data.likesDropped + data.ratingsDropped + data.wordleGamesDropped
@@ -106,14 +114,12 @@ export function useMergeAccounts(options: {
       return data
     } catch (error) {
       console.error('Failed to merge users:', error)
-      toast.error('Не удалось объединить аккаунты')
+      toast.error(await parseApiError(error, 'Не удалось объединить аккаунты'))
       return null
-    } finally {
-      isMerging.value = false
     }
   }
 
-  function confirmMerge(onSuccess?: () => void) {
+  function confirmMerge() {
     const target = targetUser.value
     const source = sourceUser.value
     if (!target || !source) return
@@ -132,7 +138,6 @@ export function useMergeAccounts(options: {
       onConfirm: async () => {
         const result = await merge()
         if (!result) throw new Error('Merge failed')
-        onSuccess?.()
       },
     })
   }

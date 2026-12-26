@@ -1,18 +1,14 @@
 <script setup lang="ts">
 import { ArrowRightIcon, Loader2Icon, MergeIcon, TriangleAlertIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import MergeUserPicker from '@/pages/admin/components/MergeUserPicker.vue'
-import { useMergeAccounts } from '@/pages/admin/composables/use-merge-accounts'
+import MergeUserPicker from '@/pages/studio/components/MergeUserPicker.vue'
+import { useMergeAccounts } from '@/pages/studio/composables/use-merge-accounts'
 import type { UserEntity } from '@/lib/api'
-import type { UserAccount } from '@/pages/admin/composables/use-admin-users'
+import type { UserAccount } from '@/pages/studio/composables/use-studio-users'
 
 const props = defineProps<{
   users: UserEntity[]
   accounts: Record<string, UserAccount[]>
-}>()
-
-const emit = defineEmits<{
-  merged: []
 }>()
 
 const {
@@ -85,12 +81,7 @@ const {
       </p>
     </div>
 
-    <Button
-      class="mt-4 w-fit"
-      variant="destructive"
-      :disabled="!canMerge"
-      @click="confirmMerge(() => emit('merged'))"
-    >
+    <Button class="mt-4 w-fit" variant="destructive" :disabled="!canMerge" @click="confirmMerge()">
       <Loader2Icon v-if="isMerging" class="mr-2 size-4 animate-spin" />
       <MergeIcon v-else class="mr-2 size-4" />
       Объединить аккаунты

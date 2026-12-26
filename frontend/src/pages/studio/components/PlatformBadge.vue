@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { PLATFORM_REGISTRY } from '@/lib/platform-registry'
-import type { UserAccount } from '@/pages/admin/composables/use-admin-users'
+import type { UserAccount } from '@/pages/studio/composables/use-studio-users'
 
 const props = defineProps<{
   account: UserAccount

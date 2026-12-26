@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { RecordGrade, RecordStatus } from '@/lib/api'
-import { useSteamSync } from '@/pages/admin/composables/use-steam-sync'
+import { useSteamSync } from '@/pages/studio/composables/use-steam-sync'
 import { getImageUrl } from '@/utils/image'
 
 const {

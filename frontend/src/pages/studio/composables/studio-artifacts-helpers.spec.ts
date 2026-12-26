@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import {
-  filterAdminArtifacts,
+  filterStudioArtifacts,
   formatArtifactFullDate,
   formatArtifactShortDate,
   formatArtifactSize,
   isSafeArtifactUrl,
-} from '@/pages/admin/composables/admin-artifacts-helpers'
+} from '@/pages/studio/composables/studio-artifacts-helpers'
 import type { ArtifactItemDto } from '@/lib/api'
 
 function makeArtifact(overrides: Partial<ArtifactItemDto> = {}): ArtifactItemDto {
@@ -23,7 +23,7 @@ function makeArtifact(overrides: Partial<ArtifactItemDto> = {}): ArtifactItemDto
   }
 }
 
-describe('admin artifacts helpers', () => {
+describe('studio artifacts helpers', () => {
   it('allows only pinned artifact hosts with /a/ path', () => {
     expect(isSafeArtifactUrl('https://artifacts.le-xot.dev/a/demo-1234')).toBe(true)
     expect(isSafeArtifactUrl('http://localhost:8787/a/demo-1234')).toBe(true)
@@ -77,29 +77,29 @@ describe('admin artifacts helpers', () => {
       createdAt: null,
     })
 
-    expect(filterAdminArtifacts([older, untitled, newer], '').map((a) => a.id)).toEqual([
+    expect(filterStudioArtifacts([older, untitled, newer], '').map((a) => a.id)).toEqual([
       'beta-2222',
       'alpha-1111',
       'gamma-3333',
     ])
 
-    expect(filterAdminArtifacts([older, untitled, newer], 'дашборд').map((a) => a.id)).toEqual([
+    expect(filterStudioArtifacts([older, untitled, newer], 'дашборд').map((a) => a.id)).toEqual([
       'beta-2222',
     ])
 
-    expect(filterAdminArtifacts([older, untitled, newer], 'GAMMA').map((a) => a.id)).toEqual([
+    expect(filterStudioArtifacts([older, untitled, newer], 'GAMMA').map((a) => a.id)).toEqual([
       'gamma-3333',
     ])
 
     expect(
-      filterAdminArtifacts(
+      filterStudioArtifacts(
         [older, untitled, newer],
         'https://artifacts.le-xot.dev/a/alpha-1111',
       ).map((a) => a.id),
     ).toEqual(['alpha-1111'])
 
     // Домен и протокол не должны матчить все строки подряд.
-    expect(filterAdminArtifacts([older, untitled, newer], 'https')).toEqual([])
-    expect(filterAdminArtifacts([older, untitled, newer], 'le-xot')).toEqual([])
+    expect(filterStudioArtifacts([older, untitled, newer], 'https')).toEqual([])
+    expect(filterStudioArtifacts([older, untitled, newer], 'le-xot')).toEqual([])
   })
 })

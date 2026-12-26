@@ -66,6 +66,9 @@ export interface GradeComparisonRow {
   friendsCount: number
 }
 
+export type BreakdownMode = 'friends' | 'grade' | 'status'
+export type BreakdownScale = 'abs' | 'pct'
+
 export interface BreakdownCategory {
   key: string
   label: string
@@ -78,4 +81,33 @@ export interface GenreBreakdownRow {
   genre: RecordGenre
   label: string
   counts: number[]
+}
+
+export interface DisplayBreakdownSegment {
+  key: string
+  label: string
+  emoji?: string
+  color: string
+  count: number
+  share: number
+  text: string
+  ariaLabel: string
+}
+
+export interface DisplayBreakdownRow {
+  genre: RecordGenre
+  label: string
+  total: number
+  totalShare: string
+  barWidth: string
+  summaryMetric: string
+  segments: DisplayBreakdownSegment[]
+}
+
+export interface HoveredBreakdownCell {
+  genreLabel: string
+  categoryLabel: string
+  emoji?: string
+  count: number
+  rowTotal: number
 }

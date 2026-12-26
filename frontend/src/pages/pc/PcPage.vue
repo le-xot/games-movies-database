@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { Cpu, Gamepad2, Monitor, ShieldCheck } from '@lucide/vue'
+import { useClipboard } from '@vueuse/core'
 import { computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -54,12 +55,18 @@ const categoryCards = computed(() => [
   },
 ])
 
+const { copy, isSupported } = useClipboard({ legacy: true })
+
 async function copyText(text: string) {
+  if (!isSupported.value) {
+    toast.error('Не удалось скопировать', { description: text })
+    return
+  }
+
   try {
-    await navigator.clipboard.writeText(text)
+    await copy(text)
     toast('Скопировано', { description: text })
-  } catch (error) {
-    console.error('Failed to copy text:', error)
+  } catch {
     toast.error('Не удалось скопировать', { description: text })
   }
 }

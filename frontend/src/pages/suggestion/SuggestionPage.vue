@@ -68,7 +68,11 @@ function handleMarkAllAsViewed() {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-baseline gap-2">
             <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">Советы</h1>
-            <Skeleton v-if="suggestion.isLoading" class="h-4 w-8" aria-hidden="true" />
+            <Skeleton
+              v-if="suggestion.isLoading && !suggestion.suggestions"
+              class="h-4 w-8"
+              aria-hidden="true"
+            />
             <span v-else class="text-muted-foreground text-sm">
               {{ suggestion.suggestions?.length ?? 0 }}
             </span>
@@ -112,7 +116,9 @@ function handleMarkAllAsViewed() {
 
     <div
       v-if="
-        !suggestion.isLoading && !suggestion.error && (suggestion.suggestions?.length ?? 0) === 0
+        !(suggestion.isLoading && !suggestion.suggestions) &&
+        !suggestion.error &&
+        (suggestion.suggestions?.length ?? 0) === 0
       "
       class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
     >

@@ -41,7 +41,7 @@ const {
     <template v-else>
       <DataCards
         :items="items"
-        :is-loading="isLoading"
+        :is-loading="isLoading && items.length === 0"
         :is-loading-next="isLoadingNext"
         :has-next-page="hasNextPage"
         :has-episode-column="true"

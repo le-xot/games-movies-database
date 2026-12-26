@@ -24,6 +24,7 @@ export function useUserRatings() {
   const list = useRecordsList(() => ({
     key: [USER_RATINGS_QUERY_KEY, profileUserId.value, gradeFilter.value],
     pageSize: RECORDS_PAGE_SIZE,
+    keepPreviousData: true,
     errorMessage: 'Не удалось загрузить оценки',
     fetchPage: async (page, limit) => {
       if (!profileUserId.value) return { items: [], total: 0 }

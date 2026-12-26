@@ -122,7 +122,8 @@ const breakdownRows = computed(() =>
   buildBreakdownRows(breakdownEntries.value, breakdownCategories.value),
 )
 
-const isEmpty = computed(() => !isLoading.value && !error.value && total.value === 0)
+const isInitialLoading = computed(() => isLoading.value && !stats.value)
+const isEmpty = computed(() => !isInitialLoading.value && !error.value && total.value === 0)
 
 function handleSelectGenre(genre: RecordGenre) {
   const paramsStore = GENRE_STORES[genre].useParams()
@@ -151,7 +152,7 @@ function handleSelectSegment(payload: { genre: RecordGenre; key: string }) {
 
 <template>
   <div class="flex flex-col gap-6">
-    <template v-if="isLoading">
+    <template v-if="isInitialLoading">
       <div class="border-border flex flex-col gap-4 border-b pb-6">
         <div class="flex items-baseline justify-between gap-4">
           <div class="bg-secondary h-10 w-48 animate-pulse rounded" />

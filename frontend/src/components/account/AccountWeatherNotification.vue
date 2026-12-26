@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { Loader2, MapPin, Send } from '@lucide/vue'
+import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
+import { refDebounced } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import TimeInput24 from '@/components/account/TimeInput24.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { WEATHER_NOTIFICATION_QUERY_KEY } from '@/composables/query-keys'
 import { unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
+import { useUser } from '@/stores/use-user'
 import { parseApiError } from '@/utils/api-error'
 import {
   formatTimeInLocalHint,
@@ -23,162 +28,182 @@ const EXTENDED_SWITCH_ID = 'weather-notify-extended'
 const TIME_INPUT_ID = 'weather-notify-time'
 const CITY_INPUT_ID = 'weather-notify-city'
 
-const status = defineModel<WeatherNotificationStatus>('status', { required: true })
+interface WeatherNotificationPatch {
+  cityId?: number
+  enabled?: boolean
+  extended?: boolean
+  sendTime?: string
+}
 
 const api = useApi()
+const queryCache = useQueryCache()
+const userStore = useUser()
 
-const cityQuery = ref(status.value.cityName ?? '')
-const searchResults = ref<WeatherCity[]>([])
-const isSearching = ref(false)
-const hasSearched = ref(false)
+const weatherQueryKey = () =>
+  [WEATHER_NOTIFICATION_QUERY_KEY, userStore.currentUserId ?? 'guest'] as const
+
+const { data: status, isLoading: isStatusLoading } = useQuery<WeatherNotificationStatus>({
+  key: weatherQueryKey,
+  query: () => unwrap(api.weather.notifications.get()),
+  enabled: () => userStore.isLoggedIn,
+  placeholderData: (prev) => prev,
+})
+
+const isInitialLoading = computed(() => isStatusLoading.value && status.value === undefined)
+
+const cityQuery = ref(status.value?.cityName ?? '')
+const debouncedCityQuery = refDebounced(cityQuery, SEARCH_DEBOUNCE_MS)
 const showResults = ref(false)
-const timeDraft = ref(status.value.sendTime)
-const isSaving = ref(false)
-const isSendingTest = ref(false)
+const timeDraft = ref(status.value?.sendTime ?? '08:00')
 
-let searchTimer: ReturnType<typeof setTimeout> | null = null
-let searchSeq = 0
+let blurTimer: ReturnType<typeof setTimeout> | null = null
+
+const trimmedCityQuery = computed(() => cityQuery.value.trim())
+const trimmedDebouncedQuery = computed(() => debouncedCityQuery.value.trim())
+
+const {
+  data: citiesData,
+  isLoading: isCitiesLoading,
+  status: citiesQueryStatus,
+} = useQuery<WeatherCity[]>({
+  key: () => [WEATHER_NOTIFICATION_QUERY_KEY, 'cities', trimmedDebouncedQuery.value] as const,
+  query: () => unwrap(api.weather.cities.get({ query: { q: trimmedDebouncedQuery.value } })),
+  enabled: () => showResults.value && trimmedDebouncedQuery.value.length >= 2,
+  placeholderData: (prev) => prev,
+})
+
+const searchResults = computed(() =>
+  trimmedCityQuery.value.length >= 2 ? (citiesData.value ?? []) : [],
+)
+const isSearching = computed(
+  () =>
+    showResults.value &&
+    trimmedCityQuery.value.length >= 2 &&
+    (isCitiesLoading.value || trimmedCityQuery.value !== trimmedDebouncedQuery.value),
+)
+const hasSearched = computed(
+  () =>
+    showResults.value &&
+    trimmedDebouncedQuery.value.length >= 2 &&
+    trimmedCityQuery.value === trimmedDebouncedQuery.value &&
+    citiesQueryStatus.value !== 'pending',
+)
+
+const { mutateAsync: patchWeather, isLoading: isSaving } = useMutation({
+  key: [WEATHER_NOTIFICATION_QUERY_KEY, 'update'],
+  mutation: (payload: WeatherNotificationPatch) => unwrap(api.weather.notifications.patch(payload)),
+  onSuccess: (next) => {
+    queryCache.setQueryData(weatherQueryKey(), next)
+  },
+})
+
+const { mutateAsync: sendTestMutation, isLoading: isSendingTest } = useMutation({
+  key: [WEATHER_NOTIFICATION_QUERY_KEY, 'test'],
+  mutation: () => unwrap(api.weather.notifications.test.post()),
+})
 
 const localUtcOffsetMinutes = getLocalUtcOffsetMinutes()
 
-const hasCity = computed(() => status.value.cityId !== null && Boolean(status.value.cityName))
+const hasCity = computed(() => status.value?.cityId !== null && Boolean(status.value?.cityName))
 const citySubtitle = computed(() => {
   if (!hasCity.value) return 'Выбери город из списка — время подстроится под его часовой пояс'
-  return status.value.region ?? ''
+  return status.value?.region ?? ''
 })
 const localTimeHint = computed(() =>
   formatTimeInLocalHint(
     timeDraft.value,
-    parseUtcOffsetMinutes(status.value.utcOffset),
+    parseUtcOffsetMinutes(status.value?.utcOffset ?? null),
     localUtcOffsetMinutes,
   ),
 )
 
 watch(
-  () => status.value,
+  status,
   (next) => {
+    if (!next) return
     if (!showResults.value) {
       cityQuery.value = next.cityName ?? ''
     }
     timeDraft.value = next.sendTime
   },
+  { immediate: true },
 )
 
 onBeforeUnmount(() => {
-  if (searchTimer) clearTimeout(searchTimer)
+  if (blurTimer) clearTimeout(blurTimer)
 })
 
 function onCityInput(value: string | number) {
   const next = String(value)
   cityQuery.value = next
-  if (searchTimer) clearTimeout(searchTimer)
-
-  const trimmed = next.trim()
-  if (trimmed.length < 2) {
-    searchResults.value = []
-    hasSearched.value = false
-    showResults.value = false
-    isSearching.value = false
-    return
-  }
-
-  showResults.value = true
-  isSearching.value = true
-  const seq = ++searchSeq
-  searchTimer = setTimeout(async () => {
-    try {
-      const results = await unwrap(api.weather.cities.get({ query: { q: trimmed } }))
-      if (seq !== searchSeq) return
-      searchResults.value = results
-      hasSearched.value = true
-    } catch {
-      if (seq !== searchSeq) return
-      searchResults.value = []
-      hasSearched.value = true
-    } finally {
-      if (seq === searchSeq) isSearching.value = false
-    }
-  }, SEARCH_DEBOUNCE_MS)
+  showResults.value = next.trim().length >= 2
 }
 
 function onCityBlur() {
+  if (blurTimer) clearTimeout(blurTimer)
   // Даём клику по пункту списка сработать до сворачивания.
-  setTimeout(() => {
+  blurTimer = setTimeout(() => {
     showResults.value = false
-    cityQuery.value = status.value.cityName ?? ''
+    cityQuery.value = status.value?.cityName ?? ''
   }, 150)
 }
 
 async function selectCity(city: WeatherCity) {
   if (isSaving.value) return
   showResults.value = false
-  searchResults.value = []
-  hasSearched.value = false
   cityQuery.value = city.name
 
-  isSaving.value = true
   try {
-    const next = await unwrap(
-      api.weather.notifications.patch({
-        cityId: city.id,
-        enabled: true,
-      }),
-    )
-    status.value = next
+    const next = await patchWeather({
+      cityId: city.id,
+      enabled: true,
+    })
     cityQuery.value = next.cityName ?? city.name
     toast.success(`Город сохранён: ${city.name}`)
   } catch (err) {
-    cityQuery.value = status.value.cityName ?? ''
+    cityQuery.value = status.value?.cityName ?? ''
     toast.error(await parseApiError(err, 'Не удалось сохранить город'))
-  } finally {
-    isSaving.value = false
   }
 }
 
 async function toggleFlag(key: 'enabled' | 'extended', value: boolean) {
-  if (!hasCity.value || isSaving.value) return
-  const previous = status.value[key]
-  isSaving.value = true
-  status.value = { ...status.value, [key]: value }
+  if (!status.value || !hasCity.value || isSaving.value) return
+  const previous = status.value
+  const cacheKey = weatherQueryKey()
+  queryCache.setQueryData<WeatherNotificationStatus>(cacheKey, {
+    ...previous,
+    [key]: value,
+  })
   try {
-    status.value = await unwrap(
-      api.weather.notifications.patch(key === 'enabled' ? { enabled: value } : { extended: value }),
-    )
+    await patchWeather(key === 'enabled' ? { enabled: value } : { extended: value })
   } catch (err) {
-    status.value = { ...status.value, [key]: previous }
+    queryCache.setQueryData<WeatherNotificationStatus>(cacheKey, previous)
     toast.error(await parseApiError(err, 'Не удалось сохранить настройку'))
-  } finally {
-    isSaving.value = false
   }
 }
 
 async function commitTime() {
-  if (!hasCity.value || isSaving.value) return
+  if (!status.value || !hasCity.value || isSaving.value) return
   if (parseClockTime(timeDraft.value) === null) {
     timeDraft.value = status.value.sendTime
     return
   }
   if (timeDraft.value === status.value.sendTime) return
 
-  isSaving.value = true
   try {
-    const next = await unwrap(api.weather.notifications.patch({ sendTime: timeDraft.value }))
-    status.value = next
+    const next = await patchWeather({ sendTime: timeDraft.value })
     timeDraft.value = next.sendTime
     toast.success('Время прогноза сохранено')
   } catch (err) {
     timeDraft.value = status.value.sendTime
     toast.error(await parseApiError(err, 'Не удалось сохранить время'))
-  } finally {
-    isSaving.value = false
   }
 }
 
 async function sendTest() {
   if (!hasCity.value || isSendingTest.value) return
-  isSendingTest.value = true
   try {
-    const result = await unwrap(api.weather.notifications.test.post())
+    const result = await sendTestMutation()
     if (result.ok) {
       toast.success('Прогноз отправлен в Telegram')
     } else {
@@ -186,14 +211,17 @@ async function sendTest() {
     }
   } catch (err) {
     toast.error(await parseApiError(err, 'Не удалось отправить прогноз'))
-  } finally {
-    isSendingTest.value = false
   }
 }
 </script>
 
 <template>
-  <section class="flex flex-col gap-4">
+  <div v-if="isInitialLoading" class="flex flex-col gap-3">
+    <Skeleton class="h-4 w-36" />
+    <Skeleton class="h-9 w-full rounded-md" />
+  </div>
+
+  <section v-else-if="status" class="flex flex-col gap-4">
     <div class="flex items-center justify-between gap-3">
       <label
         :for="ENABLED_SWITCH_ID"

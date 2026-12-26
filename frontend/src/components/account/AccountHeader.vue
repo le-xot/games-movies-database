@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Camera, Loader2, Trash2 } from '@lucide/vue'
+import { useMutation } from '@pinia/colada'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import UserAvatar from '@/components/user/UserAvatar.vue'
+import { USER_QUERY_KEY } from '@/composables/query-keys'
 import { UserRole, assertOk, unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import { useUser } from '@/stores/use-user'
@@ -17,10 +19,23 @@ const props = defineProps<{
 const api = useApi()
 const userStore = useUser()
 const fileInput = ref<HTMLInputElement>()
-const isUploading = ref(false)
 const isConfirmingReset = ref(false)
-const isResetting = ref(false)
 const avatarError = ref('')
+
+const { mutateAsync: uploadAvatarMutation, isLoading: isUploading } = useMutation({
+  key: [USER_QUERY_KEY, 'avatar', 'upload'],
+  mutation: async (file: File) => {
+    const prepared = await cropAvatarToSquare(file)
+    return unwrap(api.auth.me.avatar.post({ file: prepared }))
+  },
+  onSuccess: () => userStore.refetchUser(),
+})
+
+const { mutateAsync: resetAvatarMutation, isLoading: isResetting } = useMutation({
+  key: [USER_QUERY_KEY, 'avatar', 'delete'],
+  mutation: () => assertOk(api.auth.me.avatar.delete()),
+  onSuccess: () => userStore.refetchUser(),
+})
 
 const isAdmin = computed(() => props.user.role === UserRole.ADMIN)
 const roleLabel = computed(() => (isAdmin.value ? 'Админ' : 'Пользователь'))
@@ -35,33 +50,26 @@ async function onFileChange(event: Event) {
   const file = target.files?.[0]
   if (!file) return
 
-  isUploading.value = true
   avatarError.value = ''
 
   try {
-    const prepared = await cropAvatarToSquare(file)
-    await unwrap(api.auth.me.avatar.post({ file: prepared }))
-    await userStore.refetchUser()
+    await uploadAvatarMutation(file)
   } catch (error) {
     avatarError.value = await parseApiError(error, 'Ошибка при загрузке аватарки')
   } finally {
-    isUploading.value = false
     if (fileInput.value) fileInput.value.value = ''
   }
 }
 
 async function resetAvatar() {
-  isResetting.value = true
   avatarError.value = ''
 
   try {
-    await assertOk(api.auth.me.avatar.delete())
-    await userStore.refetchUser()
+    await resetAvatarMutation()
     toast.success('Аватар удалён')
-  } catch {
-    toast.error('Не удалось удалить аватар')
+  } catch (error) {
+    toast.error(await parseApiError(error, 'Не удалось удалить аватар'))
   } finally {
-    isResetting.value = false
     isConfirmingReset.value = false
   }
 }

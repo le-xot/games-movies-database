@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { AVATAR_FRAMES } from '@gmdb/contract'
 import { Check, Lock } from '@lucide/vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
+import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
+import { Skeleton } from '@/components/ui/skeleton'
 import UserAvatar from '@/components/user/UserAvatar.vue'
+import { USER_QUERY_KEY } from '@/composables/query-keys'
 import { assertOk, unwrap } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useApi } from '@/stores/use-api'
 import { useUser } from '@/stores/use-user'
+import { parseApiError } from '@/utils/api-error'
 import type { UserEntity } from '@/lib/api'
 
 /**
@@ -22,14 +26,44 @@ const props = defineProps<{
 }>()
 
 const api = useApi()
+const queryCache = useQueryCache()
 const userStore = useUser()
 
-const frameId = ref<string | null>(props.user.avatarFrameId ?? null)
-const unlockedFrameIds = ref<string[]>([])
-const isLoading = ref(true)
-const isSaving = ref(false)
+const customizationQueryKey = () =>
+  [USER_QUERY_KEY, 'customization', userStore.currentUserId ?? 'guest'] as const
 
-const unlockedFrames = computed(() => new Set(unlockedFrameIds.value))
+const {
+  data: customization,
+  isLoading,
+  error: customizationError,
+} = useQuery({
+  key: customizationQueryKey,
+  query: () => unwrap(api.auth.me.customization.get()),
+  enabled: () => userStore.isLoggedIn,
+  placeholderData: (prev) => prev,
+})
+
+const isInitialLoading = computed(() => isLoading.value && customization.value === undefined)
+
+const frameId = ref<string | null>(
+  customization.value?.avatarFrameId ?? props.user.avatarFrameId ?? null,
+)
+const unlockedFrames = computed(() => new Set(customization.value?.unlockedAvatarFrameIds ?? []))
+
+const { mutateAsync: updateFrameMutation, isLoading: isSaving } = useMutation({
+  key: [USER_QUERY_KEY, 'customization', 'update'],
+  mutation: (avatarFrameId: string | null) =>
+    assertOk(api.auth.me.customization.patch({ avatarFrameId })),
+})
+
+watch(
+  () => customization.value?.avatarFrameId,
+  (frame) => {
+    if (frame !== undefined) {
+      frameId.value = frame ?? null
+    }
+  },
+)
 
 // После `refetchUser()` (в том числе из других мест) превью догоняет сервер.
 watch(
@@ -39,38 +73,39 @@ watch(
   },
 )
 
-async function loadCustomization() {
-  try {
-    const state = await unwrap(api.auth.me.customization.get())
-    frameId.value = state.avatarFrameId ?? null
-    unlockedFrameIds.value = state.unlockedAvatarFrameIds
-  } catch {
+watch(customizationError, (err, prev) => {
+  if (err && err !== prev) {
     toast.error('Не удалось загрузить рамки профиля')
-  } finally {
-    isLoading.value = false
   }
-}
+})
 
 async function selectFrame(next: string | null) {
   if (isSaving.value) return
 
   const previous = frameId.value
+  const previousCache = customization.value
+  const cacheKey = customizationQueryKey()
   frameId.value = next
-  isSaving.value = true
+
+  if (previousCache) {
+    queryCache.setQueryData(cacheKey, {
+      ...previousCache,
+      avatarFrameId: next,
+    })
+  }
 
   try {
-    await assertOk(api.auth.me.customization.patch({ avatarFrameId: next }))
+    await updateFrameMutation(next)
     await userStore.refetchUser()
     toast.success(next ? 'Рамка обновлена' : 'Рамка сброшена')
-  } catch {
+  } catch (error) {
     frameId.value = previous
-    toast.error('Не удалось сохранить рамку')
-  } finally {
-    isSaving.value = false
+    if (previousCache) {
+      queryCache.setQueryData(cacheKey, previousCache)
+    }
+    toast.error(await parseApiError(error, 'Не удалось сохранить рамку'))
   }
 }
-
-onMounted(loadCustomization)
 </script>
 
 <template>
@@ -82,12 +117,26 @@ onMounted(loadCustomization)
       </span>
     </div>
 
-    <div class="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
+    <div v-if="isInitialLoading" class="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
+      <div
+        v-for="idx in AVATAR_FRAMES.length + 1"
+        :key="idx"
+        class="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.02] px-2.5 py-2.5"
+      >
+        <Skeleton class="size-8 shrink-0 rounded-full" />
+        <div class="flex flex-1 flex-col gap-1.5">
+          <Skeleton class="h-3 w-20" />
+          <Skeleton class="h-2.5 w-28" />
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
       <button
         type="button"
         data-testid="frame-none"
         :aria-pressed="frameId === null"
-        :disabled="isSaving || isLoading"
+        :disabled="isSaving"
         :class="
           cn(
             'focus-visible:ring-ring flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default disabled:opacity-60',
@@ -117,7 +166,7 @@ onMounted(loadCustomization)
         :data-testid="`frame-${frame.id}`"
         :aria-pressed="frameId === frame.id"
         :aria-disabled="!unlockedFrames.has(frame.id)"
-        :disabled="isSaving || isLoading || !unlockedFrames.has(frame.id)"
+        :disabled="isSaving || !unlockedFrames.has(frame.id)"
         :title="unlockedFrames.has(frame.id) ? frame.description : frame.requirement"
         :class="
           cn(

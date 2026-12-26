@@ -3,6 +3,7 @@ import { Bell, KeyRound, LogOutIcon, User } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import AccountCustomization from '@/components/account/AccountCustomization.vue'
 import AccountDangerZone from '@/components/account/AccountDangerZone.vue'
 import AccountHeader from '@/components/account/AccountHeader.vue'
@@ -14,6 +15,7 @@ import { WORKSPACE_REGISTRY } from '@/lib/workspaces'
 import { ROUTER_PATHS } from '@/router/router-paths'
 import { useAccountDialog } from '@/stores/use-account-dialog'
 import { useUser } from '@/stores/use-user'
+import { parseApiError } from '@/utils/api-error'
 import type { Component } from 'vue'
 
 type AccountTabId = 'profile' | 'notifications' | 'access'
@@ -41,6 +43,7 @@ const activeTab = ref<AccountTabId>('profile')
 const visitedTabs = ref<Set<AccountTabId>>(new Set(['profile']))
 const contentRef = ref<HTMLElement | null>(null)
 const tabButtons = ref<HTMLButtonElement[]>([])
+const isLoggingOut = ref(false)
 
 const activeTabMeta = computed(() => TABS.find((tab) => tab.id === activeTab.value) ?? TABS[0]!)
 
@@ -84,13 +87,21 @@ function handleTabKeydown(event: KeyboardEvent, index: number) {
 
 function goToStudio() {
   accountDialog.close()
-  router.push(ROUTER_PATHS.studioRecords)
+  void router.push(ROUTER_PATHS.studioRecords)
 }
 
 async function logout() {
-  await userStore.userLogout()
-  accountDialog.close()
-  router.push(ROUTER_PATHS.dbSuggestion)
+  if (isLoggingOut.value) return
+  isLoggingOut.value = true
+  try {
+    await userStore.userLogout()
+    accountDialog.close()
+    await router.push(ROUTER_PATHS.dbSuggestion)
+  } catch (error) {
+    toast.error(await parseApiError(error, 'Не удалось выйти из аккаунта'))
+  } finally {
+    isLoggingOut.value = false
+  }
 }
 </script>
 
@@ -157,7 +168,8 @@ async function logout() {
 
           <button
             type="button"
-            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:outline-none"
+            :disabled="isLoggingOut"
+            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
             @click="logout"
           >
             <LogOutIcon class="size-4 shrink-0" aria-hidden="true" />
@@ -234,7 +246,8 @@ async function logout() {
 
           <button
             type="button"
-            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm font-medium transition-colors hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:outline-none"
+            :disabled="isLoggingOut"
+            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm font-medium transition-colors hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
             @click="logout"
           >
             <LogOutIcon class="size-4 shrink-0" aria-hidden="true" />

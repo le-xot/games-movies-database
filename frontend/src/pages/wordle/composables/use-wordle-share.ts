@@ -1,3 +1,4 @@
+import { useClipboard } from '@vueuse/core'
 import { ref, toRefs } from 'vue'
 import { toast } from 'vue-sonner'
 import { WordleGameStatus, WordleLetterState } from '@/lib/api'
@@ -33,6 +34,7 @@ function isAbortError(error: unknown): boolean {
 export function useWordleShare() {
   const wordle = useWordle()
   const { state, stats } = toRefs(wordle)
+  const { copy, copied, isSupported: isClipboardSupported } = useClipboard({ legacy: true })
   const isSharing = ref(false)
 
   async function shareResult() {
@@ -54,7 +56,12 @@ export function useWordleShare() {
         }
       }
 
-      await navigator.clipboard.writeText(text)
+      if (!isClipboardSupported.value) {
+        toast.error('Не удалось скопировать результат')
+        return
+      }
+
+      await copy(text)
       toast.success('Результат скопирован')
     } catch {
       toast.error('Не удалось скопировать результат')
@@ -63,5 +70,5 @@ export function useWordleShare() {
     }
   }
 
-  return { shareResult, isSharing }
+  return { shareResult, isSharing, copied }
 }

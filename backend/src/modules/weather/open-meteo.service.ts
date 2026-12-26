@@ -15,6 +15,7 @@ import type { WeatherSnapshot } from '@backend/modules/weather/weather.types'
 const GEOCODING_BASE_URL = 'https://geocoding-api.open-meteo.com/v1'
 const FORECAST_BASE_URL = 'https://api.open-meteo.com/v1/forecast'
 const REQUEST_TIMEOUT_MS = 10_000
+const CURRENT_SNAPSHOT_TIMEOUT_MS = 5_000
 const FORECAST_CACHE_TTL_MS = 45 * 60 * 1000
 const CITY_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const MAX_SEARCH_RESULTS = 5
@@ -465,7 +466,7 @@ export class OpenMeteoService {
     try {
       data = await fetchJson(url, {
         headers: { 'User-Agent': USER_AGENT },
-        timeoutMs: REQUEST_TIMEOUT_MS,
+        timeoutMs: CURRENT_SNAPSHOT_TIMEOUT_MS,
         fetchImpl: this.fetchImpl,
       })
     } catch (error) {

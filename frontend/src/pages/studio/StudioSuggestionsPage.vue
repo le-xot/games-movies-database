@@ -5,12 +5,14 @@ import { useLocalStorage } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
+import SuggestionCard from '@/components/suggestion/SuggestionCard.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { LIMITS_QUERY_KEY, SUGGESTION_RULES_QUERY_KEY } from '@/composables/query-keys'
+import { useSuggestion } from '@/composables/use-suggestion'
 import {
   LimitType,
   unwrap,
@@ -20,11 +22,9 @@ import {
 } from '@/lib/api'
 import { GENRES } from '@/lib/genre-registry'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
-import SuggestionCard from '@/pages/suggestion/components/SuggestionCard.vue'
-import { useSuggestion } from '@/pages/suggestion/composables/use-suggestion'
 import { useApi } from '@/stores/use-api'
 import { parseApiError } from '@/utils/api-error'
-import type { SuggestionSortBy } from '@/pages/suggestion/composables/suggestion-groups'
+import type { SuggestionSortBy } from '@/composables/suggestion-groups'
 
 const suggestion = useSuggestion()
 const api = useApi()

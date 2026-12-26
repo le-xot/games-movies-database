@@ -99,7 +99,7 @@ async function bootstrap() {
   // Дефолтный экран — советы: прогреваем данные параллельно с монтированием,
   // чтобы первый кадр страницы был уже с контентом.
   if (router.currentRoute.value.name === 'suggestion') {
-    void import('@/pages/suggestion/composables/use-suggestion').then(({ useSuggestion }) => {
+    void import('@/composables/use-suggestion').then(({ useSuggestion }) => {
       useSuggestion()
     })
   }

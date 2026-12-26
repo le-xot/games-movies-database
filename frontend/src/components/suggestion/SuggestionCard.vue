@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import { Crown } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import SuggestionItemCard from '@/components/suggestion/SuggestionItemCard.vue'
 import { Separator } from '@/components/ui/separator'
+import { groupSuggestions, type SuggestionSortBy } from '@/composables/suggestion-groups'
 import { RecordEntity, RecordGenre } from '@/lib/api'
 import { GENRE_REGISTRY } from '@/lib/genre-registry'
-import SuggestionItemCard from '@/pages/suggestion/components/SuggestionItemCard.vue'
-import {
-  groupSuggestions,
-  type SuggestionSortBy,
-} from '@/pages/suggestion/composables/suggestion-groups'
 
 const props = withDefaults(
   defineProps<{

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { prefetchMediaRecords } from '@/composables/media-prefetch'
 import TimeBadge from '@/pages/home/components/TimeBadge.vue'
 import WeatherBadge from '@/pages/home/components/WeatherBadge.vue'
 import { HOME_GRID_ITEMS } from '@/pages/home/constants/home-items'
-import { prefetchMediaRecords } from '@/pages/media/media-prefetch'
 import { prefetchRouteChunks } from '@/router/router'
 import { isImageReady } from '@/utils/image'
 

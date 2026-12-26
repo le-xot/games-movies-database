@@ -5,12 +5,38 @@ import { basename, dirname, join, relative, resolve } from 'node:path'
 const FRONTEND_ROOT = resolve(import.meta.dir, '../..')
 const SRC_ROOT = join(FRONTEND_ROOT, 'src')
 const SERVER_ROOT = join(FRONTEND_ROOT, 'server')
+const E2E_ROOT = join(FRONTEND_ROOT, 'e2e')
 
 /** Точки входа, которые подключаются снаружи (index.html / Vite). */
 const ENTRYPOINTS = new Set(['main.ts'])
 
 function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  return source.replace(
+    /(['"`])(?:\\.|(?!\1)[\s\S])*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+    (match, quote: string | undefined) => (quote ? match : ''),
+  )
+}
+
+function extractScriptCode(file: string, source: string): string {
+  if (!file.endsWith('.vue')) return source
+  const blocks: string[] = []
+  for (const match of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+    if (match[1]) blocks.push(match[1])
+  }
+  return blocks.join('\n')
+}
+
+function isTestPath(rel: string): boolean {
+  return rel.endsWith('.spec.ts') || rel.endsWith('.check.ts') || /(^|\/)__tests__\//.test(rel)
+}
+
+function extractImportSpecifiers(code: string): string[] {
+  const specs: string[] = []
+  for (const match of code.matchAll(/(?:from\s+|import\s*\(?\s*)['"]([^'"]+)['"]/g)) {
+    const spec = match[1]
+    if (spec) specs.push(spec)
+  }
+  return specs
 }
 
 function resolveFrontendSpecifier(
@@ -70,21 +96,113 @@ describe('архитектура frontend', () => {
     expect(offenders.sort()).toEqual([])
   })
 
-  it('не объявляет Pinia defineStore в корневом src/composables (вне factories/)', async () => {
-    const composablesDir = join(SRC_ROOT, 'composables')
-    const files = (await collectFiles(composablesDir)).filter(
-      (file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'),
+  it('не объявляет Pinia defineStore вне stores/ и composables/factories/', async () => {
+    const files = (await collectFiles(SRC_ROOT)).filter(
+      (file) => file.endsWith('.ts') || file.endsWith('.vue'),
     )
     const offenders: string[] = []
 
     for (const file of files) {
       const rel = relative(SRC_ROOT, file)
-      if (rel.startsWith('composables/factories/')) continue
+      if (isTestPath(rel)) continue
+      if (rel.startsWith('stores/') || rel.startsWith('composables/factories/')) continue
 
-      const text = await readFile(file, 'utf8')
-      if (/\bdefineStore\b/.test(text)) {
+      const code = stripComments(extractScriptCode(file, await readFile(file, 'utf8')))
+      if (/\bdefineStore\b/.test(code)) {
         offenders.push(
-          `${rel}: Pinia-сторы живут в frontend/src/stores/, не в корневом src/composables/`,
+          `${rel}: Pinia-сторы живут в frontend/src/stores/ (или фабриках composables/factories/)`,
+        )
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('держит все корни query-ключей в composables/query-keys.ts или lib/genre-keys.ts', async () => {
+    const files = (await collectFiles(SRC_ROOT)).filter(
+      (file) => file.endsWith('.ts') || file.endsWith('.vue'),
+    )
+    const offenders: string[] = []
+    const coladaQueryPattern = /\b(?:useQuery|defineQuery|useInfiniteQuery|useRecordsList)\b/
+    const stringLiteralRootPattern = /\bkey\s*:\s*(?:\([^)]*\)\s*=>\s*)?\[\s*['"`]/
+
+    for (const file of files) {
+      const rel = relative(SRC_ROOT, file)
+      if (isTestPath(rel)) continue
+
+      const code = stripComments(extractScriptCode(file, await readFile(file, 'utf8')))
+      if (!coladaQueryPattern.test(code)) continue
+
+      if (stringLiteralRootPattern.test(code)) {
+        offenders.push(
+          `${rel}: корень query-ключа должен быть импортированной константой из composables/query-keys.ts или lib/genre-keys.ts`,
+        )
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('изолирует страницы: pages/<pageA> не импортирует pages/<pageB>', async () => {
+    const files = (await collectFiles(SRC_ROOT)).filter(
+      (file) => file.endsWith('.ts') || file.endsWith('.vue'),
+    )
+    const knownFiles = new Set(files)
+    const offenders: string[] = []
+
+    for (const file of files) {
+      const rel = relative(SRC_ROOT, file)
+      const sourcePage = rel.match(/^pages\/([^/]+)\//)?.[1]
+      if (!sourcePage) continue
+
+      const code = stripComments(extractScriptCode(file, await readFile(file, 'utf8')))
+      for (const spec of extractImportSpecifiers(code)) {
+        const target = resolveFrontendSpecifier(file, spec, knownFiles)
+        if (!target) continue
+        const targetRel = relative(SRC_ROOT, target)
+        const targetPage = targetRel.match(/^pages\/([^/]+)\//)?.[1]
+        if (targetPage && targetPage !== sourcePage) {
+          offenders.push(
+            `${rel} -> ${targetRel} (вынеси общий модуль в components/, composables/, stores/ или lib/)`,
+          )
+        }
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('использует useClipboard вместо прямого navigator.clipboard', async () => {
+    const files = (await collectFiles(SRC_ROOT)).filter(
+      (file) => file.endsWith('.ts') || file.endsWith('.vue'),
+    )
+    const offenders: string[] = []
+
+    for (const file of files) {
+      const rel = relative(SRC_ROOT, file)
+      if (isTestPath(rel)) continue
+
+      const raw = await readFile(file, 'utf8')
+      const code = file.endsWith('.vue')
+        ? `${stripComments(extractScriptCode(file, raw))}\n${raw.replace(/<!--[\s\S]*?-->/g, '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')}`
+        : stripComments(raw)
+      if (/\bnavigator\.clipboard\b/.test(code)) {
+        offenders.push(`${rel}: используй useClipboard из @vueuse/core вместо navigator.clipboard`)
+      }
+    }
+
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it('не использует waitForTimeout в E2E-тестах', async () => {
+    const files = (await collectFiles(E2E_ROOT)).filter((file) => file.endsWith('.ts'))
+    const offenders: string[] = []
+
+    for (const file of files) {
+      const code = stripComments(await readFile(file, 'utf8'))
+      if (/\bwaitForTimeout\b/.test(code)) {
+        offenders.push(
+          `${relative(FRONTEND_ROOT, file)}: замени waitForTimeout на детерминированный expect(...)`,
         )
       }
     }
@@ -123,11 +241,12 @@ describe('архитектура frontend', () => {
     const imported = new Set<string>()
 
     for (const file of files) {
-      if (file.endsWith('.spec.ts') || file.endsWith('.check.ts')) continue
-      const code = stripComments(await readFile(file, 'utf8'))
-      for (const match of code.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
-        const target = resolveFrontendSpecifier(file, match[1] ?? '', knownFiles)
-        if (target) imported.add(target)
+      const rel = relative(SRC_ROOT, file)
+      if (isTestPath(rel)) continue
+      const code = stripComments(extractScriptCode(file, await readFile(file, 'utf8')))
+      for (const spec of extractImportSpecifiers(code)) {
+        const target = resolveFrontendSpecifier(file, spec, knownFiles)
+        if (target && target !== file) imported.add(target)
       }
     }
 
@@ -135,8 +254,7 @@ describe('архитектура frontend', () => {
       .map((file) => relative(SRC_ROOT, file))
       .filter(
         (rel) =>
-          !rel.endsWith('.spec.ts') &&
-          !rel.endsWith('.check.ts') &&
+          !isTestPath(rel) &&
           !rel.endsWith('.d.ts') &&
           !rel.startsWith('components/ui/') &&
           !ENTRYPOINTS.has(rel) &&

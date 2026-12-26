@@ -4,7 +4,7 @@ import { onMounted, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useSuggestion } from '@/pages/suggestion/composables/use-suggestion'
+import { useSuggestion } from '@/composables/use-suggestion'
 import { parseApiError } from '@/utils/api-error'
 
 const props = defineProps<{ open?: boolean }>()

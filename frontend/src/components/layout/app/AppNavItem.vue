@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { prefetchMediaRecords } from '@/pages/media/media-prefetch'
+import { prefetchMediaRecords } from '@/composables/media-prefetch'
 import { prefetchRouteChunks } from '@/router/router'
 import type { NavItemEntry } from '@/lib/workspaces'
 

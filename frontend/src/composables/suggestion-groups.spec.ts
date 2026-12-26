@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { groupSuggestions, isQueuedRecord } from '@/composables/suggestion-groups'
 import { RecordGenre, RecordType } from '@/lib/api'
-import { groupSuggestions, isQueuedRecord } from '@/pages/suggestion/composables/suggestion-groups'
 
 const item = (overrides: Partial<Record<string, unknown>>) =>
   ({

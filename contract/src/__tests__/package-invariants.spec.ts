@@ -56,7 +56,7 @@ describe('@gmdb/contract package invariants', () => {
       }
 
       const code = stripComments(text)
-      for (const match of code.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+      for (const match of code.matchAll(/(?:from\s+|import\s*\(?\s*)['"]([^'"]+)['"]/g)) {
         const spec = match[1] ?? ''
         if (!spec.startsWith('./') && !spec.startsWith('../')) {
           badImports.push(`${rel} -> ${spec}`)

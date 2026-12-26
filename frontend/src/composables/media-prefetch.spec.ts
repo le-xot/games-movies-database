@@ -3,7 +3,7 @@ import { PiniaColada, defineQuery } from '@pinia/colada'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, reactive } from 'vue'
 import { useRecordsList } from '@/composables/factories/records-list'
-import { PREFETCH_POSTER_LIMIT, warmStorePosters } from '@/pages/media/media-prefetch'
+import { PREFETCH_POSTER_LIMIT, warmStorePosters } from '@/composables/media-prefetch'
 import type { RecordEntity } from '@/lib/api'
 import type { GenreRecordsStore } from '@/lib/genre-registry'
 

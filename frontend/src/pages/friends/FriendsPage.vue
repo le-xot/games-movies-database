@@ -8,6 +8,7 @@ import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-s
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import UserAvatar from '@/components/user/UserAvatar.vue'
+import { GRADE_VOCABULARY } from '@/lib/record-vocabulary'
 import { useFriends } from '@/pages/friends/composables/use-friends'
 import {
   activityRanks,
@@ -17,7 +18,6 @@ import {
   sortMembers,
   type FriendsSort,
 } from '@/pages/friends/friends-members'
-import { GRADE_COLORS } from '@/pages/stats/constants/stats-constants'
 import { useUser } from '@/stores/use-user'
 import { getTopGrade } from '@/utils/friends-rating'
 import { pluralRu } from '@/utils/plural-ru'
@@ -47,7 +47,7 @@ const participantsLabel = computed(() => {
 
 function favoriteColor(member: FriendsMemberEntity): string {
   const grade = getTopGrade(countsOf(member))
-  return grade ? GRADE_COLORS[grade] : NEUTRAL_COLOR
+  return grade ? GRADE_VOCABULARY[grade].tone : NEUTRAL_COLOR
 }
 
 function rankOf(member: FriendsMemberEntity): number | null {
@@ -199,7 +199,7 @@ function retry() {
                 class="h-full"
                 :style="{
                   width: `${segment.share * 100}%`,
-                  backgroundColor: GRADE_COLORS[segment.grade],
+                  backgroundColor: GRADE_VOCABULARY[segment.grade].tone,
                 }"
               />
             </div>

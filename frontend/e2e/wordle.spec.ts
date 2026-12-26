@@ -377,7 +377,7 @@ test.describe('green letter hints', () => {
     })
 
     await page.locator('[aria-label="Клавиатура"]').getByRole('button', { name: 'Ввод' }).click()
-    await page.waitForTimeout(500)
+    await expect(page.getByText('Серые подсказки тоже нужно ввести')).toBeVisible()
     expect(guessesSent).toBe(0)
 
     // Настоящая буква в подсказанной клетке перекрывает подсказку.
@@ -411,10 +411,12 @@ test.describe('daily leaderboard preview', () => {
     const second = page.getByRole('button', { name: /e2e-wordle-rival не угадал/ })
 
     await first.hover()
+    await expect(first).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByRole('img', { name: 'Сетка попыток' })).toBeVisible()
 
     await second.hover()
-    await page.waitForTimeout(500)
+    await expect(first).toHaveAttribute('aria-expanded', 'false')
+    await expect(second).toHaveAttribute('aria-expanded', 'true')
 
     const visibleGrids = page.locator('div[role="img"][aria-label="Сетка попыток"]:visible')
     await expect(visibleGrids).toHaveCount(1)

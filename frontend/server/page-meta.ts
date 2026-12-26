@@ -52,7 +52,7 @@ const PAGES = new Map<string, PageMeta>([
   [
     '/pc',
     {
-      title: 'Железяки Лешота — сетап и периферия',
+      title: 'Сетап Лешота — железо и периферия',
       description:
         'Конфигурация компьютера Лешота: процессор, видеокарта, память, накопители и периферия.',
     },
@@ -165,7 +165,7 @@ const PAGES = new Map<string, PageMeta>([
   [
     '/tg/wordle',
     {
-      title: 'Вордли — игра в слова',
+      title: 'Вордли Лешота — игра в слова',
       description: 'Вордли от Лешота внутри Telegram.',
       indexable: false,
     },

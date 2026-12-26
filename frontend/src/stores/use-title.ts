@@ -20,12 +20,7 @@ export const useTitle = defineStore('global/use-title', () => {
     document.title = formatTitle(text, options)
   }
 
-  /** Совместимый короткий алиас: всегда с суффиксом. */
-  function updateTitle(text: string) {
-    setTitle(text)
-  }
-
-  return { setTitle, updateTitle }
+  return { setTitle }
 })
 
 if (import.meta.hot) {

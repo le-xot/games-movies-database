@@ -14,8 +14,6 @@ type LikeItem = NonNullable<RecordEntity['likes']>[number]
 
 const LIKE_SYNC_DELAY_MS = 400
 
-export const LIKE_QUERY_KEY = 'like'
-
 export const useLike = defineStore('queue/use-like', () => {
   const api = useApi()
   const queryCache = useQueryCache()

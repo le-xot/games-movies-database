@@ -45,6 +45,8 @@ describe('WEBSOCKET_RESYNC_KEYS', () => {
         'friends',
         'user-ratings',
         'studio-records',
+        'studio-users',
+        'account-connections',
       ]),
     )
   })
@@ -113,7 +115,16 @@ describe('invalidationKeysFor', () => {
         event: WsEvents.UPDATE_USERS,
         payload: { userId: 'u1', action: 'updated' },
       }),
-    ).toEqual(['user', 'owner', 'wordle', 'suggestions', 'friends', 'user-ratings'])
+    ).toEqual([
+      'user',
+      'owner',
+      'wordle',
+      'suggestions',
+      'friends',
+      'user-ratings',
+      'studio-users',
+      'account-connections',
+    ])
   })
 
   it('refreshes the leaderboard on a wordle change', () => {

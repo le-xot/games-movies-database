@@ -1,15 +1,58 @@
+import { createParamsStore } from '@/composables/factories/create-params-store'
+import { createRecordsStore } from '@/composables/factories/create-records-store'
 import { RecordGenre } from '@/lib/api'
-import { useAnime } from '@/pages/anime/composables/use-anime'
-import { useAnimeParams } from '@/pages/anime/composables/use-anime-params'
-import { useCartoon } from '@/pages/cartoon/composables/use-cartoon'
-import { useCartoonParams } from '@/pages/cartoon/composables/use-cartoon-params'
-import { useGames } from '@/pages/games/composables/use-games'
-import { useGamesParams } from '@/pages/games/composables/use-games-params'
-import { useMovie } from '@/pages/movie/composables/use-movie'
-import { useMovieParams } from '@/pages/movie/composables/use-movie-params'
-import { useSeries } from '@/pages/series/composables/use-series'
-import { useSeriesParams } from '@/pages/series/composables/use-series-params'
+import { GENRE_QUERY_KEYS } from '@/lib/genre-keys'
 import type { GenreParamsStore, GenreRecordsStore } from '@/lib/genre-registry'
+
+export const useGamesParams = createParamsStore({
+  storeId: 'games/use-games-params',
+  genre: RecordGenre.GAME,
+})
+
+export const useGames = createRecordsStore({
+  queryKey: GENRE_QUERY_KEYS[RecordGenre.GAME],
+  paramsStore: useGamesParams,
+})
+
+export const useMovieParams = createParamsStore({
+  storeId: 'movies/use-movie-params',
+  genre: RecordGenre.MOVIE,
+})
+
+export const useMovie = createRecordsStore({
+  queryKey: GENRE_QUERY_KEYS[RecordGenre.MOVIE],
+  paramsStore: useMovieParams,
+})
+
+export const useAnimeParams = createParamsStore({
+  storeId: 'anime/use-anime-params',
+  genre: RecordGenre.ANIME,
+})
+
+export const useAnime = createRecordsStore({
+  queryKey: GENRE_QUERY_KEYS[RecordGenre.ANIME],
+  paramsStore: useAnimeParams,
+})
+
+export const useCartoonParams = createParamsStore({
+  storeId: 'cartoon/use-cartoon-params',
+  genre: RecordGenre.CARTOON,
+})
+
+export const useCartoon = createRecordsStore({
+  queryKey: GENRE_QUERY_KEYS[RecordGenre.CARTOON],
+  paramsStore: useCartoonParams,
+})
+
+export const useSeriesParams = createParamsStore({
+  storeId: 'series/use-series-params',
+  genre: RecordGenre.SERIES,
+})
+
+export const useSeries = createRecordsStore({
+  queryKey: GENRE_QUERY_KEYS[RecordGenre.SERIES],
+  paramsStore: useSeriesParams,
+})
 
 export interface GenreStores {
   useRecords: () => GenreRecordsStore
@@ -17,9 +60,9 @@ export interface GenreStores {
 }
 
 /**
- * Связка «жанр → сторы». Единственное место, которое статически импортирует все
- * жанровые сторы: реестр жанров остаётся без зависимостей от страниц, поэтому
- * его можно импортировать и в роутер, и в навигацию, и в WS-обработчики.
+ * Связка «жанр → сторы». Единственное место, где объявлены все жанровые сторы:
+ * реестр жанров остаётся без зависимостей от страниц, поэтому его можно
+ * импортировать и в роутер, и в навигацию, и в WS-обработчики.
  */
 export const GENRE_STORES = {
   [RecordGenre.GAME]: { useRecords: useGames, useParams: useGamesParams },

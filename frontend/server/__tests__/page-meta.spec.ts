@@ -95,7 +95,7 @@ describe('page meta', () => {
     const html = injectPageMeta('<!--seo:start--><!--seo:end-->', '/tg/wordle', SITE)
 
     expect(html).toContain('<meta name="robots" content="noindex,follow" />')
-    expect(html).toContain('<title>Вордли — игра в слова</title>')
+    expect(html).toContain('<title>Вордли Лешота — игра в слова</title>')
     expect(buildSitemap(SITE)).not.toContain('/tg/wordle')
   })
 
@@ -140,5 +140,77 @@ describe('page meta', () => {
     const staleInPageMeta = getCanonicalPagePaths().filter((path) => !routerStaticPaths.has(path))
 
     expect({ uncovered, staleInPageMeta }).toEqual({ uncovered: [], staleInPageMeta: [] })
+  })
+
+  it('starts every canonical PAGES title with the formatted client title from router.ts', () => {
+    const routerPathsSource = readFileSync(
+      resolve(import.meta.dir, '../../src/router/router-paths.ts'),
+      'utf8',
+    )
+    const routerSource = readFileSync(
+      resolve(import.meta.dir, '../../src/router/router.ts'),
+      'utf8',
+    )
+    const genreRegistrySource = readFileSync(
+      resolve(import.meta.dir, '../../src/lib/genre-registry.ts'),
+      'utf8',
+    )
+    const useTitleSource = readFileSync(
+      resolve(import.meta.dir, '../../src/stores/use-title.ts'),
+      'utf8',
+    )
+
+    const suffix = useTitleSource.match(/export const APP_TITLE_SUFFIX = '([^']+)'/)?.[1]
+    expect(suffix).toBeTruthy()
+
+    const pathByKey = new Map<string, string>()
+    const pathsBlock =
+      routerPathsSource.match(/export const ROUTER_PATHS = \{([\s\S]*?)\} as const/)?.[1] ?? ''
+    for (const match of pathsBlock.matchAll(/(\w+):\s*'([^']+)'/g)) {
+      if (match[1] && match[2]) pathByKey.set(match[1], match[2])
+    }
+
+    const clientTitles = new Map<string, string>()
+    const formatClientTitle = (title: string, withSuffix: boolean) =>
+      withSuffix ? `${title} ${suffix}` : title
+
+    // Жанровые маршруты в router.ts строятся из GENRES (`meta: { title: entry.label }`).
+    for (const match of genreRegistrySource.matchAll(
+      /path:\s*ROUTER_PATHS\.(\w+),[\s\S]*?label:\s*'([^']+)'/g,
+    )) {
+      const path = match[1] ? pathByKey.get(match[1]) : undefined
+      if (path && match[2]) {
+        clientTitles.set(path, formatClientTitle(match[2], true))
+      }
+    }
+
+    // Статические маршруты из ROUTES в router.ts.
+    for (const match of routerSource.matchAll(
+      /path:\s*ROUTER_PATHS\.(\w+),[\s\S]*?meta:\s*\{([^}]*)\}/g,
+    )) {
+      const path = match[1] ? pathByKey.get(match[1]) : undefined
+      const metaBody = match[2] ?? ''
+      const title = metaBody.match(/title:\s*'([^']+)'/)?.[1]
+      if (!path || !title) continue
+      // Для родительского `home-layout` и дочернего `home` оба используют ROUTER_PATHS.home —
+      // последний (дочерний) маршрут перезаписывает заголовок родителя, как и в Vue Router.
+      const withSuffix = !/titleSuffix:\s*false/.test(metaBody)
+      clientTitles.set(path, formatClientTitle(title, withSuffix))
+    }
+
+    const mismatches: string[] = []
+    for (const path of getCanonicalPagePaths()) {
+      const expectedPrefix = clientTitles.get(path)
+      const actualTitle = resolvePageMeta(path).title
+      if (!expectedPrefix) {
+        mismatches.push(`${path}: не найден client meta.title в router.ts`)
+      } else if (!actualTitle.startsWith(expectedPrefix)) {
+        mismatches.push(
+          `${path}: server title "${actualTitle}" не начинается с "${expectedPrefix}"`,
+        )
+      }
+    }
+
+    expect(mismatches).toEqual([])
   })
 })

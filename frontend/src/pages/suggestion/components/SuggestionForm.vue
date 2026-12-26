@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { AlertCircle } from '@lucide/vue'
 import { onMounted, ref, watch } from 'vue'
-import { useDialog } from '@/components/dialog/composables/use-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useSuggestion } from '@/pages/suggestion/composables/use-suggestion'
 import { parseApiError } from '@/utils/api-error'
 
-const dialog = useDialog()
+const props = defineProps<{ open?: boolean }>()
+const emit = defineEmits<{ close: [] }>()
+
 const suggestion = useSuggestion()
 const link = ref('')
 const isSubmitting = ref(false)
@@ -24,17 +25,17 @@ function resetFormData() {
 }
 
 watch(
-  () => dialog.isOpen,
+  () => props.open,
   (isOpen) => {
-    if (!isOpen) {
-      setTimeout(resetFormData, 300)
+    if (isOpen) {
+      resetFormData()
     }
   },
 )
 
 function handleCancel() {
   resetFormData()
-  dialog.closeDialog()
+  emit('close')
 }
 
 async function submitSuggestion() {
@@ -46,8 +47,8 @@ async function submitSuggestion() {
 
   try {
     await suggestion.submitSuggestion(value)
-    link.value = ''
-    dialog.closeDialog()
+    resetFormData()
+    emit('close')
   } catch (err) {
     errorMessage.value = await parseApiError(err, 'Ошибка при отправке совета')
   } finally {

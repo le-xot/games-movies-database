@@ -1,4 +1,4 @@
-export type ImageVariant = 'poster' | 'avatar'
+type ImageVariant = 'poster' | 'avatar'
 
 function encodeBase64(url: string): string {
   const bytes = new TextEncoder().encode(url)

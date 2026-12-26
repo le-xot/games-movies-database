@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Loader2, Plus } from '@lucide/vue'
 import { computed, ref } from 'vue'
-import { useDialog } from '@/components/dialog/composables/use-dialog'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -18,6 +17,7 @@ import {
   computePresetCounts,
 } from '@/pages/studio/composables/studio-records-helpers'
 import { useStudioRecords } from '@/pages/studio/composables/use-studio-records'
+import { useConfirmDialog } from '@/stores/use-confirm-dialog'
 import { useRecordEditor } from '@/stores/use-record-editor'
 import { pluralRu } from '@/utils/plural-ru'
 import type { RecordEntity, RecordGenre, RecordGrade, RecordStatus } from '@/lib/api'
@@ -58,7 +58,7 @@ const {
 } = useStudioRecords()
 
 const statsStore = useStats()
-const dialog = useDialog()
+const dialog = useConfirmDialog()
 const recordEditor = useRecordEditor()
 const scrollContainer = useScrollContainer()
 
@@ -102,10 +102,14 @@ function goToPage(nextPage: number) {
 
 function confirmDelete(item: RecordEntity) {
   const genreEntry = item.genre ? GENRE_REGISTRY[item.genre] : null
-  dialog.openDialog({
+  dialog.openConfirm({
     title: genreEntry?.deleteConfirmTitle ?? 'Удалить запись?',
     description: `Вы уверены, что хотите удалить «${item.title}»?`,
-    onSubmit: () => deleteRecord(item.id),
+    destructive: true,
+    onConfirm: async () => {
+      const deleted = await deleteRecord(item.id)
+      if (!deleted) throw new Error('Delete failed')
+    },
   })
 }
 

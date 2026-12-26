@@ -1,8 +1,8 @@
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
-import { useDialog } from '@/components/dialog/composables/use-dialog'
 import { unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
+import { useConfirmDialog } from '@/stores/use-confirm-dialog'
 import type { MergeUsersResultEntity, UserEntity } from '@/lib/api'
 import type { UserAccount } from '@/pages/admin/composables/use-admin-users'
 
@@ -11,7 +11,7 @@ export function useMergeAccounts(options: {
   accounts: () => Record<string, UserAccount[]>
 }) {
   const api = useApi()
-  const dialog = useDialog()
+  const dialog = useConfirmDialog()
 
   const targetId = ref<string | null>(null)
   const sourceId = ref<string | null>(null)
@@ -125,12 +125,14 @@ export function useMergeAccounts(options: {
       ? `\n\nУ поглощаемого будут отброшены привязки: ${conflicts} — у основного уже есть эти платформы.`
       : ''
 
-    dialog.openDialog({
+    dialog.openConfirm({
       title: 'Объединить аккаунты?',
       description: `«${source.login}» будет удалён, его привязки и данные перейдут к «${target.login}».\n\nОтменить это действие нельзя.${conflictsNote}`,
-      onSubmit: async () => {
+      destructive: true,
+      onConfirm: async () => {
         const result = await merge()
-        if (result) onSuccess?.()
+        if (!result) throw new Error('Merge failed')
+        onSuccess?.()
       },
     })
   }

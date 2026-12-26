@@ -38,7 +38,6 @@ export const useUser = defineStore('global/use-user', () => {
 
   const isLoggedIn = computed(() => !!user.value)
   const isRealAdmin = computed(() => user.value?.role === UserRole.ADMIN)
-  const isAdmin = isRealAdmin
   const currentUserId = computed(() => user.value?.id)
 
   /** Резолвится, когда текущий запрос /me закончился (успех, гость или таймаут). */
@@ -93,7 +92,6 @@ export const useUser = defineStore('global/use-user', () => {
     isPending,
     user,
     isLoggedIn,
-    isAdmin,
     isRealAdmin,
     isInitialized,
     currentUserId,

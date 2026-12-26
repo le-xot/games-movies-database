@@ -1,15 +1,15 @@
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
-import { useDialog } from '@/components/dialog/composables/use-dialog'
 import { unwrap, type ArtifactItemDto } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
+import { useConfirmDialog } from '@/stores/use-confirm-dialog'
 import { parseApiError } from '@/utils/api-error'
 
 const PAGE_SIZE = 50
 
 export function useAdminArtifacts() {
   const api = useApi()
-  const dialog = useDialog()
+  const dialog = useConfirmDialog()
 
   const artifacts = ref<ArtifactItemDto[]>([])
   const isLoading = ref(true)
@@ -92,10 +92,11 @@ export function useAdminArtifacts() {
     if (deletingIds.value.has(artifact.id)) return
     const label = artifact.title ? `«${artifact.title}» (${artifact.id})` : artifact.id
 
-    dialog.openDialog({
+    dialog.openConfirm({
       title: 'Удалить артефакт?',
       description: `Артефакт ${label} будет удалён с Cloudflare и перестанет открываться по публичной ссылке.`,
-      onSubmit: async () => {
+      destructive: true,
+      onConfirm: async () => {
         if (deletingIds.value.has(artifact.id)) return
         const nextDeleting = new Set(deletingIds.value)
         nextDeleting.add(artifact.id)
@@ -109,6 +110,7 @@ export function useAdminArtifacts() {
         } catch (err) {
           console.error('Failed to delete artifact:', err)
           toast.error(await parseApiError(err, 'Не удалось удалить артефакт'))
+          throw err
         } finally {
           const updated = new Set(deletingIds.value)
           updated.delete(artifact.id)

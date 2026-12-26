@@ -2,7 +2,6 @@
 import { ExternalLink, Image, Loader2, Play, Trash2, X } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { useDialog } from '@/components/dialog/composables/use-dialog'
 import MediaPoster from '@/components/media/MediaPoster.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -20,6 +19,7 @@ import { useRecordMutations } from '@/composables/use-record-mutations'
 import { RecordGrade, RecordStatus, type RecordGenre } from '@/lib/api'
 import { GENRE_REGISTRY } from '@/lib/genre-registry'
 import { GRADE_BUTTON_ORDER, GRADE_VOCABULARY, STATUS_VOCABULARY } from '@/lib/record-vocabulary'
+import { useConfirmDialog } from '@/stores/use-confirm-dialog'
 import { useRecordEditor } from '@/stores/use-record-editor'
 import { useUser } from '@/stores/use-user'
 import { generateWatchLink, toSafeHttpUrl } from '@/utils/generate-watch-link'
@@ -37,7 +37,7 @@ const user = useUser()
 const editor = useRecordEditor()
 const { isOpen, record } = storeToRefs(editor)
 const mutations = useRecordMutations()
-const dialog = useDialog()
+const dialog = useConfirmDialog()
 
 const episodeInput = ref('')
 const posterInput = ref('')
@@ -130,11 +130,13 @@ function confirmDelete() {
   const item = record.value
   if (!item) return
   const genreEntry = item.genre ? GENRE_REGISTRY[item.genre] : null
-  dialog.openDialog({
+  dialog.openConfirm({
     title: genreEntry?.deleteConfirmTitle ?? 'Удалить запись?',
     description: `Вы уверены, что хотите удалить «${item.title}»?`,
-    onSubmit: async () => {
-      await mutations.deleteRecord(item.id)
+    destructive: true,
+    onConfirm: async () => {
+      const deleted = await mutations.deleteRecord(item.id)
+      if (!deleted) throw new Error('Delete failed')
     },
   })
 }

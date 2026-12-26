@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { defineAsyncComponent, onMounted } from 'vue'
-import { useDialog } from '@/components/dialog/composables/use-dialog'
 import AppBody from '@/components/layout/app/AppBody.vue'
 import AppSidebar from '@/components/layout/app/AppSidebar.vue'
 import AppTopBar from '@/components/layout/app/AppTopBar.vue'
 import { useLazyMount } from '@/composables/use-lazy-mount'
 import { ACCOUNT_DIALOG_ON_LOAD_KEY, useAccountDialog } from '@/stores/use-account-dialog'
+import { useConfirmDialog } from '@/stores/use-confirm-dialog'
 import { useLoginDialog } from '@/stores/use-login-dialog'
 import { useRecordEditor } from '@/stores/use-record-editor'
 
@@ -16,7 +16,7 @@ const RecordEditSheet = defineAsyncComponent(
   () => import('@/components/studio/RecordEditSheet.vue'),
 )
 
-const dialog = useDialog()
+const dialog = useConfirmDialog()
 const loginDialog = useLoginDialog()
 const accountDialog = useAccountDialog()
 const recordEditor = useRecordEditor()

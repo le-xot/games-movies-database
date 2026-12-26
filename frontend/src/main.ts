@@ -9,7 +9,7 @@ import { AUTH_BOOT_TIMEOUT_MS, useUser } from '@/stores/use-user'
 import '@/assets/index.css'
 import 'vue-sonner/style.css'
 
-const APP_VERSION = '3.3.0'
+const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0'
 /** Сколько держим заставку ради баннера главной. Дольше — показываем страницу без него. */
 const HERO_IMAGE_TIMEOUT_MS = 800
 

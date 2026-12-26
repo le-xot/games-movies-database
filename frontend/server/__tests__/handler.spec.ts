@@ -103,15 +103,18 @@ describe('frontend static server', () => {
     const otherTg = await request('/tg/other')
     const site = await request('/wordle')
 
+    expect(miniApp.status).toBe(200)
     expect(miniApp.headers.get('x-frame-options')).toBeNull()
     expect(miniApp.headers.get('content-security-policy')).toContain('https://web.telegram.org')
     expect(miniApp.headers.get('content-security-policy')).toContain(
       'https://telegram.org/js/telegram-web-app.js',
     )
 
+    expect(otherTg.status).toBe(404)
     expect(otherTg.headers.get('x-frame-options')).toBe('DENY')
     expect(otherTg.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
 
+    expect(site.status).toBe(200)
     expect(site.headers.get('x-frame-options')).toBe('DENY')
     expect(site.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
   })
@@ -119,7 +122,27 @@ describe('frontend static server', () => {
   it('closes private pages from the index', async () => {
     const response = await request('/db/users/58511e26-c706-44be-af4e-be39302f35a9/ratings')
 
+    expect(response.status).toBe(200)
     expect(await response.text()).toContain('<meta name="robots" content="noindex,follow" />')
+  })
+
+  it('returns 200 for known redirect routes and 404 with SPA shell for unknown URLs', async () => {
+    for (const path of ['/db', '/db/wordle', '/cocktails', '/admin']) {
+      const res = await request(path)
+      expect(res.status).toBe(200)
+      expect(await res.text()).toContain('shell')
+    }
+
+    const unknownGet = await request('/definitely-missing')
+    expect(unknownGet.status).toBe(404)
+    expect(unknownGet.headers.get('content-type')).toContain('text/html')
+    const unknownHtml = await unknownGet.text()
+    expect(unknownHtml).toContain('shell')
+    expect(unknownHtml).toContain('<meta name="robots" content="noindex,follow" />')
+
+    const unknownHead = await request('/definitely-missing', { method: 'HEAD' })
+    expect(unknownHead.status).toBe(404)
+    expect(await unknownHead.text()).toBe('')
   })
 
   it('serves sitemap.xml above the static fallback', async () => {
@@ -136,12 +159,14 @@ describe('frontend static server', () => {
 
   it('does not let a request escape the static root or follow symlinks', async () => {
     const response = await request('/%2e%2e/%2e%2e/etc/passwd')
+    expect(response.status).toBe(404)
     expect(await response.text()).toContain('shell')
 
     const linkPath = join(root, 'leaked.txt')
     symlinkSync('/etc/hosts', linkPath)
     try {
       const symlinkRes = await request('/leaked.txt')
+      expect(symlinkRes.status).toBe(404)
       expect(symlinkRes.headers.get('content-type')).toContain('text/html')
       expect(await symlinkRes.text()).toContain('shell')
     } finally {
@@ -159,10 +184,12 @@ describe('frontend static server', () => {
 
   it('does not double-decode encoded query characters or expand $ replacement sequences', async () => {
     const encodedQuery = await request('/db/games%3Ffoo')
+    expect(encodedQuery.status).toBe(404)
     const encodedHtml = await encodedQuery.text()
     expect(encodedHtml).toContain('<meta name="robots" content="noindex,follow" />')
 
     const dollarRes = await request('/%24%27/%24%27')
+    expect(dollarRes.status).toBe(404)
     const dollarHtml = await dollarRes.text()
     expect(dollarHtml.split('<body>shell</body>').length).toBe(2)
   })
@@ -226,6 +253,7 @@ describe('frontend static server', () => {
     expect(await smallRes.text()).toBe('console.log("app")')
 
     const sidecarRes = await request('/assets/bundle-xyz789.js.br')
+    expect(sidecarRes.status).toBe(404)
     expect(sidecarRes.headers.get('content-type')).toContain('text/html')
 
     const imageRes = await request('/images/lexot.webp', {

@@ -36,7 +36,9 @@ export const GENRE_REGISTRY = {
     deleteConfirmTitle: 'Удалить игру?',
     queryKey: GENRE_QUERY_KEYS[RecordGenre.GAME],
     prefetch: (): Promise<GenreRecordsStore> =>
-      import('@/pages/games/composables/use-games').then(({ useGames }) => useGames()),
+      import('@/pages/media/genre-stores').then(({ GENRE_STORES }) =>
+        GENRE_STORES[RecordGenre.GAME].useRecords(),
+      ),
   },
   [RecordGenre.MOVIE]: {
     genre: RecordGenre.MOVIE,
@@ -48,7 +50,9 @@ export const GENRE_REGISTRY = {
     deleteConfirmTitle: 'Удалить кинчик?',
     queryKey: GENRE_QUERY_KEYS[RecordGenre.MOVIE],
     prefetch: (): Promise<GenreRecordsStore> =>
-      import('@/pages/movie/composables/use-movie').then(({ useMovie }) => useMovie()),
+      import('@/pages/media/genre-stores').then(({ GENRE_STORES }) =>
+        GENRE_STORES[RecordGenre.MOVIE].useRecords(),
+      ),
   },
   [RecordGenre.ANIME]: {
     genre: RecordGenre.ANIME,
@@ -60,7 +64,9 @@ export const GENRE_REGISTRY = {
     deleteConfirmTitle: 'Удалить анимешку?',
     queryKey: GENRE_QUERY_KEYS[RecordGenre.ANIME],
     prefetch: (): Promise<GenreRecordsStore> =>
-      import('@/pages/anime/composables/use-anime').then(({ useAnime }) => useAnime()),
+      import('@/pages/media/genre-stores').then(({ GENRE_STORES }) =>
+        GENRE_STORES[RecordGenre.ANIME].useRecords(),
+      ),
   },
   [RecordGenre.CARTOON]: {
     genre: RecordGenre.CARTOON,
@@ -72,7 +78,9 @@ export const GENRE_REGISTRY = {
     deleteConfirmTitle: 'Удалить мультик?',
     queryKey: GENRE_QUERY_KEYS[RecordGenre.CARTOON],
     prefetch: (): Promise<GenreRecordsStore> =>
-      import('@/pages/cartoon/composables/use-cartoon').then(({ useCartoon }) => useCartoon()),
+      import('@/pages/media/genre-stores').then(({ GENRE_STORES }) =>
+        GENRE_STORES[RecordGenre.CARTOON].useRecords(),
+      ),
   },
   [RecordGenre.SERIES]: {
     genre: RecordGenre.SERIES,
@@ -84,7 +92,9 @@ export const GENRE_REGISTRY = {
     deleteConfirmTitle: 'Удалить сирик?',
     queryKey: GENRE_QUERY_KEYS[RecordGenre.SERIES],
     prefetch: (): Promise<GenreRecordsStore> =>
-      import('@/pages/series/composables/use-series').then(({ useSeries }) => useSeries()),
+      import('@/pages/media/genre-stores').then(({ GENRE_STORES }) =>
+        GENRE_STORES[RecordGenre.SERIES].useRecords(),
+      ),
   },
 } as const satisfies Record<RecordGenre, GenreEntry>
 

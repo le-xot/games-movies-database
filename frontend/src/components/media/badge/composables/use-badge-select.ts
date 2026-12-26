@@ -1,4 +1,3 @@
-import { acceptHMRUpdate, defineStore } from 'pinia'
 import {
   GRADE_VOCABULARY,
   STATUS_VOCABULARY,
@@ -51,19 +50,16 @@ function toBadgeTags<T extends string>(
 
 export const statusTags = toBadgeTags(STATUS_VOCABULARY)
 export const gradeTags = toBadgeTags(GRADE_VOCABULARY)
+export const statusOptions = toBadgeOptions(statusTags)
+export const gradeOptions = toBadgeOptions(gradeTags, (tag) => `${tag.name} ${tag.label}`)
 
-export const useBadgeSelect = defineStore('use-badge-select', () => {
-  const statusOptions = toBadgeOptions(statusTags)
-  const gradeOptions = toBadgeOptions(gradeTags, (tag) => `${tag.name} ${tag.label}`)
+const BADGE_SELECT = {
+  gradeTags,
+  statusTags,
+  statusOptions,
+  gradeOptions,
+} as const
 
-  return {
-    gradeTags,
-    statusTags,
-    statusOptions,
-    gradeOptions,
-  }
-})
-
-if (import.meta.hot) {
-  import.meta.hot.accept(acceptHMRUpdate(useBadgeSelect, import.meta.hot))
+export function useBadgeSelect() {
+  return BADGE_SELECT
 }

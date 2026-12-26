@@ -25,7 +25,7 @@ test.describe('authenticated suggestions', () => {
     await expect(page.getByText('Seeded Suggestion')).toBeVisible()
 
     await page.getByRole('button', { name: 'Посоветовать' }).click()
-    const dialog = page.getByRole('alertdialog')
+    const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('heading', { name: 'Поддерживаемые сервисы' })).toBeVisible()
   })
 })

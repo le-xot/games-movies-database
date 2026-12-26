@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ArrowUpDown, EyeOff, HandPlatter, ListPlus } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
+import { ref } from 'vue'
 import { toast } from 'vue-sonner'
-import { useDialog } from '@/components/dialog/composables/use-dialog'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
 import SuggestionCard from '@/pages/suggestion/components/SuggestionCard.vue'
@@ -19,17 +20,10 @@ import type { SuggestionSortBy } from '@/pages/suggestion/composables/suggestion
 const suggestion = useSuggestion()
 const user = useUser()
 const loginDialog = useLoginDialog()
-const dialog = useDialog()
+const isSuggestDialogOpen = ref(false)
 
-/** Диалог — часть страницы: стор больше не тянет Vue-компоненты и модалку. */
 function openSuggestionDialog() {
-  dialog.openDialog({
-    title: 'Поддерживаемые сервисы',
-    customContent: SupportedServices,
-    onSubmit: () => {},
-    onCancel: () => dialog.closeDialog(),
-    component: SuggestionForm,
-  })
+  isSuggestDialogOpen.value = true
 }
 
 function handleSuggestClick() {
@@ -142,5 +136,15 @@ function handleMarkAllAsViewed() {
         <span v-else>Авторизуйтесь, чтобы посоветовать</span>
       </Button>
     </div>
+
+    <Dialog v-model:open="isSuggestDialogOpen">
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle class="w-full text-center">Поддерживаемые сервисы</DialogTitle>
+        </DialogHeader>
+        <SupportedServices class="mb-2" />
+        <SuggestionForm :open="isSuggestDialogOpen" @close="isSuggestDialogOpen = false" />
+      </DialogContent>
+    </Dialog>
   </div>
 </template>

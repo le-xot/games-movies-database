@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
@@ -5,6 +6,13 @@ import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 
 const backendTarget = process.env.VITE_BACKEND_TARGET ?? 'http://localhost:3000'
+const rootPkg = JSON.parse(
+  readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'),
+) as { version?: string }
+const frontendPkg = JSON.parse(
+  readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf8'),
+) as { version?: string }
+const appVersion = rootPkg.version ?? frontendPkg.version ?? '0.0.0'
 
 function rejectCircularChunks(): Plugin {
   return {
@@ -51,6 +59,9 @@ function rejectCircularChunks(): Plugin {
 export default defineConfig(() => {
   return {
     ...(process.env.VITE_CACHE_DIR ? { cacheDir: process.env.VITE_CACHE_DIR } : {}),
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+    },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -93,7 +104,7 @@ export default defineConfig(() => {
               },
               {
                 name: 'genre-stores',
-                test: /\/src\/pages\/(?:anime|cartoon|games|movie|series)\/composables\//,
+                test: /\/src\/pages\/media\/genre-stores\.ts$/,
                 priority: 15,
               },
             ],

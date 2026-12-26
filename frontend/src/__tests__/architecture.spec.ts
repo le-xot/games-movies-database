@@ -73,6 +73,111 @@ async function collectFiles(dir: string): Promise<string[]> {
   return files
 }
 
+const COLADA_API_PATTERN =
+  /\b(?:useQuery|defineQuery|useInfiniteQuery|createRecordsStore|useRecordsList|useMutation|defineMutation|useQueryCache)\b/
+const QUERY_CALL_PATTERN =
+  /\b(?:useQuery|defineQuery|useInfiniteQuery|createRecordsStore|useRecordsList)\b/
+const CANONICAL_KEY_SOURCES = new Set([
+  '@/composables/query-keys',
+  '@/lib/genre-keys',
+  '@/lib/genre-registry',
+])
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function findHardcodedQueryKeyOffenders(
+  code: string,
+  options?: { requireCanonicalImport?: boolean },
+): string[] {
+  if (!COLADA_API_PATTERN.test(code)) return []
+
+  const reasons: string[] = []
+  const inlineArrayLiteralRoot =
+    /\b(?:key|queryKey)\s*:\s*(?:\([^)]*\)\s*=>\s*(?:\{\s*return\s*)?)?\(?\s*\[\s*['"`]/
+  const inlineStringQueryKey = /\bqueryKey\s*:\s*(?:\([^)]*\)\s*=>\s*(?:\{\s*return\s*)?)?\s*['"`]/
+  const cacheLiteralRoot = /\b(?:setQueryData|getQueryData)\s*(?:<[^>]*>)?\s*\(\s*\[\s*['"`]/
+
+  if (inlineArrayLiteralRoot.test(code) || inlineStringQueryKey.test(code)) {
+    reasons.push('строковый литерал в корне key/queryKey')
+  }
+  if (cacheLiteralRoot.test(code)) {
+    reasons.push('строковый литерал в корне setQueryData/getQueryData')
+  }
+
+  const localStringConsts = new Set<string>()
+  for (const match of code.matchAll(
+    /\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::\s*string)?\s*=\s*['"`](?:\\.|[^'"`\n])*['"`]/g,
+  )) {
+    const name = match[1]
+    if (name) localStringConsts.add(name)
+  }
+
+  const localArrayBuilders = new Set<string>()
+  for (const match of code.matchAll(
+    /\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:\([^)]*\)\s*=>\s*(?:\{\s*return\s*)?)?\(?\s*\[\s*(?:['"`]|([A-Za-z_$][\w$]*)\b)/g,
+  )) {
+    const fnName = match[1]
+    const rootIdent = match[2]
+    if (fnName && (!rootIdent || localStringConsts.has(rootIdent))) {
+      localArrayBuilders.add(fnName)
+    }
+  }
+  for (const match of code.matchAll(
+    /\bfunction\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)[^{]*\{[\s\S]*?\breturn\s+\[\s*(?:['"`]|([A-Za-z_$][\w$]*)\b)/g,
+  )) {
+    const fnName = match[1]
+    const rootIdent = match[2]
+    if (fnName && (!rootIdent || localStringConsts.has(rootIdent))) {
+      localArrayBuilders.add(fnName)
+    }
+  }
+
+  for (const builder of localArrayBuilders) {
+    const escaped = escapeRegex(builder)
+    const isKeyHelper = /key/i.test(builder)
+    const usedAsKey =
+      new RegExp(
+        `\\b(?:key|queryKey)\\s*:\\s*(?:\\([^)]*\\)\\s*=>\\s*(?:\\{\\s*return\\s*)?)?${escaped}\\b`,
+      ).test(code) ||
+      new RegExp(`\\b(?:setQueryData|getQueryData)\\s*(?:<[^>]*>)?\\s*\\(\\s*${escaped}\\b`).test(
+        code,
+      )
+    if (isKeyHelper || usedAsKey) {
+      reasons.push(`локальный билдер ${builder} возвращает неканонический корень query-ключа`)
+    }
+  }
+
+  for (const name of localStringConsts) {
+    const escaped = escapeRegex(name)
+    const usedAsKeyRoot =
+      new RegExp(
+        `\\b(?:key|queryKey)\\s*:\\s*(?:\\([^)]*\\)\\s*=>\\s*(?:\\{\\s*return\\s*)?)?\\(?\\s*\\[\\s*${escaped}\\b`,
+      ).test(code) ||
+      new RegExp(
+        `\\bqueryKey\\s*:\\s*(?:\\([^)]*\\)\\s*=>\\s*(?:\\{\\s*return\\s*)?)?\\s*${escaped}\\b`,
+      ).test(code) ||
+      new RegExp(
+        `\\b(?:setQueryData|getQueryData)\\s*(?:<[^>]*>)?\\s*\\(\\s*\\[\\s*${escaped}\\b`,
+      ).test(code)
+    if (usedAsKeyRoot) {
+      reasons.push(`локальная строковая константа ${name} используется как корень query-ключа`)
+    }
+  }
+
+  if (options?.requireCanonicalImport !== false && QUERY_CALL_PATTERN.test(code)) {
+    const specs = extractImportSpecifiers(code)
+    if (!specs.some((spec) => CANONICAL_KEY_SOURCES.has(spec))) {
+      reasons.push(
+        'вызов запроса без импорта корня из composables/query-keys, lib/genre-keys или lib/genre-registry',
+      )
+    }
+  }
+
+  return reasons
+}
+
 describe('архитектура frontend', () => {
   it('соблюдает нейминг: .vue в PascalCase (кроме app.vue), .ts в kebab-case', async () => {
     const files = [...(await collectFiles(SRC_ROOT)), ...(await collectFiles(SERVER_ROOT))]
@@ -123,24 +228,76 @@ describe('архитектура frontend', () => {
       (file) => file.endsWith('.ts') || file.endsWith('.vue'),
     )
     const offenders: string[] = []
-    const coladaQueryPattern = /\b(?:useQuery|defineQuery|useInfiniteQuery|useRecordsList)\b/
-    const stringLiteralRootPattern = /\bkey\s*:\s*(?:\([^)]*\)\s*=>\s*)?\[\s*['"`]/
 
     for (const file of files) {
       const rel = relative(SRC_ROOT, file)
       if (isTestPath(rel)) continue
 
       const code = stripComments(extractScriptCode(file, await readFile(file, 'utf8')))
-      if (!coladaQueryPattern.test(code)) continue
-
-      if (stringLiteralRootPattern.test(code)) {
-        offenders.push(
-          `${rel}: корень query-ключа должен быть импортированной константой из composables/query-keys.ts или lib/genre-keys.ts`,
-        )
+      const reasons = findHardcodedQueryKeyOffenders(code, {
+        requireCanonicalImport: !rel.startsWith('composables/factories/'),
+      })
+      for (const reason of reasons) {
+        offenders.push(`${rel}: ${reason}`)
       }
     }
 
     expect(offenders.sort()).toEqual([])
+  })
+
+  it('ловушка query-ключей ловит обходы через хелперы, локальные константы, setQueryData и createRecordsStore', () => {
+    const helperWrapped = `
+      import { useQuery } from '@pinia/colada'
+      import { USER_QUERY_KEY } from '@/composables/query-keys'
+      const customKey = () => ['hardcoded', USER_QUERY_KEY]
+      useQuery({ key: customKey, query: async () => 1 })
+    `
+    expect(findHardcodedQueryKeyOffenders(helperWrapped).length).toBeGreaterThan(0)
+
+    const functionHelperWrapped = `
+      import { useQuery } from '@pinia/colada'
+      import { USER_QUERY_KEY } from '@/composables/query-keys'
+      function buildKey() { return ['hardcoded', USER_QUERY_KEY] }
+      useQuery({ key: buildKey, query: async () => 1 })
+    `
+    expect(findHardcodedQueryKeyOffenders(functionHelperWrapped).length).toBeGreaterThan(0)
+
+    const localConstRoot = `
+      import { useQuery } from '@pinia/colada'
+      import { USER_QUERY_KEY } from '@/composables/query-keys'
+      const LOCAL = 'foo'
+      useQuery({ key: [LOCAL, USER_QUERY_KEY], query: async () => 1 })
+    `
+    expect(findHardcodedQueryKeyOffenders(localConstRoot).length).toBeGreaterThan(0)
+
+    const cacheSetLiteral = `
+      import { useQueryCache } from '@pinia/colada'
+      const queryCache = useQueryCache()
+      queryCache.setQueryData<number>(['foo'], 1)
+    `
+    expect(findHardcodedQueryKeyOffenders(cacheSetLiteral).length).toBeGreaterThan(0)
+
+    const recordsStoreLiteral = `
+      import { createRecordsStore } from '@/composables/factories/create-records-store'
+      createRecordsStore({ queryKey: 'foo', paramsStore })
+    `
+    expect(findHardcodedQueryKeyOffenders(recordsStoreLiteral).length).toBeGreaterThan(0)
+
+    const mutationLiteral = `
+      import { useMutation } from '@pinia/colada'
+      useMutation({ key: ['hardcoded-mutation'], mutation: async () => {} })
+    `
+    expect(findHardcodedQueryKeyOffenders(mutationLiteral).length).toBeGreaterThan(0)
+
+    const validUsage = `
+      import { useQuery, useQueryCache } from '@pinia/colada'
+      import { USER_QUERY_KEY } from '@/composables/query-keys'
+      const userKey = () => [USER_QUERY_KEY, 'profile'] as const
+      const queryCache = useQueryCache()
+      useQuery({ key: userKey, query: async () => null })
+      queryCache.setQueryData(userKey(), null)
+    `
+    expect(findHardcodedQueryKeyOffenders(validUsage)).toEqual([])
   })
 
   it('изолирует страницы: pages/<pageA> не импортирует pages/<pageB>', async () => {
@@ -210,13 +367,14 @@ describe('архитектура frontend', () => {
     expect(offenders.sort()).toEqual([])
   })
 
-  it('не содержит @ts-ignore, @ts-expect-error, @ts-nocheck и eslint/oxlint-disable в прод-коде', async () => {
+  it('не содержит @ts-ignore, @ts-expect-error, @ts-nocheck, @vue-* и eslint/oxlint-disable в прод-коде', async () => {
     const files = [...(await collectFiles(SRC_ROOT)), ...(await collectFiles(SERVER_ROOT))].filter(
       (file) => file.endsWith('.ts') || file.endsWith('.vue'),
     )
     const offenders: string[] = []
     const suppressionPattern =
       /@(?:ts-ignore|ts-expect-error|ts-nocheck)\b|\b(?:eslint|oxlint)-disable\b/
+    const vueSuppressionPattern = /@(?:vue-ignore|vue-expect-error|vue-nocheck)\b/
 
     for (const file of files) {
       const rel = relative(FRONTEND_ROOT, file)
@@ -225,7 +383,9 @@ describe('архитектура frontend', () => {
       }
 
       const text = await readFile(file, 'utf8')
-      if (suppressionPattern.test(text)) {
+      const hasForbiddenVueSuppression =
+        !rel.startsWith('src/components/ui/') && vueSuppressionPattern.test(text)
+      if (suppressionPattern.test(text) || hasForbiddenVueSuppression) {
         offenders.push(`${rel}: убери подавление и исправь тип или правило по первопричине`)
       }
     }

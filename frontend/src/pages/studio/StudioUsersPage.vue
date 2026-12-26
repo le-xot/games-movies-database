@@ -13,11 +13,13 @@ import { UserRole } from '@/lib/api'
 import { PLATFORM_REGISTRY, type PlatformMeta } from '@/lib/platform-registry'
 import PlatformBadge from '@/pages/studio/components/PlatformBadge.vue'
 import {
+  formatStudioFullDate,
+  formatStudioShortDate,
+} from '@/pages/studio/composables/studio-date-format'
+import {
   STUDIO_PLATFORM_ORDER,
   computePlatformUserCounts,
   filterStudioUsers,
-  formatUserFullDate,
-  formatUserShortDate,
   sortUserAccounts,
   type StudioUsersPlatformFilter,
 } from '@/pages/studio/composables/studio-users-helpers'
@@ -299,10 +301,10 @@ async function copyId(id: string) {
 
           <div
             class="text-muted-foreground pl-12 text-xs tabular-nums md:pl-0"
-            :title="formatUserFullDate(user.createdAt)"
+            :title="formatStudioFullDate(user.createdAt)"
           >
             <span class="md:hidden">Регистрация: </span>
-            {{ formatUserShortDate(user.createdAt) }}
+            {{ formatStudioShortDate(user.createdAt) }}
           </div>
 
           <div class="absolute top-2.5 right-3 flex justify-end md:static">

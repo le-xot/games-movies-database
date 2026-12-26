@@ -2,23 +2,22 @@ import { PiniaColada } from '@pinia/colada'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from '@/app.vue'
-import { STORAGE_KEYS, VERSIONED_STORAGE_KEYS } from '@/lib/storage-keys'
+import { STORAGE_KEYS, STORAGE_SCHEMA_VERSION, VERSIONED_STORAGE_KEYS } from '@/lib/storage-keys'
 import { prepareTelegramMiniApp } from '@/lib/telegram-webapp'
 import { router } from '@/router/router'
 import { AUTH_BOOT_TIMEOUT_MS, useUser } from '@/stores/use-user'
 import '@/assets/index.css'
 import 'vue-sonner/style.css'
 
-const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0'
 /** Сколько держим заставку ради баннера главной. Дольше — показываем страницу без него. */
 const HERO_IMAGE_TIMEOUT_MS = 800
 
 const storedVersion = localStorage.getItem(STORAGE_KEYS.appVersion)
-if (storedVersion !== APP_VERSION) {
+if (storedVersion !== STORAGE_SCHEMA_VERSION) {
   for (const key of VERSIONED_STORAGE_KEYS) {
     localStorage.removeItem(key)
   }
-  localStorage.setItem(STORAGE_KEYS.appVersion, APP_VERSION)
+  localStorage.setItem(STORAGE_KEYS.appVersion, STORAGE_SCHEMA_VERSION)
 }
 
 function isSameOriginPath(targetPath: string): boolean {

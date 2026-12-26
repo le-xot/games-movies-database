@@ -15,22 +15,24 @@ export const useConfirmDialog = defineStore('global/confirm-dialog', () => {
   const isOpen = ref(false)
   const isPending = ref(false)
   const dialogState = ref<ConfirmDialogState | null>(null)
+  let activeSession = 0
 
   function openConfirm(state: ConfirmDialogState) {
+    activeSession += 1
     dialogState.value = state
     isOpen.value = true
   }
 
   async function confirm() {
+    if (!isOpen.value || isPending.value || !dialogState.value) return
     const current = dialogState.value
-    if (!current || isPending.value) return
+    const session = activeSession
 
     isPending.value = true
     try {
       await current.onConfirm()
-      if (dialogState.value === current) {
+      if (activeSession === session) {
         isOpen.value = false
-        dialogState.value = null
       }
     } catch (err) {
       console.error('Confirm dialog action failed:', err)
@@ -40,10 +42,9 @@ export const useConfirmDialog = defineStore('global/confirm-dialog', () => {
   }
 
   function closeConfirm() {
-    if (isPending.value) return
+    if (!isOpen.value || isPending.value) return
     const onCancel = dialogState.value?.onCancel
     isOpen.value = false
-    dialogState.value = null
     onCancel?.()
   }
 

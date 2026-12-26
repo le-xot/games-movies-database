@@ -50,7 +50,12 @@ describe('useConfirmDialog', () => {
 
     expect(dialog.isPending).toBe(false)
     expect(dialog.isOpen).toBe(false)
-    expect(dialog.dialogState).toBeNull()
+    // Содержимое остаётся для 200ms анимации закрытия, но повторные вызовы игнорируются.
+    expect(dialog.dialogState?.title).toBe('Удалить?')
+    expect(dialog.dialogState?.destructive).toBe(true)
+
+    await dialog.confirm()
+    expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
   it('ignores closeConfirm while pending', async () => {
@@ -80,6 +85,11 @@ describe('useConfirmDialog', () => {
 
     expect(dialog.isPending).toBe(false)
     expect(dialog.isOpen).toBe(false)
+    expect(dialog.dialogState?.title).toBe('Подтверждение')
+
+    // После успешного подтверждения closeConfirm не должен дергать onCancel.
+    dialog.closeConfirm()
+    expect(onCancel).not.toHaveBeenCalled()
   })
 
   it('stays open and resets isPending when onConfirm rejects asynchronously', async () => {
@@ -104,7 +114,7 @@ describe('useConfirmDialog', () => {
     // После ошибки диалог можно закрыть вручную.
     dialog.closeConfirm()
     expect(dialog.isOpen).toBe(false)
-    expect(dialog.dialogState).toBeNull()
+    expect(dialog.dialogState?.title).toBe('Удалить?')
   })
 
   it('stays open and does not propagate when onConfirm throws synchronously', async () => {
@@ -130,20 +140,24 @@ describe('useConfirmDialog', () => {
     const dialog = useConfirmDialog()
     const onCancel = mock(() => {})
 
+    const onConfirm = mock(() => {})
+
     dialog.openConfirm({
       title: 'Cancelable',
-      onConfirm: () => {},
+      onConfirm,
       onCancel,
     })
 
     dialog.closeConfirm()
     expect(dialog.isOpen).toBe(false)
-    expect(dialog.dialogState).toBeNull()
+    expect(dialog.dialogState?.title).toBe('Cancelable')
     expect(onCancel).toHaveBeenCalledTimes(1)
 
-    // Повторное закрытие уже закрытого диалога не дёргает onCancel повторно.
+    // Повторное закрытие или подтверждение уже закрытого диалога — no-op.
     dialog.closeConfirm()
+    await dialog.confirm()
     expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(onConfirm).not.toHaveBeenCalled()
 
     dialog.openConfirm({
       title: 'Step 1',

@@ -1,8 +1,4 @@
 import { AccountPlatform, UserRole } from '@/lib/api'
-import {
-  formatStudioFullDate,
-  formatStudioShortDate,
-} from '@/pages/studio/composables/studio-date-format'
 import type { UserEntity } from '@/lib/api'
 import type { UserAccount } from '@/pages/studio/composables/use-studio-users'
 
@@ -98,12 +94,4 @@ export function filterStudioUsers(
 
     return a.login.localeCompare(b.login, 'ru')
   })
-}
-
-export function formatUserShortDate(iso: string): string {
-  return formatStudioShortDate(iso)
-}
-
-export function formatUserFullDate(iso: string): string {
-  return formatStudioFullDate(iso)
 }

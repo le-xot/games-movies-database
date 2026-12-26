@@ -1,7 +1,3 @@
-import {
-  formatStudioFullDate,
-  formatStudioShortDate,
-} from '@/pages/studio/composables/studio-date-format'
 import type { ArtifactItemDto } from '@/lib/api'
 
 const ALLOWED_HTTPS_HOSTS = new Set(['artifacts.le-xot.dev'])
@@ -28,14 +24,6 @@ export function formatArtifactSize(bytes: number | null): string {
   if (bytes < 1024) return `${Math.round(bytes)} Б`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`
   return `${(bytes / (1024 * 1024)).toFixed(2)} МБ`
-}
-
-export function formatArtifactShortDate(iso: string | null): string {
-  return formatStudioShortDate(iso)
-}
-
-export function formatArtifactFullDate(iso: string | null): string {
-  return formatStudioFullDate(iso)
 }
 
 export function filterStudioArtifacts(

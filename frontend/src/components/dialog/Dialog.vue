@@ -2,7 +2,6 @@
 import { Loader2 } from '@lucide/vue'
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -10,7 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { useConfirmDialog } from '@/stores/use-confirm-dialog'
 
 const dialog = useConfirmDialog()
@@ -32,19 +31,17 @@ function handleOpenChange(open: boolean) {
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel :disabled="dialog.isPending" @click.prevent="dialog.closeConfirm()">
+        <AlertDialogCancel :disabled="dialog.isPending">
           {{ dialog.dialogState?.cancelLabel ?? 'Отменить' }}
         </AlertDialogCancel>
-        <AlertDialogAction
+        <Button
+          :variant="dialog.dialogState?.destructive ? 'destructive' : 'default'"
           :disabled="dialog.isPending"
-          :class="
-            dialog.dialogState?.destructive ? buttonVariants({ variant: 'destructive' }) : undefined
-          "
-          @click.prevent="dialog.confirm()"
+          @click="dialog.confirm()"
         >
           <Loader2 v-if="dialog.isPending" class="size-4 animate-spin" />
           {{ dialog.dialogState?.confirmLabel ?? 'Подтвердить' }}
-        </AlertDialogAction>
+        </Button>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>

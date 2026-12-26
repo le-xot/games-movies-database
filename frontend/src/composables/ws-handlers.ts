@@ -6,6 +6,7 @@ import {
   STUDIO_RECORDS_QUERY_KEY,
   STUDIO_USERS_QUERY_KEY,
   SUGGESTION_QUERY_KEY,
+  USER_QUERY_KEY,
   USER_RATINGS_QUERY_KEY,
   WORDLE_LEADERBOARD_KEY,
 } from '@/composables/query-keys'
@@ -37,7 +38,10 @@ const STATIC_HANDLERS = {
  */
 export function buildWsHandlers(deps: WsHandlerDeps): Record<CoalescerKey, () => void> {
   const handlers: Record<string, () => void> = {
-    user: () => deps.refetchUser(),
+    user: () => {
+      deps.refetchUser()
+      deps.invalidate([USER_QUERY_KEY])
+    },
   }
 
   for (const [key, queryKey] of Object.entries(STATIC_HANDLERS)) {

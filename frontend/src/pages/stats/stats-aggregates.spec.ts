@@ -32,9 +32,9 @@ describe('buildBreakdownRows', () => {
       categories,
     )
 
-    expect(rows.map((row) => [row.genre, row.index, row.label, row.counts])).toEqual([
-      [RecordGenre.GAME, 0, 'Игры', [2, 0]],
-      [RecordGenre.MOVIE, 1, 'Фильмы', [4, 1]],
+    expect(rows.map((row) => [row.genre, row.label, row.counts])).toEqual([
+      [RecordGenre.GAME, 'Игры', [2, 0]],
+      [RecordGenre.MOVIE, 'Фильмы', [4, 1]],
     ])
   })
 
@@ -65,8 +65,8 @@ describe('buildDisplayBreakdownRows', () => {
       { key: RecordStatus.DROP, label: 'Дроп', color: '#6e3630' },
     ]
     const rows = [
-      { index: 0, genre: RecordGenre.MOVIE, label: 'Фильмы', counts: [8, 2] },
-      { index: 1, genre: RecordGenre.GAME, label: 'Игры', counts: [2, 0] },
+      { genre: RecordGenre.MOVIE, label: 'Фильмы', counts: [8, 2] },
+      { genre: RecordGenre.GAME, label: 'Игры', counts: [2, 0] },
     ]
 
     const pct = buildDisplayBreakdownRows(rows, categories, 'status', 'pct')

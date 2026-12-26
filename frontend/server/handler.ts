@@ -1,7 +1,7 @@
 import { lstat, realpath } from 'node:fs/promises'
 import { normalize, resolve, sep } from 'node:path'
 import { isCompressiblePath, parseAcceptedEncodings } from './compression'
-import { buildSitemap, DEFAULT_SITE_URL, hasExplicitPageMeta, injectPageMeta } from './page-meta'
+import { buildSitemap, DEFAULT_SITE_URL, injectPageMeta, isKnownClientRoute } from './page-meta'
 import { buildSecurityHeaders } from './security-headers'
 import { setAssetCacheHeaders } from './static-cache-headers'
 import type { FrontendMetricsCollector, FrontendRequestKind } from './metrics'
@@ -216,7 +216,7 @@ export function createFrontendHandler(options: FrontendHandlerOptions) {
       })
       applyHeaders(headers, baseSecurity)
 
-      const status = hasExplicitPageMeta(pathname) ? 200 : 404
+      const status = isKnownClientRoute(pathname) ? 200 : 404
 
       if (headOnly) {
         return record('spa', new Response(null, { status, headers }))

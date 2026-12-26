@@ -4,8 +4,8 @@ import { resolve } from 'node:path'
 import {
   buildSitemap,
   getCanonicalPagePaths,
-  hasExplicitPageMeta,
   injectPageMeta,
+  isKnownClientRoute,
   normalizePath,
   resolvePageMeta,
 } from '../page-meta'
@@ -130,9 +130,9 @@ describe('page meta', () => {
       if (key === 'notFound') continue
       routerStaticPaths.add(path)
       const samplePath = path.replaceAll(/:[a-zA-Z0-9_]+/g, 'sample')
-      if (!hasExplicitPageMeta(samplePath)) {
+      if (!isKnownClientRoute(samplePath)) {
         uncovered.push(
-          `${key} (${path}): добавь запись в frontend/server/page-meta.ts (PAGES или PRIVATE_PATHS)`,
+          `${key} (${path}): добавь запись в frontend/server/page-meta.ts (PAGES или KNOWN_PRIVATE_ROUTES/KNOWN_PARAM_ROUTES)`,
         )
       }
     }
@@ -212,5 +212,26 @@ describe('page meta', () => {
     }
 
     expect(mismatches).toEqual([])
+  })
+
+  it('matches only exact known client routes and rejects unknown subpaths under private prefixes', () => {
+    for (const known of [
+      '/studio/users',
+      '/admin/users',
+      '/auth/callback/twitch',
+      '/db/users/123/ratings',
+    ]) {
+      expect(isKnownClientRoute(known)).toBe(true)
+    }
+
+    for (const unknown of [
+      '/studio/missing',
+      '/admin/foo',
+      '/auth/callback/unknown',
+      '/db/users/123/ratings/extra',
+    ]) {
+      expect(isKnownClientRoute(unknown)).toBe(false)
+      expect(resolvePageMeta(unknown).indexable).toBe(false)
+    }
   })
 })

@@ -127,18 +127,34 @@ describe('frontend static server', () => {
   })
 
   it('returns 200 for known redirect routes and 404 with SPA shell for unknown URLs', async () => {
-    for (const path of ['/db', '/db/wordle', '/cocktails', '/admin']) {
+    for (const path of [
+      '/db',
+      '/db/wordle',
+      '/cocktails',
+      '/admin',
+      '/studio/users',
+      '/admin/users',
+      '/auth/callback/twitch',
+      '/db/users/123/ratings',
+    ]) {
       const res = await request(path)
       expect(res.status).toBe(200)
       expect(await res.text()).toContain('shell')
     }
 
-    const unknownGet = await request('/definitely-missing')
-    expect(unknownGet.status).toBe(404)
-    expect(unknownGet.headers.get('content-type')).toContain('text/html')
-    const unknownHtml = await unknownGet.text()
-    expect(unknownHtml).toContain('shell')
-    expect(unknownHtml).toContain('<meta name="robots" content="noindex,follow" />')
+    for (const path of [
+      '/definitely-missing',
+      '/studio/missing',
+      '/admin/foo',
+      '/auth/callback/unknown',
+    ]) {
+      const unknownGet = await request(path)
+      expect(unknownGet.status).toBe(404)
+      expect(unknownGet.headers.get('content-type')).toContain('text/html')
+      const unknownHtml = await unknownGet.text()
+      expect(unknownHtml).toContain('shell')
+      expect(unknownHtml).toContain('<meta name="robots" content="noindex,follow" />')
+    }
 
     const unknownHead = await request('/definitely-missing', { method: 'HEAD' })
     expect(unknownHead.status).toBe(404)

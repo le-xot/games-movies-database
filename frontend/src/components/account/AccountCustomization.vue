@@ -40,6 +40,7 @@ const {
   key: customizationQueryKey,
   query: () => unwrap(api.auth.me.customization.get()),
   enabled: () => userStore.isLoggedIn,
+  staleTime: 0,
   placeholderData: (prev) => prev,
 })
 

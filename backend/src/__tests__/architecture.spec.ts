@@ -39,7 +39,7 @@ function extractSpecifiers(code: string, options?: { skipTypeOnly?: boolean }): 
   const specs: string[] = []
   const cleaned = options?.skipTypeOnly
     ? code.replace(
-        /^\s*(?:import\s+type\s+[\s\S]*?|export\s+type\s+(?:\*(?:\s+as\s+\w+)?|\{[^}]*\}))\s*from\s*['"][^'"]+['"]/gm,
+        /^\s*(?:import\s+type\s+(?:\{[^}]*\}|[^;{}=\n]+)|export\s+type\s+(?:\*(?:\s+as\s+\w+)?|\{[^}]*\}))\s+from\s*['"][^'"]+['"]/gm,
         '',
       )
     : code

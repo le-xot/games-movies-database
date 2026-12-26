@@ -18,8 +18,15 @@ export const STORAGE_KEYS = {
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS]
 
 /**
- * Ключи, которые сбрасываются при смене версии приложения. Список обязан быть
- * подмножеством `STORAGE_KEYS` — это проверяет тест `storage-keys.spec.ts`.
+ * Версия схемы данных в `localStorage`. Увеличивай только при несовместимом
+ * изменении формата ключей из `VERSIONED_STORAGE_KEYS`: при смене значения они
+ * сбрасываются при старте приложения (а не при каждом патч-деплое).
+ */
+export const STORAGE_SCHEMA_VERSION = '3.3.0'
+
+/**
+ * Ключи, которые сбрасываются при смене `STORAGE_SCHEMA_VERSION`. Список обязан
+ * быть подмножеством `STORAGE_KEYS` — это проверяет тест `storage-keys.spec.ts`.
  */
 export const VERSIONED_STORAGE_KEYS: readonly StorageKey[] = [
   STORAGE_KEYS.viewedSuggestions,

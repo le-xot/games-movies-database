@@ -77,7 +77,6 @@ export interface BreakdownCategory {
 }
 
 export interface GenreBreakdownRow {
-  index: number
   genre: RecordGenre
   label: string
   counts: number[]

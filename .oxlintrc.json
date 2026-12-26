@@ -15,12 +15,6 @@
     "eslint/eqeqeq": ["error", "smart"],
     "eslint/require-await": "error",
     "eslint/no-unused-vars": "warn",
-    "eslint/no-underscore-dangle": [
-      "warn",
-      {
-        "allow": ["__APP_VERSION__"]
-      }
-    ],
     "eslint/no-console": "off",
     "eslint/no-alert": "off",
     "promise/always-return": "off",

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { AccountPlatform, UserRole, type UserEntity } from '@/lib/api'
 import {
+  formatStudioFullDate,
+  formatStudioShortDate,
+} from '@/pages/studio/composables/studio-date-format'
+import {
   computePlatformUserCounts,
   filterStudioUsers,
-  formatUserFullDate,
-  formatUserShortDate,
   sortUserAccounts,
 } from '@/pages/studio/composables/studio-users-helpers'
 import type { UserAccount } from '@/pages/studio/composables/use-studio-users'
@@ -145,9 +147,9 @@ describe('studio-users-helpers', () => {
   })
 
   it('formats valid and invalid dates safely', () => {
-    expect(formatUserShortDate('2026-03-15T10:00:00.000Z')).toMatch(/15.+2026/)
-    expect(formatUserShortDate('not-a-date')).toBe('—')
-    expect(formatUserFullDate('2026-03-15T10:00:00.000Z')).toMatch(/2026/)
-    expect(formatUserFullDate('not-a-date')).toBe('')
+    expect(formatStudioShortDate('2026-03-15T10:00:00.000Z')).toMatch(/15.+2026/)
+    expect(formatStudioShortDate('not-a-date')).toBe('—')
+    expect(formatStudioFullDate('2026-03-15T10:00:00.000Z')).toMatch(/2026/)
+    expect(formatStudioFullDate('not-a-date')).toBe('')
   })
 })

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import {
   filterStudioArtifacts,
-  formatArtifactFullDate,
-  formatArtifactShortDate,
   formatArtifactSize,
   isSafeArtifactUrl,
 } from '@/pages/studio/composables/studio-artifacts-helpers'
+import {
+  formatStudioFullDate,
+  formatStudioShortDate,
+} from '@/pages/studio/composables/studio-date-format'
 import type { ArtifactItemDto } from '@/lib/api'
 
 function makeArtifact(overrides: Partial<ArtifactItemDto> = {}): ArtifactItemDto {
@@ -45,15 +47,15 @@ describe('studio artifacts helpers', () => {
   })
 
   it('formats valid and invalid short/full dates without trailing year suffix', () => {
-    expect(formatArtifactShortDate(null)).toBe('—')
-    expect(formatArtifactShortDate('not-a-date')).toBe('—')
-    const shortDate = formatArtifactShortDate('2026-12-09T12:00:00.000Z')
+    expect(formatStudioShortDate(null)).toBe('—')
+    expect(formatStudioShortDate('not-a-date')).toBe('—')
+    const shortDate = formatStudioShortDate('2026-12-09T12:00:00.000Z')
     expect(shortDate).toMatch(/9.+2026/)
     expect(shortDate).not.toMatch(/г\.$/)
 
-    expect(formatArtifactFullDate(null)).toBe('')
-    expect(formatArtifactFullDate('not-a-date')).toBe('')
-    expect(formatArtifactFullDate('2026-12-09T12:00:00.000Z')).toMatch(/2026/)
+    expect(formatStudioFullDate(null)).toBe('')
+    expect(formatStudioFullDate('not-a-date')).toBe('')
+    expect(formatStudioFullDate('2026-12-09T12:00:00.000Z')).toMatch(/2026/)
   })
 
   it('filters by title, id, or exact URL without matching domain/scheme substrings', () => {

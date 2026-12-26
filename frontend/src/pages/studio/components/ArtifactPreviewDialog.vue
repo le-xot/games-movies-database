@@ -12,10 +12,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import {
-  formatArtifactFullDate,
   formatArtifactSize,
   isSafeArtifactUrl,
 } from '@/pages/studio/composables/studio-artifacts-helpers'
+import { formatStudioFullDate } from '@/pages/studio/composables/studio-date-format'
 import type { ArtifactItemDto } from '@/lib/api'
 
 const FRAME_LOAD_TIMEOUT_MS = 12_000
@@ -150,7 +150,7 @@ async function copyUrl() {
               <span aria-hidden="true">·</span>
               <span class="tabular-nums">
                 {{
-                  formatArtifactFullDate(displayedArtifact.updatedAt ?? displayedArtifact.createdAt)
+                  formatStudioFullDate(displayedArtifact.updatedAt ?? displayedArtifact.createdAt)
                 }}
               </span>
             </template>

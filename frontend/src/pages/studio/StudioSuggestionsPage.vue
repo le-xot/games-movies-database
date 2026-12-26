@@ -156,7 +156,11 @@ async function saveSuggestionLimit() {
       <div class="flex flex-col gap-1">
         <div class="flex items-baseline gap-2.5">
           <h1 class="text-2xl font-semibold tracking-tight">Разбор советов</h1>
-          <Skeleton v-if="suggestion.isLoading" class="h-4 w-12" aria-hidden="true" />
+          <Skeleton
+            v-if="suggestion.isLoading && !suggestion.suggestions"
+            class="h-4 w-12"
+            aria-hidden="true"
+          />
           <span v-else class="text-muted-foreground text-sm">
             {{ suggestion.suggestions?.length ?? 0 }}
           </span>

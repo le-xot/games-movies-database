@@ -22,7 +22,7 @@ export function sumCounts(rows: Array<{ count: number }>): number {
   return rows.reduce((sum, row) => sum + row.count, 0)
 }
 
-/** Разрез «жанр × категория»: только жанры с данными, индексы подряд, как в GENRE_ORDER. */
+/** Разрез «жанр × категория»: только жанры с данными, в порядке `GENRE_ORDER`. */
 export function buildBreakdownRows(
   entries: BreakdownEntry[],
   categories: BreakdownCategory[],
@@ -34,9 +34,7 @@ export function buildBreakdownRows(
       (category) =>
         entries.find((entry) => entry.genre === genre && entry.key === category.key)?.count ?? 0,
     ),
-  }))
-    .filter((row) => row.counts.some((count) => count > 0))
-    .map((row, index) => ({ index, ...row }))
+  })).filter((row) => row.counts.some((count) => count > 0))
 }
 
 function rowTotal(row: GenreBreakdownRow): number {

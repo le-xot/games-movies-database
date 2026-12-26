@@ -3,7 +3,6 @@ import { computed, onScopeDispose, ref, toValue, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import {
   ACCOUNT_CONNECTIONS_QUERY_KEY,
-  TELEGRAM_BOT_INFO_QUERY_KEY,
   WEATHER_NOTIFICATION_QUERY_KEY,
   WORDLE_NOTIFICATION_QUERY_KEY,
 } from '@/composables/query-keys'
@@ -73,12 +72,12 @@ export function useTelegramLink(options: UseTelegramLinkOptions = {}) {
   })
 
   const { mutateAsync: createLinkMutation, isLoading: isCreatingLink } = useMutation({
-    key: [TELEGRAM_BOT_INFO_QUERY_KEY, 'link'],
+    key: [ACCOUNT_CONNECTIONS_QUERY_KEY, 'telegram-link'],
     mutation: () => unwrap(api.telegram.notifications.link.post()),
   })
 
   const { mutateAsync: disconnectMutation, isLoading: isDisconnecting } = useMutation({
-    key: [TELEGRAM_BOT_INFO_QUERY_KEY, 'disconnect'],
+    key: [ACCOUNT_CONNECTIONS_QUERY_KEY, 'telegram-disconnect'],
     mutation: () => assertOk(api.telegram.notifications.delete()),
   })
 

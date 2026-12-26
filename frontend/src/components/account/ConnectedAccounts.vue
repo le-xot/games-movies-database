@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Plus, Unlink } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useTelegramLink } from '@/composables/use-telegram-link'
@@ -12,6 +13,8 @@ import type { AccountPlatform } from '@/lib/api'
 const {
   accounts,
   isAccountsInitialLoading,
+  accountsError,
+  refetchAccounts,
   isUnlinkingAccount,
   unlinkAccount: unlinkAccountMutation,
 } = useTelegramLink()
@@ -50,6 +53,13 @@ async function unlinkAccount(platform: AccountPlatform) {
         <Skeleton class="h-3 w-20" />
       </div>
     </div>
+
+    <ErrorRetry
+      v-else-if="accountsError && accounts.length === 0"
+      variant="bar"
+      message="Не удалось загрузить привязанные аккаунты"
+      @retry="refetchAccounts()"
+    />
 
     <p v-else-if="!accounts.length" class="text-muted-foreground py-1 text-sm">
       Нет привязанных аккаунтов
@@ -118,7 +128,11 @@ async function unlinkAccount(platform: AccountPlatform) {
     </div>
 
     <div
-      v-if="!isAccountsInitialLoading && unconnectedPlatforms.length"
+      v-if="
+        !isAccountsInitialLoading &&
+        !(accountsError && accounts.length === 0) &&
+        unconnectedPlatforms.length
+      "
       class="flex flex-wrap gap-2 pt-1"
     >
       <Button

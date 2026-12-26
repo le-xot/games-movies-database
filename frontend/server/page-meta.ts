@@ -182,6 +182,30 @@ const PRIVATE_PATHS: readonly RegExp[] = [
   /^\/auth\/callback(\/|$)/,
 ]
 
+/** Точные статические приватные маршруты и редиректы из `router.ts` (отдают 200, не 404). */
+const KNOWN_PRIVATE_ROUTES = new Set<string>([
+  '/studio',
+  '/studio/records',
+  '/studio/suggestions',
+  '/studio/users',
+  '/studio/merge',
+  '/studio/steam',
+  '/studio/artifacts',
+  '/db/admin',
+  '/admin',
+  '/admin/users',
+  '/admin/merge',
+  '/admin/steam',
+  '/admin/artifacts',
+  '/db/ratings/my',
+  '/auth/callback/twitch',
+  '/auth/callback/kick',
+  '/auth/callback/github',
+  '/auth/callback/telegram',
+])
+
+const KNOWN_PARAM_ROUTES: readonly RegExp[] = [/^\/db\/users\/[^/]+\/ratings$/]
+
 /** Адреса, которые попадают в `sitemap.xml` (без редиректов и приватных страниц). */
 const SITEMAP_PATHS: string[] = []
 for (const [path, meta] of PAGES) {
@@ -249,9 +273,13 @@ export function getCanonicalPagePaths(): string[] {
   return paths.sort()
 }
 
-export function hasExplicitPageMeta(pathname: string): boolean {
+export function isKnownClientRoute(pathname: string): boolean {
   const path = normalizePath(pathname)
-  return PAGES.has(path) || PRIVATE_PATHS.some((re) => re.test(path))
+  return (
+    PAGES.has(path) ||
+    KNOWN_PRIVATE_ROUTES.has(path) ||
+    KNOWN_PARAM_ROUTES.some((re) => re.test(path))
+  )
 }
 
 export function resolvePageMeta(pathname: string): ResolvedPageMeta {

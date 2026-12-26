@@ -22,11 +22,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import ArtifactPreviewDialog from '@/pages/studio/components/ArtifactPreviewDialog.vue'
 import {
   filterStudioArtifacts,
-  formatArtifactFullDate,
-  formatArtifactShortDate,
   formatArtifactSize,
   isSafeArtifactUrl,
 } from '@/pages/studio/composables/studio-artifacts-helpers'
+import {
+  formatStudioFullDate,
+  formatStudioShortDate,
+} from '@/pages/studio/composables/studio-date-format'
 import { useStudioArtifacts } from '@/pages/studio/composables/use-studio-artifacts'
 import { pluralRu } from '@/utils/plural-ru'
 import type { ArtifactItemDto } from '@/lib/api'
@@ -252,10 +254,10 @@ async function copyUrl(artifact: ArtifactItemDto) {
                 <span
                   v-if="artifact.expiresAt"
                   class="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300"
-                  :title="`Истекает: ${formatArtifactFullDate(artifact.expiresAt)}`"
+                  :title="`Истекает: ${formatStudioFullDate(artifact.expiresAt)}`"
                 >
                   <Clock class="size-3" aria-hidden="true" />
-                  <span>до {{ formatArtifactShortDate(artifact.expiresAt) }}</span>
+                  <span>до {{ formatStudioShortDate(artifact.expiresAt) }}</span>
                 </span>
               </div>
             </div>
@@ -266,8 +268,8 @@ async function copyUrl(artifact: ArtifactItemDto) {
           >
             <span>{{ formatArtifactSize(artifact.sizeBytes) }}</span>
             <span aria-hidden="true" class="md:hidden">·</span>
-            <span :title="formatArtifactFullDate(artifact.updatedAt ?? artifact.createdAt)">
-              {{ formatArtifactShortDate(artifact.updatedAt ?? artifact.createdAt) }}
+            <span :title="formatStudioFullDate(artifact.updatedAt ?? artifact.createdAt)">
+              {{ formatStudioShortDate(artifact.updatedAt ?? artifact.createdAt) }}
             </span>
           </div>
 

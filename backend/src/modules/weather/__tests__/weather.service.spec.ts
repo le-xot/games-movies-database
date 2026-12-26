@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test'
 import { HttpRequestError } from '@backend/utils/http-client'
 import { Logger } from '@backend/utils/logger'
 import { isTransientWeatherError, WeatherService } from '../weather.service'
@@ -37,14 +37,22 @@ function makeNetworkTimeoutError(): HttpRequestError {
 
 function createService(
   getCurrentSnapshot: ReturnType<typeof mock>,
-  overrides?: { lat?: string | undefined; lon?: string | undefined },
+  overrides?: {
+    lat?: string | undefined
+    lon?: string | undefined
+    retryDelayMs?: number | undefined
+    failureCooldownMs?: number | undefined
+  },
 ): WeatherService {
   const openMeteo = { getCurrentSnapshot } as unknown as OpenMeteoService
   return new WeatherService(openMeteo, {
     lat: overrides && 'lat' in overrides ? overrides.lat : '54.7783',
     lon: overrides && 'lon' in overrides ? overrides.lon : '56.0735',
     city: 'Уфа',
-    retryDelayMs: 0,
+    retryDelayMs: overrides && 'retryDelayMs' in overrides ? overrides.retryDelayMs : 0,
+    ...(overrides && 'failureCooldownMs' in overrides
+      ? { failureCooldownMs: overrides.failureCooldownMs }
+      : {}),
   })
 }
 
@@ -94,7 +102,7 @@ describe('WeatherService', () => {
     const getCurrentSnapshot = mock(async () => validWeather)
     const service = createService(getCurrentSnapshot)
 
-    await service.runScheduledRefresh()
+    await service.refresh()
 
     expect(await service.getWeatherData()).toEqual(validWeather)
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
@@ -109,7 +117,6 @@ describe('WeatherService', () => {
     const service = createService(getCurrentSnapshot, { lat: undefined, lon: undefined })
 
     await service.refresh()
-    await service.runScheduledRefresh()
 
     expect(await service.getWeatherData()).toBeNull()
     expect(getCurrentSnapshot).not.toHaveBeenCalled()
@@ -126,12 +133,42 @@ describe('WeatherService', () => {
     })
     const service = createService(getCurrentSnapshot)
 
-    await service.runScheduledRefresh()
+    await service.refresh()
 
     expect(await service.getWeatherData()).toEqual(validWeather)
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(2)
     expect(warnSpy).not.toHaveBeenCalled()
     expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('waits the default 1500ms retry backoff before the second attempt', async () => {
+    jest.useFakeTimers()
+    try {
+      let calls = 0
+      const getCurrentSnapshot = mock(async () => {
+        calls += 1
+        if (calls === 1) throw makeWrappedHttpError(503)
+        return validWeather
+      })
+      const service = createService(getCurrentSnapshot, { retryDelayMs: undefined })
+
+      const pending = service.refresh()
+      await jest.advanceTimersByTimeAsync(0)
+      expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
+
+      await jest.advanceTimersByTimeAsync(1_499)
+      expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
+
+      await jest.advanceTimersByTimeAsync(1)
+      await pending
+
+      expect(getCurrentSnapshot).toHaveBeenCalledTimes(2)
+      expect(await service.getWeatherData()).toEqual(validWeather)
+      expect(warnSpy).not.toHaveBeenCalled()
+      expect(errorSpy).not.toHaveBeenCalled()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('retries once on network timeout HttpRequestError and succeeds on the second attempt', async () => {
@@ -143,7 +180,7 @@ describe('WeatherService', () => {
     })
     const service = createService(getCurrentSnapshot)
 
-    await service.runScheduledRefresh()
+    await service.refresh()
 
     expect(await service.getWeatherData()).toEqual(validWeather)
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(2)
@@ -162,12 +199,12 @@ describe('WeatherService', () => {
     })
     const service = createService(getCurrentSnapshot)
 
-    await service.runScheduledRefresh()
+    await service.refresh()
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
 
     shouldFail = true
     currentTime += 60 * 1000
-    await service.runScheduledRefresh()
+    await service.refresh()
 
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(3)
     expect(warnSpy).toHaveBeenCalledTimes(1)
@@ -185,18 +222,22 @@ describe('WeatherService', () => {
   })
 
   it('treats transient 503 failing both attempts on cold start as a hard failure', async () => {
+    let currentTime = 1_700_000_000_000
+    nowSpy = spyOn(Date, 'now').mockImplementation(() => currentTime)
+
     const getCurrentSnapshot = mock(async () => {
       throw makeWrappedHttpError(503)
     })
     const service = createService(getCurrentSnapshot)
 
-    await expect(service.runScheduledRefresh()).rejects.toThrow(
+    await expect(service.refresh()).rejects.toThrow(
       'Open-Meteo current weather request failed (503)',
     )
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(2)
     expect(warnSpy).not.toHaveBeenCalled()
     expect(errorSpy).not.toHaveBeenCalled()
 
+    currentTime += 60 * 1000
     expect(await service.getWeatherData()).toBeNull()
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(4)
     expect(warnSpy).not.toHaveBeenCalled()
@@ -216,19 +257,20 @@ describe('WeatherService', () => {
     })
     const service = createService(getCurrentSnapshot)
 
-    await service.runScheduledRefresh()
+    await service.refresh()
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
 
     shouldFail = true
     currentTime += 30 * 60 * 1000
 
-    await expect(service.runScheduledRefresh()).rejects.toThrow(
+    await expect(service.refresh()).rejects.toThrow(
       'Open-Meteo current weather request failed (503)',
     )
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(3)
     expect(warnSpy).not.toHaveBeenCalled()
     expect(errorSpy).not.toHaveBeenCalled()
 
+    currentTime += 60 * 1000
     expect(await service.getWeatherData()).toEqual(validWeather)
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(5)
     expect(warnSpy).not.toHaveBeenCalled()
@@ -237,19 +279,23 @@ describe('WeatherService', () => {
   })
 
   it('does not retry on non-transient 400 HttpRequestError and treats it as a hard failure', async () => {
+    let currentTime = 1_700_000_000_000
+    nowSpy = spyOn(Date, 'now').mockImplementation(() => currentTime)
+
     const getCurrentSnapshot = mock(async () => {
       throw makeWrappedHttpError(400)
     })
     const service = createService(getCurrentSnapshot)
 
-    await expect(service.runScheduledRefresh()).rejects.toThrow(
+    await expect(service.refresh()).rejects.toThrow(
       'Open-Meteo current weather request failed (400)',
     )
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
     expect(warnSpy).not.toHaveBeenCalled()
     expect(errorSpy).not.toHaveBeenCalled()
 
-    await service.refresh()
+    currentTime += 60 * 1000
+    expect(await service.getWeatherData()).toBeNull()
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(2)
     expect(errorSpy).toHaveBeenCalledTimes(1)
   })
@@ -265,11 +311,11 @@ describe('WeatherService', () => {
     })
     const service = createService(getCurrentSnapshot)
 
-    await service.runScheduledRefresh()
+    await service.refresh()
     shouldFail = true
     currentTime += 6 * 60 * 1000
 
-    await expect(service.runScheduledRefresh()).rejects.toThrow(
+    await expect(service.refresh()).rejects.toThrow(
       'Unexpected Open-Meteo current weather response',
     )
     expect(getCurrentSnapshot).toHaveBeenCalledTimes(2)
@@ -277,12 +323,12 @@ describe('WeatherService', () => {
     expect(errorSpy).not.toHaveBeenCalled()
   })
 
-  it('deduplicates concurrent getWeatherData and runScheduledRefresh via Singleflight', async () => {
+  it('deduplicates concurrent getWeatherData and refresh via Singleflight', async () => {
     const { promise: gate, resolve } = Promise.withResolvers<WeatherSnapshot>()
     const getCurrentSnapshot = mock(() => gate)
     const service = createService(getCurrentSnapshot)
 
-    const scheduled = service.runScheduledRefresh()
+    const scheduled = service.refresh()
     const reader = service.getWeatherData()
     resolve(validWeather)
     const [, data] = await Promise.all([scheduled, reader])
@@ -293,12 +339,29 @@ describe('WeatherService', () => {
     expect(errorSpy).not.toHaveBeenCalled()
   })
 
-  it('shares a single in-flight hard failure without rejecting into getWeatherData', async () => {
+  it('logs hard failure once across concurrent getWeatherData calls', async () => {
     const { promise: gate, reject } = Promise.withResolvers<WeatherSnapshot>()
     const getCurrentSnapshot = mock(() => gate)
     const service = createService(getCurrentSnapshot)
 
-    const scheduled = service.runScheduledRefresh()
+    const first = service.getWeatherData()
+    const second = service.getWeatherData()
+    reject(makeWrappedHttpError(400))
+
+    const results = await Promise.all([first, second])
+
+    expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
+    expect(results).toEqual([null, null])
+    expect(warnSpy).not.toHaveBeenCalled()
+    expect(errorSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not log error when refresh starts first and getWeatherData joins a hard failure', async () => {
+    const { promise: gate, reject } = Promise.withResolvers<WeatherSnapshot>()
+    const getCurrentSnapshot = mock(() => gate)
+    const service = createService(getCurrentSnapshot)
+
+    const scheduled = service.refresh()
     const reader = service.getWeatherData()
     reject(makeWrappedHttpError(400))
 
@@ -308,6 +371,91 @@ describe('WeatherService', () => {
     expect(scheduledResult.status).toBe('rejected')
     expect(readerResult).toEqual({ status: 'fulfilled', value: null })
     expect(warnSpy).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('does not log error when getWeatherData starts first and refresh joins a hard failure', async () => {
+    const { promise: gate, reject } = Promise.withResolvers<WeatherSnapshot>()
+    const getCurrentSnapshot = mock(() => gate)
+    const service = createService(getCurrentSnapshot)
+
+    const reader = service.getWeatherData()
+    await Promise.resolve()
+    const scheduled = service.refresh()
+    reject(makeWrappedHttpError(400))
+
+    const [readerResult, scheduledResult] = await Promise.allSettled([reader, scheduled])
+
+    expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
+    expect(readerResult).toEqual({ status: 'fulfilled', value: null })
+    expect(scheduledResult.status).toBe('rejected')
+    expect(warnSpy).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('resolves both refresh and getWeatherData with a single warning on concurrent soft failure', async () => {
+    let currentTime = 1_700_000_000_000
+    nowSpy = spyOn(Date, 'now').mockImplementation(() => currentTime)
+
+    let calls = 0
+    const { promise: gate, reject } = Promise.withResolvers<WeatherSnapshot>()
+    const getCurrentSnapshot = mock(() => {
+      calls += 1
+      if (calls === 1) return Promise.resolve(validWeather)
+      if (calls === 2) return gate
+      return Promise.reject(makeWrappedHttpError(503))
+    })
+    const service = createService(getCurrentSnapshot)
+
+    await service.refresh()
+    expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
+
+    currentTime += 5 * 60 * 1000
+    const scheduled = service.refresh()
+    const reader = service.getWeatherData()
+    reject(makeWrappedHttpError(503))
+
+    const [, data] = await Promise.all([scheduled, reader])
+
+    expect(getCurrentSnapshot).toHaveBeenCalledTimes(3)
+    expect(data).toEqual(validWeather)
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+    expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('applies 60s failure cooldown to getWeatherData while allowing refresh to probe immediately', async () => {
+    let currentTime = 1_700_000_000_000
+    nowSpy = spyOn(Date, 'now').mockImplementation(() => currentTime)
+
+    let shouldFail = true
+    const getCurrentSnapshot = mock(async () => {
+      if (shouldFail) throw makeWrappedHttpError(400)
+      return validWeather
+    })
+    const service = createService(getCurrentSnapshot)
+
+    expect(await service.getWeatherData()).toBeNull()
+    expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
     expect(errorSpy).toHaveBeenCalledTimes(1)
+
+    currentTime += 59_999
+    expect(await service.getWeatherData()).toBeNull()
+    expect(getCurrentSnapshot).toHaveBeenCalledTimes(1)
+    expect(errorSpy).toHaveBeenCalledTimes(1)
+
+    await expect(service.refresh()).rejects.toThrow(
+      'Open-Meteo current weather request failed (400)',
+    )
+    expect(getCurrentSnapshot).toHaveBeenCalledTimes(2)
+    expect(errorSpy).toHaveBeenCalledTimes(1)
+
+    currentTime += 59_999
+    expect(await service.getWeatherData()).toBeNull()
+    expect(getCurrentSnapshot).toHaveBeenCalledTimes(2)
+
+    shouldFail = false
+    currentTime += 1
+    expect(await service.getWeatherData()).toEqual(validWeather)
+    expect(getCurrentSnapshot).toHaveBeenCalledTimes(3)
   })
 })

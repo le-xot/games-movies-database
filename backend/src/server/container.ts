@@ -299,7 +299,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
       name: 'weather',
       everyMinutes: 5,
       onStart: true,
-      run: () => weather.runScheduledRefresh(),
+      run: () => weather.refresh(),
     })
     .register({
       name: 'wordle-stale-cleanup',

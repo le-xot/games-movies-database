@@ -44,11 +44,19 @@ const { isOpen } = storeToRefs(palette)
 const { paletteCommands: commands } = useAppNavigation()
 const { gradeTags } = useBadgeSelect()
 
-const { query, commandResults, records, isLoading, isSearching, applySearch, hasExecutedSearch } =
-  useCommandPaletteSearch({
-    isOpen,
-    commands,
-  })
+const {
+  query,
+  commandResults,
+  records,
+  isLoading,
+  error,
+  isSearching,
+  applySearch,
+  hasExecutedSearch,
+} = useCommandPaletteSearch({
+  isOpen,
+  commands,
+})
 
 const {
   recentSearches,
@@ -209,6 +217,7 @@ const gradeTitle = (grade: RecordGrade) => gradeTags[grade].label ?? ''
 
 const emptyText = computed(() => {
   if (isLoading.value) return 'Ищем…'
+  if (error.value) return error.value
   return isSearching.value ? 'Ничего не нашлось' : 'Пока пусто'
 })
 </script>
@@ -364,6 +373,14 @@ const emptyText = computed(() => {
             </button>
           </div>
         </template>
+
+        <p
+          v-if="error && items.length"
+          role="alert"
+          class="text-destructive px-2 py-3 text-center text-xs"
+        >
+          {{ error }}
+        </p>
 
         <p v-if="!items.length" class="text-muted-foreground px-2 py-6 text-center text-sm">
           {{ emptyText }}

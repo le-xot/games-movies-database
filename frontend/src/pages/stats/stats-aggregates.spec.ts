@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { RecordGenre, RecordGrade } from '@/lib/api'
+import { RecordGenre, RecordGrade, RecordStatus } from '@/lib/api'
 import {
   ACTIVE_STATUS_ORDER,
   ARCHIVE_STATUS_ORDER,
@@ -7,7 +7,7 @@ import {
   toPercent,
   toWholePercent,
 } from '@/pages/stats/constants/stats-constants'
-import { buildBreakdownRows, sumCounts } from './stats-aggregates'
+import { buildBreakdownRows, buildDisplayBreakdownRows, sumCounts } from './stats-aggregates'
 
 describe('sumCounts', () => {
   it('adds up all counts', () => {
@@ -55,5 +55,29 @@ describe('stats status partition & formatting', () => {
     expect(toPercent(594, 770)).toBe('77.1%')
     expect(toWholePercent(0, 0)).toBe('0%')
     expect(toWholePercent(97, 313)).toBe('31%')
+  })
+})
+
+describe('buildDisplayBreakdownRows', () => {
+  it('computes segment shares, labels, bar widths, and summary metrics for pct and abs scales', () => {
+    const categories = [
+      { key: RecordStatus.DONE, label: 'Готово', color: '#2b593f' },
+      { key: RecordStatus.DROP, label: 'Дроп', color: '#6e3630' },
+    ]
+    const rows = [
+      { index: 0, genre: RecordGenre.MOVIE, label: 'Фильмы', counts: [8, 2] },
+      { index: 1, genre: RecordGenre.GAME, label: 'Игры', counts: [2, 0] },
+    ]
+
+    const pct = buildDisplayBreakdownRows(rows, categories, 'status', 'pct')
+    expect(pct[0]?.barWidth).toBe('100%')
+    expect(pct[0]?.summaryMetric).toBe('80%')
+    expect(pct[0]?.segments.map((segment) => segment.text)).toEqual(['80%', '20%'])
+    expect(pct[1]?.summaryMetric).toBe('100%')
+
+    const abs = buildDisplayBreakdownRows(rows, categories, 'status', 'abs')
+    expect(abs[0]?.barWidth).toBe('100.0%')
+    expect(abs[1]?.barWidth).toBe('20.0%')
+    expect(abs[0]?.segments.map((segment) => segment.text)).toEqual(['8', '2'])
   })
 })

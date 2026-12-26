@@ -16,6 +16,7 @@ export const useStats = defineQuery(() => {
     refetch,
   } = useQuery<RecordsStatsDTO>({
     key: [STATS_QUERY_KEY],
+    placeholderData: (previous) => previous,
     query: async () => {
       try {
         error.value = null

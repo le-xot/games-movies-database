@@ -129,6 +129,10 @@ describe('router', () => {
       ;(globalThis as { window?: unknown }).window = { history, scrollTo }
       try {
         const router = build()
+        const dummyComponent = { render: () => h('div') }
+        for (const record of router.getRoutes()) {
+          if (record.components) record.components = { default: dummyComponent }
+        }
         expect(history.scrollRestoration).toBe('manual')
 
         await router.push('/pc')
@@ -136,6 +140,14 @@ describe('router', () => {
         expect(scrollTo).toHaveBeenCalledTimes(1)
         expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0 })
         expect(document.title).toBe('Сетап Лешота')
+
+        // Смена только query на том же пути (например, ?print= в 3D-мастерской) не сбрасывает скролл.
+        await router.push('/prints')
+        await nextTick()
+        expect(scrollTo).toHaveBeenCalledTimes(2)
+        await router.replace({ path: '/prints', query: { print: 'p1' } })
+        await nextTick()
+        expect(scrollTo).toHaveBeenCalledTimes(2)
       } finally {
         if (realWindow === undefined) {
           delete (globalThis as { window?: unknown }).window

@@ -425,15 +425,15 @@ export class PrintService {
     const file = await this.repository.findFileById(fileId)
     if (!file) throw new NotFoundError('Файл не найден')
 
-    const buffer = await this.s3Service.getFileBytes(file.storageKey, this.config.bucket)
-    if (!buffer) throw new NotFoundError('Файл не найден в хранилище')
+    const stream = await this.s3Service.getFileStream(file.storageKey, this.config.bucket)
+    if (!stream) throw new NotFoundError('Файл не найден в хранилище')
 
     return {
-      buffer,
+      stream,
       fileName: file.fileName,
       ext: file.ext,
       contentType: getBuildFileMimeType(file.ext),
-      sizeBytes: buffer.byteLength,
+      sizeBytes: file.sizeBytes,
     }
   }
 

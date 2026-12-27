@@ -1,5 +1,5 @@
 {
-  "id": "dbf2bfcd-43d1-4ee4-96f6-f47761596802",
+  "id": "d5ab0e5e-6cda-412d-b2ef-fd89a90a149a",
   "prevId": "46e2f532-2eb3-4fd6-b2d7-062158c55746",
   "version": "7",
   "dialect": "postgresql",
@@ -813,21 +813,6 @@
               "expression": "createdAt",
               "isExpression": false,
               "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "prints_title_lower_idx": {
-          "name": "prints_title_lower_idx",
-          "columns": [
-            {
-              "expression": "lower(\"title\" COLLATE \"pg_c_utf8\")",
-              "asc": true,
-              "isExpression": true,
               "nulls": "last"
             }
           ],

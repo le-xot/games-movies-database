@@ -27,6 +27,7 @@ export const COCKTAIL_SEARCH_KEY = 'cocktails/search'
 export const COCKTAIL_BAR_KEY = 'cocktails/bar'
 export const PRINTS_FOLDERS_QUERY_KEY = 'prints/folders'
 export const PRINTS_LIST_QUERY_KEY = 'prints/list'
+export const PRINTS_DETAIL_QUERY_KEY = 'prints/detail'
 
 /** Ключи жанровых списков (реэкспорт листа `genre-keys`). */
 export const RECORDS_QUERY_KEYS = GENRE_QUERY_KEYS

@@ -206,7 +206,14 @@ export function authSessionRoutes({
         await limit(ctx, RATE_LIMITS.write)
         const user = await requireSession(ctx.request)
 
-        const file = ctx.body.file
+        let form: FormData
+        try {
+          form = await ctx.request.formData()
+        } catch {
+          throw new BadRequestError('Malformed multipart request')
+        }
+
+        const file = form.get('file')
         if (!(file instanceof File)) throw new BadRequestError('No file provided')
         if (!file.type.startsWith('image/')) {
           throw new BadRequestError('Only image files are allowed')
@@ -217,6 +224,7 @@ export function authSessionRoutes({
       },
       {
         body: t.Object({ file: t.Optional(t.File()) }),
+        parse: () => ({}),
         response: {
           200: UserEntity,
           ...standardErrors(),

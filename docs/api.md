@@ -47,6 +47,7 @@ Elysia через Eden (`import type { App }`). Этот файл — справ
 | `wordlePractice` | 120               | тренировка Wordle                          |
 | `telegramWebApp` | 20                | вход из Telegram Mini App                  |
 | `weatherTest`    | 5                 | тестовая отправка сводки погоды в Telegram |
+| `printDownload`  | 60                | скачивание билд-файлов 3D-мастерской       |
 
 Превышение — `429` с конвертом ошибки и заголовком `retry-after`.
 
@@ -245,24 +246,24 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 
 ## 3D-мастерская
 
-| Метод    | Путь                             | Доступ | Лимит  | Описание                                                                      |
-| -------- | -------------------------------- | ------ | ------ | ----------------------------------------------------------------------------- |
-| `GET`    | `/prints/folders`                | public | public | список папок с количеством карточек                                           |
-| `POST`   | `/prints/folders`                | admin  | write  | создать папку                                                                 |
-| `PATCH`  | `/prints/folders/:id`            | admin  | write  | переименовать / переместить / изменить порядок папки                          |
-| `DELETE` | `/prints/folders/:id`            | admin  | write  | удалить пустую папку (`409 Conflict`, если внутри есть подпапки или карточки) |
-| `GET`    | `/prints`                        | public | public | список карточек (`folderId`, `includeSubfolders`, `search`)                   |
-| `GET`    | `/prints/:id`                    | public | public | карточка с обложками и билд-файлами                                           |
-| `POST`   | `/prints`                        | admin  | write  | создать карточку                                                              |
-| `PATCH`  | `/prints/:id`                    | admin  | write  | редактировать / перенести карточку                                            |
-| `DELETE` | `/prints/:id`                    | admin  | write  | удалить карточку вместе с обложками и файлами в S3                            |
-| `POST`   | `/prints/:id/covers`             | admin  | write  | загрузить обложку (`multipart/form-data`, WebP 4:3 до 1200×900)               |
-| `PATCH`  | `/prints/:id/covers/order`       | admin  | write  | изменить порядок обложек (первая — главная)                                   |
-| `DELETE` | `/prints/:id/covers/:coverId`    | admin  | write  | удалить обложку                                                               |
-| `GET`    | `/prints/covers/:coverId`        | public | img    | отдача обложки WebP (бинарный ответ, `ETag` / `304`, `immutable`)             |
-| `POST`   | `/prints/:id/files`              | admin  | write  | загрузить билд-файл (`multipart/form-data`, до 50 МиБ)                        |
-| `DELETE` | `/prints/:id/files/:fileId`      | admin  | write  | удалить билд-файл                                                             |
-| `GET`    | `/prints/files/:fileId/download` | public | public | скачать билд-файл (`Content-Disposition: attachment`, `nosniff`)              |
+| Метод    | Путь                             | Доступ | Лимит         | Описание                                                                      |
+| -------- | -------------------------------- | ------ | ------------- | ----------------------------------------------------------------------------- |
+| `GET`    | `/prints/folders`                | public | public        | список папок с количеством карточек                                           |
+| `POST`   | `/prints/folders`                | admin  | write         | создать папку                                                                 |
+| `PATCH`  | `/prints/folders/:id`            | admin  | write         | переименовать / переместить / изменить порядок папки                          |
+| `DELETE` | `/prints/folders/:id`            | admin  | write         | удалить пустую папку (`409 Conflict`, если внутри есть подпапки или карточки) |
+| `GET`    | `/prints`                        | public | public        | список карточек (`folderId`, `includeSubfolders`, `search`)                   |
+| `GET`    | `/prints/:id`                    | public | public        | карточка с обложками и билд-файлами                                           |
+| `POST`   | `/prints`                        | admin  | write         | создать карточку                                                              |
+| `PATCH`  | `/prints/:id`                    | admin  | write         | редактировать / перенести карточку                                            |
+| `DELETE` | `/prints/:id`                    | admin  | write         | удалить карточку вместе с обложками и файлами в S3                            |
+| `POST`   | `/prints/:id/covers`             | admin  | write         | загрузить обложку (`multipart/form-data`, WebP 4:3 до 1200×900)               |
+| `PATCH`  | `/prints/:id/covers/order`       | admin  | write         | изменить порядок обложек (первая — главная)                                   |
+| `DELETE` | `/prints/:id/covers/:coverId`    | admin  | write         | удалить обложку                                                               |
+| `GET`    | `/prints/covers/:coverId`        | public | img           | отдача обложки WebP (бинарный ответ, `ETag` / `304`, `immutable`)             |
+| `POST`   | `/prints/:id/files`              | admin  | write         | загрузить билд-файл (`multipart/form-data`, до 50 МиБ)                        |
+| `DELETE` | `/prints/:id/files/:fileId`      | admin  | write         | удалить билд-файл                                                             |
+| `GET`    | `/prints/files/:fileId/download` | public | printDownload | скачать билд-файл (`Content-Disposition: attachment`, `nosniff`)              |
 
 ## Медиа и TWIR
 

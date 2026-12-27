@@ -224,10 +224,14 @@ export function createAppRouter(history: RouterHistory = defaultHistory()) {
     window.history.scrollRestoration = 'manual'
   }
 
-  router.afterEach((to, _from, failure) => {
+  router.afterEach((to, from, failure) => {
     if (failure) return
 
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    if (
+      to.path !== from.path &&
+      typeof window !== 'undefined' &&
+      typeof window.scrollTo === 'function'
+    ) {
       void nextTick(() => {
         if (router.currentRoute.value.fullPath === to.fullPath) {
           window.scrollTo({ top: 0, left: 0 })

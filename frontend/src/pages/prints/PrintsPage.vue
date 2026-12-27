@@ -2,13 +2,13 @@
 import { Box, ChevronRight, Folder, FolderPlus, Pencil, Plus, Search, Trash2 } from '@lucide/vue'
 import { refDebounced } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useScrollContainer } from '@/composables/use-scroll-container'
 import PrintCard from '@/pages/prints/components/PrintCard.vue'
 import PrintDetailDialog from '@/pages/prints/components/PrintDetailDialog.vue'
 import PrintFolderDialog from '@/pages/prints/components/PrintFolderDialog.vue'
@@ -25,6 +25,7 @@ import {
   usePrintsList,
   usePrintsMutations,
 } from '@/pages/prints/composables/use-prints-data'
+import { usePrintsRouteState } from '@/pages/prints/composables/use-prints-route-state'
 import { useConfirmDialog } from '@/stores/use-confirm-dialog'
 import { useUser } from '@/stores/use-user'
 import { parseApiError } from '@/utils/api-error'
@@ -34,24 +35,12 @@ import type { PrintFolderDto, PrintItemDto } from '@/lib/api'
 const PRINT_FORMS = ['принт', 'принта', 'принтов'] as const
 const FOLDER_FORMS = ['папка', 'папки', 'папок'] as const
 
-const route = useRoute()
-const router = useRouter()
 const userStore = useUser()
 const confirmDialog = useConfirmDialog()
+const scrollContainer = useScrollContainer()
 
 const isAdmin = computed(() => userStore.isRealAdmin)
-
-function parseQueryString(value: unknown): string | undefined {
-  if (typeof value === 'string' && value.trim().length > 0) return value.trim()
-  if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim().length > 0) {
-    return value[0].trim()
-  }
-  return undefined
-}
-
-const selectedFolderId = computed<string | undefined>(() => parseQueryString(route.query.folder))
-const includeSubfolders = computed<boolean>(() => parseQueryString(route.query.recursive) === '1')
-const activePrintId = computed<string | undefined>(() => parseQueryString(route.query.print))
+const isDeletingFolder = ref(false)
 
 const searchInput = ref('')
 const debouncedSearch = refDebounced(searchInput, 220)
@@ -59,9 +48,31 @@ const debouncedSearch = refDebounced(searchInput, 220)
 const {
   folders,
   isInitialLoading: isFoldersLoading,
+  isFetched: isFoldersFetched,
   error: foldersError,
   refetch: refetchFolders,
 } = usePrintsFolders()
+
+const printsRef = ref<PrintItemDto[]>([])
+
+const {
+  selectedFolderId,
+  includeSubfolders,
+  activePrintId,
+  activePrint,
+  isDetailOpen,
+  lastOpenedPrint,
+  navigateFolder,
+  toggleIncludeSubfolders,
+  openPrintDetail,
+  closePrintDetail,
+} = usePrintsRouteState({
+  folders,
+  isFoldersFetched,
+  prints: computed(() => printsRef.value),
+  isDeletingFolder,
+  scrollContainer,
+})
 
 const {
   prints,
@@ -73,6 +84,14 @@ const {
   includeSubfolders: includeSubfolders.value,
   search: debouncedSearch.value,
 }))
+
+watch(
+  prints,
+  (list) => {
+    printsRef.value = list
+  },
+  { immediate: true },
+)
 
 const mutations = usePrintsMutations()
 
@@ -120,43 +139,6 @@ watch(
   { immediate: true },
 )
 
-// Если в URL передан удалённый folderId — мягко возвращаемся в «Все принты».
-watch([() => folders.value, selectedFolderId, isFoldersLoading], ([list, id, loading]) => {
-  if (loading || !id || id === 'root') return
-  if (list.length > 0 && !list.some((folder) => folder.id === id)) {
-    void navigateFolder(undefined)
-  }
-})
-
-const activePrint = computed<PrintItemDto | null>(() => {
-  const id = activePrintId.value
-  if (!id) return null
-  return prints.value.find((item) => item.id === id) ?? lastOpenedPrint.value
-})
-
-const lastOpenedPrint = ref<PrintItemDto | null>(null)
-watch(
-  [prints, activePrintId],
-  ([list, id]) => {
-    if (!id) {
-      lastOpenedPrint.value = null
-      return
-    }
-    const found = list.find((item) => item.id === id)
-    if (found) lastOpenedPrint.value = found
-  },
-  { immediate: true },
-)
-
-const isDetailOpen = computed({
-  get: () => activePrint.value !== null,
-  set: (value: boolean) => {
-    if (!value) {
-      void closePrintDetail()
-    }
-  },
-})
-
 const showFolderBadgeOnCards = computed(
   () =>
     selectedFolderId.value === undefined ||
@@ -180,66 +162,11 @@ const isPrintSubmitting = computed(
   () => mutations.createPrint.isLoading.value || mutations.updatePrint.isLoading.value,
 )
 
-function buildQuery(updates: {
-  folder?: string | undefined
-  recursive?: boolean
-  print?: string | undefined
-}) {
-  const query: Record<string, string> = {}
-  if (updates.folder) query.folder = updates.folder
-  if (updates.folder && updates.recursive) query.recursive = '1'
-  if (updates.print) query.print = updates.print
-  return query
-}
-
-async function navigateFolder(folderId: string | undefined) {
-  await router.replace({
-    query: buildQuery({
-      folder: folderId,
-      recursive: folderId ? includeSubfolders.value : false,
-      print: undefined,
-    }),
-  })
-}
-
-async function toggleIncludeSubfolders(checked: boolean) {
-  await router.replace({
-    query: buildQuery({
-      folder: selectedFolderId.value,
-      recursive: checked,
-      print: activePrintId.value,
-    }),
-  })
-}
-
 function toggleExpandFolder(folderId: string) {
   const next = new Set(expandedFolderIds.value)
   if (next.has(folderId)) next.delete(folderId)
   else next.add(folderId)
   expandedFolderIds.value = next
-}
-
-async function openPrintDetail(item: PrintItemDto) {
-  lastOpenedPrint.value = item
-  await router.replace({
-    query: buildQuery({
-      folder: selectedFolderId.value,
-      recursive: includeSubfolders.value,
-      print: item.id,
-    }),
-  })
-}
-
-async function closePrintDetail() {
-  lastOpenedPrint.value = null
-  if (!activePrintId.value) return
-  await router.replace({
-    query: buildQuery({
-      folder: selectedFolderId.value,
-      recursive: includeSubfolders.value,
-      print: undefined,
-    }),
-  })
 }
 
 function openCreateFolderDialog(parentId: string | null = currentRealFolderId.value) {
@@ -287,6 +214,7 @@ function requestDeleteFolder(folder: PrintFolderDto) {
     confirmLabel: 'Удалить',
     destructive: true,
     onConfirm: async () => {
+      isDeletingFolder.value = true
       try {
         await mutations.deleteFolder.mutateAsync(folder.id)
         if (selectedFolderId.value === folder.id) {
@@ -295,6 +223,8 @@ function requestDeleteFolder(folder: PrintFolderDto) {
         toast.success('Папка удалена')
       } catch (error) {
         toast.error(await parseApiError(error, 'Не удалось удалить папку'))
+      } finally {
+        isDeletingFolder.value = false
       }
     },
   })

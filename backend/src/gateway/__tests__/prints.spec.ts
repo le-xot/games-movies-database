@@ -123,7 +123,12 @@ function buildApp(user: GatewayUser | null) {
       }),
       deleteFile: async () => {},
       getFileAsset: async () => ({
-        buffer: Buffer.from('3mf-binary'),
+        stream: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('3mf-binary'))
+            controller.close()
+          },
+        }),
         fileName: 'лоток v1.3mf',
         ext: '3mf',
         contentType: 'model/3mf',
@@ -193,6 +198,31 @@ describe('prints gateway', () => {
       }),
     )
     expect(userRes.status).toBe(403)
+  })
+
+  it('rejects unauthenticated multipart uploads before reading request body', async () => {
+    const anonApp = buildApp(null)
+    for (const path of ['/prints/print-1/covers', '/prints/print-1/files']) {
+      let bodyRead = false
+      const unconsumedStream = new ReadableStream<Uint8Array>(
+        {
+          pull() {
+            bodyRead = true
+            throw new Error('Body must not be read before auth/rate-limit')
+          },
+        },
+        { highWaterMark: 0 },
+      )
+      const request = new Request(`http://localhost${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'multipart/form-data; boundary=test' },
+        body: unconsumedStream,
+      })
+      const res = await anonApp.handle(request)
+      expect(res.status).toBe(401)
+      expect(request.bodyUsed).toBe(false)
+      expect(bodyRead).toBe(false)
+    }
   })
 
   it('allows ADMIN to manage folders, prints, covers, and build files', async () => {

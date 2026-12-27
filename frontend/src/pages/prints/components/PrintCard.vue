@@ -34,14 +34,14 @@ const fileBadgeLabel = computed(() => {
 
 <template>
   <article
-    class="border-border group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-white/[0.025] transition-all hover:border-sky-500/40 hover:bg-white/[0.04]"
-    tabindex="0"
-    role="button"
-    :aria-label="`Открыть карточку «${item.title}»`"
-    @click="emit('open', item)"
-    @keydown.enter.prevent="emit('open', item)"
-    @keydown.space.prevent="emit('open', item)"
+    class="border-border group relative flex flex-col overflow-hidden rounded-xl border bg-white/[0.025] transition-all hover:border-sky-500/40 hover:bg-white/[0.04]"
   >
+    <button
+      type="button"
+      class="absolute inset-0 z-0 cursor-pointer rounded-xl focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none"
+      :aria-label="`Открыть карточку «${item.title}»`"
+      @click="emit('open', item)"
+    />
     <div class="relative aspect-[4/3] w-full overflow-hidden bg-black/50">
       <img
         v-if="mainCover"
@@ -101,8 +101,7 @@ const fileBadgeLabel = computed(() => {
           :download="primaryFile.fileName"
           :title="`Скачать ${primaryFile.fileName}`"
           :aria-label="`Скачать ${primaryFile.fileName}`"
-          class="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-sky-500/30 bg-sky-500/15 text-sky-300 transition-colors hover:bg-sky-500/25 hover:text-sky-100"
-          @click.stop
+          class="relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-sky-500/30 bg-sky-500/15 text-sky-300 transition-colors hover:bg-sky-500/25 hover:text-sky-100"
         >
           <Download class="size-4" aria-hidden="true" />
         </a>

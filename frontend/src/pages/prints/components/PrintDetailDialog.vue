@@ -251,7 +251,6 @@ function requestDeleteFile(file: PrintFileDto) {
 
 function jumpToFolder(folderId: string | undefined) {
   emit('navigateFolder', folderId)
-  emit('update:open', false)
 }
 </script>
 

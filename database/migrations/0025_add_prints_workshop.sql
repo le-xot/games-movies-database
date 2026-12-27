@@ -48,5 +48,4 @@ CREATE INDEX "print_folders_parent_id_idx" ON "print_folders" USING btree ("pare
 CREATE UNIQUE INDEX "print_folders_root_slug_key" ON "print_folders" USING btree ("slug") WHERE "print_folders"."parentId" IS NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "print_folders_parent_slug_key" ON "print_folders" USING btree ("parentId","slug") WHERE "print_folders"."parentId" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "prints_folder_id_idx" ON "prints" USING btree ("folderId");--> statement-breakpoint
-CREATE INDEX "prints_created_at_idx" ON "prints" USING btree ("createdAt");--> statement-breakpoint
-CREATE INDEX "prints_title_lower_idx" ON "prints" USING btree (lower("title" COLLATE "pg_c_utf8"));
+CREATE INDEX "prints_created_at_idx" ON "prints" USING btree ("createdAt");

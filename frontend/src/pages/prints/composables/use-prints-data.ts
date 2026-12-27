@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
-import { PRINTS_FOLDERS_QUERY_KEY, PRINTS_LIST_QUERY_KEY } from '@/composables/query-keys'
+import {
+  PRINTS_DETAIL_QUERY_KEY,
+  PRINTS_FOLDERS_QUERY_KEY,
+  PRINTS_LIST_QUERY_KEY,
+} from '@/composables/query-keys'
 import { assertOk, unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import type { PrintCoverDto, PrintFileDto, PrintFolderDto, PrintItemDto } from '@/lib/api'
@@ -26,10 +30,12 @@ export function usePrintsFolders() {
 
   const folders = computed(() => query.data.value ?? [])
   const isInitialLoading = computed(() => query.isLoading.value && query.data.value === undefined)
+  const isFetched = computed(() => query.status.value === 'success')
 
   return {
     folders,
     isInitialLoading,
+    isFetched,
     error: query.error,
     refetch: query.refetch,
   }
@@ -83,6 +89,25 @@ export function usePrintsList(params: MaybeRefOrGetter<PrintsFilterParams>) {
   }
 }
 
+export function usePrintDetail(printId: MaybeRefOrGetter<string | undefined>) {
+  const api = useApi()
+
+  const normalizedId = computed(() => toValue(printId) ?? '')
+
+  const query = useQuery<PrintItemDto>({
+    key: () => [PRINTS_DETAIL_QUERY_KEY, normalizedId.value],
+    query: () => unwrap(api.prints({ id: normalizedId.value }).get()),
+    enabled: () => normalizedId.value.length > 0,
+    staleTime: STALE_TIME_MS,
+    gcTime: GC_TIME_MS,
+  })
+
+  return {
+    print: computed(() => query.data.value ?? null),
+    error: query.error,
+  }
+}
+
 export function usePrintsMutations() {
   const api = useApi()
   const queryCache = useQueryCache()
@@ -91,6 +116,7 @@ export function usePrintsMutations() {
     await Promise.all([
       queryCache.invalidateQueries({ key: [PRINTS_FOLDERS_QUERY_KEY] }),
       queryCache.invalidateQueries({ key: [PRINTS_LIST_QUERY_KEY] }),
+      queryCache.invalidateQueries({ key: [PRINTS_DETAIL_QUERY_KEY] }),
     ])
   }
 

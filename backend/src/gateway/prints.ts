@@ -136,6 +136,19 @@ export interface PrintRouteDeps {
   rateLimit: RateLimiter
 }
 
+async function readUploadedFile(request: Request, emptyMessage: string): Promise<File> {
+  let form: FormData
+  try {
+    form = await request.formData()
+  } catch {
+    throw new BadRequestError('Некорректный multipart-запрос')
+  }
+
+  const file = form.get('file')
+  if (!(file instanceof File)) throw new BadRequestError(emptyMessage)
+  return file
+}
+
 export function printRoutes({ prints, auth, rateLimit }: PrintRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
   const requireAdmin = async (request: Request) =>
@@ -226,10 +239,10 @@ export function printRoutes({ prints, auth, rateLimit }: PrintRouteDeps) {
     .get(
       '/prints/files/:fileId/download',
       async (ctx) => {
-        await limit(ctx, RATE_LIMITS.public)
+        await limit(ctx, RATE_LIMITS.printDownload)
         const file = await prints.getFileAsset(ctx.params.fileId)
 
-        return new Response(new Uint8Array(file.buffer), {
+        return new Response(file.stream, {
           headers: {
             'content-type': file.contentType,
             'content-length': String(file.sizeBytes),
@@ -314,8 +327,7 @@ export function printRoutes({ prints, auth, rateLimit }: PrintRouteDeps) {
         await limit(ctx, RATE_LIMITS.write)
         await requireAdmin(ctx.request)
 
-        const file = ctx.body.file
-        if (!(file instanceof File)) throw new BadRequestError('Файл обложки не передан')
+        const file = await readUploadedFile(ctx.request, 'Файл обложки не передан')
         if (file.type && !file.type.startsWith('image/')) {
           throw new BadRequestError('Разрешены только изображения')
         }
@@ -328,6 +340,7 @@ export function printRoutes({ prints, auth, rateLimit }: PrintRouteDeps) {
       {
         params: t.Object({ id: IdParam }),
         body: t.Object({ file: t.Optional(t.File()) }),
+        parse: () => ({}),
         response: { 200: PrintCoverDTO, ...standardErrors() },
       },
     )
@@ -363,8 +376,7 @@ export function printRoutes({ prints, auth, rateLimit }: PrintRouteDeps) {
         await limit(ctx, RATE_LIMITS.write)
         await requireAdmin(ctx.request)
 
-        const file = ctx.body.file
-        if (!(file instanceof File)) throw new BadRequestError('Файл не передан')
+        const file = await readUploadedFile(ctx.request, 'Файл не передан')
         if (file.size > PRINT_MAX_FILE_BYTES) {
           throw new BadRequestError('Файл слишком большой (максимум 50 МБ)')
         }
@@ -378,6 +390,7 @@ export function printRoutes({ prints, auth, rateLimit }: PrintRouteDeps) {
       {
         params: t.Object({ id: IdParam }),
         body: t.Object({ file: t.Optional(t.File()) }),
+        parse: () => ({}),
         response: { 200: PrintFileDTO, ...standardErrors() },
       },
     )

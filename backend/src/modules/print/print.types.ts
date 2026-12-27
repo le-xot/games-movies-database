@@ -100,7 +100,7 @@ export type PrintCoverLookupResult =
   | ({ notModified: false } & PrintCoverAsset)
 
 export interface PrintFileAsset {
-  buffer: Buffer
+  stream: ReadableStream<Uint8Array>
   fileName: string
   ext: string
   contentType: string

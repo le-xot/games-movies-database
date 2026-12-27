@@ -257,6 +257,102 @@ describe('HTTP layer', () => {
     expect(oversizedJson.status).toBe(413)
   })
 
+  it('enforces per-route Content-Length caps (including webhooks, avatar, covers) and rejects chunked mutations without Content-Length', async () => {
+    // Вебхуки из CSRF_EXEMPT_PATHS тоже ограничены 8 МиБ.
+    for (const webhookPath of ['/api/telegram/webhook', '/api/twir/suggestion']) {
+      const oversizedWebhook = await server().handle(
+        new Request(`http://localhost${webhookPath}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'content-length': String(9 * 1024 * 1024),
+          },
+          body: '{}',
+        }),
+      )
+      expect(oversizedWebhook.status).toBe(413)
+
+      const chunkedWebhook = await server().handle(
+        new Request(`http://localhost${webhookPath}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'transfer-encoding': 'chunked',
+          },
+          body: '{}',
+        }),
+      )
+      expect(chunkedWebhook.status).toBe(411)
+    }
+
+    // Per-route лимиты для multipart-загрузок: 6 МиБ avatar, 16 МиБ cover, 52 МиБ build-файл.
+    const oversizedAvatar = await server().handle(
+      new Request('http://localhost/api/auth/me/avatar', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          'content-type': 'multipart/form-data; boundary=abc',
+          'content-length': String(7 * 1024 * 1024),
+        },
+        body: '',
+      }),
+    )
+    expect(oversizedAvatar.status).toBe(413)
+
+    const oversizedCover = await server().handle(
+      new Request('http://localhost/api/prints/p1/covers', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          'content-type': 'multipart/form-data; boundary=abc',
+          'content-length': String(17 * 1024 * 1024),
+        },
+        body: '',
+      }),
+    )
+    expect(oversizedCover.status).toBe(413)
+
+    const oversizedFile = await server().handle(
+      new Request('http://localhost/api/prints/p1/files', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          'content-type': 'multipart/form-data; boundary=abc',
+          'content-length': String(53 * 1024 * 1024),
+        },
+        body: '',
+      }),
+    )
+    expect(oversizedFile.status).toBe(413)
+
+    // 20 МиБ билд-файл проходит лимит размера и доходит до auth (401), не режется 413.
+    const validSizedFile = await server().handle(
+      new Request('http://localhost/api/prints/p1/files', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          'content-type': 'multipart/form-data; boundary=abc',
+          'content-length': String(20 * 1024 * 1024),
+        },
+        body: '',
+      }),
+    )
+    expect(validSizedFile.status).toBe(401)
+
+    const chunkedMutation = await server().handle(
+      new Request('http://localhost/api/prints', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          'content-type': 'application/json',
+          'transfer-encoding': 'chunked',
+        },
+        body: '{}',
+      }),
+    )
+    expect(chunkedMutation.status).toBe(411)
+  })
+
   it('does not leak http_requests_in_flight when CSRF rejects a request', async () => {
     const metrics = createMetricsCollector({ wsConnections: () => 0 })
     const app = createHttpServer(createTestGateway(), {

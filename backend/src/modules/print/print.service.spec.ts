@@ -72,6 +72,16 @@ function makeDeps(repoOverrides: Partial<DrizzlePrintRepository> = {}) {
       storedObjects.delete(key)
     }),
     getFileBytes: mock(async (key: string) => storedObjects.get(key) ?? null),
+    getFileStream: mock(async (key: string) => {
+      const buf = storedObjects.get(key)
+      if (!buf) return null
+      return new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength))
+          controller.close()
+        },
+      })
+    }),
     fileExists: mock(async (key: string) => storedObjects.has(key)),
   } as unknown as S3Service
 
@@ -377,7 +387,9 @@ describe('PrintService', () => {
     const downloaded = await service.getFileAsset(uploaded.id)
     expect(downloaded.fileName).toBe('tray_v2.3MF')
     expect(downloaded.contentType).toBe('model/3mf')
-    expect(downloaded.buffer.equals(payload)).toBe(true)
+    expect(downloaded.sizeBytes).toBe(payload.byteLength)
+    const streamedBytes = Buffer.from(await new Response(downloaded.stream).arrayBuffer())
+    expect(streamedBytes.equals(payload)).toBe(true)
 
     await service.deleteFile('p1', uploaded.id)
     expect(deletedKeys).toEqual([`prints/files/p1/${uploaded.id}.3mf`])

@@ -29,7 +29,7 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 - **cloudflared** (`cloudflared.yaml`) — Cloudflare Tunnel: направляет `le-xot.dev` в `http://traefik.traefik.svc:80` (где `IngressRoute/gmd-http` разводит `/api` и `/ws` на `backend`, остальное — на `frontend`), а `dbx.le-xot.dev` — напрямую в `http://dbx:4224`; отдаёт метрики на `:2000/metrics`
 - **monitoring** (`monitoring.yaml`) — `VMServiceScrape` для `backend` (`/metrics`) и `frontend` (`:9090/metrics`) плюс `VMPodScrape` для `cloudflared` (`:2000/metrics`) под VictoriaMetrics Operator
 - **PostgreSQL** — внешний HA-кластер (`main-pg-rw.databases.svc:5432`, БД `lists`, роль `lexot`; адрес задан в `DATASOURCE_URL` внутри `gmd-env.sops.yaml`)
-- **Cloudflare R2** — внешнее S3-совместимое хранилище изображений и аватаров (эндпоинт `S3_ENDPOINT`, ключи `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` и опциональные `S3_REGION`, `S3_BUCKET_IMAGES`, `S3_BUCKET_AVATARS` задаются в `gmd-env.sops.yaml`)
+- **Cloudflare R2** — внешнее S3-совместимое хранилище изображений и аватаров в общем бакете с префиксами `images/` и `avatars/` (эндпоинт `S3_ENDPOINT`, ключи `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` и опциональные `S3_REGION`, `S3_BUCKET` задаются в `gmd-env.sops.yaml`)
 
 ## Секреты
 

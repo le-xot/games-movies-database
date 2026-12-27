@@ -142,4 +142,4 @@ bun run test:integration
 | Ошибки миграций базы данных    | Проверьте `database/.env` и выполните `bun db:migrate`                                                             |
 | Rate limits не срабатывают     | Проверьте, что контейнер Redis запущен (`bun infra:start`)                                                         |
 | S3 ошибки (InvalidAccessKeyId) | Убедитесь, что `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` совпадают с `RUSTFS_ACCESS_KEY`/`RUSTFS_SECRET_KEY`       |
-| Bucket не найден               | Создайте bucket через DBX: подключение `RustFS (dev)` (плагин S3 Browser)                                          |
+| Bucket не найден               | Создайте bucket `gmd` (или значение `S3_BUCKET`) через DBX: подключение `RustFS (dev)` (плагин S3 Browser)         |

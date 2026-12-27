@@ -114,7 +114,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
     }),
   )
 
-  const avatars = lifecycle.add(new AvatarService(s3, { bucket: env.S3_BUCKET_AVATARS }))
+  const avatars = lifecycle.add(new AvatarService(s3, { bucket: env.S3_BUCKET }))
   const users = lifecycle.add(
     new UserService(
       new DrizzleUserRepository(drizzle),
@@ -155,7 +155,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
   const imgService = lifecycle.add(
     new ImgService(
       s3,
-      { bucket: env.S3_BUCKET_IMAGES, proxyBase: env.PROXY },
+      { bucket: env.S3_BUCKET, proxyBase: env.PROXY },
       new DrizzleImgUrlRepository(drizzle),
     ),
   )

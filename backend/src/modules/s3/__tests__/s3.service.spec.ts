@@ -22,9 +22,9 @@ describe('S3Service', () => {
     const service = new S3Service(client)
     const payload = Buffer.from('hello')
 
-    await service.uploadFile('poster.webp', payload, 'images', 'image/webp')
+    await service.uploadFile('images/poster.webp', payload, 'gmd', 'image/webp')
 
-    expect(file).toHaveBeenCalledWith('poster.webp', { bucket: 'images' })
+    expect(file).toHaveBeenCalledWith('images/poster.webp', { bucket: 'gmd' })
     expect(write).toHaveBeenCalledWith(payload, { type: 'image/webp' })
   })
 
@@ -32,9 +32,9 @@ describe('S3Service', () => {
     const { client, file, del } = createMockClient()
     const service = new S3Service(client)
 
-    await service.deleteFile('avatar.webp', 'avatars')
+    await service.deleteFile('avatars/avatar.webp', 'gmd')
 
-    expect(file).toHaveBeenCalledWith('avatar.webp', { bucket: 'avatars' })
+    expect(file).toHaveBeenCalledWith('avatars/avatar.webp', { bucket: 'gmd' })
     expect(del).toHaveBeenCalledTimes(1)
   })
 
@@ -42,11 +42,11 @@ describe('S3Service', () => {
     const { client, file, exists, bytes } = createMockClient()
     const service = new S3Service(client)
 
-    expect(await service.fileExists('a.webp', 'images')).toBe(true)
-    expect(file).toHaveBeenCalledWith('a.webp', { bucket: 'images' })
+    expect(await service.fileExists('images/a.webp', 'gmd')).toBe(true)
+    expect(file).toHaveBeenCalledWith('images/a.webp', { bucket: 'gmd' })
     expect(exists).toHaveBeenCalledTimes(1)
 
-    const result = await service.getFileBytes('a.webp', 'images')
+    const result = await service.getFileBytes('images/a.webp', 'gmd')
     expect(Buffer.isBuffer(result)).toBe(true)
     expect([...result!]).toEqual([1, 2, 3, 4])
     expect(bytes).toHaveBeenCalledTimes(1)
@@ -61,7 +61,7 @@ describe('S3Service', () => {
     })
     const service = new S3Service(client)
 
-    expect(await service.getFileBytes('missing.webp', 'images')).toBeNull()
+    expect(await service.getFileBytes('images/missing.webp', 'gmd')).toBeNull()
   })
 
   it('rethrows non-404 S3 errors from getFileBytes', async () => {
@@ -73,7 +73,7 @@ describe('S3Service', () => {
     })
     const service = new S3Service(client)
 
-    await expect(service.getFileBytes('secret.webp', 'images')).rejects.toThrow('Access Denied')
+    await expect(service.getFileBytes('images/secret.webp', 'gmd')).rejects.toThrow('Access Denied')
   })
 
   it('initializes Bun.S3Client with Cloudflare R2 endpoint and region config', () => {

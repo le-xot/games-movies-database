@@ -145,16 +145,18 @@ async function handleCoverFilesChange(event: Event) {
   }
 }
 
-async function applyCoverOrder(nextOrder: string[], nextActiveIndex: number) {
+async function applyCoverOrder(nextOrder: string[], nextActiveIndex: number): Promise<boolean> {
   const current = props.item
-  if (!current || isReorderingCovers.value) return
+  if (!current || isReorderingCovers.value) return false
 
   isReorderingCovers.value = true
   try {
     await props.onReorderCovers(current.id, nextOrder)
     activeCoverIndex.value = nextActiveIndex
+    return true
   } catch (error) {
     toast.error(await parseApiError(error, 'Не удалось изменить порядок обложек'))
+    return false
   } finally {
     isReorderingCovers.value = false
   }
@@ -164,8 +166,9 @@ async function makeActiveCoverMain() {
   const currentCover = activeCover.value
   if (!currentCover || activeCoverIndex.value === 0) return
   const rest = covers.value.filter((cover) => cover.id !== currentCover.id).map((cover) => cover.id)
-  await applyCoverOrder([currentCover.id, ...rest], 0)
-  toast.success('Главная обложка обновлена')
+  if (await applyCoverOrder([currentCover.id, ...rest], 0)) {
+    toast.success('Главная обложка обновлена')
+  }
 }
 
 async function shiftActiveCover(delta: -1 | 1) {

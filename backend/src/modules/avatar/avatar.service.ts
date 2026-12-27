@@ -7,6 +7,11 @@ import type { S3Service } from '@backend/modules/s3/s3.service'
 const AVATAR_SIZE = 256
 const AVATAR_QUALITY = 80
 const ALLOWED_AVATAR_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif'])
+const AVATARS_KEY_PREFIX = 'avatars'
+
+function avatarKey(userId: string, ext: 'webp' | 'svg'): string {
+  return `${AVATARS_KEY_PREFIX}/${userId}.${ext}`
+}
 
 export interface AvatarAsset {
   buffer: Buffer
@@ -83,9 +88,9 @@ export class AvatarService {
 
     const processed = await this.encodeAvatar(imageBuffer)
 
-    const key = `${userId}.webp`
+    const key = avatarKey(userId, 'webp')
     await this.s3Service.uploadFile(key, processed, this.config.bucket, 'image/webp')
-    await this.removeStaleVariant(`${userId}.svg`)
+    await this.removeStaleVariant(avatarKey(userId, 'svg'))
     this.logger.debug(`Avatar stored: ${key}`)
 
     return `/api/avatar/${userId}?t=${Date.now()}`
@@ -122,16 +127,16 @@ export class AvatarService {
 
   async deleteUserAvatars(userId: string): Promise<void> {
     await Promise.all([
-      this.removeStaleVariant(`${userId}.webp`),
-      this.removeStaleVariant(`${userId}.svg`),
+      this.removeStaleVariant(avatarKey(userId, 'webp')),
+      this.removeStaleVariant(avatarKey(userId, 'svg')),
     ])
   }
 
   async generateAndStoreDefaultAvatar(userId: string, login: string): Promise<string> {
     const svg = buildDefaultAvatarSvg(userId, login)
-    const key = `${userId}.svg`
+    const key = avatarKey(userId, 'svg')
     await this.s3Service.uploadFile(key, svg, this.config.bucket, 'image/svg+xml')
-    await this.removeStaleVariant(`${userId}.webp`)
+    await this.removeStaleVariant(avatarKey(userId, 'webp'))
     this.logger.debug(`Default avatar stored: ${key}`)
 
     return `/api/avatar/${userId}?t=${Date.now()}`
@@ -139,8 +144,8 @@ export class AvatarService {
 
   async getAvatar(userId: string): Promise<AvatarAsset | null> {
     const candidates: Array<{ key: string; contentType: AvatarAsset['contentType'] }> = [
-      { key: `${userId}.webp`, contentType: 'image/webp' },
-      { key: `${userId}.svg`, contentType: 'image/svg+xml' },
+      { key: avatarKey(userId, 'webp'), contentType: 'image/webp' },
+      { key: avatarKey(userId, 'svg'), contentType: 'image/svg+xml' },
     ]
 
     for (const candidate of candidates) {

@@ -50,8 +50,7 @@
 | `S3_REGION`                   | Регион S3-хранилища (для Cloudflare R2 — `auto`)                                                                                          | Нет (`auto`)                                                  |
 | `S3_ACCESS_KEY_ID`            | S3 Access Key (токен Cloudflare R2 в prod)                                                                                                | Да в prod (dev — `rustfsadmin`)                               |
 | `S3_SECRET_ACCESS_KEY`        | S3 Secret Key (токен Cloudflare R2 в prod)                                                                                                | Да в prod (dev — `rustfsadmin`)                               |
-| `S3_BUCKET_IMAGES`            | Bucket для изображений                                                                                                                    | Нет (`images`)                                                |
-| `S3_BUCKET_AVATARS`           | Bucket для аватаров                                                                                                                       | Нет (`avatars`)                                               |
+| `S3_BUCKET`                   | Общий bucket S3-хранилища (файлы разделяются по префиксам `images/`, `avatars/` и др.)                                                    | Нет (`gmd`)                                                   |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Базовый URL OTLP/HTTP JSON для трейсов (в prod — Grafana Alloy `http://alloy.observability.svc:4318` → VictoriaTraces); пусто = выключено | Нет                                                           |
 | `OTEL_SERVICE_NAME`           | Имя сервиса в ресурсе OpenTelemetry-спанов                                                                                                | Нет (`gmd-backend`)                                           |
 
@@ -161,8 +160,8 @@ STEAM_ID=your_steam_id
 
 Хранилище кэшированных изображений (`/api/img`) и пользовательских аватаров (`/api/avatar/:userId`) в продакшене (локально для `bun dev` используется RustFS из `docker-compose.dev.yml`).
 
-1. В панели Cloudflare R2 создайте два бакета: `images` и `avatars` (или задайте свои имена через `S3_BUCKET_IMAGES` / `S3_BUCKET_AVATARS`).
-2. Создайте **R2 API Token** с правами **Object Read & Write** на эти бакеты.
+1. В панели Cloudflare R2 создайте общий бакет `gmd` (или задайте своё имя через `S3_BUCKET`). Файлы раскладываются по префиксам (`images/`, `avatars/`).
+2. Создайте **R2 API Token** с правами **Object Read & Write** на этот бакет.
 3. Укажите endpoint и ключи в `deploy/kubernetes/secrets/gmd-env.sops.yaml` (или в `backend/.env`):
 
 ```env
@@ -170,8 +169,7 @@ S3_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
 S3_REGION=auto
 S3_ACCESS_KEY_ID=your_r2_access_key_id
 S3_SECRET_ACCESS_KEY=your_r2_secret_access_key
-S3_BUCKET_IMAGES=images
-S3_BUCKET_AVATARS=avatars
+S3_BUCKET=gmd
 ```
 
 ### Артефакты (Cloudflare Worker)

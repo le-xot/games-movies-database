@@ -18,8 +18,7 @@ describe('parseEnv S3 configuration', () => {
     expect(parsed.S3_REGION).toBe('auto')
     expect(parsed.S3_ACCESS_KEY_ID).toBe('rustfsadmin')
     expect(parsed.S3_SECRET_ACCESS_KEY).toBe('rustfsadmin')
-    expect(parsed.S3_BUCKET_IMAGES).toBe('images')
-    expect(parsed.S3_BUCKET_AVATARS).toBe('avatars')
+    expect(parsed.S3_BUCKET).toBe('gmd')
   })
 
   it('requires S3 endpoint and credentials in production', () => {
@@ -46,6 +45,7 @@ describe('parseEnv S3 configuration', () => {
     expect(parsed.S3_REGION).toBe('auto')
     expect(parsed.S3_ACCESS_KEY_ID).toBe('r2-access-key')
     expect(parsed.S3_SECRET_ACCESS_KEY).toBe('r2-secret-key')
+    expect(parsed.S3_BUCKET).toBe('gmd')
   })
 
   it('respects explicit S3_REGION and bucket overrides', () => {
@@ -56,12 +56,21 @@ describe('parseEnv S3 configuration', () => {
       S3_REGION: 'weur',
       S3_ACCESS_KEY_ID: 'r2-access-key',
       S3_SECRET_ACCESS_KEY: 'r2-secret-key',
-      S3_BUCKET_IMAGES: 'gmd-images',
-      S3_BUCKET_AVATARS: 'gmd-avatars',
+      S3_BUCKET: 'gmd-custom',
     })
 
     expect(parsed.S3_REGION).toBe('weur')
-    expect(parsed.S3_BUCKET_IMAGES).toBe('gmd-images')
-    expect(parsed.S3_BUCKET_AVATARS).toBe('gmd-avatars')
+    expect(parsed.S3_BUCKET).toBe('gmd-custom')
+  })
+
+  it('falls back to defaults when defaultStr env vars are empty or whitespace', () => {
+    const parsed = parseEnv({ ...BASE_ENV, S3_BUCKET: '', S3_REGION: '   ' })
+
+    expect(parsed.S3_BUCKET).toBe('gmd')
+    expect(parsed.S3_REGION).toBe('auto')
+  })
+
+  it('trims surrounding whitespace in defaultStr env vars', () => {
+    expect(parseEnv({ ...BASE_ENV, S3_BUCKET: '  gmd-custom  ' }).S3_BUCKET).toBe('gmd-custom')
   })
 })

@@ -14,7 +14,7 @@ import {
   pickAvatarColor,
 } from '../avatar.service'
 
-const TEST_BUCKET = 'test-avatars'
+const TEST_BUCKET = 'test-gmd'
 
 describe('AvatarService default avatar', () => {
   it('picks a stable palette color for the same user id', () => {
@@ -41,7 +41,7 @@ describe('AvatarService default avatar', () => {
   it('uploads the svg directly and deletes a stale webp avatar if present', async () => {
     const s3 = createMock(S3Service)
     s3.uploadFile = mock(() => Promise.resolve()) as any
-    s3.fileExists = mock((key: string) => Promise.resolve(key === 'user-1.webp')) as any
+    s3.fileExists = mock((key: string) => Promise.resolve(key === 'avatars/user-1.webp')) as any
     s3.deleteFile = mock(() => Promise.resolve()) as any
     const service = new AvatarService(s3, { bucket: TEST_BUCKET })
 
@@ -49,14 +49,15 @@ describe('AvatarService default avatar', () => {
 
     expect(result).toContain('/api/avatar/user-1?t=')
     expect(s3.uploadFile).toHaveBeenCalledWith(
-      'user-1.svg',
+      'avatars/user-1.svg',
       expect.any(Buffer),
       TEST_BUCKET,
       'image/svg+xml',
     )
     const uploaded = (s3.uploadFile as ReturnType<typeof mock>).mock.calls[0]?.[1] as Buffer
     expect(uploaded.toString()).toContain('>I</text>')
-    expect(s3.deleteFile).toHaveBeenCalledWith('user-1.webp', TEST_BUCKET)
+    expect(s3.fileExists).toHaveBeenCalledWith('avatars/user-1.webp', TEST_BUCKET)
+    expect(s3.deleteFile).toHaveBeenCalledWith('avatars/user-1.webp', TEST_BUCKET)
   })
 })
 
@@ -101,14 +102,14 @@ describe('AvatarService.processAndStoreAvatar', () => {
 
   it('stores a valid png as webp and cleans up stale default svg', async () => {
     const { service, s3 } = makeService()
-    s3.fileExists = mock((key: string) => Promise.resolve(key === 'user-1.svg')) as any
+    s3.fileExists = mock((key: string) => Promise.resolve(key === 'avatars/user-1.svg')) as any
     const png = makePngFixture(400, 200)
 
     const url = await service.processAndStoreAvatar('user-1', png)
 
     expect(url).toContain('/api/avatar/user-1')
     expect(s3.uploadFile).toHaveBeenCalledWith(
-      'user-1.webp',
+      'avatars/user-1.webp',
       expect.any(Buffer),
       TEST_BUCKET,
       'image/webp',
@@ -118,7 +119,24 @@ describe('AvatarService.processAndStoreAvatar', () => {
     expect(meta.format).toBe('webp')
     expect(meta.width).toBe(256)
     expect(meta.height).toBe(128)
-    expect(s3.deleteFile).toHaveBeenCalledWith('user-1.svg', TEST_BUCKET)
+    expect(s3.fileExists).toHaveBeenCalledWith('avatars/user-1.svg', TEST_BUCKET)
+    expect(s3.deleteFile).toHaveBeenCalledWith('avatars/user-1.svg', TEST_BUCKET)
+  })
+})
+
+describe('AvatarService.deleteUserAvatars', () => {
+  it('deletes both webp and svg variants under avatars/ when present', async () => {
+    const s3 = createMock(S3Service)
+    s3.fileExists = mock(() => Promise.resolve(true)) as any
+    s3.deleteFile = mock(() => Promise.resolve()) as any
+    const service = new AvatarService(s3, { bucket: TEST_BUCKET })
+
+    await service.deleteUserAvatars('user-1')
+
+    expect(s3.fileExists).toHaveBeenCalledWith('avatars/user-1.webp', TEST_BUCKET)
+    expect(s3.fileExists).toHaveBeenCalledWith('avatars/user-1.svg', TEST_BUCKET)
+    expect(s3.deleteFile).toHaveBeenCalledWith('avatars/user-1.webp', TEST_BUCKET)
+    expect(s3.deleteFile).toHaveBeenCalledWith('avatars/user-1.svg', TEST_BUCKET)
   })
 })
 
@@ -128,13 +146,14 @@ describe('AvatarService.getAvatar', () => {
     const bytes = Buffer.from('webp-bytes')
     s3.fileExists = mock(() => Promise.resolve(true)) as any
     s3.getFileBytes = mock((key: string) =>
-      Promise.resolve(key === 'user-1.webp' ? bytes : null),
+      Promise.resolve(key === 'avatars/user-1.webp' ? bytes : null),
     ) as any
     const service = new AvatarService(s3, { bucket: TEST_BUCKET })
 
     const result = await service.getAvatar('user-1')
 
     expect(result).toEqual({ buffer: bytes, contentType: 'image/webp' })
+    expect(s3.getFileBytes).toHaveBeenCalledWith('avatars/user-1.webp', TEST_BUCKET)
     expect(s3.fileExists).not.toHaveBeenCalled()
   })
 
@@ -142,13 +161,14 @@ describe('AvatarService.getAvatar', () => {
     const s3 = createMock(S3Service)
     const bytes = buildDefaultAvatarSvg('user-1', 'ivan')
     s3.getFileBytes = mock((key: string) =>
-      Promise.resolve(key === 'user-1.svg' ? bytes : null),
+      Promise.resolve(key === 'avatars/user-1.svg' ? bytes : null),
     ) as any
     const service = new AvatarService(s3, { bucket: TEST_BUCKET })
 
     const result = await service.getAvatar('user-1')
 
     expect(result).toEqual({ buffer: bytes, contentType: 'image/svg+xml' })
+    expect(s3.getFileBytes).toHaveBeenCalledWith('avatars/user-1.svg', TEST_BUCKET)
   })
 
   it('returns null when no avatar exists in S3', async () => {
@@ -157,5 +177,7 @@ describe('AvatarService.getAvatar', () => {
     const service = new AvatarService(s3, { bucket: TEST_BUCKET })
 
     expect(await service.getAvatar('user-1')).toBeNull()
+    expect(s3.getFileBytes).toHaveBeenCalledWith('avatars/user-1.webp', TEST_BUCKET)
+    expect(s3.getFileBytes).toHaveBeenCalledWith('avatars/user-1.svg', TEST_BUCKET)
   })
 })

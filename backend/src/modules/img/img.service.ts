@@ -17,6 +17,7 @@ import type { S3Service } from '@backend/modules/s3/s3.service'
 
 const ALLOWED_IMAGE_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif'])
 const MAX_CONCURRENT_IMAGE_JOBS = 6
+const IMAGES_KEY_PREFIX = 'images'
 
 interface ImgPreset {
   width: number
@@ -123,7 +124,7 @@ export class ImgService {
     const originalUrl = Buffer.from(urlBase64, 'base64').toString('utf-8')
     const urlHash = createHash('sha256').update(originalUrl).digest('hex')
     const preset = IMG_PRESETS[variant]
-    const key = `${urlHash}${preset.keySuffix}.webp`
+    const key = `${IMAGES_KEY_PREFIX}/${urlHash}${preset.keySuffix}.webp`
 
     try {
       const buffer = await this.s3Service.getFileBytes(key, this.config.bucket)

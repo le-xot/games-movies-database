@@ -12,7 +12,7 @@ import { BadRequestError } from '@backend/utils/errors'
 import { MAX_IMAGE_BYTES } from '../img-url-safety'
 import { ImgService } from '../img.service'
 
-const TEST_BUCKET = 'test-images'
+const TEST_BUCKET = 'test-gmd'
 
 function makeImageFixture(): Promise<Buffer> {
   return new Bun.Image(makePngFixture(120, 180)).jpeg({ quality: 92 }).buffer()
@@ -48,7 +48,7 @@ function installFetch(
 }
 
 const toBase64 = (url: string) => Buffer.from(url).toString('base64')
-const cacheKey = (url: string) => `${createHash('sha256').update(url).digest('hex')}.webp`
+const cacheKey = (url: string) => `images/${createHash('sha256').update(url).digest('hex')}.webp`
 
 describe('ImgService', () => {
   let service: ImgService
@@ -69,9 +69,11 @@ describe('ImgService', () => {
       const { fetchMock, restore } = installFetch(fixture)
 
       try {
-        const result = await service.getImageContent(toBase64('https://93.184.216.34/a.jpg'))
+        const url = 'https://93.184.216.34/a.jpg'
+        const result = await service.getImageContent(toBase64(url))
 
         expect(result).toEqual({ buffer: cached, contentType: 'image/webp' })
+        expect(mockS3.getFileBytes).toHaveBeenCalledWith(cacheKey(url), TEST_BUCKET)
         expect(mockS3.fileExists).not.toHaveBeenCalled()
         expect(fetchMock).not.toHaveBeenCalled()
         expect(mockS3.uploadFile).not.toHaveBeenCalled()
@@ -80,7 +82,7 @@ describe('ImgService', () => {
       }
     })
 
-    it('re-encodes a fetched poster to a 300x450 webp in the images bucket', async () => {
+    it('re-encodes a fetched poster to a 300x450 webp under the images/ prefix', async () => {
       mockS3.getFileBytes = mock(() => Promise.resolve(null))
       mockS3.uploadFile = mock(() => Promise.resolve()) as any
       const url = 'https://93.184.216.34/poster.jpg'
@@ -144,7 +146,7 @@ describe('ImgService', () => {
         expect(meta.width).toBe(64)
         expect(meta.height).toBe(64)
         expect(mockS3.uploadFile).toHaveBeenCalledWith(
-          `${createHash('sha256').update(url).digest('hex')}_avatar.webp`,
+          `images/${createHash('sha256').update(url).digest('hex')}_avatar.webp`,
           expect.any(Buffer),
           TEST_BUCKET,
           'image/webp',
@@ -163,7 +165,7 @@ describe('ImgService', () => {
         await service.getImageContent(toBase64(url), ImageVariant.avatar)
 
         expect(mockS3.getFileBytes).toHaveBeenCalledWith(
-          `${createHash('sha256').update(url).digest('hex')}_avatar.webp`,
+          `images/${createHash('sha256').update(url).digest('hex')}_avatar.webp`,
           TEST_BUCKET,
         )
       } finally {

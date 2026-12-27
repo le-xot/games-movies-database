@@ -195,17 +195,11 @@ spec:
                 secretKeyRef:
                   name: gmd-env
                   key: S3_SECRET_ACCESS_KEY
-            - name: S3_BUCKET_IMAGES
+            - name: S3_BUCKET
               valueFrom:
                 secretKeyRef:
                   name: gmd-env
-                  key: S3_BUCKET_IMAGES
-                  optional: true
-            - name: S3_BUCKET_AVATARS
-              valueFrom:
-                secretKeyRef:
-                  name: gmd-env
-                  key: S3_BUCKET_AVATARS
+                  key: S3_BUCKET
                   optional: true
             - name: STEAM_API_KEY
               valueFrom:

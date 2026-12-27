@@ -48,8 +48,86 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
  */
 const CSRF_EXEMPT_PATHS = new Set(['/api/telegram/webhook', '/api/twir/suggestion'])
 
-/** Единственный маршрут API, принимающий `multipart/form-data`. */
-const MULTIPART_ALLOWED_PATHS = new Set(['/api/auth/me/avatar'])
+/** Точные маршруты API, принимающие `multipart/form-data` (только `POST`). */
+const AVATAR_UPLOAD_PATH = '/api/auth/me/avatar'
+const MULTIPART_ALLOWED_PATHS = new Set([AVATAR_UPLOAD_PATH])
+
+/** Параметризованные маршруты API, принимающие `multipart/form-data` (только `POST`). */
+const PRINT_COVER_UPLOAD_PATTERN = /^\/api\/prints\/[a-zA-Z0-9_-]{1,64}\/covers$/
+const PRINT_FILE_UPLOAD_PATTERN = /^\/api\/prints\/[a-zA-Z0-9_-]{1,64}\/files$/
+
+const MULTIPART_ALLOWED_PATTERNS: readonly RegExp[] = [
+  PRINT_COVER_UPLOAD_PATTERN,
+  PRINT_FILE_UPLOAD_PATTERN,
+]
+
+/** Лимиты тела запроса по маршрутам (применяются ко всем мутациям `/api/*`, включая вебхуки). */
+const MAX_STANDARD_BODY_BYTES = 8 * 1024 * 1024
+const MAX_AVATAR_BODY_BYTES = 6 * 1024 * 1024
+const MAX_PRINT_COVER_BODY_BYTES = 16 * 1024 * 1024
+const MAX_PRINT_FILE_BODY_BYTES = 52 * 1024 * 1024
+
+function isMultipartUploadAllowed(method: string, pathname: string): boolean {
+  if (method !== 'POST') return false
+  return (
+    MULTIPART_ALLOWED_PATHS.has(pathname) ||
+    MULTIPART_ALLOWED_PATTERNS.some((pattern) => pattern.test(pathname))
+  )
+}
+
+function getMaxBodyBytes(method: string, pathname: string): number {
+  if (method === 'POST') {
+    if (pathname === AVATAR_UPLOAD_PATH) return MAX_AVATAR_BODY_BYTES
+    if (PRINT_COVER_UPLOAD_PATTERN.test(pathname)) return MAX_PRINT_COVER_BODY_BYTES
+    if (PRINT_FILE_UPLOAD_PATTERN.test(pathname)) return MAX_PRINT_FILE_BODY_BYTES
+  }
+  return MAX_STANDARD_BODY_BYTES
+}
+
+/**
+ * Ограничение размера тела на всех мутирующих `/api/*` (включая `CSRF_EXEMPT_PATHS`):
+ * не даём буферизовать до `maxRequestBodySize` (55 МиБ) на обычных роутах,
+ * вебхуках, `/avatar` и `/covers`, а также режем chunked без `Content-Length`.
+ */
+function checkBodySize(request: Request, security: Record<string, string>): Response | undefined {
+  const method = request.method.toUpperCase()
+  if (!MUTATING_METHODS.has(method)) return undefined
+
+  let pathname: string
+  try {
+    pathname = new URL(request.url).pathname
+  } catch {
+    return undefined
+  }
+
+  if (!isApiPath(pathname)) return undefined
+
+  const maxBytes = getMaxBodyBytes(method, pathname)
+  const rawContentLength = request.headers.get('content-length')
+  if (rawContentLength !== null) {
+    const trimmed = rawContentLength.trim()
+    if (!/^\d+$/.test(trimmed)) {
+      return new Response(JSON.stringify(errorBody(400, 'Invalid Content-Length')), {
+        status: 400,
+        headers: { ...security, 'content-type': 'application/json; charset=utf-8' },
+      })
+    }
+    const contentLength = Number.parseInt(trimmed, 10)
+    if (contentLength > maxBytes) {
+      return new Response(JSON.stringify(errorBody(413, 'Payload Too Large')), {
+        status: 413,
+        headers: { ...security, 'content-type': 'application/json; charset=utf-8' },
+      })
+    }
+  } else if (request.headers.get('transfer-encoding') !== null) {
+    return new Response(JSON.stringify(errorBody(411, 'Length Required')), {
+      status: 411,
+      headers: { ...security, 'content-type': 'application/json; charset=utf-8' },
+    })
+  }
+
+  return undefined
+}
 
 function isApiPath(pathname: string): boolean {
   return pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`)
@@ -121,10 +199,11 @@ function checkCsrf(
   }
 
   const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+  const multipartAllowed = isMultipartUploadAllowed(method, pathname)
   if (
     contentType === 'application/x-www-form-urlencoded' ||
     contentType === 'text/plain' ||
-    (contentType === 'multipart/form-data' && !MULTIPART_ALLOWED_PATHS.has(pathname))
+    (contentType === 'multipart/form-data' && !multipartAllowed)
   ) {
     return new Response(JSON.stringify(errorBody(415, 'Unsupported Media Type')), {
       status: 415,
@@ -257,6 +336,12 @@ export function createHttpServer(gateway: Gateway, options: HttpOptions) {
           set.headers['access-control-allow-origin'] = origin
           set.headers['access-control-allow-credentials'] = 'true'
           set.headers['vary'] = 'Origin'
+        }
+
+        const bodySizeRejection = checkBodySize(request, security)
+        if (bodySizeRejection) {
+          finishRequest(request, undefined, bodySizeRejection.status, bodySizeRejection)
+          return bodySizeRejection
         }
 
         const csrfRejection = checkCsrf(request, corsOrigins, security)

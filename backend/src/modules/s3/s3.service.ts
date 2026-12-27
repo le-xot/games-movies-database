@@ -5,6 +5,7 @@ export interface S3FileHandle {
   delete(): Promise<void>
   exists(): Promise<boolean>
   bytes(): Promise<Uint8Array>
+  stream(): ReadableStream<Uint8Array>
 }
 
 export interface S3ClientLike {
@@ -65,7 +66,18 @@ export class S3Service {
     const file = this.client.file(key, { bucket })
     try {
       const bytes = await file.bytes()
-      return Buffer.from(bytes)
+      return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    } catch (error) {
+      if (isS3NotFoundError(error)) return null
+      throw error
+    }
+  }
+
+  async getFileStream(key: string, bucket: string): Promise<ReadableStream<Uint8Array> | null> {
+    const file = this.client.file(key, { bucket })
+    try {
+      if (!(await file.exists())) return null
+      return file.stream()
     } catch (error) {
       if (isS3NotFoundError(error)) return null
       throw error

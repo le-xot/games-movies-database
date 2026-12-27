@@ -87,6 +87,7 @@ describe('router', () => {
     const router = build()
 
     expect(router.resolve('/').name).toBe('home')
+    expect(router.resolve('/prints').name).toBe('prints')
     expect(router.resolve('/bar').name).toBe('bar')
     expect(router.resolve('/wordle').name).toBe('wordle')
     expect(router.resolve('/studio/records').name).toBe('studio-records')
@@ -104,7 +105,7 @@ describe('router', () => {
 
   it('держит общую оболочку AppLayout смонтированной между пространствами', () => {
     const router = build()
-    const parents = ['/db/games', '/bar', '/wordle', '/studio/records'].map(
+    const parents = ['/db/games', '/prints', '/bar', '/wordle', '/studio/records'].map(
       (path) => router.resolve(path).matched[0],
     )
 
@@ -128,6 +129,10 @@ describe('router', () => {
       ;(globalThis as { window?: unknown }).window = { history, scrollTo }
       try {
         const router = build()
+        const dummyComponent = { render: () => h('div') }
+        for (const record of router.getRoutes()) {
+          if (record.components) record.components = { default: dummyComponent }
+        }
         expect(history.scrollRestoration).toBe('manual')
 
         await router.push('/pc')
@@ -135,6 +140,14 @@ describe('router', () => {
         expect(scrollTo).toHaveBeenCalledTimes(1)
         expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0 })
         expect(document.title).toBe('Сетап Лешота')
+
+        // Смена только query на том же пути (например, ?print= в 3D-мастерской) не сбрасывает скролл.
+        await router.push('/prints')
+        await nextTick()
+        expect(scrollTo).toHaveBeenCalledTimes(2)
+        await router.replace({ path: '/prints', query: { print: 'p1' } })
+        await nextTick()
+        expect(scrollTo).toHaveBeenCalledTimes(2)
       } finally {
         if (realWindow === undefined) {
           delete (globalThis as { window?: unknown }).window

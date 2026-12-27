@@ -6,14 +6,24 @@ function createMockClient() {
   const del = mock(async () => {})
   const exists = mock(async () => true)
   const bytes = mock(async () => new Uint8Array([1, 2, 3, 4]))
+  const stream = mock(
+    () =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2, 3, 4]))
+          controller.close()
+        },
+      }),
+  )
   const file = mock((_key: string, _options?: { bucket?: string }) => ({
     write,
     delete: del,
     exists,
     bytes,
+    stream,
   }))
 
-  return { client: { file } satisfies S3ClientLike, file, write, del, exists, bytes }
+  return { client: { file } satisfies S3ClientLike, file, write, del, exists, bytes, stream }
 }
 
 describe('S3Service', () => {
@@ -74,6 +84,19 @@ describe('S3Service', () => {
     const service = new S3Service(client)
 
     await expect(service.getFileBytes('images/secret.webp', 'gmd')).rejects.toThrow('Access Denied')
+  })
+
+  it('streams bytes via getFileStream and returns null when missing', async () => {
+    const { client, exists, stream } = createMockClient()
+    const service = new S3Service(client)
+
+    const readable = await service.getFileStream('prints/files/p1/f1.3mf', 'gmd')
+    expect(readable).not.toBeNull()
+    expect(stream).toHaveBeenCalledTimes(1)
+    expect(await new Response(readable).bytes()).toEqual(new Uint8Array([1, 2, 3, 4]))
+
+    exists.mockImplementationOnce(async () => false)
+    expect(await service.getFileStream('prints/files/p1/missing.3mf', 'gmd')).toBeNull()
   })
 
   it('initializes Bun.S3Client with Cloudflare R2 endpoint and region config', () => {

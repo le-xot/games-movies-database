@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { isUniqueViolation } from '../pg-errors'
+import { isForeignKeyViolation, isUniqueViolation } from '../pg-errors'
 
 describe('isUniqueViolation', () => {
   it('matches direct Bun.SQL PostgresError (errno 23505)', () => {
@@ -43,5 +43,30 @@ describe('isUniqueViolation', () => {
     expect(isUniqueViolation(new Error('boom'))).toBe(false)
     expect(isUniqueViolation({ errno: '23503', constraint: 'fk' })).toBe(false)
     expect(isUniqueViolation({ cause: { errno: '23503' } })).toBe(false)
+  })
+})
+
+describe('isForeignKeyViolation', () => {
+  it('matches direct and Drizzle-wrapped PostgresError (errno/code 23503)', () => {
+    const direct = {
+      errno: '23503',
+      constraint: 'prints_folderId_print_folders_id_fk',
+    }
+    expect(isForeignKeyViolation(direct)).toBe(true)
+    expect(isForeignKeyViolation(direct, 'prints_folderId_print_folders_id_fk')).toBe(true)
+    expect(isForeignKeyViolation(direct, 'other_fk')).toBe(false)
+
+    const wrapped = new Error('Failed query', {
+      cause: { code: '23503', constraint: 'print_folders_parentId_print_folders_id_fk' },
+    })
+    expect(isForeignKeyViolation(wrapped)).toBe(true)
+    expect(isForeignKeyViolation(wrapped, 'print_folders_parentId_print_folders_id_fk')).toBe(true)
+    expect(isForeignKeyViolation(wrapped, 'other_fk')).toBe(false)
+  })
+
+  it('returns false for unique violations or non-objects', () => {
+    expect(isForeignKeyViolation({ errno: '23505', constraint: 'uq' })).toBe(false)
+    expect(isForeignKeyViolation(null)).toBe(false)
+    expect(isForeignKeyViolation('23503')).toBe(false)
   })
 })

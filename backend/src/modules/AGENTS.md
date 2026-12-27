@@ -33,6 +33,7 @@ Nest здесь больше нет: модуль — это папка с се�
 | **like**              | 3     | Лайки советов                                                           |
 | **limit**             | 3     | Suggestion quantity constraints                                         |
 | **llm**               | 1     | OpenAI-совместимый клиент для генерации погодных сводок                 |
+| **print**             | 4     | 3D-мастерская: папки, карточки принтов, WebP-обложки и билд-файлы в S3  |
 | **queue**             | 3     | Read-only выдача очереди (`GET /api/queue`)                             |
 | **rating**            | 3     | Оценки записей, средние и топ по пользователям                          |
 | **record**            | 3     | Media entries (games/movies), provider integration                      |
@@ -66,6 +67,7 @@ Nest здесь больше нет: модуль — это папка с се�
   - `ArtifactsService` -> `artifacts.le-xot.dev` (Cloudflare Worker API, outbound)
   - `TwirService` -> `UserService`, `SuggestionService`
   - `AvatarService` -> `S3Service`; `UserService` -> `AvatarService`
+  - `PrintService` -> `DrizzlePrintRepository`, `S3Service`
   - `ImgService` -> `S3Service`
   - `CocktailBotService` -> `TelegramBotService`, `TelegramLinkService`, `CocktailService`, `UserService`
   - `WordleMiniAppService` -> `TelegramBotService`, `TelegramLinkService`, `UserService`, `WordleService`

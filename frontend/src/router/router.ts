@@ -112,6 +112,12 @@ const ROUTES: RouteRecordRaw[] = [
         ],
       },
       {
+        path: ROUTER_PATHS.prints,
+        name: 'prints',
+        meta: { title: '3D-мастерская' },
+        component: () => import('@/pages/prints/PrintsPage.vue'),
+      },
+      {
         path: ROUTER_PATHS.bar,
         name: 'bar',
         meta: { title: 'Бар' },
@@ -218,10 +224,14 @@ export function createAppRouter(history: RouterHistory = defaultHistory()) {
     window.history.scrollRestoration = 'manual'
   }
 
-  router.afterEach((to, _from, failure) => {
+  router.afterEach((to, from, failure) => {
     if (failure) return
 
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    if (
+      to.path !== from.path &&
+      typeof window !== 'undefined' &&
+      typeof window.scrollTo === 'function'
+    ) {
       void nextTick(() => {
         if (router.currentRoute.value.fullPath === to.fullPath) {
           window.scrollTo({ top: 0, left: 0 })
@@ -313,6 +323,7 @@ export const ROUTE_NAMES_USED = [
   'friends',
   'my-ratings',
   'user-ratings',
+  'prints',
   'wordle',
   'bar',
   'wordle-miniapp',

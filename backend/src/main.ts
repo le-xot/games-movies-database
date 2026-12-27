@@ -17,8 +17,8 @@ import { Tracer } from '@backend/utils/tracing'
  * Запуск: `bun run start` (порт `APP_PORT`).
  */
 
-/** Больше 8 МиБ не принимаем: аватар ограничен 5 МиБ, остальные тела мелкие. */
-const MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024
+/** Больше 55 МиБ не принимаем: билд-файлы 3D-мастерской ограничены 50 МиБ + оверхед multipart. */
+const MAX_REQUEST_BODY_BYTES = 55 * 1024 * 1024
 
 configureLogger(env.LOG_LEVEL)
 

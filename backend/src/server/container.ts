@@ -17,6 +17,8 @@ import { DrizzleLikeRepository } from '@backend/modules/like/repositories/drizzl
 import { LimitService } from '@backend/modules/limit/limit.service'
 import { DrizzleLimitRepository } from '@backend/modules/limit/repositories/drizzle-limit.repository'
 import { LlmService } from '@backend/modules/llm/llm.service'
+import { PrintService } from '@backend/modules/print/print.service'
+import { DrizzlePrintRepository } from '@backend/modules/print/repositories/drizzle-print.repository'
 import { QueueService } from '@backend/modules/queue/queue.service'
 import { DrizzleQueueRepository } from '@backend/modules/queue/repositories/drizzle-queue.repository'
 import { RatingService } from '@backend/modules/rating/rating.service'
@@ -60,6 +62,7 @@ import { catalogPorts } from '@backend/server/wiring/catalog'
 import { cocktailPorts } from '@backend/server/wiring/cocktails'
 import { integrationPorts } from '@backend/server/wiring/integrations'
 import { peoplePorts } from '@backend/server/wiring/people'
+import { printPorts } from '@backend/server/wiring/prints'
 import { wordlePorts } from '@backend/server/wiring/wordle'
 import { DomainEvents } from '@backend/utils/domain-events'
 import { env } from '@backend/utils/env'
@@ -180,6 +183,9 @@ export function createContainer(options: ContainerOptions = {}): Container {
   )
   const twir = lifecycle.add(new TwirService(users, suggestions))
   const cocktails = lifecycle.add(new CocktailService(new DrizzleCocktailRepository(drizzle)))
+  const prints = lifecycle.add(
+    new PrintService(new DrizzlePrintRepository(drizzle), s3, { bucket: env.S3_BUCKET }),
+  )
 
   const redisClient = new RedisClient(env.REDIS_URL)
 
@@ -417,6 +423,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
       }),
       ...wordlePorts({ wordle, wordlePractice, wordleNotifications }),
       ...cocktailPorts({ cocktails }),
+      ...printPorts({ prints }),
       health: {
         // Redis сознательно не проверяем: он fail-open по архитектуре,
         // а вот без Postgres реплика не должна получать трафик.

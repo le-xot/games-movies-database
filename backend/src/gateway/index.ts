@@ -9,6 +9,7 @@ import { likeRoutes, type LikesService } from '@backend/gateway/likes'
 import { limitRoutes, type LimitsService } from '@backend/gateway/limits'
 import { meRoutes } from '@backend/gateway/me'
 import { mediaRoutes, type AvatarReader, type ImageReader } from '@backend/gateway/media'
+import { printRoutes, type PrintsPort } from '@backend/gateway/prints'
 import { queueRoutes, type QueueReader } from '@backend/gateway/queue'
 import { ratingRoutes, type RatingsService } from '@backend/gateway/ratings'
 import { recordRoutes, type RecordsService } from '@backend/gateway/records'
@@ -65,6 +66,7 @@ export interface GatewayDeps {
   wordle: WordleServicePort
   wordleNotifications: WordleNotificationsPort
   cocktails: CocktailsPort
+  prints: PrintsPort
   telegramWebhook: TelegramWebhookPort
   telegramNotifications: TelegramNotificationsPort
   health: HealthPort
@@ -181,6 +183,7 @@ export function createGateway(deps: GatewayDeps) {
     .use(healthRoutes(deps))
     .use(wordleRoutes(deps))
     .use(cocktailRoutes(deps))
+    .use(printRoutes(deps))
     .use(mediaRoutes(deps))
     .use(steamRoutes(deps))
     .use(artifactRoutes(deps))

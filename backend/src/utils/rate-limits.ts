@@ -17,6 +17,8 @@ export const RATE_LIMITS = {
   telegramWebApp: { ttl: RATE_LIMIT_TTL, limit: 20 },
   // Тестовая отправка погодной сводки дёргает LLM, поэтому ограничиваем строже write.
   weatherTest: { ttl: RATE_LIMIT_TTL, limit: 5 },
+  // Скачивание бинарных билд-файлов 3D-мастерской (до 50 МБ): строже public, чтобы беречь трафик.
+  printDownload: { ttl: RATE_LIMIT_TTL, limit: 60 },
 } as const
 
 export type RateLimitConfig = { ttl: number; limit: number }

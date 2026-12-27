@@ -20,6 +20,12 @@ export type {
 } from '@backend/gateway/users'
 export type { SteamGame as SteamGameDto } from '@backend/gateway/steam'
 export type { ArtifactItem as ArtifactItemDto } from '@backend/gateway/artifacts'
+export type {
+  GatewayPrint as PrintItemDto,
+  GatewayPrintCover as PrintCoverDto,
+  GatewayPrintFile as PrintFileDto,
+  GatewayPrintFolder as PrintFolderDto,
+} from '@backend/gateway/prints'
 export type { WeatherCity, WeatherNotificationStatus } from '@backend/gateway/weather'
 export type { FriendMember as FriendsMemberEntity } from '@backend/gateway/ratings'
 export type { RecordUpdateInput as RecordUpdateDTO } from '@backend/gateway/records'

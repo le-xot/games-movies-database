@@ -4,6 +4,10 @@ import { cocktailIngredients } from './cocktail-ingredients'
 import { cocktailRecipeItems } from './cocktail-recipe-items'
 import { cocktails } from './cocktails'
 import { likes } from './likes'
+import { printCovers } from './print-covers'
+import { printFiles } from './print-files'
+import { printFolders } from './print-folders'
+import { prints } from './prints'
 import { recordRatings } from './record-ratings'
 import { records } from './records'
 import { suggestionOwnerships } from './suggestion-ownerships'
@@ -122,3 +126,36 @@ export const weatherNotificationSubscriptionsRelations = relations(
     }),
   }),
 )
+
+export const printFoldersRelations = relations(printFolders, ({ one, many }) => ({
+  parent: one(printFolders, {
+    fields: [printFolders.parentId],
+    references: [printFolders.id],
+    relationName: 'print_folder_parent',
+  }),
+  children: many(printFolders, { relationName: 'print_folder_parent' }),
+  prints: many(prints),
+}))
+
+export const printsRelations = relations(prints, ({ one, many }) => ({
+  folder: one(printFolders, {
+    fields: [prints.folderId],
+    references: [printFolders.id],
+  }),
+  covers: many(printCovers),
+  files: many(printFiles),
+}))
+
+export const printCoversRelations = relations(printCovers, ({ one }) => ({
+  print: one(prints, {
+    fields: [printCovers.printId],
+    references: [prints.id],
+  }),
+}))
+
+export const printFilesRelations = relations(printFiles, ({ one }) => ({
+  print: one(prints, {
+    fields: [printFiles.printId],
+    references: [prints.id],
+  }),
+}))

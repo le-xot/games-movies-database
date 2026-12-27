@@ -472,7 +472,11 @@ describe('архитектура backend', () => {
       }
       let body: BodyInit | undefined
       if (route.hooks.body) {
-        if (label === 'POST /auth/me/avatar') {
+        if (
+          label === 'POST /auth/me/avatar' ||
+          label === 'POST /prints/:id/covers' ||
+          label === 'POST /prints/:id/files'
+        ) {
           const fd = new FormData()
           fd.set(
             'file',

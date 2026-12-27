@@ -6,8 +6,8 @@ Elysia через Eden (`import type { App }`). Этот файл — справ
 
 ## Соглашения
 
-- Формат — JSON (`content-type: application/json`), кроме `/api/img` и `/api/avatar/:userId`
-  (бинарные ответы)
+- Формат — JSON (`content-type: application/json`), кроме `/api/img`, `/api/avatar/:userId`,
+  `/api/prints/covers/:coverId` и `/api/prints/files/:fileId/download` (бинарные ответы)
 - Даты — ISO-строки (`2026-10-26T12:00:00.000Z`), не Unix-время
 - Аутентификация — httpOnly cookie `token` (JWT), выставляется OAuth-callback'ами
 - Ошибки — единый конверт:
@@ -242,6 +242,27 @@ OAuth-callback'и провайдеров (`TWITCH_CALLBACK_URL`, `KICK_CALLBACK_
 > (аргумент — `maxMissing`, по умолчанию `0`). Требует привязанного Telegram-аккаунта: без привязки
 > бот присылает кнопку на сайт, при пустом баре — подсказку заполнить его и ту же кнопку. См.
 > `backend/src/modules/cocktail/cocktail-bot.service.ts`.
+
+## 3D-мастерская
+
+| Метод    | Путь                             | Доступ | Лимит  | Описание                                                                      |
+| -------- | -------------------------------- | ------ | ------ | ----------------------------------------------------------------------------- |
+| `GET`    | `/prints/folders`                | public | public | список папок с количеством карточек                                           |
+| `POST`   | `/prints/folders`                | admin  | write  | создать папку                                                                 |
+| `PATCH`  | `/prints/folders/:id`            | admin  | write  | переименовать / переместить / изменить порядок папки                          |
+| `DELETE` | `/prints/folders/:id`            | admin  | write  | удалить пустую папку (`409 Conflict`, если внутри есть подпапки или карточки) |
+| `GET`    | `/prints`                        | public | public | список карточек (`folderId`, `includeSubfolders`, `search`)                   |
+| `GET`    | `/prints/:id`                    | public | public | карточка с обложками и билд-файлами                                           |
+| `POST`   | `/prints`                        | admin  | write  | создать карточку                                                              |
+| `PATCH`  | `/prints/:id`                    | admin  | write  | редактировать / перенести карточку                                            |
+| `DELETE` | `/prints/:id`                    | admin  | write  | удалить карточку вместе с обложками и файлами в S3                            |
+| `POST`   | `/prints/:id/covers`             | admin  | write  | загрузить обложку (`multipart/form-data`, WebP 4:3 до 1200×900)               |
+| `PATCH`  | `/prints/:id/covers/order`       | admin  | write  | изменить порядок обложек (первая — главная)                                   |
+| `DELETE` | `/prints/:id/covers/:coverId`    | admin  | write  | удалить обложку                                                               |
+| `GET`    | `/prints/covers/:coverId`        | public | img    | отдача обложки WebP (бинарный ответ, `ETag` / `304`, `immutable`)             |
+| `POST`   | `/prints/:id/files`              | admin  | write  | загрузить билд-файл (`multipart/form-data`, до 50 МиБ)                        |
+| `DELETE` | `/prints/:id/files/:fileId`      | admin  | write  | удалить билд-файл                                                             |
+| `GET`    | `/prints/files/:fileId/download` | public | public | скачать билд-файл (`Content-Disposition: attachment`, `nosniff`)              |
 
 ## Медиа и TWIR
 

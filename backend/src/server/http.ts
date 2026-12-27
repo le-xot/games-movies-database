@@ -48,8 +48,25 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
  */
 const CSRF_EXEMPT_PATHS = new Set(['/api/telegram/webhook', '/api/twir/suggestion'])
 
-/** Единственный маршрут API, принимающий `multipart/form-data`. */
+/** Точные маршруты API, принимающие `multipart/form-data` (только `POST`). */
 const MULTIPART_ALLOWED_PATHS = new Set(['/api/auth/me/avatar'])
+
+/** Параметризованные маршруты API, принимающие `multipart/form-data` (только `POST`). */
+const MULTIPART_ALLOWED_PATTERNS: readonly RegExp[] = [
+  /^\/api\/prints\/[a-zA-Z0-9_-]{1,64}\/covers$/,
+  /^\/api\/prints\/[a-zA-Z0-9_-]{1,64}\/files$/,
+]
+
+/** Лимит тела для обычных (не-upload) мутаций; для upload действует лимит конкретного роута. */
+const MAX_STANDARD_BODY_BYTES = 8 * 1024 * 1024
+
+function isMultipartUploadAllowed(method: string, pathname: string): boolean {
+  if (method !== 'POST') return false
+  return (
+    MULTIPART_ALLOWED_PATHS.has(pathname) ||
+    MULTIPART_ALLOWED_PATTERNS.some((pattern) => pattern.test(pathname))
+  )
+}
 
 function isApiPath(pathname: string): boolean {
   return pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`)
@@ -121,15 +138,27 @@ function checkCsrf(
   }
 
   const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+  const multipartAllowed = isMultipartUploadAllowed(method, pathname)
   if (
     contentType === 'application/x-www-form-urlencoded' ||
     contentType === 'text/plain' ||
-    (contentType === 'multipart/form-data' && !MULTIPART_ALLOWED_PATHS.has(pathname))
+    (contentType === 'multipart/form-data' && !multipartAllowed)
   ) {
     return new Response(JSON.stringify(errorBody(415, 'Unsupported Media Type')), {
       status: 415,
       headers: { ...security, 'content-type': 'application/json; charset=utf-8' },
     })
+  }
+
+  if (!multipartAllowed) {
+    const rawContentLength = request.headers.get('content-length')
+    const contentLength = rawContentLength ? Number.parseInt(rawContentLength, 10) : Number.NaN
+    if (Number.isFinite(contentLength) && contentLength > MAX_STANDARD_BODY_BYTES) {
+      return new Response(JSON.stringify(errorBody(413, 'Payload Too Large')), {
+        status: 413,
+        headers: { ...security, 'content-type': 'application/json; charset=utf-8' },
+      })
+    }
   }
 
   return undefined

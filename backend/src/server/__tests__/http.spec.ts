@@ -213,6 +213,50 @@ describe('HTTP layer', () => {
     expect(response.status).toBe(401)
   })
 
+  it('allows multipart uploads on /api/prints/:id/covers and /files only for POST from allowed origins', async () => {
+    for (const path of ['/api/prints/print-123/covers', '/api/prints/print-123/files']) {
+      const allowed = await server().handle(
+        new Request(`http://localhost${path}`, {
+          method: 'POST',
+          headers: { origin: ALLOWED_ORIGIN },
+          body: new FormData(),
+        }),
+      )
+      expect(allowed.status).toBe(401)
+
+      const crossOrigin = await server().handle(
+        new Request(`http://localhost${path}`, {
+          method: 'POST',
+          headers: { origin: 'https://evil.example' },
+          body: new FormData(),
+        }),
+      )
+      expect(crossOrigin.status).toBe(403)
+
+      const wrongMethod = await server().handle(
+        new Request(`http://localhost${path}`, {
+          method: 'PATCH',
+          headers: { origin: ALLOWED_ORIGIN },
+          body: new FormData(),
+        }),
+      )
+      expect(wrongMethod.status).toBe(415)
+    }
+
+    const oversizedJson = await server().handle(
+      new Request('http://localhost/api/prints', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          'content-type': 'application/json',
+          'content-length': String(9 * 1024 * 1024),
+        },
+        body: '{}',
+      }),
+    )
+    expect(oversizedJson.status).toBe(413)
+  })
+
   it('does not leak http_requests_in_flight when CSRF rejects a request', async () => {
     const metrics = createMetricsCollector({ wsConnections: () => 0 })
     const app = createHttpServer(createTestGateway(), {

@@ -1,4 +1,5 @@
 import {
+  Box,
   ChartPie,
   Cpu,
   Database,
@@ -19,7 +20,7 @@ import { NAV_GENRES } from '@/lib/genre-registry'
 import { ROUTER_PATHS, type RouterPath } from '@/router/router-paths'
 import type { Component } from 'vue'
 
-export type WorkspaceId = 'db' | 'bar' | 'wordle' | 'studio'
+export type WorkspaceId = 'db' | 'prints' | 'bar' | 'wordle' | 'studio'
 
 export interface NavItemEntry {
   name: string
@@ -180,6 +181,18 @@ export const WORKSPACE_REGISTRY = {
     contentWidth: 'wide',
     sections: DB_NAV_SECTIONS,
   },
+  prints: {
+    id: 'prints',
+    label: '3D-мастерская',
+    description: 'Коллекция 3D-принтов, папок и билд-файлов',
+    icon: Box,
+    pathPrefix: ROUTER_PATHS.prints,
+    entryPath: ROUTER_PATHS.prints,
+    accentIconClass: 'text-sky-400',
+    accentActiveClass: 'bg-sky-500/15 text-foreground ring-1 ring-inset ring-sky-500/30',
+    contentWidth: 'wide',
+    sections: [],
+  },
   bar: {
     id: 'bar',
     label: 'Бар',
@@ -221,6 +234,7 @@ export const WORKSPACE_REGISTRY = {
 
 export const WORKSPACES: readonly WorkspaceEntry[] = [
   WORKSPACE_REGISTRY.db,
+  WORKSPACE_REGISTRY.prints,
   WORKSPACE_REGISTRY.bar,
   WORKSPACE_REGISTRY.wordle,
   WORKSPACE_REGISTRY.studio,

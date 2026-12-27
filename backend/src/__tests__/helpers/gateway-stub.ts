@@ -212,6 +212,42 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       getBar: async () => ({ ingredientIds: [] }),
       setBar: async (_userId, ingredientIds) => ({ ingredientIds }),
     },
+    prints: {
+      listFolders: async () => [],
+      createFolder: async () => {
+        throw new Error('prints.createFolder не заглушен')
+      },
+      updateFolder: async () => {
+        throw new Error('prints.updateFolder не заглушен')
+      },
+      deleteFolder: async () => {},
+      listPrints: async () => [],
+      getPrintById: async () => {
+        throw new Error('prints.getPrintById не заглушен')
+      },
+      createPrint: async () => {
+        throw new Error('prints.createPrint не заглушен')
+      },
+      updatePrint: async () => {
+        throw new Error('prints.updatePrint не заглушен')
+      },
+      deletePrint: async () => {},
+      uploadCover: async () => {
+        throw new Error('prints.uploadCover не заглушен')
+      },
+      reorderCovers: async () => [],
+      deleteCover: async () => {},
+      getCoverAsset: async () => {
+        throw new Error('prints.getCoverAsset не заглушен')
+      },
+      uploadFile: async () => {
+        throw new Error('prints.uploadFile не заглушен')
+      },
+      deleteFile: async () => {},
+      getFileAsset: async () => {
+        throw new Error('prints.getFileAsset не заглушен')
+      },
+    },
     telegramWebhook: {
       getWebhookSecret: () => null,
       handleUpdate: async () => {},

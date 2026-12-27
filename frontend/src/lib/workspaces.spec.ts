@@ -11,26 +11,29 @@ import {
 import { ROUTER_PATHS } from '@/router/router-paths'
 
 describe('workspaces registry', () => {
-  it('содержит все 4 пространства с уникальными префиксами и точками входа', () => {
+  it('содержит все 5 пространств в каноническом порядке с уникальными префиксами и точками входа', () => {
     const ids = WORKSPACES.map((w) => w.id)
     const prefixes = WORKSPACES.map((w) => w.pathPrefix)
     const entries = WORKSPACES.map((w) => w.entryPath)
 
-    expect(ids).toEqual(['db', 'bar', 'wordle', 'studio'])
+    expect(ids).toEqual(['db', 'prints', 'bar', 'wordle', 'studio'])
     expect(new Set(prefixes).size).toBe(prefixes.length)
     expect(new Set(entries).size).toBe(entries.length)
   })
 
-  it('разводит Бар и Вордли в полноширинный режим без контекстного сайдбара', () => {
+  it('разводит 3D-мастерскую, Бар и Вордли в полноширинный режим без контекстного сайдбара', () => {
     expect(WORKSPACE_REGISTRY.db.sections.length).toBeGreaterThan(0)
     expect(WORKSPACE_REGISTRY.studio.sections.length).toBeGreaterThan(0)
+    expect(WORKSPACE_REGISTRY.prints.sections).toEqual([])
+    expect(WORKSPACE_REGISTRY.prints.contentWidth).toBe('wide')
     expect(WORKSPACE_REGISTRY.bar.sections).toEqual([])
     expect(WORKSPACE_REGISTRY.wordle.sections).toEqual([])
   })
 
-  it('не смешивает Бар, Вордли и Студию в навигации Кладовки', () => {
+  it('не смешивает 3D-мастерскую, Бар, Вордли и Студию в навигации Кладовки', () => {
     const dbPaths = DB_NAV_SECTIONS.flatMap((section) => section.items.map((item) => item.path))
 
+    expect(dbPaths).not.toContain(ROUTER_PATHS.prints)
     expect(dbPaths).not.toContain(ROUTER_PATHS.bar)
     expect(dbPaths).not.toContain(ROUTER_PATHS.wordle)
     expect(dbPaths).not.toContain(ROUTER_PATHS.studio)
@@ -56,6 +59,7 @@ describe('workspaces registry', () => {
   it('определяет активное пространство по пути', () => {
     expect(resolveWorkspace('/db/games').id).toBe('db')
     expect(resolveWorkspace('/db/users/abc/ratings').id).toBe('db')
+    expect(resolveWorkspace('/prints').id).toBe('prints')
     expect(resolveWorkspace('/bar').id).toBe('bar')
     expect(resolveWorkspace('/wordle').id).toBe('wordle')
     expect(resolveWorkspace('/studio/records').id).toBe('studio')

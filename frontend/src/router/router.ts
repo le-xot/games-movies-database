@@ -112,6 +112,12 @@ const ROUTES: RouteRecordRaw[] = [
         ],
       },
       {
+        path: ROUTER_PATHS.prints,
+        name: 'prints',
+        meta: { title: '3D-мастерская' },
+        component: () => import('@/pages/prints/PrintsPage.vue'),
+      },
+      {
         path: ROUTER_PATHS.bar,
         name: 'bar',
         meta: { title: 'Бар' },
@@ -313,6 +319,7 @@ export const ROUTE_NAMES_USED = [
   'friends',
   'my-ratings',
   'user-ratings',
+  'prints',
   'wordle',
   'bar',
   'wordle-miniapp',

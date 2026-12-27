@@ -176,6 +176,13 @@
       "when": 1798239096249,
       "tag": "0024_wave4_schema_indexes_and_cascades",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798409986055,
+      "tag": "0025_add_prints_workshop",
+      "breakpoints": true
     }
   ]
 }

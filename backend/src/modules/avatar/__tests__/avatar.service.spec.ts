@@ -56,6 +56,7 @@ describe('AvatarService default avatar', () => {
     )
     const uploaded = (s3.uploadFile as ReturnType<typeof mock>).mock.calls[0]?.[1] as Buffer
     expect(uploaded.toString()).toContain('>I</text>')
+    expect(s3.fileExists).toHaveBeenCalledWith('avatars/user-1.webp', TEST_BUCKET)
     expect(s3.deleteFile).toHaveBeenCalledWith('avatars/user-1.webp', TEST_BUCKET)
   })
 })
@@ -118,6 +119,7 @@ describe('AvatarService.processAndStoreAvatar', () => {
     expect(meta.format).toBe('webp')
     expect(meta.width).toBe(256)
     expect(meta.height).toBe(128)
+    expect(s3.fileExists).toHaveBeenCalledWith('avatars/user-1.svg', TEST_BUCKET)
     expect(s3.deleteFile).toHaveBeenCalledWith('avatars/user-1.svg', TEST_BUCKET)
   })
 })
@@ -175,5 +177,7 @@ describe('AvatarService.getAvatar', () => {
     const service = new AvatarService(s3, { bucket: TEST_BUCKET })
 
     expect(await service.getAvatar('user-1')).toBeNull()
+    expect(s3.getFileBytes).toHaveBeenCalledWith('avatars/user-1.webp', TEST_BUCKET)
+    expect(s3.getFileBytes).toHaveBeenCalledWith('avatars/user-1.svg', TEST_BUCKET)
   })
 })

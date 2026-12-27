@@ -111,6 +111,18 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     return isDev && devFallback !== undefined ? devFallback : fallback
   }
 
+  const s3Bucket = (key: string, fallback: string): string => {
+    const value = raw[key]
+    if (value === undefined) return fallback
+    const trimmed = value.trim()
+    if (trimmed === '') return fallback
+    if (trimmed.includes('/') || /\s/.test(trimmed)) {
+      errors.push(`${key}: invalid S3 bucket name ${JSON.stringify(value)}`)
+      return fallback
+    }
+    return trimmed
+  }
+
   const defaultNum = (key: string, fallback: number): number => {
     const value = raw[key]
     if (value === undefined || value === '') return fallback
@@ -188,7 +200,7 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     S3_REGION: defaultStr('S3_REGION', 'auto'),
     S3_ACCESS_KEY_ID: requiredInProdStr('S3_ACCESS_KEY_ID', 'rustfsadmin'),
     S3_SECRET_ACCESS_KEY: requiredInProdStr('S3_SECRET_ACCESS_KEY', 'rustfsadmin'),
-    S3_BUCKET: defaultStr('S3_BUCKET', 'gmd'),
+    S3_BUCKET: s3Bucket('S3_BUCKET', 'gmd'),
 
     OTEL_EXPORTER_OTLP_ENDPOINT: optionalStr('OTEL_EXPORTER_OTLP_ENDPOINT'),
     OTEL_SERVICE_NAME: defaultStr('OTEL_SERVICE_NAME', 'gmd-backend'),

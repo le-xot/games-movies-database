@@ -25,7 +25,7 @@ bun infra:start
 
 - **PostgreSQL 17** — `localhost:5432`
 - **Redis** — `localhost:6379`
-- **RustFS** (локальный S3 для dev; в prod используется Cloudflare R2) — `127.0.0.1:9000` (только loopback)
+- **RustFS** (локальный S3 для dev; в prod используется Cloudflare R2) — `127.0.0.1:9000` (только loopback); при первом запуске создайте бакет `gmd` (или значение `S3_BUCKET`) через DBX → `RustFS (dev)` (S3 Browser)
 - **DBX** — `127.0.0.1:4224` (только loopback; веб-пароль из `DBX_PASSWORD`, по умолчанию `dbx`)
 
 Остановка: `bun infra:stop`.

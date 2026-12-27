@@ -62,4 +62,18 @@ describe('parseEnv S3 configuration', () => {
     expect(parsed.S3_REGION).toBe('weur')
     expect(parsed.S3_BUCKET).toBe('gmd-custom')
   })
+
+  it('falls back to gmd when S3_BUCKET is empty or whitespace', () => {
+    expect(parseEnv({ ...BASE_ENV, S3_BUCKET: '' }).S3_BUCKET).toBe('gmd')
+    expect(parseEnv({ ...BASE_ENV, S3_BUCKET: '   ' }).S3_BUCKET).toBe('gmd')
+  })
+
+  it('rejects S3_BUCKET values containing slashes or internal whitespace', () => {
+    expect(() => parseEnv({ ...BASE_ENV, S3_BUCKET: 'gmd/avatars' })).toThrow(
+      /S3_BUCKET: invalid S3 bucket name/,
+    )
+    expect(() => parseEnv({ ...BASE_ENV, S3_BUCKET: 'my bucket' })).toThrow(
+      /S3_BUCKET: invalid S3 bucket name/,
+    )
+  })
 })

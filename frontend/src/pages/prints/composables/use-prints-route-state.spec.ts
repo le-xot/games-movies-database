@@ -180,6 +180,12 @@ describe('usePrintsRouteState', () => {
             headers: { 'content-type': 'application/json' },
           })
         }
+        if (url.endsWith('/api/prints/transient')) {
+          return new Response(JSON.stringify({ statusCode: 503, message: 'Service Unavailable' }), {
+            status: 503,
+            headers: { 'content-type': 'application/json' },
+          })
+        }
         return new Response(JSON.stringify({ statusCode: 404, message: 'Not Found' }), {
           status: 404,
           headers: { 'content-type': 'application/json' },
@@ -200,6 +206,11 @@ describe('usePrintsRouteState', () => {
         expect(state.activePrint.value?.id).not.toBe('p1')
         await flush()
         expect(state.activePrint.value?.id).toBe('p2')
+
+        // Временная ошибка 503 не должна стирать ?print= из адресной строки.
+        await router.replace({ query: { folder: 'f1', print: 'transient' } })
+        await flush()
+        expect(router.currentRoute.value.query.print).toBe('transient')
 
         // Несуществующий ?print=missing очищается из URL при 404.
         await router.replace({ query: { folder: 'f1', print: 'missing' } })

@@ -131,7 +131,11 @@ export function usePrintsRouteState(options: PrintsRouteStateOptions) {
   )
 
   watch(fallbackPrintError, (err) => {
-    if (err && fallbackPrintId.value) {
+    if (
+      fallbackPrintId.value &&
+      err instanceof Response &&
+      (err.status === 404 || err.status === 400)
+    ) {
       void closePrintDetail()
     }
   })

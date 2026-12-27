@@ -38,7 +38,7 @@ const fileBadgeLabel = computed(() => {
   >
     <button
       type="button"
-      class="absolute inset-0 z-0 cursor-pointer rounded-xl focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none"
+      class="absolute inset-0 z-10 cursor-pointer rounded-xl focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none focus-visible:ring-inset"
       :aria-label="`Открыть карточку «${item.title}»`"
       @click="emit('open', item)"
     />
@@ -101,7 +101,7 @@ const fileBadgeLabel = computed(() => {
           :download="primaryFile.fileName"
           :title="`Скачать ${primaryFile.fileName}`"
           :aria-label="`Скачать ${primaryFile.fileName}`"
-          class="relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-sky-500/30 bg-sky-500/15 text-sky-300 transition-colors hover:bg-sky-500/25 hover:text-sky-100"
+          class="relative z-20 inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-sky-500/30 bg-sky-500/15 text-sky-300 transition-colors hover:bg-sky-500/25 hover:text-sky-100"
         >
           <Download class="size-4" aria-hidden="true" />
         </a>

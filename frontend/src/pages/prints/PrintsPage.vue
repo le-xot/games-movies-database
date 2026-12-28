@@ -19,6 +19,8 @@ import {
   buildFolderTree,
   getChildFolders,
   getFolderBreadcrumbs,
+  getPrintsSectionState,
+  PRINT_FORMS,
 } from '@/pages/prints/composables/print-tree'
 import {
   usePrintsFolders,
@@ -31,9 +33,6 @@ import { useUser } from '@/stores/use-user'
 import { parseApiError } from '@/utils/api-error'
 import { pluralRu } from '@/utils/plural-ru'
 import type { PrintFolderDto, PrintItemDto } from '@/lib/api'
-
-const PRINT_FORMS = ['принт', 'принта', 'принтов'] as const
-const FOLDER_FORMS = ['папка', 'папки', 'папок'] as const
 
 const userStore = useUser()
 const confirmDialog = useConfirmDialog()
@@ -118,8 +117,10 @@ const currentRealFolderId = computed<string | null>(() => {
 
 const breadcrumbs = computed(() => getFolderBreadcrumbs(folders.value, currentRealFolderId.value))
 
+const hasSearch = computed(() => debouncedSearch.value.trim() !== '')
+
 const childFolders = computed(() => {
-  if (debouncedSearch.value.trim() !== '') return []
+  if (hasSearch.value) return []
   return getChildFolders(folders.value, currentRealFolderId.value)
 })
 
@@ -140,10 +141,7 @@ watch(
 )
 
 const showFolderBadgeOnCards = computed(
-  () =>
-    selectedFolderId.value === undefined ||
-    includeSubfolders.value ||
-    debouncedSearch.value.trim() !== '',
+  () => selectedFolderId.value === undefined || includeSubfolders.value || hasSearch.value,
 )
 
 const folderDialogOpen = ref(false)
@@ -349,22 +347,17 @@ function retryLoad() {
   if (printsError.value) void refetchPrints()
 }
 
-const currentFolderSummary = computed(() => {
-  const parts: string[] = []
-  if (childFolders.value.length > 0) {
-    parts.push(`${childFolders.value.length} ${pluralRu(childFolders.value.length, FOLDER_FORMS)}`)
-  }
-  if (!isPrintsLoading.value && (prints.value.length > 0 || childFolders.value.length === 0)) {
-    parts.push(`${prints.value.length} ${pluralRu(prints.value.length, PRINT_FORMS)}`)
-  }
-  return parts.join(' · ')
-})
-
-const showPrintsSection = computed(
-  () =>
-    isPrintsLoading.value ||
-    prints.value.length > 0 ||
-    (childFolders.value.length === 0 && !printsError.value),
+const sectionState = computed(() =>
+  getPrintsSectionState({
+    childFolderCount: childFolders.value.length,
+    printCount: prints.value.length,
+    isPrintsLoading: isPrintsLoading.value,
+    isFoldersLoading: isFoldersLoading.value,
+    hasPrintsError: Boolean(printsError.value),
+    hasFoldersError: Boolean(foldersError.value),
+    hasSearch: hasSearch.value,
+    selectedFolderId: selectedFolderId.value,
+  }),
 )
 </script>
 
@@ -452,10 +445,10 @@ const showPrintsSection = computed(
         </template>
 
         <span
-          v-if="currentFolderSummary"
+          v-if="sectionState.summary"
           class="text-muted-foreground ml-1.5 hidden text-xs md:inline"
         >
-          {{ currentFolderSummary }}
+          {{ sectionState.summary }}
         </span>
       </nav>
 
@@ -572,7 +565,7 @@ const showPrintsSection = computed(
           </div>
         </div>
 
-        <div v-if="showPrintsSection" class="flex flex-col gap-2.5">
+        <div v-if="sectionState.showPrintsSection" class="flex flex-col gap-2.5">
           <h2
             v-if="childFolders.length > 0"
             class="text-muted-foreground text-xs font-semibold tracking-wider uppercase"
@@ -600,24 +593,14 @@ const showPrintsSection = computed(
             </div>
             <div class="flex flex-col gap-1">
               <p class="text-base font-medium">
-                {{
-                  debouncedSearch.trim() !== ''
-                    ? 'По вашему запросу ничего не нашлось'
-                    : 'Здесь пока нет карточек'
-                }}
+                {{ sectionState.emptyTitle }}
               </p>
               <p class="text-muted-foreground max-w-md text-sm">
-                {{
-                  debouncedSearch.trim() !== ''
-                    ? 'Попробуйте другой запрос или очистите фильтр поиска.'
-                    : selectedFolderId !== undefined
-                      ? 'В этой папке пока нет 3D-принтов.'
-                      : 'Добавьте первую карточку 3D-принта, чтобы начать коллекцию.'
-                }}
+                {{ sectionState.emptyDescription }}
               </p>
             </div>
             <Button
-              v-if="isAdmin && debouncedSearch.trim() === ''"
+              v-if="isAdmin && !hasSearch"
               size="sm"
               class="mt-1 gap-1.5 bg-sky-500 text-black hover:bg-sky-400"
               @click="openCreatePrintDialog"

@@ -1,5 +1,6 @@
 # Traefik ingress for `le-xot.dev` (HTTPS via Hetzner LB -> Traefik `websecure` with cert-manager
-# TLS, plus HTTP on `web` for ACME HTTP-01 coexistence and zero-downtime migration from cloudflared).
+# TLS, plus permanent HTTP -> HTTPS redirect on `web`; cert-manager's ACME HTTP-01 solver Ingress
+# uses a longer PathPrefix rule and takes priority automatically).
 # Uses a namespace-scoped ACME Issuer with `serviceType: ClusterIP` because `tenant-lexot`
 # forbids `NodePort` services (which the cluster-wide `ClusterIssuer/letsencrypt-prod` creates by default).
 # `dbx` is intentionally NOT exposed here — it is served privately through `cloudflared -> http://dbx:4224`.
@@ -38,6 +39,15 @@ spec:
   compress: {}
 ---
 apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: gmd-https-redirect
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
   name: gmd-http
@@ -45,22 +55,10 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`le-xot.dev`) && PathPrefix(`/api`)
-      kind: Rule
-      middlewares:
-        - name: gmd-compress
-      services:
-        - name: backend
-          port: 3000
-    - match: Host(`le-xot.dev`) && PathPrefix(`/ws`)
-      kind: Rule
-      services:
-        - name: backend
-          port: 3000
     - match: Host(`le-xot.dev`)
       kind: Rule
       middlewares:
-        - name: gmd-compress
+        - name: gmd-https-redirect
       services:
         - name: frontend
           port: 8080

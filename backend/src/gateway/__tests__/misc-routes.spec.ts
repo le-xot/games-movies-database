@@ -201,6 +201,44 @@ describe('users', () => {
     expect(response.status).toBe(201)
     expect(merge).toHaveBeenCalledWith('a', 'b')
   })
+
+  it('re-issues the admin session cookie when merging into the admin own account', async () => {
+    const issueToken = mock(async () => 'fresh-admin-jwt')
+    const gateway = createTestGateway({
+      auth: { resolve: async () => ADMIN },
+      users: {
+        getAll: async () => [],
+        getOwner: async () => null,
+        getById: async () => null,
+        getAccounts: async () => [],
+        remove: async () => {},
+        merge: async () => ({
+          accountsMoved: 1,
+          accountsDropped: 0,
+          likesMoved: 0,
+          likesDropped: 0,
+          ratingsMoved: 0,
+          ratingsDropped: 0,
+          suggestionsMoved: 0,
+          wordleGamesMoved: 0,
+          wordleGamesDropped: 0,
+        }),
+        issueToken,
+      },
+    })
+
+    const response = await gateway.handle(
+      request(`/users/${ADMIN.id}/merge`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sourceUserId: 'b' }),
+      }),
+    )
+
+    expect(response.status).toBe(201)
+    expect(issueToken).toHaveBeenCalledWith(ADMIN.id)
+    expect(response.headers.getSetCookie().join(';')).toContain('token=fresh-admin-jwt')
+  })
 })
 
 describe('limits', () => {

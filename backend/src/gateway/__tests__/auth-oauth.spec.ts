@@ -1,8 +1,11 @@
 import { describe, expect, it, mock } from 'bun:test'
 import crypto from 'node:crypto'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
+import { ACCOUNT_MERGE_COOKIE } from '@backend/gateway/cookies'
+import { ForbiddenError } from '@backend/utils/errors'
 import type { GatewayUser } from '@backend/gateway/auth'
 import type { TelegramProfile } from '@backend/gateway/auth-oauth'
+import type { OAuthLinkOutcome } from '@backend/gateway/auth-oauth-helpers'
 
 const USER: GatewayUser = {
   id: 'user-1',
@@ -20,22 +23,29 @@ function build(
     user?: GatewayUser | null
     exchangeTwitch?: unknown
     exchangeGitHub?: unknown
+    linkTwitch?: unknown
     linkGitHub?: unknown
+    linkTelegram?: unknown
     githubClientId?: string
     webAppProfile?: TelegramProfile | null
   } = {},
 ) {
   const exchangeTwitch = options.exchangeTwitch ?? mock(async () => 'jwt-token')
   const exchangeGitHub = options.exchangeGitHub ?? mock(async () => 'jwt-token')
-  const linkGitHub = options.linkGitHub ?? mock(async () => {})
+  const linkTwitch =
+    options.linkTwitch ?? mock(async (): Promise<OAuthLinkOutcome> => ({ status: 'linked' }))
+  const linkGitHub =
+    options.linkGitHub ?? mock(async (): Promise<OAuthLinkOutcome> => ({ status: 'linked' }))
+  const linkTelegram =
+    options.linkTelegram ?? mock(async (): Promise<OAuthLinkOutcome> => ({ status: 'linked' }))
   const gateway = createTestGateway({
     auth: { resolve: async () => options.user ?? null },
     oauth: {
       exchangeTwitch: exchangeTwitch as never,
       exchangeKick: async () => 'jwt-token',
       exchangeGitHub: exchangeGitHub as never,
-      linkTwitch: async () => {},
-      linkKick: async () => {},
+      linkTwitch: linkTwitch as never,
+      linkKick: async () => ({ status: 'linked' }),
       linkGitHub: linkGitHub as never,
       createTelegramRequest: () => ({
         url: 'https://oauth.telegram.org/auth?x=1',
@@ -47,7 +57,7 @@ function build(
         firstName: 'Lesha',
       }),
       loginTelegram: async () => 'jwt-token',
-      linkTelegram: async () => {},
+      linkTelegram: linkTelegram as never,
       verifyTelegramWebApp: () => options.webAppProfile ?? null,
     },
     ...(options.githubClientId !== undefined
@@ -134,7 +144,34 @@ describe('OAuth: twitch', () => {
     )
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ success: true })
+    expect(await response.json()).toEqual({ success: true, mergeRequired: false })
+  })
+
+  it('sets an HttpOnly merge cookie and signals mergeRequired on Twitch link conflict', async () => {
+    const { gateway } = build({
+      user: USER,
+      linkTwitch: mock(async () => ({ status: 'merge_required', mergeToken: 'merge-tok-1' })),
+    })
+
+    const response = await gateway.handle(
+      request(
+        '/auth/twitch/link',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: 'c', state: 'real' }),
+        },
+        'token=jwt; twitch_state=real',
+      ),
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ success: true, mergeRequired: true })
+    const mergeCookie = response.headers
+      .getSetCookie()
+      .find((cookie) => cookie.startsWith(`${ACCOUNT_MERGE_COOKIE}=merge-tok-1`))
+    expect(mergeCookie).toBeDefined()
+    expect(mergeCookie).toContain('HttpOnly')
   })
 
   it('exchanges the code and sets the session cookie', async () => {
@@ -348,8 +385,30 @@ describe('OAuth: github', () => {
     )
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ success: true })
-    expect(linkGitHub).toHaveBeenCalledWith(USER.id, 'c', 'ver')
+    expect(await response.json()).toEqual({ success: true, mergeRequired: false })
+    expect(linkGitHub).toHaveBeenCalledWith(USER.id, 'c', 'ver', undefined)
+  })
+
+  it('sets the merge cookie and returns mergeRequired=true when GitHub belongs to another user', async () => {
+    const linkGitHub = mock(async () => ({ status: 'merge_required', mergeToken: 'gh-merge' }))
+    const { gateway } = build({ user: USER, linkGitHub })
+
+    const response = await gateway.handle(
+      request(
+        '/auth/github/link',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: 'c', state: 'real' }),
+        },
+        `token=jwt; github_state=real; github_code_verifier=ver; ${ACCOUNT_MERGE_COOKIE}=prev`,
+      ),
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ success: true, mergeRequired: true })
+    expect(linkGitHub).toHaveBeenCalledWith(USER.id, 'c', 'ver', 'prev')
+    expect(response.headers.getSetCookie().join(';')).toContain(`${ACCOUNT_MERGE_COOKIE}=gh-merge`)
   })
 })
 
@@ -386,6 +445,52 @@ describe('OAuth: telegram', () => {
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toContain('mode=login')
     expect(response.headers.getSetCookie().join(';')).toContain('token=jwt-token')
+  })
+
+  it('redirects with mode=merge and sets HttpOnly merge cookie on Telegram link conflict', async () => {
+    const { gateway } = build({
+      user: USER,
+      linkTelegram: mock(async () => ({ status: 'merge_required', mergeToken: 'tg-merge-tok' })),
+    })
+
+    const response = await gateway.handle(
+      request(
+        '/auth/telegram/oidc/callback?code=c&state=st',
+        {},
+        'token=jwt; tg_oidc_state=st; tg_oidc_verifier=v; tg_oidc_linking=1',
+      ),
+    )
+
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe(
+      'http://localhost/auth/callback/telegram?mode=merge',
+    )
+    const mergeCookie = response.headers
+      .getSetCookie()
+      .find((cookie) => cookie.startsWith(`${ACCOUNT_MERGE_COOKIE}=tg-merge-tok`))
+    expect(mergeCookie).toBeDefined()
+    expect(mergeCookie).toContain('HttpOnly')
+  })
+
+  it('maps ForbiddenError to admin_merge_forbidden error code on Telegram link', async () => {
+    const { gateway } = build({
+      user: USER,
+      linkTelegram: mock(async () => {
+        throw new ForbiddenError('admin forbidden')
+      }),
+    })
+
+    const response = await gateway.handle(
+      request(
+        '/auth/telegram/oidc/callback?code=c&state=st',
+        {},
+        'token=jwt; tg_oidc_state=st; tg_oidc_verifier=v; tg_oidc_linking=1',
+      ),
+    )
+
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toContain('mode=link')
+    expect(response.headers.get('location')).toContain('error=admin_merge_forbidden')
   })
 })
 
@@ -437,13 +542,13 @@ describe('OAuth: dev login', () => {
         exchangeTwitch: async () => 'jwt',
         exchangeKick: async () => 'jwt',
         exchangeGitHub: async () => 'jwt',
-        linkTwitch: async () => {},
-        linkKick: async () => {},
-        linkGitHub: async () => {},
+        linkTwitch: async () => ({ status: 'linked' }),
+        linkKick: async () => ({ status: 'linked' }),
+        linkGitHub: async () => ({ status: 'linked' }),
         createTelegramRequest: () => ({ url: 'https://t.me', state: 's', codeVerifier: 'v' }),
         exchangeTelegram: async () => ({ id: '1', firstName: 'A' }),
         loginTelegram: async () => 'jwt',
-        linkTelegram: async () => {},
+        linkTelegram: async () => ({ status: 'linked' }),
         verifyTelegramWebApp: () => null,
         loginDev: async () => 'dev-jwt-token',
       },
@@ -471,13 +576,13 @@ describe('OAuth: dev login', () => {
         exchangeTwitch: async () => 'jwt',
         exchangeKick: async () => 'jwt',
         exchangeGitHub: async () => 'jwt',
-        linkTwitch: async () => {},
-        linkKick: async () => {},
-        linkGitHub: async () => {},
+        linkTwitch: async () => ({ status: 'linked' }),
+        linkKick: async () => ({ status: 'linked' }),
+        linkGitHub: async () => ({ status: 'linked' }),
         createTelegramRequest: () => ({ url: 'https://t.me', state: 's', codeVerifier: 'v' }),
         exchangeTelegram: async () => ({ id: '1', firstName: 'A' }),
         loginTelegram: async () => 'jwt',
-        linkTelegram: async () => {},
+        linkTelegram: async () => ({ status: 'linked' }),
         verifyTelegramWebApp: () => null,
         loginDev: async () => 'dev-jwt-token',
       },

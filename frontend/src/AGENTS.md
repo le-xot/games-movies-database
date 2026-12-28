@@ -15,7 +15,7 @@ frontend/src/
 ├── main.ts        # createApp + pinia + router
 ├── assets/        # Global styles, OKLCH colors, dark mode, autofill hacks
 ├── components/    # Shared components (PascalCase .vue) + ui/ (shadcn-vue, DO NOT EDIT)
-│   ├── account/   # AccountDialog, AccountHeader, AccountNickname, AccountCustomization, ConnectedAccounts, AccountDangerZone, AccountNotifications, AccountWeatherNotification, TimeInput24
+│   ├── account/   # AccountDialog, AccountMergeDialog, AccountHeader, AccountNickname, AccountCustomization, ConnectedAccounts, AccountDangerZone, AccountNotifications, AccountWeatherNotification, TimeInput24
 │   ├── dialog/    # Dialog (подключён к useConfirmDialog)
 │   ├── feedback/  # ErrorRetry
 │   ├── form/      # LoginForm, LoginDialog
@@ -58,19 +58,20 @@ frontend/src/
 
 ## STORES (Pinia — `stores/`)
 
-| Name                | Purpose                                                                         |
-| ------------------- | ------------------------------------------------------------------------------- |
-| `useUser`           | Auth state, login/logout, /auth/me data, admin/login getters                    |
-| `useOwner`          | Публичный профиль владельца сайта (`defineQuery`, для карточек коллекции)       |
-| `useRating`         | Оптимистичная мутация оценки записи (PUT/DELETE `/ratings` via Eden)            |
-| `useLike`           | Оптимистичные лайки записей в предложке (PUT/DELETE `/likes` via Eden)          |
-| `useConfirmDialog`  | Глобальный confirm-диалог (`Dialog.vue`), один владелец подтверждений           |
-| `useRecordEditor`   | Состояние `RecordEditSheet` в Студии (открытие, текущая запись, lastChange)     |
-| `useAccountDialog`  | Account modal open state (`ACCOUNT_DIALOG_ON_LOAD_KEY`); из `createDialogStore` |
-| `useLoginDialog`    | Login modal open state; из `createDialogStore`                                  |
-| `useCommandPalette` | Command palette open state; из `createDialogStore`                              |
-| `useNewRecords`     | localStorage tracking for "new" record badges                                   |
-| `useTitle`          | Единственный владелец `document.title`; ставится роутером из `meta.title`       |
+| Name                    | Purpose                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| `useUser`               | Auth state, login/logout, /auth/me data, admin/login getters                         |
+| `useOwner`              | Публичный профиль владельца сайта (`defineQuery`, для карточек коллекции)            |
+| `useRating`             | Оптимистичная мутация оценки записи (PUT/DELETE `/ratings` via Eden)                 |
+| `useLike`               | Оптимистичные лайки записей в предложке (PUT/DELETE `/likes` via Eden)               |
+| `useConfirmDialog`      | Глобальный confirm-диалог (`Dialog.vue`), один владелец подтверждений                |
+| `useRecordEditor`       | Состояние `RecordEditSheet` в Студии (открытие, текущая запись, lastChange)          |
+| `useAccountDialog`      | Account modal open state (`ACCOUNT_DIALOG_ON_LOAD_KEY`); из `createDialogStore`      |
+| `useAccountMergeDialog` | Self-service merge modal state (`ACCOUNT_MERGE_ON_LOAD_KEY`); из `createDialogStore` |
+| `useLoginDialog`        | Login modal open state; из `createDialogStore`                                       |
+| `useCommandPalette`     | Command palette open state; из `createDialogStore`                                   |
+| `useNewRecords`         | localStorage tracking for "new" record badges                                        |
+| `useTitle`              | Единственный владелец `document.title`; ставится роутером из `meta.title`            |
 
 `createDialogStore` (`stores/create-dialog-store.ts`) — общая фабрика boolean-модалок:
 `isOpen` + `open/close/toggle`.
@@ -87,6 +88,7 @@ frontend/src/
 | `useLazyMount`          | Отложенный маунт тяжёлых модалок/шитов до первого открытия                      |
 | `useRecordMutations`    | Общие мутации записей (обновление/удаление + синхронизация кэша)                |
 | `useTelegramLink`       | Общая привязка/отвязка Telegram и OAuth-аккаунтов (поллинг + кэш)               |
+| `useAccountMerge`       | Превью, подтверждение и отмена самостоятельного объединения двух аккаунтов      |
 | `useWordleNotification` | Общее состояние и мутации Telegram-напоминаний Вордли                           |
 | `useStats`              | Разделяемый `defineQuery` статистики записей (Stats + Studio)                   |
 | `useSuggestion`         | Разделяемый `defineQuery` предложки и её мутаций (Suggestion + Studio)          |

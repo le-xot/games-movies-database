@@ -9,6 +9,8 @@ export interface CookieOptions {
 
 export const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
 export const CROSS_SITE_TOKEN_TTL_SECONDS = 24 * 60 * 60
+export const ACCOUNT_MERGE_COOKIE = 'account_merge_token'
+export const ACCOUNT_MERGE_COOKIE_TTL_SECONDS = 600
 
 function attributeName(value: string): string {
   return value
@@ -83,4 +85,22 @@ export function clearTokenCookies(production: boolean): string[] {
       partitioned: true,
     }),
   ]
+}
+
+export function serializeAccountMergeCookie(token: string, production: boolean): string {
+  return serializeCookie(ACCOUNT_MERGE_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: production,
+    path: '/',
+    maxAge: ACCOUNT_MERGE_COOKIE_TTL_SECONDS,
+  })
+}
+
+export function clearAccountMergeCookie(production: boolean): string {
+  return clearCookie(ACCOUNT_MERGE_COOKIE, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: production,
+  })
 }

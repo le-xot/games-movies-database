@@ -3,11 +3,17 @@ import { Elysia, t } from 'elysia'
 import {
   type Authenticator,
   type GatewayUser,
+  readCookie,
   requireAuthenticated,
   resolveUser,
   UserEntity,
 } from '@backend/gateway/auth'
-import { clearTokenCookies, serializeTokenCookie } from '@backend/gateway/cookies'
+import {
+  ACCOUNT_MERGE_COOKIE,
+  clearAccountMergeCookie,
+  clearTokenCookies,
+  serializeTokenCookie,
+} from '@backend/gateway/cookies'
 import { publicErrors, standardErrors } from '@backend/gateway/errors'
 import {
   AccountPlatform as AccountPlatformSchema,
@@ -49,6 +55,7 @@ export interface AuthSessionPort {
   updateCustomization(userId: string, data: CustomizationUpdateInput): Promise<GatewayUser>
   deleteUser(userId: string): Promise<void>
   revokeSessions?(userId: string): Promise<void>
+  cancelPendingMerge?(userId: string, token: string): Promise<void>
   uploadAvatar(userId: string, buffer: Buffer): Promise<GatewayUser>
   deleteAvatar(userId: string): Promise<GatewayUser>
 }
@@ -170,8 +177,15 @@ export function authSessionRoutes({
         await limit(ctx, RATE_LIMITS.write)
         const user = await requireSession(ctx.request)
 
+        const mergeToken = readCookie(ctx.request.headers.get('cookie'), ACCOUNT_MERGE_COOKIE)
+        if (mergeToken) {
+          await authSession.cancelPendingMerge?.(user.id, mergeToken)
+        }
         await authSession.deleteUser(user.id)
-        ctx.set.headers['set-cookie'] = clearTokenCookies(production)
+        ctx.set.headers['set-cookie'] = [
+          ...clearTokenCookies(production),
+          clearAccountMergeCookie(production),
+        ]
 
         return { success: true }
       },
@@ -188,9 +202,16 @@ export function authSessionRoutes({
         await limit(ctx, RATE_LIMITS.auth)
         const user = await resolveUser(auth, ctx.request)
         if (user) {
+          const mergeToken = readCookie(ctx.request.headers.get('cookie'), ACCOUNT_MERGE_COOKIE)
+          if (mergeToken) {
+            await authSession.cancelPendingMerge?.(user.id, mergeToken)
+          }
           await authSession.revokeSessions?.(user.id)
         }
-        ctx.set.headers['set-cookie'] = clearTokenCookies(production)
+        ctx.set.headers['set-cookie'] = [
+          ...clearTokenCookies(production),
+          clearAccountMergeCookie(production),
+        ]
         return undefined
       },
       {

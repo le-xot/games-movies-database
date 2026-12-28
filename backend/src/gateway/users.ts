@@ -6,6 +6,7 @@ import {
   type Authenticator,
   type GatewayUser,
 } from '@backend/gateway/auth'
+import { serializeTokenCookie } from '@backend/gateway/cookies'
 import { publicErrors, standardErrors } from '@backend/gateway/errors'
 import { AccountPlatform as accountPlatformSchema } from '@backend/gateway/models'
 import { rateLimitGuard, type RateLimiter } from '@backend/gateway/rate-limit'
@@ -41,7 +42,7 @@ const MergeUsersDto = t.Object({
   sourceUserId: t.String({ minLength: 1 }),
 })
 
-const MergeUsersResultEntity = t.Object({
+export const MergeUsersResultEntity = t.Object({
   accountsMoved: t.Number(),
   accountsDropped: t.Number(),
   likesMoved: t.Number(),
@@ -65,15 +66,17 @@ export interface UsersService {
   getAccounts(id: string): Promise<UserAccount[]>
   remove(id: string): Promise<void>
   merge(targetId: string, sourceUserId: string): Promise<MergeResult>
+  issueToken?(userId: string): Promise<string | null>
 }
 
 export interface UserRouteDeps {
   users: UsersService
   auth: Authenticator
   rateLimit: RateLimiter
+  production?: boolean
 }
 
-export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
+export function userRoutes({ users, auth, rateLimit, production = false }: UserRouteDeps) {
   const limit = rateLimitGuard(rateLimit)
 
   return new Elysia({ name: 'users' })
@@ -162,10 +165,18 @@ export function userRoutes({ users, auth, rateLimit }: UserRouteDeps) {
       '/users/:id/merge',
       async (ctx) => {
         await limit(ctx, RATE_LIMITS.write)
-        await requireAuthenticated(auth, ctx.request, ADMIN_ROLES)
+        const admin = await requireAuthenticated(auth, ctx.request, ADMIN_ROLES)
         ctx.set.status = 201
 
-        return await users.merge(ctx.params.id, ctx.body.sourceUserId)
+        const result = await users.merge(ctx.params.id, ctx.body.sourceUserId)
+        if (admin.id === ctx.params.id && users.issueToken) {
+          const freshToken = await users.issueToken(admin.id)
+          if (freshToken) {
+            ctx.set.headers['set-cookie'] = serializeTokenCookie(freshToken, { production })
+          }
+        }
+
+        return result
       },
       {
         params: t.Object({ id: t.String() }),

@@ -127,9 +127,9 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       exchangeGitHub: async () => {
         throw new Error('exchangeGitHub не заглушен')
       },
-      linkTwitch: async () => {},
-      linkKick: async () => {},
-      linkGitHub: async () => {},
+      linkTwitch: async () => ({ status: 'linked' }),
+      linkKick: async () => ({ status: 'linked' }),
+      linkGitHub: async () => ({ status: 'linked' }),
       createTelegramRequest: () => ({
         url: 'https://t.me/auth',
         state: 'state',
@@ -141,7 +141,7 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       loginTelegram: async () => {
         throw new Error('loginTelegram не заглушен')
       },
-      linkTelegram: async () => {},
+      linkTelegram: async () => ({ status: 'linked' }),
       verifyTelegramWebApp: () => null,
     },
     oauthConfig: {
@@ -172,6 +172,13 @@ export function createTestGateway(overrides: Partial<GatewayDeps> = {}) {
       },
       deleteAvatar: async () => {
         throw new Error('deleteAvatar не заглушен')
+      },
+    },
+    authMerge: {
+      getPending: async () => null,
+      cancelPending: async () => {},
+      confirmMerge: async () => {
+        throw new Error('authMerge.confirmMerge не заглушен')
       },
     },
     wordle: {

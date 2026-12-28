@@ -25,18 +25,41 @@ export interface TelegramProfile {
   photoUrl?: string | undefined
 }
 
+export const LinkAccountResponseDTO = t.Object({
+  success: t.Boolean(),
+  mergeRequired: t.Boolean(),
+})
+
+export type OAuthLinkOutcome =
+  | { status: 'linked' }
+  | { status: 'merge_required'; mergeToken: string }
+
 /** Провайдеры: всё, что требует сети и секретов, живёт за этим портом. */
 export interface OAuthPort {
   exchangeTwitch(code: string): Promise<string>
   exchangeKick(code: string, codeVerifier: string): Promise<string>
   exchangeGitHub(code: string, codeVerifier: string): Promise<string>
-  linkTwitch(userId: string, code: string): Promise<void>
-  linkKick(userId: string, code: string, codeVerifier: string): Promise<void>
-  linkGitHub(userId: string, code: string, codeVerifier: string): Promise<void>
+  linkTwitch(userId: string, code: string, previousMergeToken?: string): Promise<OAuthLinkOutcome>
+  linkKick(
+    userId: string,
+    code: string,
+    codeVerifier: string,
+    previousMergeToken?: string,
+  ): Promise<OAuthLinkOutcome>
+  linkGitHub(
+    userId: string,
+    code: string,
+    codeVerifier: string,
+    previousMergeToken?: string,
+  ): Promise<OAuthLinkOutcome>
   createTelegramRequest(): { url: string; state: string; codeVerifier: string }
   exchangeTelegram(code: string, codeVerifier: string): Promise<TelegramProfile>
   loginTelegram(profile: TelegramProfile): Promise<string>
-  linkTelegram(userId: string, profile: TelegramProfile): Promise<void>
+  linkTelegram(
+    userId: string,
+    profile: TelegramProfile,
+    previousMergeToken?: string,
+  ): Promise<OAuthLinkOutcome>
   verifyTelegramWebApp(initData: string): TelegramProfile | null
   loginDev?: () => Promise<string>
 }

@@ -1,7 +1,13 @@
 import { Elysia, t } from 'elysia'
 import { readCookie, requireAuthenticated } from '@backend/gateway/auth'
 import { clearCookies, TelegramWebAppAuthDto } from '@backend/gateway/auth-oauth-helpers'
-import { clearCookie, serializeCookie, type CookieOptions } from '@backend/gateway/cookies'
+import {
+  ACCOUNT_MERGE_COOKIE,
+  clearCookie,
+  serializeAccountMergeCookie,
+  serializeCookie,
+  type CookieOptions,
+} from '@backend/gateway/cookies'
 import { publicErrors, standardErrors } from '@backend/gateway/errors'
 import { SuccessResponseDTO } from '@backend/gateway/models'
 import { assertOAuthState } from '@backend/modules/auth/auth.oauth-state'
@@ -11,7 +17,14 @@ import {
   TELEGRAM_OIDC_TTL_SECONDS,
   TELEGRAM_OIDC_VERIFIER_COOKIE,
 } from '@backend/modules/telegram/telegram.constants'
-import { BadRequestError, HttpError, UnauthorizedError } from '@backend/utils/errors'
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  HttpError,
+  ServiceUnavailableError,
+  UnauthorizedError,
+} from '@backend/utils/errors'
 import { Logger } from '@backend/utils/logger'
 import { RATE_LIMITS } from '@backend/utils/rate-limits'
 import type { OAuthRouteDeps, OAuthRouteHelpers } from '@backend/gateway/auth-oauth-helpers'
@@ -40,6 +53,14 @@ function telegramClearCookies(production: boolean): string[] {
     [TELEGRAM_OIDC_STATE_COOKIE, TELEGRAM_OIDC_VERIFIER_COOKIE, TELEGRAM_OIDC_LINKING_COOKIE],
     production,
   )
+}
+
+function mapTelegramErrorCode(error: unknown, queryError: string): string {
+  if (queryError.includes('access_denied')) return 'access_denied'
+  if (error instanceof ForbiddenError) return 'admin_merge_forbidden'
+  if (error instanceof ConflictError) return 'already_linked'
+  if (error instanceof ServiceUnavailableError) return 'service_unavailable'
+  return 'auth_failed'
 }
 
 export function telegramOAuthRoutes(
@@ -111,7 +132,14 @@ export function telegramOAuthRoutes(
 
             if (isLinking) {
               const user = await requireAuthenticated(auth, ctx.request)
-              await oauth.linkTelegram(user.id, profile)
+              const previousMergeToken = readCookie(cookie, ACCOUNT_MERGE_COOKIE)
+              const outcome = await oauth.linkTelegram(user.id, profile, previousMergeToken)
+              if (outcome.status === 'merge_required') {
+                addCookies(ctx.set, [
+                  serializeAccountMergeCookie(outcome.mergeToken, config.production),
+                ])
+                return redirect(`${config.telegramCallbackUrl}?mode=merge`)
+              }
 
               return redirect(`${config.telegramCallbackUrl}?mode=link`)
             }
@@ -122,13 +150,13 @@ export function telegramOAuthRoutes(
             return redirect(`${config.telegramCallbackUrl}?mode=login`)
           } catch (error) {
             const isClientError = error instanceof HttpError && error.statusCode < 500
-            const clientMessage = isClientError ? error.message : 'Telegram authorization failed'
             if (isClientError) {
               logger.warn(`Telegram OIDC ${mode} failed: ${error.message}`)
             } else {
               logger.error(`Telegram OIDC ${mode} failed`, error)
             }
-            const params = new URLSearchParams({ mode, error: clientMessage })
+            const errorCode = mapTelegramErrorCode(error, query.error)
+            const params = new URLSearchParams({ mode, error: errorCode })
 
             return redirect(`${config.telegramCallbackUrl}?${params.toString()}`)
           }

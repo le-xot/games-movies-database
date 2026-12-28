@@ -40,6 +40,63 @@ export interface LinkPlatformData {
   platformAvatar?: string | undefined
 }
 
+export type LinkPlatformResult =
+  | { status: 'linked' }
+  | {
+      status: 'conflict'
+      existingUserId: string
+      platform: AccountPlatform
+      platformUserId: string
+    }
+
+export interface MergeUsersOptions {
+  /** Запретить слияние, если хотя бы один из аккаунтов имеет роль `ADMIN`. */
+  forbidAdmin?: boolean
+  /** Проверить под `FOR UPDATE`, что доказанная через OAuth привязка всё ещё принадлежит этому аккаунту. */
+  requiredAccountOwnership?: {
+    userId: string
+    platform: AccountPlatform
+    platformUserId: string
+  }
+}
+
+export interface MergeAccountSummary {
+  id: string
+  login: string
+  profileImageUrl: string
+  avatarFrameId: string | null
+  createdAt: string
+  accounts: Array<{
+    platform: AccountPlatform
+    platformLogin: string
+  }>
+  stats: {
+    ratingsCount: number
+    likesCount: number
+    suggestionsCount: number
+    wordleGamesCount: number
+    cocktailBarCount: number
+    hasTelegramNotifications: boolean
+    unlockedFramesCount: number
+  }
+}
+
+export interface PendingMergeConflicts {
+  platforms: AccountPlatform[]
+  overlappingRatings: number
+  overlappingLikes: number
+  overlappingWordleGames: number
+  bothHaveTelegramNotifications: boolean
+}
+
+export interface MergePreviewData {
+  currentRole: UserRole
+  otherRole: UserRole
+  current: MergeAccountSummary
+  other: MergeAccountSummary
+  conflicts: PendingMergeConflicts
+}
+
 export type UserAccount = SelectRow<'userAccounts'>
 
 export interface MergeUsersResult {

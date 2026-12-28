@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
 import { createTestGateway } from '@backend/__tests__/helpers/gateway-stub'
+import { ACCOUNT_MERGE_COOKIE } from '@backend/gateway/cookies'
 import { ForbiddenError } from '@backend/utils/errors'
 import type { GatewayUser } from '@backend/gateway/auth'
 import type { AuthSessionPort } from '@backend/gateway/auth-session'
@@ -50,12 +51,23 @@ function request(path: string, init: RequestInit = {}, cookie = true) {
 
 describe('auth session', () => {
   it('clears the token cookie on logout and answers 200', async () => {
-    const response = await build().gateway.handle(
-      request('/auth/logout', { method: 'POST' }, false),
+    const cancelPendingMerge = mock(async () => {})
+    const response = await build({
+      user: USER,
+      session: sessionStub({ cancelPendingMerge }),
+    }).gateway.handle(
+      request(
+        '/auth/logout',
+        { method: 'POST', headers: { cookie: `token=jwt; ${ACCOUNT_MERGE_COOKIE}=m1` } },
+        false,
+      ),
     )
 
     expect(response.status).toBe(200)
-    expect(response.headers.get('set-cookie')).toContain('token=;')
+    const setCookie = response.headers.getSetCookie().join(';')
+    expect(setCookie).toContain('token=;')
+    expect(setCookie).toContain(`${ACCOUNT_MERGE_COOKIE}=;`)
+    expect(cancelPendingMerge).toHaveBeenCalledWith(USER.id, 'm1')
   })
 
   it('deletes the account and clears the cookie', async () => {

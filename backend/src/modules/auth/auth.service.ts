@@ -8,7 +8,7 @@ import type { KickService } from '@backend/modules/kick/kick.service'
 import type { TelegramProfile } from '@backend/modules/telegram/telegram.types'
 import type { TwitchService } from '@backend/modules/twitch/twitch.service'
 import type { UserService } from '@backend/modules/user/user.service'
-import type { UserDomain } from '@backend/modules/user/user.types'
+import type { LinkPlatformResult, UserDomain } from '@backend/modules/user/user.types'
 
 const TOKEN_TTL = '30d'
 
@@ -75,18 +75,20 @@ export class AuthService {
     return this.completeLogin('Kick', user)
   }
 
-  async linkKickAccount(userId: string, code: string, codeVerifier: string) {
+  async linkKickAccount(
+    userId: string,
+    code: string,
+    codeVerifier: string,
+  ): Promise<LinkPlatformResult> {
     const accessToken = await this.kick.getAuthorizationCode(code, codeVerifier)
     const kickUser = await this.kick.getKickUser(accessToken)
 
-    await this.userService.linkPlatformAccount(userId, {
+    return await this.userService.linkPlatformAccount(userId, {
       platform: AccountPlatform.KICK,
       platformUserId: kickUser.user_id.toString(),
       platformLogin: kickUser.name,
       platformAvatar: kickUser.profile_picture,
     })
-
-    return kickUser
   }
 
   async handleGitHubCallback(code: string, codeVerifier: string) {
@@ -105,32 +107,32 @@ export class AuthService {
     return this.completeLogin('GitHub', user)
   }
 
-  async linkGitHubAccount(userId: string, code: string, codeVerifier: string) {
+  async linkGitHubAccount(
+    userId: string,
+    code: string,
+    codeVerifier: string,
+  ): Promise<LinkPlatformResult> {
     const accessToken = await this.github.getAuthorizationCode(code, codeVerifier)
     const githubUser = await this.github.getGitHubUser(accessToken)
 
-    await this.userService.linkPlatformAccount(userId, {
+    return await this.userService.linkPlatformAccount(userId, {
       platform: AccountPlatform.GITHUB,
       platformUserId: githubUser.id.toString(),
       platformLogin: githubUser.login,
       platformAvatar: githubUser.avatar_url || undefined,
     })
-
-    return githubUser
   }
 
-  async linkTwitchAccount(userId: string, code: string) {
+  async linkTwitchAccount(userId: string, code: string): Promise<LinkPlatformResult> {
     const accessToken = await this.twitch.getAuthorizationCode(code)
     const twitchUser = await this.twitch.getTwitchUser(accessToken)
 
-    await this.userService.linkPlatformAccount(userId, {
+    return await this.userService.linkPlatformAccount(userId, {
       platform: AccountPlatform.TWITCH,
       platformUserId: twitchUser.id,
       platformLogin: twitchUser.login,
       platformAvatar: twitchUser.profile_image_url,
     })
-
-    return twitchUser
   }
 
   async handleTelegramOidcLogin(profile: TelegramProfile): Promise<string> {
@@ -143,8 +145,8 @@ export class AuthService {
     return this.completeLogin('Telegram', user)
   }
 
-  async linkTelegramOidc(userId: string, profile: TelegramProfile): Promise<void> {
-    await this.userService.linkPlatformAccount(userId, {
+  async linkTelegramOidc(userId: string, profile: TelegramProfile): Promise<LinkPlatformResult> {
+    return await this.userService.linkPlatformAccount(userId, {
       platform: AccountPlatform.TELEGRAM,
       platformUserId: profile.id,
       platformLogin: formatTelegramLogin(profile),

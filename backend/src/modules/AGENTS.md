@@ -21,33 +21,33 @@ Nest здесь больше нет: модуль — это папка с се�
 
 Счётчик — не-тестовые `.ts` файлы модуля.
 
-| Module                | Files | Purpose                                                                 |
-| :-------------------- | :---- | :---------------------------------------------------------------------- |
-| **artifacts**         | 2     | Cloudflare Worker management API client for admin artifacts viewer      |
-| **auth**              | 2     | Выпуск JWT, OAuth-state/PKCE (роуты OAuth — в гейтвее)                  |
-| **avatar**            | 1     | Avatar upload/delete via S3, `Bun.Image` processing + SVG defaults      |
-| **cocktail**          | 7     | Каталог ингредиентов, подбор коктейлей, бар пользователя, бот `/bar`    |
-| **github**            | 1     | GitHub OAuth & API client for user metadata                             |
-| **img**               | 3     | Image proxy and resizing via `Bun.Image`                                |
-| **kick**              | 1     | Kick API client for user metadata                                       |
-| **like**              | 3     | Лайки советов                                                           |
-| **limit**             | 3     | Suggestion quantity constraints                                         |
-| **llm**               | 1     | OpenAI-совместимый клиент для генерации погодных сводок                 |
-| **print**             | 4     | 3D-мастерская: папки, карточки принтов, WebP-обложки и билд-файлы в S3  |
-| **queue**             | 3     | Read-only выдача очереди (`GET /api/queue`)                             |
-| **rating**            | 3     | Оценки записей, средние и топ по пользователям                          |
-| **record**            | 3     | Media entries (games/movies), provider integration                      |
-| **records-providers** | 2     | External metadata fetchers (Kinopoisk, Shikimori, IGDB, Steam)          |
-| **s3**                | 1     | S3-compatible storage abstraction (Cloudflare R2 / RustFS)              |
-| **stats**             | 3     | Public records stats (genre/status/grade breakdowns)                    |
-| **steam**             | 2     | Steam library sync and IGDB import (admin)                              |
-| **suggestion**        | 3     | Советы зрителей, правила приёма по жанрам (`suggestion_rules`)          |
-| **telegram**          | 9     | Telegram Login (OIDC, PKCE, JWKS), WebApp initData, бот и привязка чата |
-| **twir**              | 1     | External bot webhooks: payload → `UserService`/`SuggestionService`      |
-| **twitch**            | 1     | Twitch API client for metadata and validation                           |
-| **user**              | 5     | User CRUD, profile management, косметика, склейка, update-users events  |
-| **weather**           | 9     | Open-Meteo (виджет + геокодинг), праздники и ежедневные Telegram-сводки |
-| **wordle**            | 17    | Слово дня, тренировка, лидерборды, статистика, Mini App и уведомления   |
+| Module                | Files | Purpose                                                                        |
+| :-------------------- | :---- | :----------------------------------------------------------------------------- |
+| **artifacts**         | 2     | Cloudflare Worker management API client for admin artifacts viewer             |
+| **auth**              | 3     | Выпуск JWT, OAuth-state/PKCE, тикеты объединения аккаунтов (роуты — в гейтвее) |
+| **avatar**            | 1     | Avatar upload/delete via S3, `Bun.Image` processing + SVG defaults             |
+| **cocktail**          | 7     | Каталог ингредиентов, подбор коктейлей, бар пользователя, бот `/bar`           |
+| **github**            | 1     | GitHub OAuth & API client for user metadata                                    |
+| **img**               | 3     | Image proxy and resizing via `Bun.Image`                                       |
+| **kick**              | 1     | Kick API client for user metadata                                              |
+| **like**              | 3     | Лайки советов                                                                  |
+| **limit**             | 3     | Suggestion quantity constraints                                                |
+| **llm**               | 1     | OpenAI-совместимый клиент для генерации погодных сводок                        |
+| **print**             | 4     | 3D-мастерская: папки, карточки принтов, WebP-обложки и билд-файлы в S3         |
+| **queue**             | 3     | Read-only выдача очереди (`GET /api/queue`)                                    |
+| **rating**            | 3     | Оценки записей, средние и топ по пользователям                                 |
+| **record**            | 3     | Media entries (games/movies), provider integration                             |
+| **records-providers** | 2     | External metadata fetchers (Kinopoisk, Shikimori, IGDB, Steam)                 |
+| **s3**                | 1     | S3-compatible storage abstraction (Cloudflare R2 / RustFS)                     |
+| **stats**             | 3     | Public records stats (genre/status/grade breakdowns)                           |
+| **steam**             | 2     | Steam library sync and IGDB import (admin)                                     |
+| **suggestion**        | 3     | Советы зрителей, правила приёма по жанрам (`suggestion_rules`)                 |
+| **telegram**          | 9     | Telegram Login (OIDC, PKCE, JWKS), WebApp initData, бот и привязка чата        |
+| **twir**              | 1     | External bot webhooks: payload → `UserService`/`SuggestionService`             |
+| **twitch**            | 1     | Twitch API client for metadata and validation                                  |
+| **user**              | 5     | User CRUD, profile management, косметика, склейка, update-users events         |
+| **weather**           | 9     | Open-Meteo (виджет + геокодинг), праздники и ежедневные Telegram-сводки        |
+| **wordle**            | 17    | Слово дня, тренировка, лидерборды, статистика, Mini App и уведомления          |
 
 ## MODULE INTERACTIONS
 
@@ -59,6 +59,7 @@ Nest здесь больше нет: модуль — это папка с се�
 - **Scheduling**: общий `Scheduler` (`backend/src/utils/scheduler.ts`) в `container.ts` запускает обновление погоды (5 мин), очистку stale-игр Wordle (60 мин) и тики уведомлений Wordle/погоды (1 мин).
 - **Wiring**: граф зависимостей собирается руками в `createContainer()`:
   - `AuthService` -> `UserService`, `TwitchService`, `KickService`, `GitHubService`
+  - `AccountMergeService` -> `UserService`, `AuthService`, Redis
   - `RecordService` -> `RecordsProviders`, `ImgService`, `DrizzleRecordRepository`, `DrizzleRatingRepository`, events
   - `RatingService` -> `DrizzleRatingRepository`, events
   - `LikeService` -> `DrizzleLikeRepository`, events

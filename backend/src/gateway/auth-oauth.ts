@@ -5,6 +5,7 @@ import {
   CallbackDto,
   clearCookies,
   createOAuthRouteHelpers,
+  LinkAccountResponseDTO,
   OAUTH_COOKIE_TTL_SECONDS,
   type OAuthConfig,
   type OAuthPort,
@@ -12,7 +13,12 @@ import {
   type TelegramProfile,
 } from '@backend/gateway/auth-oauth-helpers'
 import { telegramOAuthRoutes } from '@backend/gateway/auth-oauth-telegram'
-import { clearCookie, serializeCookie } from '@backend/gateway/cookies'
+import {
+  ACCOUNT_MERGE_COOKIE,
+  clearCookie,
+  serializeAccountMergeCookie,
+  serializeCookie,
+} from '@backend/gateway/cookies'
 import { publicErrors, standardErrors } from '@backend/gateway/errors'
 import { SuccessResponseDTO } from '@backend/gateway/models'
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from '@backend/utils/errors'
@@ -30,6 +36,18 @@ function createPkcePair(): { verifier: string; challenge: string; state: string 
 export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) {
   const helpers = createOAuthRouteHelpers(rateLimit, config.production)
   const { cookieOptions, addCookies, setToken, verifyState, limit, redirect } = helpers
+
+  const respondLinkOutcome = (
+    set: { status?: number | string; headers: Record<string, unknown> },
+    outcome: { status: 'linked' } | { status: 'merge_required'; mergeToken: string },
+  ) => {
+    set.status = 200
+    if (outcome.status === 'merge_required') {
+      addCookies(set, [serializeAccountMergeCookie(outcome.mergeToken, config.production)])
+      return { success: true, mergeRequired: true }
+    }
+    return { success: true, mergeRequired: false }
+  }
 
   const verifyPkceCallback = (
     ctx: { request: Request; set: { headers: Record<string, unknown> }; body: { state: string } },
@@ -140,21 +158,21 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
       async (ctx) => {
         await limit(ctx)
         const user = await requireAuthenticated(auth, ctx.request)
+        const cookie = ctx.request.headers.get('cookie')
         verifyState(
           ctx,
           ['twitch_state', 'twitch_linking'],
-          readCookie(ctx.request.headers.get('cookie'), 'twitch_state'),
+          readCookie(cookie, 'twitch_state'),
           ctx.body.state,
         )
 
-        await oauth.linkTwitch(user.id, ctx.body.code)
-        ctx.set.status = 200
-
-        return { success: true }
+        const previousMergeToken = readCookie(cookie, ACCOUNT_MERGE_COOKIE)
+        const outcome = await oauth.linkTwitch(user.id, ctx.body.code, previousMergeToken)
+        return respondLinkOutcome(ctx.set, outcome)
       },
       {
         body: CallbackDto,
-        response: { 200: SuccessResponseDTO, ...standardErrors() },
+        response: { 200: LinkAccountResponseDTO, ...standardErrors() },
       },
     )
     .get(
@@ -213,15 +231,17 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         await limit(ctx)
         const user = await requireAuthenticated(auth, ctx.request)
         const verifier = verifyPkceCallback(ctx, 'kick')
+        const previousMergeToken = readCookie(
+          ctx.request.headers.get('cookie'),
+          ACCOUNT_MERGE_COOKIE,
+        )
 
-        await oauth.linkKick(user.id, ctx.body.code, verifier)
-        ctx.set.status = 200
-
-        return { success: true }
+        const outcome = await oauth.linkKick(user.id, ctx.body.code, verifier, previousMergeToken)
+        return respondLinkOutcome(ctx.set, outcome)
       },
       {
         body: CallbackDto,
-        response: { 200: SuccessResponseDTO, ...standardErrors() },
+        response: { 200: LinkAccountResponseDTO, ...standardErrors() },
       },
     )
     .get(
@@ -290,15 +310,17 @@ export function oauthRoutes({ oauth, auth, rateLimit, config }: OAuthRouteDeps) 
         await limit(ctx)
         const user = await requireAuthenticated(auth, ctx.request)
         const verifier = verifyPkceCallback(ctx, 'github')
+        const previousMergeToken = readCookie(
+          ctx.request.headers.get('cookie'),
+          ACCOUNT_MERGE_COOKIE,
+        )
 
-        await oauth.linkGitHub(user.id, ctx.body.code, verifier)
-        ctx.set.status = 200
-
-        return { success: true }
+        const outcome = await oauth.linkGitHub(user.id, ctx.body.code, verifier, previousMergeToken)
+        return respondLinkOutcome(ctx.set, outcome)
       },
       {
         body: CallbackDto,
-        response: { 200: SuccessResponseDTO, ...standardErrors() },
+        response: { 200: LinkAccountResponseDTO, ...standardErrors() },
       },
     )
     .use(telegramOAuthRoutes({ oauth, auth, config }, helpers))

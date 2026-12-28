@@ -3,8 +3,9 @@ import {
   verifyTelegramWebAppInitData,
 } from '@backend/modules/telegram/telegram-webapp'
 import type { GatewayDeps } from '@backend/gateway'
-import type { OAuthConfig } from '@backend/gateway/auth-oauth'
+import type { OAuthConfig, OAuthLinkOutcome } from '@backend/gateway/auth-oauth-helpers'
 import type { ArtifactsService } from '@backend/modules/artifacts/artifacts.service'
+import type { AccountMergeService } from '@backend/modules/auth/account-merge.service'
 import type { AuthService } from '@backend/modules/auth/auth.service'
 import type { AvatarService } from '@backend/modules/avatar/avatar.service'
 import type { ImgService } from '@backend/modules/img/img.service'
@@ -14,6 +15,7 @@ import type { TelegramBotService } from '@backend/modules/telegram/telegram-bot.
 import type { TelegramLinkService } from '@backend/modules/telegram/telegram-link.service'
 import type { TelegramService } from '@backend/modules/telegram/telegram.service'
 import type { TwirService } from '@backend/modules/twir/twir.service'
+import type { LinkPlatformResult } from '@backend/modules/user/user.types'
 
 export interface IntegrationServices {
   limits: LimitService
@@ -25,6 +27,7 @@ export interface IntegrationServices {
   steam: SteamService
   artifacts: ArtifactsService
   auth: AuthService
+  accountMerge: AccountMergeService
   telegram: TelegramService
   telegramBot: TelegramBotService
   telegramLink: TelegramLinkService
@@ -43,6 +46,7 @@ export function integrationPorts({
   steam,
   artifacts,
   auth,
+  accountMerge,
   telegram,
   telegramBot,
   telegramLink,
@@ -63,6 +67,24 @@ export function integrationPorts({
   | 'telegramWebhook'
   | 'telegramNotifications'
 > {
+  const resolveLinkOutcome = async (
+    userId: string,
+    result: LinkPlatformResult,
+    previousMergeToken?: string,
+  ): Promise<OAuthLinkOutcome> => {
+    if (result.status === 'conflict') {
+      const mergeToken = await accountMerge.createPendingMerge(
+        userId,
+        result.existingUserId,
+        result.platform,
+        result.platformUserId,
+        previousMergeToken,
+      )
+      return { status: 'merge_required', mergeToken }
+    }
+    return { status: 'linked' }
+  }
+
   return {
     limits: {
       list: () => limits.getLimits(),
@@ -85,21 +107,33 @@ export function integrationPorts({
       exchangeTwitch: (code) => auth.handleTwitchCallback(code),
       exchangeKick: (code, verifier) => auth.handleKickCallback(code, verifier),
       exchangeGitHub: (code, verifier) => auth.handleGitHubCallback(code, verifier),
-      linkTwitch: async (userId, code) => {
-        await auth.linkTwitchAccount(userId, code)
-      },
-      linkKick: async (userId, code, verifier) => {
-        await auth.linkKickAccount(userId, code, verifier)
-      },
-      linkGitHub: async (userId, code, verifier) => {
-        await auth.linkGitHubAccount(userId, code, verifier)
-      },
+      linkTwitch: async (userId, code, previousMergeToken) =>
+        await resolveLinkOutcome(
+          userId,
+          await auth.linkTwitchAccount(userId, code),
+          previousMergeToken,
+        ),
+      linkKick: async (userId, code, verifier, previousMergeToken) =>
+        await resolveLinkOutcome(
+          userId,
+          await auth.linkKickAccount(userId, code, verifier),
+          previousMergeToken,
+        ),
+      linkGitHub: async (userId, code, verifier, previousMergeToken) =>
+        await resolveLinkOutcome(
+          userId,
+          await auth.linkGitHubAccount(userId, code, verifier),
+          previousMergeToken,
+        ),
       createTelegramRequest: () => telegram.createAuthorizationRequest(),
       exchangeTelegram: (code, verifier) => telegram.exchangeCode(code, verifier),
       loginTelegram: (profile) => auth.handleTelegramOidcLogin(profile),
-      linkTelegram: async (userId, profile) => {
-        await auth.linkTelegramOidc(userId, profile)
-      },
+      linkTelegram: async (userId, profile, previousMergeToken) =>
+        await resolveLinkOutcome(
+          userId,
+          await auth.linkTelegramOidc(userId, profile),
+          previousMergeToken,
+        ),
       // Без токена бота Mini App войти не может — как и OIDC-вход: тогда роут
       // честно отвечает 401, а не падает на пустом HMAC-ключе.
       verifyTelegramWebApp: (initData) => {

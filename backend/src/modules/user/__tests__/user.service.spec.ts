@@ -480,14 +480,45 @@ describe('UserService', () => {
       mockRepo.findAccountsByUserId = mock(() => Promise.resolve([])) as any
       mockRepo.linkPlatformAccount = mock(() => Promise.resolve()) as any
 
-      await service.linkPlatformAccount('user-1', linkData)
+      const result = await service.linkPlatformAccount('user-1', linkData)
 
+      expect(result).toEqual({ status: 'linked' })
       expect(mockRepo.linkPlatformAccount).toHaveBeenCalledWith('user-1', linkData)
     })
 
-    // Регресс: раньше здесь бросался generic Error, и клиент получал 500 вместо 409.
-    it('throws ConflictError with status 409 when the account is already linked', async () => {
-      mockRepo.findByPlatformId = mock(() => Promise.resolve({ id: 'other-user' })) as any
+    it('returns conflict metadata when the platform account belongs to another regular user', async () => {
+      mockRepo.findByPlatformId = mock(() =>
+        Promise.resolve({ id: 'other-user', role: UserRole.USER }),
+      ) as any
+      mockRepo.findById = mock(() => Promise.resolve({ id: 'user-1', role: UserRole.USER })) as any
+      mockRepo.linkPlatformAccount = mock(() => Promise.resolve()) as any
+
+      const result = await service.linkPlatformAccount('user-1', linkData)
+
+      expect(result).toEqual({
+        status: 'conflict',
+        existingUserId: 'other-user',
+        platform: AccountPlatform.TWITCH,
+        platformUserId: 'twitch-1',
+      })
+      expect(mockRepo.linkPlatformAccount).not.toHaveBeenCalled()
+    })
+
+    it('throws ForbiddenError when a conflict involves an admin account', async () => {
+      mockRepo.findByPlatformId = mock(() =>
+        Promise.resolve({ id: 'admin-user', role: UserRole.ADMIN }),
+      ) as any
+      mockRepo.findById = mock(() => Promise.resolve({ id: 'user-1', role: UserRole.USER })) as any
+      mockRepo.linkPlatformAccount = mock(() => Promise.resolve()) as any
+
+      await expect(service.linkPlatformAccount('user-1', linkData)).rejects.toThrow(ForbiddenError)
+      expect(mockRepo.linkPlatformAccount).not.toHaveBeenCalled()
+    })
+
+    it('throws ConflictError when the same platform account is already linked to the current user', async () => {
+      mockRepo.findByPlatformId = mock(() =>
+        Promise.resolve({ id: 'user-1', role: UserRole.USER }),
+      ) as any
       mockRepo.linkPlatformAccount = mock(() => Promise.resolve()) as any
 
       const error = await service
@@ -839,7 +870,7 @@ describe('UserService', () => {
       const result = await service.mergeUsers('user-1', 'user-2')
 
       expect(result).toEqual(mergeResult)
-      expect(mockRepo.mergeUsers).toHaveBeenCalledWith('user-1', 'user-2')
+      expect(mockRepo.mergeUsers).toHaveBeenCalledWith('user-1', 'user-2', undefined)
       expect(mockEventEmitter.emit).toHaveBeenCalledWith('update-users', {
         userId: 'user-1',
         action: 'updated',
@@ -848,6 +879,18 @@ describe('UserService', () => {
         userId: 'user-2',
         action: 'deleted',
       })
+    })
+
+    it('rejects admin accounts when forbidAdmin is enabled', async () => {
+      mockRepo.findById = mock((id: string) =>
+        Promise.resolve(id === 'user-1' ? { ...targetUser, role: UserRole.ADMIN } : sourceUser),
+      ) as any
+      mockRepo.mergeUsers = mock(() => Promise.resolve(mergeResult)) as any
+
+      await expect(service.mergeUsers('user-1', 'user-2', { forbidAdmin: true })).rejects.toThrow(
+        ForbiddenError,
+      )
+      expect(mockRepo.mergeUsers).not.toHaveBeenCalled()
     })
   })
 

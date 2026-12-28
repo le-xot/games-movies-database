@@ -16,6 +16,9 @@ import type { DrizzleCustomizationStatsRepository } from '@backend/modules/user/
 import type { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
 import type {
   LinkPlatformData,
+  LinkPlatformResult,
+  MergePreviewData,
+  MergeUsersOptions,
   MergeUsersResult,
   OwnerProfileDomain,
   UpdateCustomizationData,
@@ -184,7 +187,11 @@ export class UserService {
     this.logger.log(`User deleted userId=${id}`)
   }
 
-  async mergeUsers(targetId: string, sourceId: string): Promise<MergeUsersResult> {
+  async mergeUsers(
+    targetId: string,
+    sourceId: string,
+    options?: MergeUsersOptions,
+  ): Promise<MergeUsersResult> {
     if (targetId === sourceId) {
       throw new BadRequestError('Cannot merge a user with themselves')
     }
@@ -196,8 +203,14 @@ export class UserService {
     if (!target || !source) {
       throw new NotFoundError('User not found')
     }
+    if (
+      options?.forbidAdmin &&
+      (target.role === UserRole.ADMIN || source.role === UserRole.ADMIN)
+    ) {
+      throw new ForbiddenError('Объединение аккаунта администратора доступно только в Студии')
+    }
 
-    const result = await this.userRepository.mergeUsers(targetId, sourceId)
+    const result = await this.userRepository.mergeUsers(targetId, sourceId, options)
     await this.avatarService.deleteUserAvatars(sourceId)
 
     this.emitUserUpdate(targetId, 'updated')
@@ -205,6 +218,10 @@ export class UserService {
     this.logger.log(`Users merged sourceId=${sourceId} targetId=${targetId}`)
 
     return result
+  }
+
+  getMergePreview(currentUserId: string, otherUserId: string): Promise<MergePreviewData | null> {
+    return this.userRepository.getMergePreview(currentUserId, otherUserId)
   }
 
   async updateLogin(userId: string, login: string): Promise<UserDomain> {
@@ -224,25 +241,49 @@ export class UserService {
     return user
   }
 
-  async linkPlatformAccount(userId: string, data: LinkPlatformData): Promise<void> {
+  async linkPlatformAccount(userId: string, data: LinkPlatformData): Promise<LinkPlatformResult> {
     const existing = await this.userRepository.findByPlatformId(data.platform, data.platformUserId)
     if (existing) {
-      this.logger.warn(
-        `linkPlatformAccount: platform ${data.platform}/${data.platformUserId} already linked to userId=${existing.id}`,
+      if (existing.id === userId) {
+        this.logger.warn(
+          `linkPlatformAccount: platform ${data.platform}/${data.platformUserId} already linked to userId=${userId}`,
+        )
+        throw new ConflictError('Этот сервис уже привязан к вашему аккаунту')
+      }
+
+      const currentUser = await this.userRepository.findById(userId)
+      if (!currentUser) {
+        throw new NotFoundError('User not found')
+      }
+      if (currentUser.role === UserRole.ADMIN || existing.role === UserRole.ADMIN) {
+        this.logger.warn(
+          `linkPlatformAccount: admin merge forbidden currentUserId=${userId} existingUserId=${existing.id}`,
+        )
+        throw new ForbiddenError('Объединение аккаунта администратора доступно только в Студии')
+      }
+
+      this.logger.log(
+        `linkPlatformAccount: conflict detected for ${data.platform}/${data.platformUserId} currentUserId=${userId} existingUserId=${existing.id}`,
       )
-      throw new ConflictError('This platform account is already linked to another user')
+      return {
+        status: 'conflict',
+        existingUserId: existing.id,
+        platform: data.platform,
+        platformUserId: data.platformUserId,
+      }
     }
     const userAccounts = await this.userRepository.findAccountsByUserId(userId)
     if (userAccounts.some((account) => account.platform === data.platform)) {
       this.logger.warn(
         `linkPlatformAccount: userId=${userId} already has platform=${data.platform} linked`,
       )
-      throw new ConflictError('This platform is already linked to your account')
+      throw new ConflictError('Этот сервис уже привязан к вашему аккаунту')
     }
     await this.userRepository.linkPlatformAccount(userId, data)
     this.logger.log(
       `Linked ${data.platform}/${data.platformLogin} (${data.platformUserId}) to userId=${userId}`,
     )
+    return { status: 'linked' }
   }
 
   async unlinkPlatformAccount(userId: string, platform: AccountPlatform): Promise<boolean> {

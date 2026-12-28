@@ -39,6 +39,7 @@ describe('storage keys', () => {
       appVersion: 'app_version',
       loginReturnUrl: 'loginReturnUrl',
       accountDialogOnLoad: 'accountDialogOnLoad',
+      accountMergeOnLoad: 'accountMergeOnLoad',
       dbSidebarCollapsed: 'db-sidebar-collapsed',
       steamHidden: 'steam-hidden',
       viewedSuggestions: 'viewed-suggestions',

@@ -3,6 +3,7 @@ import { RedisClient } from 'bun'
 import { DrizzleService } from '@backend/database/drizzle.service'
 import { createJwtAuthenticator } from '@backend/gateway/jwt-authenticator'
 import { ArtifactsService } from '@backend/modules/artifacts/artifacts.service'
+import { AccountMergeService } from '@backend/modules/auth/account-merge.service'
 import { AuthService } from '@backend/modules/auth/auth.service'
 import { AvatarService } from '@backend/modules/avatar/avatar.service'
 import { CocktailBotService } from '@backend/modules/cocktail/cocktail-bot.service'
@@ -226,6 +227,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
     }),
   )
   const authService = lifecycle.add(new AuthService(env.JWT_SECRET, users, twitch, kick, github))
+  const accountMerge = lifecycle.add(new AccountMergeService(users, authService, redisClient))
   const telegramBot = lifecycle.add(
     new TelegramBotService({
       // Пустая строка из `.env.example` — это «не задано»: grammY не создаёт Bot
@@ -394,7 +396,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
     deps: {
       ...analyticsPorts({ weather, weatherNotifications, stats, queue }),
       ...catalogPorts({ records, ratings, likes, suggestions }),
-      ...peoplePorts({ users, auth, authService }),
+      ...peoplePorts({ users, auth, authService, accountMerge }),
       ...integrationPorts({
         limits,
         twir,
@@ -404,6 +406,7 @@ export function createContainer(options: ContainerOptions = {}): Container {
         steam,
         artifacts,
         auth: authService,
+        accountMerge,
         telegram: telegramService,
         telegramBot,
         telegramLink,

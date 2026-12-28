@@ -1,8 +1,41 @@
 import { WordleGameStatus, WordleLetterState } from '@/lib/api'
-import type { WordleDailyLeaderboardEntryDTO, WordleGuessStateDTO } from '@/lib/api'
+import { pluralRu } from '@/utils/plural-ru'
+import type {
+  WordleDailyLeaderboardEntryDTO,
+  WordleGuessStateDTO,
+  WordleLeaderboardEntryDTO,
+} from '@/lib/api'
 
-export type WordleLeaderboardMode = 'today' | 'wins' | 'streak'
+export type WordleLeaderboardSort = 'wins' | 'streak' | 'record'
 export type WordleRailTab = 'today' | 'stats' | 'leaders'
+
+export interface WordleLeaderboardSortOption {
+  value: WordleLeaderboardSort
+  label: string
+  columnLabel: string
+  title: string
+}
+
+export const WORDLE_LEADERBOARD_SORT_OPTIONS: readonly WordleLeaderboardSortOption[] = [
+  {
+    value: 'wins',
+    label: 'Победы',
+    columnLabel: 'Побед',
+    title: 'Сортировать по числу побед',
+  },
+  {
+    value: 'streak',
+    label: 'Серия',
+    columnLabel: 'Текущая серия',
+    title: 'Сортировать по текущей серии дней',
+  },
+  {
+    value: 'record',
+    label: 'Рекорд',
+    columnLabel: 'Рекорд серии',
+    title: 'Сортировать по максимальной серии дней',
+  },
+] as const
 
 export const WORDLE_MAX_ATTEMPTS = 6
 export const WORDLE_WORD_LENGTH = 5
@@ -234,4 +267,51 @@ export function formatWordleDateLong(dateKey: string | Date): string {
   const day = Number(dayStr)
   const month = MONTHS_GENITIVE_RU[Number(monthStr) - 1]
   return day && month ? `${day} ${month}` : iso
+}
+
+const DAY_FORMS = ['день', 'дня', 'дней'] as const
+
+export function sortWordleLeaderboard(
+  entries: readonly WordleLeaderboardEntryDTO[],
+  sort: WordleLeaderboardSort,
+): WordleLeaderboardEntryDTO[] {
+  const list = [...entries]
+
+  if (sort === 'streak') {
+    return list.sort(
+      (a, b) =>
+        b.currentStreak - a.currentStreak ||
+        b.maxStreak - a.maxStreak ||
+        b.wins - a.wins ||
+        a.avgAttempts - b.avgAttempts ||
+        a.login.localeCompare(b.login),
+    )
+  }
+
+  if (sort === 'record') {
+    return list.sort(
+      (a, b) =>
+        b.maxStreak - a.maxStreak ||
+        b.currentStreak - a.currentStreak ||
+        b.wins - a.wins ||
+        a.avgAttempts - b.avgAttempts ||
+        a.login.localeCompare(b.login),
+    )
+  }
+
+  return list
+}
+
+export function isAtPersonalStreakRecord(
+  entry: Pick<WordleLeaderboardEntryDTO, 'currentStreak' | 'maxStreak'>,
+): boolean {
+  return entry.currentStreak > 0 && entry.currentStreak >= entry.maxStreak
+}
+
+export function formatLeaderboardStreakSummary(
+  entry: Pick<WordleLeaderboardEntryDTO, 'currentStreak' | 'maxStreak'>,
+): string {
+  const currentDays = pluralRu(entry.currentStreak, DAY_FORMS)
+  const maxDays = pluralRu(entry.maxStreak, DAY_FORMS)
+  return `Текущая серия: ${entry.currentStreak} ${currentDays}, рекорд серии: ${entry.maxStreak} ${maxDays}`
 }

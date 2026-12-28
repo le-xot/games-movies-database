@@ -1,4 +1,27 @@
+import { pluralRu } from '@/utils/plural-ru'
 import type { PrintFileDto, PrintFolderDto } from '@/lib/api'
+
+export const PRINT_FORMS = ['принт', 'принта', 'принтов'] as const
+const FOLDER_FORMS = ['папка', 'папки', 'папок'] as const
+
+export interface PrintsSectionStateInput {
+  childFolderCount: number
+  printCount: number
+  isPrintsLoading: boolean
+  isFoldersLoading: boolean
+  hasPrintsError: boolean
+  hasFoldersError: boolean
+  hasSearch: boolean
+  selectedFolderId: string | undefined
+  includeSubfolders: boolean
+}
+
+export interface PrintsSectionState {
+  summary: string
+  showPrintsSection: boolean
+  emptyTitle: string
+  emptyDescription: string
+}
 
 export interface PrintFolderNode {
   folder: PrintFolderDto
@@ -169,5 +192,43 @@ export function formatSourceHost(sourceUrl: string): string {
     return new URL(sourceUrl).hostname.replace(/^www\./, '')
   } catch {
     return sourceUrl
+  }
+}
+
+export function getPrintsSectionState(input: PrintsSectionStateInput): PrintsSectionState {
+  const isFilesystemMode = input.selectedFolderId !== undefined && !input.includeSubfolders
+  const canShowEmptyPrints =
+    !input.hasPrintsError &&
+    (input.hasSearch ||
+      !isFilesystemMode ||
+      (input.childFolderCount === 0 && !input.isFoldersLoading && !input.hasFoldersError))
+
+  const parts: string[] = []
+  if (input.childFolderCount > 0) {
+    parts.push(`${input.childFolderCount} ${pluralRu(input.childFolderCount, FOLDER_FORMS)}`)
+  }
+  if (!input.isPrintsLoading && (input.printCount > 0 || canShowEmptyPrints)) {
+    parts.push(`${input.printCount} ${pluralRu(input.printCount, PRINT_FORMS)}`)
+  }
+
+  const showPrintsSection = input.isPrintsLoading || input.printCount > 0 || canShowEmptyPrints
+
+  const emptyTitle = input.hasSearch
+    ? 'По вашему запросу ничего не нашлось'
+    : 'Здесь пока нет карточек'
+
+  const emptyDescription = input.hasSearch
+    ? 'Попробуйте другой запрос или очистите фильтр поиска.'
+    : input.selectedFolderId === undefined
+      ? 'Добавьте первую карточку 3D-принта, чтобы начать коллекцию.'
+      : input.includeSubfolders && input.childFolderCount > 0
+        ? 'В этой папке и её подпапках пока нет 3D-принтов.'
+        : 'В этой папке пока нет 3D-принтов.'
+
+  return {
+    summary: parts.join(' · '),
+    showPrintsSection,
+    emptyTitle,
+    emptyDescription,
   }
 }

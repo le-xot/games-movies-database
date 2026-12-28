@@ -29,7 +29,9 @@ export function usePrintsFolders() {
   })
 
   const folders = computed(() => query.data.value ?? [])
-  const isInitialLoading = computed(() => query.isPending.value && query.data.value === undefined)
+  const isInitialLoading = computed(
+    () => (query.isPending.value || query.isLoading.value) && query.data.value === undefined,
+  )
   const isFetched = computed(() => query.status.value === 'success')
 
   return {
@@ -86,7 +88,9 @@ export function usePrintsList(params: MaybeRefOrGetter<PrintsFilterParams>) {
   })
 
   const prints = computed(() => query.data.value ?? [])
-  const isInitialLoading = computed(() => query.isPending.value && query.data.value === undefined)
+  const isInitialLoading = computed(
+    () => (query.isPending.value || query.isLoading.value) && query.data.value === undefined,
+  )
 
   return {
     prints,

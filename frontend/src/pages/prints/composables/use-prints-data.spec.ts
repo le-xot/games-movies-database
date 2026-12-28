@@ -278,6 +278,101 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
           summary: '0 принтов',
           emptyTitle: 'По вашему запросу ничего не нашлось',
         })
+
+        // 6. Toggling recursion off (deep -> flat) on the same folder does not leak deep cards while loading.
+        folderId.value = 'p1'
+        includeSubfolders.value = true
+        search.value = 'куб'
+        await flush()
+        expect(list.prints.value).toHaveLength(1)
+
+        holdPrints = true
+        includeSubfolders.value = false
+        await flush()
+        expect(list.prints.value).toEqual([])
+        expect(list.isInitialLoading.value).toBe(true)
+        releasePrints?.()
+        holdPrints = false
+        await flush()
+        expect(list.prints.value).toEqual([])
+        expect(list.isInitialLoading.value).toBe(false)
+      })
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+
+  it('restores isInitialLoading while retrying after an initial load error', async () => {
+    const realFetch = globalThis.fetch
+    let shouldFail = true
+    let holdRequests = false
+    const releases: Array<() => void> = []
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (holdRequests) {
+        await new Promise<void>((resolve) => {
+          releases.push(resolve)
+        })
+      }
+      if (shouldFail) {
+        return new Response(JSON.stringify({ message: 'boom' }), {
+          status: 500,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      if (url.includes('/api/prints/folders')) {
+        return new Response(JSON.stringify(FOLDERS), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify([PRINT_C1]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }) as unknown as typeof fetch
+
+    const pinia = createPinia()
+    const app = createApp({ render: () => h('div') })
+    app.use(pinia)
+    app.use(PiniaColada)
+    setActivePinia(pinia)
+
+    try {
+      await app.runWithContext(async () => {
+        const folders = usePrintsFolders()
+        const list = usePrintsList(() => ({
+          folderId: 'c1',
+          includeSubfolders: false,
+          search: '',
+        }))
+
+        await flush()
+        expect(Boolean(folders.error.value)).toBe(true)
+        expect(Boolean(list.error.value)).toBe(true)
+        expect(folders.isInitialLoading.value).toBe(false)
+        expect(list.isInitialLoading.value).toBe(false)
+
+        shouldFail = false
+        holdRequests = true
+        const retryFolders = folders.refetch()
+        const retryPrints = list.refetch()
+        await flush()
+
+        expect(folders.isInitialLoading.value).toBe(true)
+        expect(list.isInitialLoading.value).toBe(true)
+
+        while (releases.length > 0) {
+          releases.shift()?.()
+        }
+        await Promise.all([retryFolders, retryPrints])
+        await flush()
+
+        expect(folders.isInitialLoading.value).toBe(false)
+        expect(list.isInitialLoading.value).toBe(false)
+        expect(folders.folders.value).toHaveLength(2)
+        expect(list.prints.value).toHaveLength(1)
       })
     } finally {
       globalThis.fetch = realFetch

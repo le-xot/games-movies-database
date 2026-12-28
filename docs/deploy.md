@@ -26,7 +26,7 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 - **frontend** (`frontend.yaml`, `replicas: 2` + `PDB`, порт `8080` + внутренний `9090/metrics` через `METRICS_PORT`) — лёгкий Bun-сервер статики и SEO (`frontend/server/`), healthcheck `/healthz`, секретов не получает
 - **redis** (`redis.yaml`, `redis:7.4-alpine`, порт `6379`) — rate limiting внутри неймспейса
 - **dbx** (`dbx.yaml`, порт `4224`, PVC `dbx-data`) — веб-клиент для Postgres, Redis и Cloudflare R2 (не публикуется через Traefik; доступен приватно через Cloudflare Tunnel)
-- **ingress** (`ingress.yaml`) — `Issuer/gmd-letsencrypt-prod` (`serviceType: ClusterIP`), `Certificate/gmd-tls` (`cert-manager`) и `IngressRoute/gmd-https` (`websecure`) + `IngressRoute/gmd-http` (`web`) для `le-xot.dev` через Traefik (`/api` и `/ws` на `backend`, остальное на `frontend`)
+- **ingress** (`ingress.yaml`) — `Issuer/gmd-letsencrypt-prod` (`serviceType: ClusterIP`), `Certificate/gmd-tls` (`cert-manager`), `IngressRoute/gmd-https` (`websecure`: `/api` и `/ws` на `backend`, остальное на `frontend`) и `IngressRoute/gmd-http` (`web`: 301-редирект на HTTPS) для `le-xot.dev` через Traefik
 - **cloudflared** (`cloudflared.yaml`) — Cloudflare Tunnel: публикует приватный `dbx.le-xot.dev` напрямую в `http://dbx:4224`; отдаёт метрики на `:2000/metrics`
 - **monitoring** (`monitoring.yaml`) — `VMServiceScrape` для `backend` (`/metrics`) и `frontend` (`:9090/metrics`) плюс `VMPodScrape` для `cloudflared` (`:2000/metrics`) под VictoriaMetrics Operator
 - **PostgreSQL** — внешний HA-кластер (`main-pg-rw.databases.svc:5432`, БД `lists`, роль `lexot`; адрес задан в `DATASOURCE_URL` внутри `gmd-env.sops.yaml`)

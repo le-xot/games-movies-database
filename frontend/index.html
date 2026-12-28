@@ -37,6 +37,7 @@
         var path = window.location.pathname
         var variant = 'home'
         if (path === '/db' || path.indexOf('/db/') === 0) variant = 'db'
+        else if (path === '/prints' || path.indexOf('/prints/') === 0) variant = 'prints'
         else if (path === '/pc' || path.indexOf('/pc/') === 0) variant = 'pc'
         else if (path === '/bar' || path.indexOf('/bar/') === 0) variant = 'bar'
         else if (
@@ -155,6 +156,7 @@
       }
 
       html[data-splash='db'] .boot-splash-brand-home,
+      html[data-splash='prints'] .boot-splash-brand-home,
       html[data-splash='pc'] .boot-splash-brand-home,
       html[data-splash='bar'] .boot-splash-brand-home,
       html[data-splash='wordle'] .boot-splash-brand-home,
@@ -163,6 +165,7 @@
       }
 
       html[data-splash='db'] .boot-splash-brand-db,
+      html[data-splash='prints'] .boot-splash-brand-prints,
       html[data-splash='pc'] .boot-splash-brand-pc,
       html[data-splash='bar'] .boot-splash-brand-bar,
       html[data-splash='wordle'] .boot-splash-brand-wordle,
@@ -177,6 +180,10 @@
 
       .boot-splash-brand-db svg {
         color: oklch(0.723 0.219 149.579);
+      }
+
+      .boot-splash-brand-prints svg {
+        color: oklch(0.746 0.16 232.661);
       }
 
       .boot-splash-brand-pc svg {
@@ -230,6 +237,24 @@
             />
           </svg>
           Кладовка
+        </span>
+        <span class="boot-splash-brand boot-splash-brand-prints">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
+            />
+            <path d="m3.3 7 8.7 5 8.7-5" />
+            <path d="M12 22V12" />
+          </svg>
+          3D-мастерская
         </span>
         <span class="boot-splash-brand boot-splash-brand-pc">
           <svg

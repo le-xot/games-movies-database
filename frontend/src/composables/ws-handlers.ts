@@ -2,6 +2,9 @@ import {
   ACCOUNT_CONNECTIONS_QUERY_KEY,
   FRIENDS_QUERY_KEY,
   OWNER_QUERY_KEY,
+  PRINTS_DETAIL_QUERY_KEY,
+  PRINTS_FOLDERS_QUERY_KEY,
+  PRINTS_LIST_QUERY_KEY,
   STATS_QUERY_KEY,
   STUDIO_RECORDS_QUERY_KEY,
   STUDIO_USERS_QUERY_KEY,
@@ -29,6 +32,9 @@ const STATIC_HANDLERS = {
   'studio-records': () => STUDIO_RECORDS_QUERY_KEY,
   'studio-users': () => STUDIO_USERS_QUERY_KEY,
   'account-connections': () => ACCOUNT_CONNECTIONS_QUERY_KEY,
+  'prints-folders': () => PRINTS_FOLDERS_QUERY_KEY,
+  'prints-list': () => PRINTS_LIST_QUERY_KEY,
+  'prints-detail': () => PRINTS_DETAIL_QUERY_KEY,
 } as const
 
 /**

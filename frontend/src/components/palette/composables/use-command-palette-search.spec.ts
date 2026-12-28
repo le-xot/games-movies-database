@@ -152,4 +152,42 @@ describe('useCommandPaletteSearch', () => {
     expect(state.error.value).toBeNull()
     scope.stop()
   })
+
+  it('loads matching 3D prints alongside records on active search queries', async () => {
+    const isOpen = ref(true)
+    const scope = effectScope()
+
+    const state = scope.run(() =>
+      useCommandPaletteSearch({
+        isOpen,
+        commands: ref([]),
+        debounceMs: 15,
+        fetchRecords: async () => [],
+        fetchPrints: async (search) =>
+          search
+            ? [
+                {
+                  id: 'print-1',
+                  folderId: null,
+                  title: 'Моталка для пряжи (150%)',
+                  description: null,
+                  sourceUrl: null,
+                  covers: [],
+                  files: [],
+                  createdAt: '2026-12-28T00:00:00.000Z',
+                  updatedAt: '2026-12-28T00:00:00.000Z',
+                },
+              ]
+            : [],
+      }),
+    )!
+
+    await Bun.sleep(10)
+    expect(state.prints.value).toEqual([])
+
+    state.applySearch('Моталка')
+    await Bun.sleep(10)
+    expect(state.prints.value.map((p) => p.id)).toEqual(['print-1'])
+    scope.stop()
+  })
 })

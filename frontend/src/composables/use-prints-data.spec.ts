@@ -2,10 +2,10 @@ import { describe, expect, it } from 'bun:test'
 import { PiniaColada, useQueryCache } from '@pinia/colada'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, createRenderer, defineComponent, h, nextTick, ref } from 'vue'
+import { getChildFolders, getPrintsSectionState } from '@/composables/print-tree'
 import { prefetchPrintsFolder } from '@/composables/prints-prefetch'
 import { PRINTS_LIST_QUERY_KEY } from '@/composables/query-keys'
-import { getChildFolders, getPrintsSectionState } from '@/pages/prints/composables/print-tree'
-import { usePrintsFolders, usePrintsList } from '@/pages/prints/composables/use-prints-data'
+import { usePrintsFolders, usePrintsList } from '@/composables/use-prints-data'
 import type { PrintFolderDto, PrintItemDto } from '@/lib/api'
 
 const NOW = '2026-12-28T00:00:00.000Z'
@@ -206,7 +206,6 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
           })
         }
 
-        // 1. Empty parent folder with subfolder settles with hidden prints section.
         await flush()
         expect(list.prints.value).toEqual([])
         expect(computeState()).toMatchObject({
@@ -214,7 +213,6 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
           summary: '1 папка',
         })
 
-        // 2. Navigating from empty parent p1 to uncached non-empty leaf c1 stays in loading state (no false 0 prints / empty state / skeletons).
         holdPrints = true
         folderId.value = 'c1'
         await flush()
@@ -232,7 +230,6 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
           summary: '1 принт',
         })
 
-        // 3. Searching within non-empty c1 keeps previous cards as placeholder while request is in flight.
         holdPrints = true
         search.value = 'куб'
         await flush()
@@ -244,7 +241,6 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
         search.value = ''
         await flush()
 
-        // 4. Navigating from non-empty c1 to uncached root does not leak c1's card into root.
         holdPrints = true
         folderId.value = 'root'
         await flush()
@@ -262,7 +258,6 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
           summary: '1 папка',
         })
 
-        // 5. Typing a search query from empty root stays in loading state instead of flashing "nothing found".
         holdPrints = true
         search.value = 'куб'
         await flush()
@@ -278,10 +273,9 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
         expect(computeState()).toMatchObject({
           showPrintsSection: true,
           summary: '0 принтов',
-          emptyTitle: 'По вашему запросу ничего не нашлось',
+          emptyTitle: 'Ничего не нашлось',
         })
 
-        // 6. Toggling recursion off (deep -> flat) on the same folder does not leak deep cards while loading.
         folderId.value = 'p1'
         includeSubfolders.value = true
         search.value = 'куб'

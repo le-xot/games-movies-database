@@ -55,6 +55,8 @@ export interface WorkspaceEntry {
   /** Ширина контентной области: каталогу нужен широкий экран, инструментам — сфокусированный. */
   contentWidth: 'wide' | 'focused' | 'game'
   requiresAdmin?: boolean
+  /** Специализированное дерево навигации внутри штатного AppSidebar. */
+  customSidebar?: 'prints'
   /** Подразделы в контекстном сайдбаре. Пустой массив = полноширинный режим без сайдбара. */
   sections: NavSectionEntry[]
 }
@@ -191,6 +193,7 @@ export const WORKSPACE_REGISTRY = {
     accentIconClass: 'text-sky-400',
     accentActiveClass: 'bg-sky-500/15 text-foreground ring-1 ring-inset ring-sky-500/30',
     contentWidth: 'wide',
+    customSidebar: 'prints',
     sections: [],
   },
   bar: {

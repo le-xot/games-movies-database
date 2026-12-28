@@ -8,6 +8,7 @@ import { ACCOUNT_DIALOG_ON_LOAD_KEY, useAccountDialog } from '@/stores/use-accou
 import { ACCOUNT_MERGE_ON_LOAD_KEY, useAccountMergeDialog } from '@/stores/use-account-merge-dialog'
 import { useConfirmDialog } from '@/stores/use-confirm-dialog'
 import { useLoginDialog } from '@/stores/use-login-dialog'
+import { usePrintEditor } from '@/stores/use-print-editor'
 import { useRecordEditor } from '@/stores/use-record-editor'
 
 const Dialog = defineAsyncComponent(() => import('@/components/dialog/Dialog.vue'))
@@ -19,18 +20,25 @@ const AccountMergeDialog = defineAsyncComponent(
 const RecordEditSheet = defineAsyncComponent(
   () => import('@/components/studio/RecordEditSheet.vue'),
 )
+const PrintEditSheet = defineAsyncComponent(() => import('@/components/prints/PrintEditSheet.vue'))
+const PrintFolderDialog = defineAsyncComponent(
+  () => import('@/components/prints/PrintFolderDialog.vue'),
+)
 
 const dialog = useConfirmDialog()
 const loginDialog = useLoginDialog()
 const accountDialog = useAccountDialog()
 const accountMergeDialog = useAccountMergeDialog()
 const recordEditor = useRecordEditor()
+const printEditor = usePrintEditor()
 
 const dialogMounted = useLazyMount(() => dialog.isOpen)
 const loginMounted = useLazyMount(() => loginDialog.isOpen)
 const accountMounted = useLazyMount(() => accountDialog.isOpen)
 const accountMergeMounted = useLazyMount(() => accountMergeDialog.isOpen)
 const recordEditorMounted = useLazyMount(() => recordEditor.isOpen)
+const printEditorMounted = useLazyMount(() => printEditor.isOpen)
+const printFolderDialogMounted = useLazyMount(() => printEditor.folderDialogOpen)
 
 onMounted(() => {
   if (sessionStorage.getItem(ACCOUNT_MERGE_ON_LOAD_KEY) === '1') {
@@ -54,6 +62,8 @@ onMounted(() => {
     <AccountDialog v-if="accountMounted" />
     <AccountMergeDialog v-if="accountMergeMounted" />
     <RecordEditSheet v-if="recordEditorMounted" />
+    <PrintEditSheet v-if="printEditorMounted" />
+    <PrintFolderDialog v-if="printFolderDialogMounted" />
     <AppTopBar />
     <div class="app-workspace">
       <AppSidebar />

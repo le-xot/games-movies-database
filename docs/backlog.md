@@ -38,13 +38,6 @@ bun lint --no-script --type-aware --runExternalCode --max-warnings=0
 - Во время `vite build` поднятый в корень `@vue/compiler-sfc` вызывает `require('typescript')` для JS-API TypeScript 6 (`ts.sys`, `ts.findConfigFile`, `ts.resolveModuleName`), которого нет в нативном `typescript@7.x` (экспортирует только `./lib/version.cjs`).
 - Когда `@vue/compiler-sfc` перестанет требовать `ts.sys`, поднять `typescript` в корневом `package.json` до `7.1.2+`, прогнать `bun --filter=./frontend run build:ci && bun run verify` и удалить этот пункт.
 
-## Перевести валидацию `backend/src/utils/env.ts` на TypeBox-схему
-
-**Статус:** отложено для отдельного рефакторинга.
-
-- Сейчас `parseEnv` в `backend/src/utils/env.ts` валидирует переменные окружения набором ручных хелперов (`requiredStr`, `requiredInProdStr`, `defaultStr`, `defaultNum`, `readChoice`) без общей схемы, хотя в проекте уже используется TypeBox (`elysia` / `@sinclair/typebox/value`).
-- Перевести описание `AppEnv` на декларативную TypeBox-схему (форматы URL/портов/имён S3-бакетов, `NODE_ENV`-зависимые обязательные поля, единый вывод ошибок валидации через `Value.Errors`), вывести `AppEnv` из схемы, покрыть тестами в `backend/src/utils/__tests__/env.spec.ts` и удалить этот пункт.
-
 ## Самостоятельное объединение аккаунтов пользователями
 
 **Статус:** запланировано к доработке.

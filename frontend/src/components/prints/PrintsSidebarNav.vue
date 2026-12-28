@@ -4,7 +4,6 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import PrintsSidebarTreeNode from '@/components/prints/PrintsSidebarTreeNode.vue'
-import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { buildFolderTree, getChildFolders, getFolderBreadcrumbs } from '@/composables/print-tree'
@@ -178,7 +177,7 @@ function requestDeleteFolder(folder: PrintFolderDto) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
+  <div class="flex flex-col gap-2">
     <div class="flex flex-col gap-0.5 px-3">
       <Tooltip :disabled="!collapsed" :delay-duration="100">
         <TooltipTrigger as-child>
@@ -187,29 +186,27 @@ function requestDeleteFolder(folder: PrintFolderDto) {
             :aria-current="selectedFolderId === undefined ? 'page' : undefined"
             class="flex h-9 w-full cursor-pointer items-center rounded-md text-sm transition-colors"
             :class="[
-              collapsed ? 'justify-center px-0' : 'justify-between gap-2.5 px-2.5',
+              collapsed ? 'justify-center px-0' : 'justify-between gap-3 px-2.5',
               selectedFolderId === undefined
-                ? 'text-foreground bg-white/12 font-medium hover:bg-white/15'
-                : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]',
+                ? 'bg-white/[0.09] font-medium text-white hover:bg-white/[0.12]'
+                : 'text-zinc-100 hover:bg-white/[0.05] hover:text-white',
             ]"
             @mouseenter="prefetchFolder(undefined)"
             @focusin="prefetchFolder(undefined)"
             @click="selectFolder(undefined)"
           >
-            <span class="flex min-w-0 items-center gap-2.5">
+            <span class="flex min-w-0 items-center gap-3">
               <Layers
                 class="size-4 shrink-0 transition-colors"
-                :class="selectedFolderId === undefined ? 'text-sky-400' : ''"
+                :class="selectedFolderId === undefined ? 'text-sky-400' : 'text-zinc-400'"
                 aria-hidden="true"
               />
               <span v-if="!collapsed" class="truncate">Все принты</span>
             </span>
             <span
               v-if="!collapsed && !isTotalsLoading"
-              class="shrink-0 text-xs tabular-nums"
-              :class="
-                selectedFolderId === undefined ? 'text-foreground/85' : 'text-muted-foreground/75'
-              "
+              class="shrink-0 px-0.5 text-xs tabular-nums"
+              :class="selectedFolderId === undefined ? 'text-zinc-200' : 'text-zinc-400/75'"
             >
               {{ totalCount }}
             </span>
@@ -227,29 +224,27 @@ function requestDeleteFolder(folder: PrintFolderDto) {
             :aria-current="selectedFolderId === 'root' ? 'page' : undefined"
             class="flex h-9 w-full cursor-pointer items-center rounded-md text-sm transition-colors"
             :class="[
-              collapsed ? 'justify-center px-0' : 'justify-between gap-2.5 px-2.5',
+              collapsed ? 'justify-center px-0' : 'justify-between gap-3 px-2.5',
               selectedFolderId === 'root'
-                ? 'text-foreground bg-white/12 font-medium hover:bg-white/15'
-                : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]',
+                ? 'bg-white/[0.09] font-medium text-white hover:bg-white/[0.12]'
+                : 'text-zinc-100 hover:bg-white/[0.05] hover:text-white',
             ]"
             @mouseenter="prefetchFolder('root')"
             @focusin="prefetchFolder('root')"
             @click="selectFolder('root')"
           >
-            <span class="flex min-w-0 items-center gap-2.5">
+            <span class="flex min-w-0 items-center gap-3">
               <FolderRoot
                 class="size-4 shrink-0 transition-colors"
-                :class="selectedFolderId === 'root' ? 'text-sky-400' : ''"
+                :class="selectedFolderId === 'root' ? 'text-sky-400' : 'text-zinc-400'"
                 aria-hidden="true"
               />
               <span v-if="!collapsed" class="truncate">Без папки</span>
             </span>
             <span
               v-if="!collapsed && !isTotalsLoading"
-              class="shrink-0 text-xs tabular-nums"
-              :class="
-                selectedFolderId === 'root' ? 'text-foreground/85' : 'text-muted-foreground/75'
-              "
+              class="shrink-0 px-0.5 text-xs tabular-nums"
+              :class="selectedFolderId === 'root' ? 'text-zinc-200' : 'text-zinc-400/75'"
             >
               {{ unfiledCount }}
             </span>
@@ -259,28 +254,9 @@ function requestDeleteFolder(folder: PrintFolderDto) {
       </Tooltip>
     </div>
 
-    <Separator v-if="collapsed && folderTree.length > 0" class="mx-3 w-auto" />
+    <Separator v-if="folderTree.length > 0 || isAdmin" class="mx-3 w-auto bg-white/[0.06]" />
 
     <div v-if="folderTree.length > 0 || isAdmin" class="flex flex-col gap-0.5 px-3">
-      <div v-if="!collapsed" class="flex items-center justify-between gap-2 px-2.5 pb-1">
-        <p
-          class="text-muted-foreground/85 truncate text-[0.6875rem] font-medium tracking-wider uppercase"
-        >
-          Папки
-        </p>
-        <Button
-          v-if="isAdmin"
-          variant="ghost"
-          size="icon"
-          class="text-muted-foreground hover:text-foreground -mr-1 size-6 hover:bg-white/[0.08]"
-          title="Новая папка"
-          aria-label="Новая папка"
-          @click="printEditor.openCreateFolder(null)"
-        >
-          <FolderPlus class="size-3.5" aria-hidden="true" />
-        </Button>
-      </div>
-
       <div
         v-if="!collapsed && folderTree.length === 0 && isAdmin"
         class="text-muted-foreground px-2.5 py-1.5 text-xs"
@@ -307,6 +283,22 @@ function requestDeleteFolder(folder: PrintFolderDto) {
         @move-folder="handleMoveFolder"
         @delete-folder="requestDeleteFolder"
       />
+
+      <Tooltip v-if="isAdmin" :disabled="!collapsed" :delay-duration="100">
+        <TooltipTrigger as-child>
+          <button
+            type="button"
+            aria-label="Новая папка"
+            class="mt-1 flex h-9 w-full cursor-pointer items-center rounded-md text-sm text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-zinc-100"
+            :class="collapsed ? 'justify-center px-0' : 'gap-3 px-2.5'"
+            @click="printEditor.openCreateFolder(null)"
+          >
+            <FolderPlus class="size-4 shrink-0" aria-hidden="true" />
+            <span v-if="!collapsed" class="truncate">Новая папка</span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right">Новая папка</TooltipContent>
+      </Tooltip>
     </div>
   </div>
 </template>

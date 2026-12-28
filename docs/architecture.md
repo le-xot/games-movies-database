@@ -176,7 +176,7 @@
   порт `8080`) и `database/Dockerfile` (one-shot миграции)
 - Kubernetes-манифесты в `deploy/kubernetes/` (неймспейс `lexot`): `backend`, `frontend` (`x2` +
   `PDB`), `migrations` (Argo CD `Sync` Job в `sync-wave: -1`), `redis`, `dbx`,
-  `cloudflared` и `IngressRoute/gmd-http` (`/api` и `/ws` → `backend`, остальное → `frontend`)
+  `cloudflared`, `Certificate/gmd-tls` и `IngressRoute` (`gmd-https` / `gmd-http`: `/api` и `/ws` → `backend`, остальное → `frontend`)
 - PostgreSQL — внешний HA-кластер (`main-pg-rw.databases.svc:5432`, БД `lists`)
 - S3-хранилище — внешний Cloudflare R2 (общий бакет `S3_BUCKET` с префиксами `images/` и `avatars/`; в локальном dev — RustFS в `docker-compose.dev.yml`)
 - Секреты (`deploy/kubernetes/secrets/*.sops.yaml`, SOPS + age) расшифровываются KSOPS на стороне

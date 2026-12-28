@@ -26,7 +26,8 @@ docker build -f database/Dockerfile -t games-movies-database-migrations .
 - **frontend** (`frontend.yaml`, `replicas: 2` + `PDB`, порт `8080` + внутренний `9090/metrics` через `METRICS_PORT`) — лёгкий Bun-сервер статики и SEO (`frontend/server/`), healthcheck `/healthz`, секретов не получает
 - **redis** (`redis.yaml`, `redis:7.4-alpine`, порт `6379`) — rate limiting внутри неймспейса
 - **dbx** (`dbx.yaml`, порт `4224`, PVC `dbx-data`) — веб-клиент для Postgres, Redis и Cloudflare R2 (не публикуется через Traefik; доступен приватно через Cloudflare Tunnel)
-- **cloudflared** (`cloudflared.yaml`) — Cloudflare Tunnel: направляет `le-xot.dev` в `http://traefik.traefik.svc:80` (где `IngressRoute/gmd-http` разводит `/api` и `/ws` на `backend`, остальное — на `frontend`), а `dbx.le-xot.dev` — напрямую в `http://dbx:4224`; отдаёт метрики на `:2000/metrics`
+- **ingress** (`ingress.yaml`) — `Certificate/gmd-tls` (`cert-manager`, `ClusterIssuer/letsencrypt-prod`) и `IngressRoute/gmd-https` (`websecure`) + `IngressRoute/gmd-http` (`web`) для `le-xot.dev` через Traefik (`/api` и `/ws` на `backend`, остальное на `frontend`)
+- **cloudflared** (`cloudflared.yaml`) — Cloudflare Tunnel: публикует приватный `dbx.le-xot.dev` напрямую в `http://dbx:4224`; отдаёт метрики на `:2000/metrics`
 - **monitoring** (`monitoring.yaml`) — `VMServiceScrape` для `backend` (`/metrics`) и `frontend` (`:9090/metrics`) плюс `VMPodScrape` для `cloudflared` (`:2000/metrics`) под VictoriaMetrics Operator
 - **PostgreSQL** — внешний HA-кластер (`main-pg-rw.databases.svc:5432`, БД `lists`, роль `lexot`; адрес задан в `DATASOURCE_URL` внутри `gmd-env.sops.yaml`)
 - **Cloudflare R2** — внешнее S3-совместимое хранилище изображений и аватаров в общем бакете с префиксами `images/` и `avatars/` (эндпоинт `S3_ENDPOINT`, ключи `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` и опциональные `S3_REGION`, `S3_BUCKET` задаются в `gmd-env.sops.yaml`)

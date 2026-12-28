@@ -211,7 +211,7 @@ export function getPrintsSectionState(input: PrintsSectionStateInput): PrintsSec
     parts.push(`${input.printCount} ${pluralRu(input.printCount, PRINT_FORMS)}`)
   }
 
-  const showPrintsSection = input.isPrintsLoading || input.printCount > 0 || canShowEmptyPrints
+  const showPrintsSection = !input.isPrintsLoading && (input.printCount > 0 || canShowEmptyPrints)
 
   const emptyTitle = input.hasSearch
     ? 'По вашему запросу ничего не нашлось'

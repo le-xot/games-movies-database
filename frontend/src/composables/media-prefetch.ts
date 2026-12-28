@@ -1,5 +1,7 @@
 import { nextTick, watch } from 'vue'
+import { prefetchPrintsWorkspace } from '@/composables/prints-prefetch'
 import { GENRES_BY_PATH, type GenreRecordsStore } from '@/lib/genre-registry'
+import { ROUTER_PATHS } from '@/router/router-paths'
 import { preloadImage } from '@/utils/image'
 
 /**
@@ -81,6 +83,11 @@ export function warmStorePosters(
  * чтобы переключение происходило без скелетона и без фейда из серой заглушки.
  */
 export function prefetchMediaRecords(path: string) {
+  if (path === ROUTER_PATHS.prints) {
+    void prefetchPrintsWorkspace()
+    return
+  }
+
   const entry = GENRES_BY_PATH.get(path)
   if (!entry) return
 

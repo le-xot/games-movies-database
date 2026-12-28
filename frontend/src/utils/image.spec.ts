@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import { getImageUrl, isImageReady, preloadImage } from './image'
+import { getImageUrl, isImageReady, preloadImage, preloadImageUrl } from './image'
 
 class FakeImage {
   static instances: FakeImage[] = []
@@ -87,6 +87,41 @@ describe('preloadImage', () => {
     FakeImage.instances[0].onerror?.()
 
     preloadImage(url)
+    expect(FakeImage.instances).toHaveLength(2)
+  })
+})
+
+describe('preloadImageUrl', () => {
+  it('preloads direct same-origin URLs without proxying and deduplicates repeats', async () => {
+    globalThis.Image = FakeImage as unknown as typeof Image
+    const src = '/api/prints/covers/cover-1'
+
+    preloadImageUrl(src)
+    preloadImageUrl(src)
+    preloadImageUrl(null)
+    preloadImageUrl('')
+
+    expect(FakeImage.instances).toHaveLength(1)
+    expect(FakeImage.instances[0]?.src).toBe(src)
+
+    FakeImage.instances[0]?.onload?.()
+    await Promise.resolve()
+    expect(FakeImage.instances[0]?.decodeCalls).toBe(1)
+
+    preloadImageUrl(src)
+    expect(FakeImage.instances).toHaveLength(1)
+  })
+
+  it('retries direct URL preload after an error', () => {
+    globalThis.Image = FakeImage as unknown as typeof Image
+    const src = '/api/prints/covers/cover-retry'
+
+    preloadImageUrl(src)
+    expect(FakeImage.instances).toHaveLength(1)
+
+    FakeImage.instances[0]?.onerror?.()
+
+    preloadImageUrl(src)
     expect(FakeImage.instances).toHaveLength(2)
   })
 })

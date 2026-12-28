@@ -56,6 +56,7 @@ const emit = defineEmits<{
   edit: [item: PrintItemDto]
   delete: [item: PrintItemDto]
   navigateFolder: [folderId: string | undefined]
+  prefetchFolder: [folderId: string | undefined]
 }>()
 
 const confirmDialog = useConfirmDialog()
@@ -269,6 +270,8 @@ function jumpToFolder(folderId: string | undefined) {
             <button
               type="button"
               class="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-white/[0.06]"
+              @mouseenter="emit('prefetchFolder', 'root')"
+              @focusin="emit('prefetchFolder', 'root')"
               @click="jumpToFolder('root')"
             >
               <Folder class="size-3.5 text-sky-400" aria-hidden="true" />
@@ -279,6 +282,8 @@ function jumpToFolder(folderId: string | undefined) {
               <button
                 type="button"
                 class="text-muted-foreground hover:text-foreground cursor-pointer rounded px-1.5 py-0.5 transition-colors hover:bg-white/[0.06]"
+                @mouseenter="emit('prefetchFolder', crumb.id)"
+                @focusin="emit('prefetchFolder', crumb.id)"
                 @click="jumpToFolder(crumb.id)"
               >
                 {{ crumb.name }}

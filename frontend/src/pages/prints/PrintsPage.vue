@@ -6,8 +6,8 @@ import { toast } from 'vue-sonner'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { prefetchPrintsFolder } from '@/composables/prints-prefetch'
 import { useScrollContainer } from '@/composables/use-scroll-container'
 import PrintCard from '@/pages/prints/components/PrintCard.vue'
 import PrintDetailDialog from '@/pages/prints/components/PrintDetailDialog.vue'
@@ -347,6 +347,14 @@ function retryLoad() {
   if (printsError.value) void refetchPrints()
 }
 
+function prefetchFolder(folderId: string | undefined, recursive = includeSubfolders.value) {
+  void prefetchPrintsFolder({
+    folderId,
+    includeSubfolders: folderId ? recursive : false,
+    search: debouncedSearch.value,
+  })
+}
+
 const sectionState = computed(() =>
   getPrintsSectionState({
     childFolderCount: childFolders.value.length,
@@ -408,6 +416,8 @@ const sectionState = computed(() =>
               ? 'bg-sky-500/15 font-medium text-sky-200'
               : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
           "
+          @mouseenter="prefetchFolder(undefined)"
+          @focusin="prefetchFolder(undefined)"
           @click="navigateFolder(undefined)"
         >
           Все принты
@@ -423,6 +433,8 @@ const sectionState = computed(() =>
                 ? 'bg-sky-500/15 font-medium text-sky-200'
                 : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
             "
+            @mouseenter="prefetchFolder('root')"
+            @focusin="prefetchFolder('root')"
             @click="navigateFolder('root')"
           >
             Корень
@@ -439,6 +451,8 @@ const sectionState = computed(() =>
                 ? 'bg-sky-500/15 font-medium text-sky-200'
                 : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
             "
+            @mouseenter="prefetchFolder(crumb.id)"
+            @focusin="prefetchFolder(crumb.id)"
             @click="navigateFolder(crumb.id)"
           >
             {{ crumb.name }}
@@ -457,6 +471,8 @@ const sectionState = computed(() =>
         <label
           v-if="selectedFolderId !== undefined"
           class="flex cursor-pointer items-center gap-2 text-xs select-none"
+          @mouseenter="prefetchFolder(selectedFolderId, !includeSubfolders)"
+          @focusin="prefetchFolder(selectedFolderId, !includeSubfolders)"
         >
           <Switch :model-value="includeSubfolders" @update:model-value="toggleIncludeSubfolders" />
           <span class="text-muted-foreground">Включая вложенные</span>
@@ -482,6 +498,7 @@ const sectionState = computed(() =>
       :folders="folders"
       :selected-folder-id="selectedFolderId"
       @select="navigateFolder"
+      @prefetch="prefetchFolder"
     />
 
     <div class="flex min-w-0 flex-col gap-6 lg:flex-row">
@@ -492,6 +509,7 @@ const sectionState = computed(() =>
         :is-loading="isFoldersLoading"
         :is-admin="isAdmin"
         @select="navigateFolder"
+        @prefetch="prefetchFolder"
         @toggle-expand="toggleExpandFolder"
         @create-folder="openCreateFolderDialog"
         @edit-folder="openEditFolderDialog"
@@ -519,6 +537,8 @@ const sectionState = computed(() =>
               <button
                 type="button"
                 class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                @mouseenter="prefetchFolder(folder.id)"
+                @focusin="prefetchFolder(folder.id)"
                 @click="navigateFolder(folder.id)"
               >
                 <div
@@ -574,17 +594,8 @@ const sectionState = computed(() =>
             Принты
           </h2>
 
-          <div v-if="isPrintsLoading" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <Skeleton
-              v-for="n in 6"
-              :key="n"
-              class="aspect-[4/3.6] w-full rounded-xl"
-              aria-hidden="true"
-            />
-          </div>
-
           <div
-            v-else-if="prints.length === 0 && !printsError"
+            v-if="prints.length === 0 && !printsError"
             class="border-border flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed bg-white/[0.015] px-6 py-14 text-center"
           >
             <div
@@ -663,6 +674,7 @@ const sectionState = computed(() =>
       @edit="openEditPrintDialog"
       @delete="requestDeletePrint"
       @navigate-folder="navigateFolder"
+      @prefetch-folder="prefetchFolder"
     />
   </div>
 </template>

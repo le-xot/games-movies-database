@@ -13,6 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   select: [folderId: string | undefined]
+  prefetch: [folderId: string | undefined]
 }>()
 
 const isOpen = ref(false)
@@ -67,6 +68,8 @@ function pick(folderId: string | undefined) {
                 ? 'text-foreground bg-sky-500/15 font-medium'
                 : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
             "
+            @mouseenter="emit('prefetch', undefined)"
+            @focusin="emit('prefetch', undefined)"
             @click="pick(undefined)"
           >
             <Layers class="size-4 shrink-0 text-sky-400" aria-hidden="true" />
@@ -82,6 +85,8 @@ function pick(folderId: string | undefined) {
                 ? 'text-foreground bg-sky-500/15 font-medium'
                 : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
             "
+            @mouseenter="emit('prefetch', 'root')"
+            @focusin="emit('prefetch', 'root')"
             @click="pick('root')"
           >
             <FolderRoot class="size-4 shrink-0 text-sky-400/80" aria-hidden="true" />
@@ -100,6 +105,8 @@ function pick(folderId: string | undefined) {
                 : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
             "
             :style="{ paddingLeft: `${opt.depth * 14 + 10}px` }"
+            @mouseenter="emit('prefetch', opt.id)"
+            @focusin="emit('prefetch', opt.id)"
             @click="pick(opt.id)"
           >
             <Folder class="size-4 shrink-0 text-sky-400/75" aria-hidden="true" />

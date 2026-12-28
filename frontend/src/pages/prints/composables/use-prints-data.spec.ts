@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test'
-import { PiniaColada } from '@pinia/colada'
+import { PiniaColada, useQueryCache } from '@pinia/colada'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, createRenderer, defineComponent, h, nextTick, ref } from 'vue'
+import { prefetchPrintsFolder } from '@/composables/prints-prefetch'
+import { PRINTS_LIST_QUERY_KEY } from '@/composables/query-keys'
 import { getChildFolders, getPrintsSectionState } from '@/pages/prints/composables/print-tree'
 import { usePrintsFolders, usePrintsList } from '@/pages/prints/composables/use-prints-data'
 import type { PrintFolderDto, PrintItemDto } from '@/lib/api'
@@ -126,7 +128,7 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
         foldersLoading: true,
         printsLoading: true,
         summary: '',
-        showPrintsSection: true,
+        showPrintsSection: false,
       })
     } finally {
       app.unmount()
@@ -212,13 +214,13 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
           summary: '1 папка',
         })
 
-        // 2. Navigating from empty parent p1 to uncached non-empty leaf c1 stays in loading state (no false 0 prints / empty state).
+        // 2. Navigating from empty parent p1 to uncached non-empty leaf c1 stays in loading state (no false 0 prints / empty state / skeletons).
         holdPrints = true
         folderId.value = 'c1'
         await flush()
         expect(list.isInitialLoading.value).toBe(true)
         expect(computeState()).toMatchObject({
-          showPrintsSection: true,
+          showPrintsSection: false,
           summary: '',
         })
         releasePrints?.()
@@ -249,7 +251,7 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
         expect(list.prints.value).toEqual([])
         expect(list.isInitialLoading.value).toBe(true)
         expect(computeState()).toMatchObject({
-          showPrintsSection: true,
+          showPrintsSection: false,
           summary: '1 папка',
         })
         releasePrints?.()
@@ -266,7 +268,7 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
         await flush()
         expect(list.isInitialLoading.value).toBe(true)
         expect(computeState()).toMatchObject({
-          showPrintsSection: true,
+          showPrintsSection: false,
           summary: '',
         })
         releasePrints?.()
@@ -373,6 +375,122 @@ describe('usePrintsFolders / usePrintsList transitions', () => {
         expect(list.isInitialLoading.value).toBe(false)
         expect(folders.folders.value).toHaveLength(2)
         expect(list.prints.value).toHaveLength(1)
+      })
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+
+  it('derives folder prints immediately from fresh all-prints cache and respects hover prefetch without loading flash', async () => {
+    const realFetch = globalThis.fetch
+    let holdFolderRequests = false
+    const releases: Array<() => void> = []
+    const requestedUrls: string[] = []
+
+    const PRINT_ROOT: PrintItemDto = {
+      ...PRINT_C1,
+      id: 'pr-root',
+      folderId: null,
+      title: 'Корневой принт',
+    }
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      requestedUrls.push(url)
+      if (url.includes('/api/prints/folders')) {
+        return new Response(JSON.stringify(FOLDERS), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      const parsed = new URL(url, 'http://localhost')
+      const fid = parsed.searchParams.get('folderId')
+      const inc = parsed.searchParams.get('includeSubfolders') === 'true'
+      if (holdFolderRequests && fid) {
+        await new Promise<void>((resolve) => {
+          releases.push(resolve)
+        })
+      }
+      let items: PrintItemDto[] = [PRINT_ROOT, PRINT_C1]
+      if (fid === 'root') {
+        items = inc ? [PRINT_ROOT, PRINT_C1] : [PRINT_ROOT]
+      } else if (fid === 'p1') {
+        items = inc ? [PRINT_C1] : []
+      } else if (fid === 'c1') {
+        items = [PRINT_C1]
+      }
+      return new Response(JSON.stringify(items), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }) as unknown as typeof fetch
+
+    const pinia = createPinia()
+    const app = createApp({ render: () => h('div') })
+    app.use(pinia)
+    app.use(PiniaColada)
+    setActivePinia(pinia)
+
+    try {
+      await app.runWithContext(async () => {
+        const folderId = ref<string | undefined>(undefined)
+        const includeSubfolders = ref(false)
+        const search = ref('')
+        const folders = usePrintsFolders()
+        const list = usePrintsList(() => ({
+          folderId: folderId.value,
+          includeSubfolders: includeSubfolders.value,
+          search: search.value,
+        }))
+
+        await flush()
+        expect(folders.folders.value).toHaveLength(2)
+        expect(list.prints.value).toHaveLength(2)
+
+        holdFolderRequests = true
+
+        folderId.value = 'p1'
+        await nextTick()
+        expect(list.isInitialLoading.value).toBe(false)
+        expect(list.prints.value).toEqual([])
+
+        folderId.value = 'c1'
+        await nextTick()
+        expect(list.isInitialLoading.value).toBe(false)
+        expect(list.prints.value.map((item) => item.id)).toEqual(['pr1'])
+
+        folderId.value = 'root'
+        await nextTick()
+        expect(list.isInitialLoading.value).toBe(false)
+        expect(list.prints.value.map((item) => item.id)).toEqual(['pr-root'])
+
+        folderId.value = 'p1'
+        includeSubfolders.value = true
+        await nextTick()
+        expect(list.isInitialLoading.value).toBe(false)
+        expect(list.prints.value.map((item) => item.id)).toEqual(['pr1'])
+
+        holdFolderRequests = false
+        while (releases.length > 0) {
+          releases.shift()?.()
+        }
+        await flush()
+
+        const queryCache = useQueryCache()
+        await queryCache.invalidateQueries({ key: [PRINTS_LIST_QUERY_KEY] })
+        await flush()
+
+        const requestsBeforePrefetch = requestedUrls.length
+        await prefetchPrintsFolder({ folderId: 'c1', includeSubfolders: false, search: '' })
+        expect(requestedUrls.length).toBe(requestsBeforePrefetch + 1)
+
+        const requestsBeforeNavigate = requestedUrls.length
+        includeSubfolders.value = false
+        folderId.value = 'c1'
+        await flush()
+        expect(list.isInitialLoading.value).toBe(false)
+        expect(list.prints.value.map((item) => item.id)).toEqual(['pr1'])
+        expect(requestedUrls.length).toBe(requestsBeforeNavigate)
       })
     } finally {
       globalThis.fetch = realFetch

@@ -15,11 +15,19 @@ import {
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { ciEquals } from '@backend/database/collation'
 import { isUniqueViolation } from '@backend/database/pg-errors'
-import { BadRequestError, ConflictError, NotFoundError } from '@backend/utils/errors'
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '@backend/utils/errors'
 import type { DrizzleService } from '@backend/database/drizzle.service'
 import type {
   CreateUserData,
   LinkPlatformData,
+  MergeAccountSummary,
+  MergePreviewData,
+  MergeUsersOptions,
   MergeUsersResult,
   UpdateUserData,
   UserDomain,
@@ -164,6 +172,7 @@ export class DrizzleUserRepository {
 
   async unlinkPlatformAccount(userId: string, platform: AccountPlatform): Promise<boolean> {
     return await this.drizzle.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`)
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`user:accounts:${userId}`}))`)
 
       const accounts = await tx
@@ -205,7 +214,133 @@ export class DrizzleUserRepository {
     })
   }
 
-  async mergeUsers(targetId: string, sourceId: string): Promise<MergeUsersResult> {
+  async getMergePreview(
+    currentUserId: string,
+    otherUserId: string,
+  ): Promise<MergePreviewData | null> {
+    const ids = [currentUserId, otherUserId]
+    const [
+      foundUsers,
+      accountsRows,
+      ratingRows,
+      likeRows,
+      suggestionRows,
+      wordleRows,
+      barRows,
+      telegramChatRows,
+    ] = await Promise.all([
+      this.drizzle.db.select().from(users).where(inArray(users.id, ids)),
+      this.drizzle.db
+        .select({
+          userId: userAccounts.userId,
+          platform: userAccounts.platform,
+          platformLogin: userAccounts.platformLogin,
+        })
+        .from(userAccounts)
+        .where(inArray(userAccounts.userId, ids))
+        .orderBy(asc(userAccounts.id)),
+      this.drizzle.db
+        .select({ userId: recordRatings.userId, recordId: recordRatings.recordId })
+        .from(recordRatings)
+        .where(inArray(recordRatings.userId, ids)),
+      this.drizzle.db
+        .select({ userId: likes.userId, recordId: likes.recordId })
+        .from(likes)
+        .where(inArray(likes.userId, ids)),
+      this.drizzle.db
+        .select({ userId: suggestionOwnerships.userId })
+        .from(suggestionOwnerships)
+        .where(inArray(suggestionOwnerships.userId, ids)),
+      this.drizzle.db
+        .select({ userId: wordleGames.userId, date: wordleGames.date })
+        .from(wordleGames)
+        .where(inArray(wordleGames.userId, ids)),
+      this.drizzle.db
+        .select({ userId: cocktailBarItems.userId })
+        .from(cocktailBarItems)
+        .where(inArray(cocktailBarItems.userId, ids)),
+      this.drizzle.db
+        .select({ userId: telegramNotificationChats.userId })
+        .from(telegramNotificationChats)
+        .where(inArray(telegramNotificationChats.userId, ids)),
+    ])
+
+    const currentUser = foundUsers.find((user) => user.id === currentUserId)
+    const otherUser = foundUsers.find((user) => user.id === otherUserId)
+    if (!currentUser || !otherUser) return null
+
+    const telegramUsers = new Set(telegramChatRows.map((row) => row.userId))
+
+    const buildSummary = (user: UserDomain): MergeAccountSummary => ({
+      id: user.id,
+      login: user.login,
+      profileImageUrl: user.profileImageUrl,
+      avatarFrameId: user.avatarFrameId,
+      createdAt: user.createdAt,
+      accounts: accountsRows
+        .filter((account) => account.userId === user.id)
+        .map(({ platform, platformLogin }) => ({ platform, platformLogin })),
+      stats: {
+        ratingsCount: ratingRows.filter((row) => row.userId === user.id).length,
+        likesCount: likeRows.filter((row) => row.userId === user.id).length,
+        suggestionsCount: suggestionRows.filter((row) => row.userId === user.id).length,
+        wordleGamesCount: wordleRows.filter((row) => row.userId === user.id).length,
+        cocktailBarCount: barRows.filter((row) => row.userId === user.id).length,
+        hasTelegramNotifications: telegramUsers.has(user.id),
+        unlockedFramesCount: user.unlockedAvatarFrameIds.length,
+      },
+    })
+
+    const current = buildSummary(currentUser)
+    const other = buildSummary(otherUser)
+
+    const currentPlatforms = new Set(current.accounts.map((account) => account.platform))
+    const conflictingPlatforms = other.accounts
+      .map((account) => account.platform)
+      .filter((platform) => currentPlatforms.has(platform))
+
+    const currentRatingRecords = new Set(
+      ratingRows.filter((row) => row.userId === currentUserId).map((row) => row.recordId),
+    )
+    const overlappingRatings = ratingRows.filter(
+      (row) => row.userId === otherUserId && currentRatingRecords.has(row.recordId),
+    ).length
+
+    const currentLikeRecords = new Set(
+      likeRows.filter((row) => row.userId === currentUserId).map((row) => row.recordId),
+    )
+    const overlappingLikes = likeRows.filter(
+      (row) => row.userId === otherUserId && currentLikeRecords.has(row.recordId),
+    ).length
+
+    const currentWordleDates = new Set(
+      wordleRows.filter((row) => row.userId === currentUserId).map((row) => row.date),
+    )
+    const overlappingWordleGames = wordleRows.filter(
+      (row) => row.userId === otherUserId && currentWordleDates.has(row.date),
+    ).length
+
+    return {
+      currentRole: currentUser.role,
+      otherRole: otherUser.role,
+      current,
+      other,
+      conflicts: {
+        platforms: conflictingPlatforms,
+        overlappingRatings,
+        overlappingLikes,
+        overlappingWordleGames,
+        bothHaveTelegramNotifications:
+          telegramUsers.has(currentUserId) && telegramUsers.has(otherUserId),
+      },
+    }
+  }
+
+  async mergeUsers(
+    targetId: string,
+    sourceId: string,
+    options?: MergeUsersOptions,
+  ): Promise<MergeUsersResult> {
     return await this.drizzle.db.transaction(async (tx) => {
       await tx.execute(
         sql`SELECT id FROM users WHERE id IN (${targetId}, ${sourceId}) ORDER BY id FOR UPDATE`,
@@ -218,6 +353,28 @@ export class DrizzleUserRepository {
       const sourceUser = mergedUsers.find((user) => user.id === sourceId)
       if (!targetUser || !sourceUser) {
         throw new NotFoundError('User not found')
+      }
+      if (
+        options?.forbidAdmin &&
+        (targetUser.role === UserRole.ADMIN || sourceUser.role === UserRole.ADMIN)
+      ) {
+        throw new ForbiddenError('Объединение аккаунта администратора доступно только в Студии')
+      }
+      if (options?.requiredAccountOwnership) {
+        const { userId, platform, platformUserId } = options.requiredAccountOwnership
+        const [owned] = await tx
+          .select({ id: userAccounts.id })
+          .from(userAccounts)
+          .where(
+            and(
+              eq(userAccounts.userId, userId),
+              eq(userAccounts.platform, platform),
+              eq(userAccounts.platformUserId, platformUserId),
+            ),
+          )
+        if (!owned) {
+          throw new ConflictError('Привязка сервиса изменилась. Повторите попытку объединения.')
+        }
       }
 
       const targetAccounts = await tx
@@ -423,15 +580,14 @@ export class DrizzleUserRepository {
       const promoteAdmin =
         sourceUser?.role === UserRole.ADMIN && targetUser?.role !== UserRole.ADMIN
 
-      if (promoteAdmin || framesChanged) {
-        await tx
-          .update(users)
-          .set({
-            ...(promoteAdmin ? { role: UserRole.ADMIN } : {}),
-            ...(framesChanged ? { unlockedAvatarFrameIds: mergedFrames } : {}),
-          })
-          .where(eq(users.id, targetId))
-      }
+      await tx
+        .update(users)
+        .set({
+          tokenVersion: sql`${users.tokenVersion} + 1`,
+          ...(promoteAdmin ? { role: UserRole.ADMIN } : {}),
+          ...(framesChanged ? { unlockedAvatarFrameIds: mergedFrames } : {}),
+        })
+        .where(eq(users.id, targetId))
 
       await tx.delete(users).where(eq(users.id, sourceId))
 

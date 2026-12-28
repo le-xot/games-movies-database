@@ -9,6 +9,11 @@
  * `@/lib/api`. Новый алиас добавляется вместе с потребителем.
  */
 export type { GatewayUser as UserEntity } from '@backend/gateway/auth'
+export type {
+  ConfirmSelfMergeResult,
+  MergeAccountSummary,
+  PendingAccountMerge,
+} from '@backend/gateway/auth-merge'
 export type { Limit as LimitEntity } from '@backend/gateway/limits'
 export type { GatewayRecord as RecordEntity } from '@backend/gateway/records'
 export type { SuggestionRule as SuggestionRuleEntity } from '@backend/gateway/suggestions'

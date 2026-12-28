@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import { Plus, Unlink } from '@lucide/vue'
+import { MergeIcon, Plus, Unlink } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAccountMerge } from '@/composables/use-account-merge'
 import { useTelegramLink } from '@/composables/use-telegram-link'
 import { LOGIN_PLATFORMS, PLATFORM_REGISTRY, type PlatformSlug } from '@/lib/platform-registry'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
-import { ACCOUNT_DIALOG_ON_LOAD_KEY } from '@/stores/use-account-dialog'
+import { ACCOUNT_DIALOG_ON_LOAD_KEY, useAccountDialog } from '@/stores/use-account-dialog'
+import { useAccountMergeDialog } from '@/stores/use-account-merge-dialog'
 import type { AccountPlatform } from '@/lib/api'
+
+const accountDialog = useAccountDialog()
+const accountMergeDialog = useAccountMergeDialog()
+
+const { pending: pendingMerge, isCancelling: isCancellingMerge, cancelMerge } = useAccountMerge()
 
 const {
   accounts,
@@ -37,13 +44,47 @@ async function unlinkAccount(platform: AccountPlatform) {
   await unlinkAccountMutation(platform)
   confirmingUnlink.value = null
 }
+
+function resumePendingMerge() {
+  accountDialog.close()
+  accountMergeDialog.open()
+}
 </script>
 
 <template>
   <section class="flex flex-col gap-3">
     <div>
       <h3 class="text-foreground text-sm font-medium">Сервисы входа</h3>
-      <p class="text-muted-foreground text-xs">Привяжи несколько, чтобы заходить с любого</p>
+      <p class="text-muted-foreground text-xs">
+        Привяжи несколько, чтобы заходить с любого. Если сервис уже используется в другом вашем
+        аккаунте — их можно объединить.
+      </p>
+    </div>
+
+    <div
+      v-if="pendingMerge"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/[0.08] p-3 text-xs"
+    >
+      <div class="flex min-w-0 items-center gap-2">
+        <MergeIcon class="size-4 shrink-0 text-amber-400" aria-hidden="true" />
+        <span class="text-foreground">
+          Незавершённое объединение с «{{ pendingMerge.other.login }}»
+        </span>
+      </div>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <Button size="sm" class="h-7 px-2.5 text-xs" @click="resumePendingMerge">
+          Продолжить
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="text-muted-foreground hover:text-foreground h-7 px-2 text-xs hover:bg-white/[0.06]"
+          :disabled="isCancellingMerge"
+          @click="cancelMerge()"
+        >
+          Отменить
+        </Button>
+      </div>
     </div>
 
     <div v-if="isAccountsInitialLoading" class="flex items-center gap-3 py-2">

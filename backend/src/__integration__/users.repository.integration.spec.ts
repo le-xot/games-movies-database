@@ -18,7 +18,7 @@ import {
 import { SQL } from 'bun'
 import { eq, sql } from 'drizzle-orm'
 import { DrizzleUserRepository } from '@backend/modules/user/repositories/drizzle-user.repository'
-import { ConflictError } from '@backend/utils/errors'
+import { BadRequestError, ConflictError, ForbiddenError } from '@backend/utils/errors'
 import { createTestDb, TEST_DATASOURCE_URL } from './helpers/db'
 import { seedLike, seedRecord, seedUser } from './helpers/fixtures'
 import { setupIntegrationSuite } from './helpers/suite'
@@ -295,7 +295,9 @@ setupIntegrationSuite('DrizzleUserRepository (integration)', ({ db }) => {
       wordleGamesDropped: 1,
     })
     expect(await repository.findById(source.id)).toBeNull()
-    expect((await repository.findById(target.id))?.role).toBe(UserRole.ADMIN)
+    const mergedTarget = await repository.findById(target.id)
+    expect(mergedTarget?.role).toBe(UserRole.ADMIN)
+    expect(mergedTarget?.tokenVersion).toBe(target.tokenVersion + 1)
     expect(
       (await repository.findAccountsByUserId(target.id)).map((a) => a.platform).sort(),
     ).toEqual(['KICK', 'TWITCH'])
@@ -512,5 +514,220 @@ setupIntegrationSuite('DrizzleUserRepository (integration)', ({ db }) => {
     const all = await repository.findAllWithAccounts()
     const found = all.find((entry) => entry.id === user.id)
     expect(found?.accounts.map((acc) => acc.platform)).toEqual(['KICK', 'GITHUB'])
+  })
+
+  it('rejects mergeUsers with forbidAdmin when either account is ADMIN without mutating data', async () => {
+    const target = await seedUser(db, 'regular-user', UserRole.USER)
+    const admin = await seedUser(db, 'admin-user', UserRole.ADMIN)
+    const [record] = await db
+      .insert(records)
+      .values(seedRecord({ title: 'Guard' }))
+      .returning()
+    if (!record) throw new Error('seed failed')
+    await seedLike(db, admin.id, record.id)
+
+    await expect(repository.mergeUsers(target.id, admin.id, { forbidAdmin: true })).rejects.toThrow(
+      ForbiddenError,
+    )
+    await expect(repository.mergeUsers(admin.id, target.id, { forbidAdmin: true })).rejects.toThrow(
+      ForbiddenError,
+    )
+
+    expect(await repository.findById(target.id)).not.toBeNull()
+    expect(await repository.findById(admin.id)).not.toBeNull()
+    expect((await repository.findById(target.id))?.tokenVersion).toBe(target.tokenVersion)
+    expect(await db.select().from(likes).where(eq(likes.userId, admin.id))).toHaveLength(1)
+  })
+
+  it('rejects mergeUsers when requiredAccountOwnership was unlinked before confirmation', async () => {
+    const initiator = await seedUser(db, 'toctou-initiator')
+    const other = await seedUser(db, 'toctou-other')
+    await db.insert(userAccounts).values([
+      {
+        userId: initiator.id,
+        platform: 'TELEGRAM',
+        platformUserId: 'tg-init',
+        platformLogin: 'init_tg',
+      },
+      {
+        userId: other.id,
+        platform: 'TWITCH',
+        platformUserId: 'tw-other',
+        platformLogin: 'other_tw',
+      },
+      {
+        userId: other.id,
+        platform: 'GITHUB',
+        platformUserId: 'gh-other',
+        platformLogin: 'other_gh',
+      },
+    ])
+
+    await repository.unlinkPlatformAccount(other.id, 'GITHUB')
+
+    await expect(
+      repository.mergeUsers(initiator.id, other.id, {
+        forbidAdmin: true,
+        requiredAccountOwnership: {
+          userId: other.id,
+          platform: 'GITHUB',
+          platformUserId: 'gh-other',
+        },
+      }),
+    ).rejects.toThrow(ConflictError)
+
+    expect(await repository.findById(initiator.id)).not.toBeNull()
+    expect(await repository.findById(other.id)).not.toBeNull()
+    expect((await repository.findById(initiator.id))?.tokenVersion).toBe(initiator.tokenVersion)
+  })
+
+  it('serializes concurrent unlinkPlatformAccount and mergeUsers without deadlock or TOCTOU bypass', async () => {
+    const initiator = await seedUser(db, 'race-initiator')
+    const other = await seedUser(db, 'race-other')
+    await db.insert(userAccounts).values([
+      {
+        userId: initiator.id,
+        platform: 'TELEGRAM',
+        platformUserId: 'tg-race-init',
+        platformLogin: 'race_init_tg',
+      },
+      {
+        userId: other.id,
+        platform: 'TWITCH',
+        platformUserId: 'tw-race-other',
+        platformLogin: 'race_other_tw',
+      },
+      {
+        userId: other.id,
+        platform: 'GITHUB',
+        platformUserId: 'gh-race-other',
+        platformLogin: 'race_other_gh',
+      },
+    ])
+
+    const [unlinkOutcome, mergeOutcome] = await Promise.allSettled([
+      repository.unlinkPlatformAccount(other.id, 'GITHUB'),
+      repository.mergeUsers(initiator.id, other.id, {
+        forbidAdmin: true,
+        requiredAccountOwnership: {
+          userId: other.id,
+          platform: 'GITHUB',
+          platformUserId: 'gh-race-other',
+        },
+      }),
+    ])
+
+    if (mergeOutcome.status === 'fulfilled') {
+      expect(await repository.findById(other.id)).toBeNull()
+      expect(unlinkOutcome.status).toBe('rejected')
+      if (unlinkOutcome.status === 'rejected') {
+        expect(unlinkOutcome.reason).toBeInstanceOf(BadRequestError)
+      }
+    } else {
+      expect(mergeOutcome.reason).toBeInstanceOf(ConflictError)
+      expect(unlinkOutcome.status).toBe('fulfilled')
+      expect(await repository.findById(initiator.id)).not.toBeNull()
+      expect(await repository.findById(other.id)).not.toBeNull()
+    }
+  })
+
+  it('getMergePreview computes accurate counts and overlap conflicts for both accounts', async () => {
+    const current = await seedUser(db, 'preview-current')
+    const other = await seedUser(db, 'preview-other')
+    const [recordA, recordB] = await db
+      .insert(records)
+      .values([seedRecord({ title: 'Overlap' }), seedRecord({ title: 'Unique' })])
+      .returning()
+    if (!recordA || !recordB) throw new Error('seed failed')
+
+    await db.insert(userAccounts).values([
+      { userId: current.id, platform: 'TWITCH', platformUserId: 'p-tw-1', platformLogin: 'cur_tw' },
+      {
+        userId: current.id,
+        platform: 'TELEGRAM',
+        platformUserId: 'p-tg-1',
+        platformLogin: 'cur_tg',
+      },
+      { userId: other.id, platform: 'TWITCH', platformUserId: 'p-tw-2', platformLogin: 'oth_tw' },
+      { userId: other.id, platform: 'GITHUB', platformUserId: 'p-gh-1', platformLogin: 'oth_gh' },
+    ])
+    await seedLike(db, current.id, recordA.id)
+    await seedLike(db, other.id, recordA.id)
+    await seedLike(db, other.id, recordB.id)
+    await db.insert(recordRatings).values([
+      {
+        id: crypto.randomUUID(),
+        userId: current.id,
+        recordId: recordA.id,
+        grade: RecordGrade.LIKE,
+      },
+      {
+        id: crypto.randomUUID(),
+        userId: other.id,
+        recordId: recordA.id,
+        grade: RecordGrade.RECOMMEND,
+      },
+      {
+        id: crypto.randomUUID(),
+        userId: other.id,
+        recordId: recordB.id,
+        grade: RecordGrade.BEER,
+      },
+    ])
+    await db.insert(suggestionOwnerships).values({ recordId: recordB.id, userId: current.id })
+    await db.insert(wordleGames).values([
+      { id: crypto.randomUUID(), userId: current.id, date: '2026-10-01', answer: 'а' },
+      { id: crypto.randomUUID(), userId: other.id, date: '2026-10-01', answer: 'б' },
+      { id: crypto.randomUUID(), userId: other.id, date: '2026-10-02', answer: 'в' },
+    ])
+    await db.insert(cocktailIngredients).values({
+      id: 'preview-gin',
+      name: 'Gin',
+      category: 'SPIRIT',
+      defaultTier: 'CORE',
+      sortOrder: 0,
+    })
+    await db.insert(cocktailBarItems).values({ userId: current.id, ingredientId: 'preview-gin' })
+    await db.insert(telegramNotificationChats).values([
+      { userId: current.id, chatId: '301', telegramUsername: 'cur_tg' },
+      { userId: other.id, chatId: '302', telegramUsername: 'oth_tg' },
+    ])
+
+    const preview = await repository.getMergePreview(current.id, other.id)
+
+    expect(preview).not.toBeNull()
+    expect(preview?.current.accounts).toEqual([
+      { platform: 'TWITCH', platformLogin: 'cur_tw' },
+      { platform: 'TELEGRAM', platformLogin: 'cur_tg' },
+    ])
+    expect(preview?.other.accounts).toEqual([
+      { platform: 'TWITCH', platformLogin: 'oth_tw' },
+      { platform: 'GITHUB', platformLogin: 'oth_gh' },
+    ])
+    expect(preview?.current.stats).toEqual({
+      ratingsCount: 1,
+      likesCount: 1,
+      suggestionsCount: 1,
+      wordleGamesCount: 1,
+      cocktailBarCount: 1,
+      hasTelegramNotifications: true,
+      unlockedFramesCount: 0,
+    })
+    expect(preview?.other.stats).toEqual({
+      ratingsCount: 2,
+      likesCount: 2,
+      suggestionsCount: 0,
+      wordleGamesCount: 2,
+      cocktailBarCount: 0,
+      hasTelegramNotifications: true,
+      unlockedFramesCount: 0,
+    })
+    expect(preview?.conflicts).toEqual({
+      platforms: ['TWITCH'],
+      overlappingRatings: 1,
+      overlappingLikes: 1,
+      overlappingWordleGames: 1,
+      bothHaveTelegramNotifications: true,
+    })
   })
 })

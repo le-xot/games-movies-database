@@ -75,6 +75,9 @@ Elysia через Eden (`import type { App }`). Этот файл — справ
 | `DELETE` | `/auth/me/avatar`          | user   | write  | сброс на дефолтный аватар                          |
 | `GET`    | `/auth/me/customization`   | user   | public | выбранная рамка и список открытых                  |
 | `PATCH`  | `/auth/me/customization`   | user   | write  | рамка аватара (только открытая)                    |
+| `GET`    | `/auth/merge/pending`      | user   | write  | превью незавершённого объединения двух аккаунтов   |
+| `POST`   | `/auth/merge/confirm`      | user   | auth   | подтвердить объединение, выбрать основной, JWT     |
+| `DELETE` | `/auth/merge/pending`      | user   | write  | отменить незавершённое объединение                 |
 
 ## OAuth
 

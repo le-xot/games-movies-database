@@ -22,7 +22,7 @@ describe('AuthService telegram oidc', () => {
       upsertUser: mock(() => Promise.resolve({ id: 'user-1' })),
       getUserByPlatformId: mock(() => Promise.resolve({ id: 'user-1' })),
       getLinkedAccounts: mock(() => Promise.resolve([])),
-      linkPlatformAccount: mock(() => Promise.resolve()),
+      linkPlatformAccount: mock(() => Promise.resolve({ status: 'linked' })),
     }
     service = new AuthService(JWT_SECRET, userService as any, {} as any, {} as any, {} as any)
   })
@@ -50,8 +50,9 @@ describe('AuthService telegram oidc', () => {
   })
 
   it('links the telegram account to the current user', async () => {
-    await service.linkTelegramOidc('user-1', profile)
+    const result = await service.linkTelegramOidc('user-1', profile)
 
+    expect(result).toEqual({ status: 'linked' })
     expect(userService.linkPlatformAccount).toHaveBeenCalledWith('user-1', {
       platform: 'TELEGRAM',
       platformUserId: '42',

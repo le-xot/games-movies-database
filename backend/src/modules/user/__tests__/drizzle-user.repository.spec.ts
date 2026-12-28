@@ -11,6 +11,7 @@ import {
   wordleGames,
   wordleNotificationSubscriptions,
 } from '@gmdb/database/schema'
+import { ForbiddenError } from '@backend/utils/errors'
 import { DrizzleUserRepository } from '../repositories/drizzle-user.repository'
 
 interface UpdateCall {
@@ -134,7 +135,10 @@ describe('DrizzleUserRepository', () => {
         values: { userId: 'target' },
       })
       expect(updates).toContainEqual({ table: wordleGames, values: { userId: 'target' } })
-      expect(updates).toContainEqual({ table: users, values: { role: UserRole.ADMIN } })
+      expect(updates).toContainEqual({
+        table: users,
+        values: expect.objectContaining({ role: UserRole.ADMIN, tokenVersion: expect.anything() }),
+      })
       expect(deletes.filter((call) => call.table === userAccounts)).toHaveLength(1)
       expect(deletes.filter((call) => call.table === likes)).toHaveLength(1)
       expect(deletes.filter((call) => call.table === wordleGames)).toHaveLength(1)
@@ -174,7 +178,19 @@ describe('DrizzleUserRepository', () => {
         wordleGamesMoved: 1,
         wordleGamesDropped: 0,
       })
-      expect(updates).not.toContainEqual({ table: users, values: { role: UserRole.ADMIN } })
+      expect(updates).toContainEqual({
+        table: users,
+        values: expect.objectContaining({ tokenVersion: expect.anything() }),
+      })
+      expect(
+        updates.some(
+          (call) =>
+            call.table === users &&
+            typeof call.values === 'object' &&
+            call.values !== null &&
+            'role' in call.values,
+        ),
+      ).toBe(false)
       expect(deletes.filter((call) => call.table === userAccounts)).toHaveLength(0)
       expect(deletes.filter((call) => call.table === likes)).toHaveLength(0)
       expect(deletes.filter((call) => call.table === wordleGames)).toHaveLength(0)
@@ -229,6 +245,23 @@ describe('DrizzleUserRepository', () => {
       expect(updates.some((call) => call.table === telegramNotificationChats)).toBe(false)
       expect(updates.some((call) => call.table === wordleNotificationSubscriptions)).toBe(false)
       expect(updates.some((call) => call.table === weatherNotificationSubscriptions)).toBe(false)
+    })
+
+    it('rejects admin merge inside the locked transaction when forbidAdmin is true', async () => {
+      selectResponses.set(users, [
+        [
+          { id: 'target', role: UserRole.USER },
+          { id: 'source', role: UserRole.ADMIN },
+        ],
+      ])
+
+      const { repository, updates, deletes } = createRepository(selectResponses)
+
+      await expect(
+        repository.mergeUsers('target', 'source', { forbidAdmin: true }),
+      ).rejects.toThrow(ForbiddenError)
+      expect(updates).toHaveLength(0)
+      expect(deletes).toHaveLength(0)
     })
   })
 

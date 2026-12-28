@@ -5,6 +5,7 @@ import AppSidebar from '@/components/layout/app/AppSidebar.vue'
 import AppTopBar from '@/components/layout/app/AppTopBar.vue'
 import { useLazyMount } from '@/composables/use-lazy-mount'
 import { ACCOUNT_DIALOG_ON_LOAD_KEY, useAccountDialog } from '@/stores/use-account-dialog'
+import { ACCOUNT_MERGE_ON_LOAD_KEY, useAccountMergeDialog } from '@/stores/use-account-merge-dialog'
 import { useConfirmDialog } from '@/stores/use-confirm-dialog'
 import { useLoginDialog } from '@/stores/use-login-dialog'
 import { useRecordEditor } from '@/stores/use-record-editor'
@@ -12,6 +13,9 @@ import { useRecordEditor } from '@/stores/use-record-editor'
 const Dialog = defineAsyncComponent(() => import('@/components/dialog/Dialog.vue'))
 const LoginDialog = defineAsyncComponent(() => import('@/components/form/LoginDialog.vue'))
 const AccountDialog = defineAsyncComponent(() => import('@/components/account/AccountDialog.vue'))
+const AccountMergeDialog = defineAsyncComponent(
+  () => import('@/components/account/AccountMergeDialog.vue'),
+)
 const RecordEditSheet = defineAsyncComponent(
   () => import('@/components/studio/RecordEditSheet.vue'),
 )
@@ -19,14 +23,23 @@ const RecordEditSheet = defineAsyncComponent(
 const dialog = useConfirmDialog()
 const loginDialog = useLoginDialog()
 const accountDialog = useAccountDialog()
+const accountMergeDialog = useAccountMergeDialog()
 const recordEditor = useRecordEditor()
 
 const dialogMounted = useLazyMount(() => dialog.isOpen)
 const loginMounted = useLazyMount(() => loginDialog.isOpen)
 const accountMounted = useLazyMount(() => accountDialog.isOpen)
+const accountMergeMounted = useLazyMount(() => accountMergeDialog.isOpen)
 const recordEditorMounted = useLazyMount(() => recordEditor.isOpen)
 
 onMounted(() => {
+  if (sessionStorage.getItem(ACCOUNT_MERGE_ON_LOAD_KEY) === '1') {
+    sessionStorage.removeItem(ACCOUNT_MERGE_ON_LOAD_KEY)
+    sessionStorage.removeItem(ACCOUNT_DIALOG_ON_LOAD_KEY)
+    accountMergeDialog.open()
+    return
+  }
+
   if (sessionStorage.getItem(ACCOUNT_DIALOG_ON_LOAD_KEY) === '1') {
     sessionStorage.removeItem(ACCOUNT_DIALOG_ON_LOAD_KEY)
     accountDialog.open()
@@ -39,6 +52,7 @@ onMounted(() => {
     <Dialog v-if="dialogMounted" />
     <LoginDialog v-if="loginMounted" />
     <AccountDialog v-if="accountMounted" />
+    <AccountMergeDialog v-if="accountMergeMounted" />
     <RecordEditSheet v-if="recordEditorMounted" />
     <AppTopBar />
     <div class="app-workspace">

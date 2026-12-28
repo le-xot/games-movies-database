@@ -29,7 +29,7 @@ describe('AuthService github oauth', () => {
   beforeEach(() => {
     userService = {
       upsertUser: mock(() => Promise.resolve({ id: 'user-1' })),
-      linkPlatformAccount: mock(() => Promise.resolve()),
+      linkPlatformAccount: mock(() => Promise.resolve({ status: 'linked' })),
     }
     githubService = {
       getAuthorizationCode: mock(() => Promise.resolve('gho_access_token')),
@@ -64,7 +64,7 @@ describe('AuthService github oauth', () => {
   it('links the github account to the current user', async () => {
     const linked = await service.linkGitHubAccount('user-1', 'code-2', 'verifier-2')
 
-    expect(linked).toEqual(githubUser)
+    expect(linked).toEqual({ status: 'linked' })
     expect(userService.linkPlatformAccount).toHaveBeenCalledWith('user-1', {
       platform: 'GITHUB',
       platformUserId: '101',

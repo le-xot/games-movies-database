@@ -1,5 +1,6 @@
 import { Elysia } from 'elysia'
 import { artifactRoutes, type ArtifactsPort } from '@backend/gateway/artifacts'
+import { authMergeRoutes, type AuthMergePort } from '@backend/gateway/auth-merge'
 import { oauthRoutes, type OAuthConfig, type OAuthPort } from '@backend/gateway/auth-oauth'
 import { authSessionRoutes, type AuthSessionPort } from '@backend/gateway/auth-session'
 import { cocktailRoutes, type CocktailsPort } from '@backend/gateway/cocktails'
@@ -57,6 +58,7 @@ export interface GatewayDeps {
   twir: TwirService
   twirApiKey: string | undefined
   authSession: AuthSessionPort
+  authMerge: AuthMergePort
   oauth: OAuthPort
   oauthConfig: OAuthConfig
   images: ImageReader
@@ -161,6 +163,7 @@ export function createGateway(deps: GatewayDeps) {
     })
     .use(meRoutes(deps))
     .use(authSessionRoutes({ ...deps, production: deps.oauthConfig.production }))
+    .use(authMergeRoutes({ ...deps, production: deps.oauthConfig.production }))
     .use(oauthRoutes({ ...deps, config: deps.oauthConfig }))
     .use(weatherRoutes(deps))
     .use(statsRoutes(deps))
@@ -168,7 +171,7 @@ export function createGateway(deps: GatewayDeps) {
     .use(likeRoutes(deps))
     .use(recordRoutes(deps))
     .use(ratingRoutes(deps))
-    .use(userRoutes(deps))
+    .use(userRoutes({ ...deps, production: deps.oauthConfig.production }))
     .use(suggestionRoutes(deps))
     .use(limitRoutes(deps))
     .use(twirRoutes({ twir: deps.twir, rateLimit: deps.rateLimit, apiKey: deps.twirApiKey }))

@@ -354,11 +354,18 @@ const currentFolderSummary = computed(() => {
   if (childFolders.value.length > 0) {
     parts.push(`${childFolders.value.length} ${pluralRu(childFolders.value.length, FOLDER_FORMS)}`)
   }
-  if (!isPrintsLoading.value) {
+  if (!isPrintsLoading.value && (prints.value.length > 0 || childFolders.value.length === 0)) {
     parts.push(`${prints.value.length} ${pluralRu(prints.value.length, PRINT_FORMS)}`)
   }
   return parts.join(' · ')
 })
+
+const showPrintsSection = computed(
+  () =>
+    isPrintsLoading.value ||
+    prints.value.length > 0 ||
+    (childFolders.value.length === 0 && !printsError.value),
+)
 </script>
 
 <template>
@@ -565,7 +572,7 @@ const currentFolderSummary = computed(() => {
           </div>
         </div>
 
-        <div class="flex flex-col gap-2.5">
+        <div v-if="showPrintsSection" class="flex flex-col gap-2.5">
           <h2
             v-if="childFolders.length > 0"
             class="text-muted-foreground text-xs font-semibold tracking-wider uppercase"
@@ -603,8 +610,8 @@ const currentFolderSummary = computed(() => {
                 {{
                   debouncedSearch.trim() !== ''
                     ? 'Попробуйте другой запрос или очистите фильтр поиска.'
-                    : selectedFolderId !== undefined && !includeSubfolders
-                      ? 'В этой папке пока пусто — попробуйте включить «Включая вложенные» или заглянуть в подпапки.'
+                    : selectedFolderId !== undefined
+                      ? 'В этой папке пока нет 3D-принтов.'
                       : 'Добавьте первую карточку 3D-принта, чтобы начать коллекцию.'
                 }}
               </p>

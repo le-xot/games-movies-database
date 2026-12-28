@@ -6,6 +6,7 @@ import LoginForm from '@/components/form/LoginForm.vue'
 import AppNavItem from '@/components/layout/app/AppNavItem.vue'
 import { useAppNavigation } from '@/components/layout/app/use-app-navigation'
 import { PALETTE_SHORTCUT_HINT } from '@/components/palette/constants/palette-constants'
+import PrintsSidebarNav from '@/components/prints/PrintsSidebarNav.vue'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -65,21 +66,26 @@ function prefetchWorkspace(path: string) {
             </SheetHeader>
 
             <div class="mt-6 flex flex-1 flex-col gap-4 overflow-y-auto">
-              <div v-for="(section, i) in sidebarSections" :key="i" class="flex flex-col gap-1">
-                <p
-                  v-if="section.label"
-                  class="text-muted-foreground/70 px-2.5 pb-1 text-[0.6875rem] font-medium tracking-wider uppercase"
-                >
-                  {{ section.label }}
-                </p>
-                <AppNavItem
-                  v-for="item in section.items"
-                  :key="item.path"
-                  :item="item"
-                  :accent-icon-class="activeWorkspace.accentIconClass"
-                  @select="closeMobileNav"
-                />
+              <div v-if="activeWorkspace.customSidebar === 'prints'" class="-mx-3">
+                <PrintsSidebarNav @select="closeMobileNav" />
               </div>
+              <template v-else>
+                <div v-for="(section, i) in sidebarSections" :key="i" class="flex flex-col gap-1">
+                  <p
+                    v-if="section.label"
+                    class="text-muted-foreground/70 px-2.5 pb-1 text-[0.6875rem] font-medium tracking-wider uppercase"
+                  >
+                    {{ section.label }}
+                  </p>
+                  <AppNavItem
+                    v-for="item in section.items"
+                    :key="item.path"
+                    :item="item"
+                    :accent-icon-class="activeWorkspace.accentIconClass"
+                    @select="closeMobileNav"
+                  />
+                </div>
+              </template>
             </div>
           </SheetContent>
         </Sheet>

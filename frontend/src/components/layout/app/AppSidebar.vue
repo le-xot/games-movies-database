@@ -4,6 +4,7 @@ import { useStorage } from '@vueuse/core'
 import { ref, watch } from 'vue'
 import AppNavItem from '@/components/layout/app/AppNavItem.vue'
 import { useAppNavigation } from '@/components/layout/app/use-app-navigation'
+import PrintsSidebarNav from '@/components/prints/PrintsSidebarNav.vue'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -18,14 +19,16 @@ const collapsed = useStorage(STORAGE_KEYS.dbSidebarCollapsed, false)
  * чтобы панель плавно уезжала по ширине и прозрачности, а не пустела рывком на 0-м кадре.
  */
 const renderedSections = ref<NavSectionEntry[]>(sidebarSections.value)
+const renderedCustomSidebar = ref(activeWorkspace.value.customSidebar)
 const renderedAccent = ref(activeWorkspace.value.accentIconClass)
 const renderedLabel = ref(activeWorkspace.value.label)
 
 watch(
   [sidebarSections, activeWorkspace],
   ([sections, workspace]) => {
-    if (sections.length === 0) return
+    if (sections.length === 0 && !workspace.customSidebar) return
     renderedSections.value = sections
+    renderedCustomSidebar.value = workspace.customSidebar
     renderedAccent.value = workspace.accentIconClass
     renderedLabel.value = workspace.label
   },
@@ -54,23 +57,26 @@ watch(
         :aria-label="`Навигация: ${renderedLabel}`"
         class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-3"
       >
-        <template v-for="(section, i) in renderedSections" :key="i">
-          <div class="flex flex-col gap-0.5 px-3">
-            <p
-              v-if="section.label && !collapsed"
-              class="text-muted-foreground/85 truncate px-2.5 pb-1 text-[0.6875rem] font-medium tracking-wider uppercase"
-            >
-              {{ section.label }}
-            </p>
-            <AppNavItem
-              v-for="item in section.items"
-              :key="item.path"
-              :item="item"
-              :collapsed="collapsed"
-              :accent-icon-class="renderedAccent"
-            />
-          </div>
-          <Separator v-if="collapsed && i < renderedSections.length - 1" class="mx-3 w-auto" />
+        <PrintsSidebarNav v-if="renderedCustomSidebar === 'prints'" :collapsed="collapsed" />
+        <template v-else>
+          <template v-for="(section, i) in renderedSections" :key="i">
+            <div class="flex flex-col gap-0.5 px-3">
+              <p
+                v-if="section.label && !collapsed"
+                class="text-muted-foreground/85 truncate px-2.5 pb-1 text-[0.6875rem] font-medium tracking-wider uppercase"
+              >
+                {{ section.label }}
+              </p>
+              <AppNavItem
+                v-for="item in section.items"
+                :key="item.path"
+                :item="item"
+                :collapsed="collapsed"
+                :accent-icon-class="renderedAccent"
+              />
+            </div>
+            <Separator v-if="collapsed && i < renderedSections.length - 1" class="mx-3 w-auto" />
+          </template>
         </template>
       </nav>
 

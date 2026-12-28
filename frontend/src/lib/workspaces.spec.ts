@@ -21,13 +21,16 @@ describe('workspaces registry', () => {
     expect(new Set(entries).size).toBe(entries.length)
   })
 
-  it('разводит 3D-мастерскую, Бар и Вордли в полноширинный режим без контекстного сайдбара', () => {
+  it('включает контекстный сайдбар для Кладовки, 3D-мастерской и Студии, оставляя Бар и Вордли полноширинными', () => {
     expect(WORKSPACE_REGISTRY.db.sections.length).toBeGreaterThan(0)
     expect(WORKSPACE_REGISTRY.studio.sections.length).toBeGreaterThan(0)
+    expect(WORKSPACE_REGISTRY.prints.customSidebar).toBe('prints')
     expect(WORKSPACE_REGISTRY.prints.sections).toEqual([])
     expect(WORKSPACE_REGISTRY.prints.contentWidth).toBe('wide')
     expect(WORKSPACE_REGISTRY.bar.sections).toEqual([])
+    expect('customSidebar' in WORKSPACE_REGISTRY.bar).toBe(false)
     expect(WORKSPACE_REGISTRY.wordle.sections).toEqual([])
+    expect('customSidebar' in WORKSPACE_REGISTRY.wordle).toBe(false)
   })
 
   it('не смешивает 3D-мастерскую, Бар, Вордли и Студию в навигации Кладовки', () => {

@@ -48,7 +48,9 @@ export function useAppNavigation() {
       .filter((section) => section.items.length > 0),
   )
 
-  const hasSidebar = computed(() => sidebarSections.value.length > 0)
+  const hasSidebar = computed(
+    () => sidebarSections.value.length > 0 || Boolean(activeWorkspace.value.customSidebar),
+  )
 
   /** Все доступные пользователю страницы в порядке пространств — для Command Palette. */
   const paletteCommands = computed<NavItemEntry[]>(() => {

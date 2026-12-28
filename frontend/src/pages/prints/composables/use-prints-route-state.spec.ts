@@ -50,7 +50,6 @@ async function withPrintsEnv<T>(
     folders: ReturnType<typeof ref<PrintFolderDto[]>>
     isFoldersFetched: ReturnType<typeof ref<boolean>>
     prints: ReturnType<typeof ref<PrintItemDto[]>>
-    isDeletingFolder: ReturnType<typeof ref<boolean>>
     scrollTo: ReturnType<typeof mock>
     state: ReturnType<typeof usePrintsRouteState>
   }) => Promise<T>,
@@ -60,7 +59,10 @@ async function withPrintsEnv<T>(
   const pinia = createPinia()
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/prints', name: 'prints', component: { render: () => h('div') } }],
+    routes: [
+      { path: '/', name: 'home', component: { render: () => h('div') } },
+      { path: '/prints', name: 'prints', component: { render: () => h('div') } },
+    ],
   })
   const app = createApp({ render: () => h('div') })
   app.use(pinia)
@@ -74,13 +76,13 @@ async function withPrintsEnv<T>(
     return await fetchImpl(url)
   }) as unknown as typeof fetch
 
+  await router.push('/')
   await router.push(initialUrl)
   await router.isReady()
 
   const folders = ref<PrintFolderDto[]>([])
   const isFoldersFetched = ref(false)
   const prints = ref<PrintItemDto[]>([])
-  const isDeletingFolder = ref(false)
   const scrollTo = mock(() => {})
   const scrollContainer = ref({ scrollTo } as unknown as HTMLElement) as ScrollContainerRef
 
@@ -90,7 +92,6 @@ async function withPrintsEnv<T>(
         folders: computed(() => folders.value),
         isFoldersFetched: computed(() => isFoldersFetched.value),
         prints: computed(() => prints.value),
-        isDeletingFolder,
         scrollContainer,
       })
       return await run({
@@ -98,7 +99,6 @@ async function withPrintsEnv<T>(
         folders,
         isFoldersFetched,
         prints,
-        isDeletingFolder,
         scrollTo,
         state,
       })
@@ -133,9 +133,9 @@ describe('usePrintsRouteState', () => {
     )
   })
 
-  it('navigates cleanly to another folder from an open detail dialog without losing the folder', async () => {
+  it('defaults includeSubfolders to true inside folders, syncs ?q= search, and supports browser Back through modal and folders', async () => {
     await withPrintsEnv(
-      '/prints?folder=f1',
+      '/prints',
       () =>
         new Response(JSON.stringify([]), {
           status: 200,
@@ -148,31 +148,59 @@ describe('usePrintsRouteState', () => {
         prints.value = [p1]
         await flush()
 
+        expect(state.includeSubfolders.value).toBe(false)
+
+        await state.navigateFolder('f1')
+        await flush()
+        expect(router.currentRoute.value.query).toEqual({ folder: 'f1' })
+        expect(state.includeSubfolders.value).toBe(true)
+        expect(scrollTo).toHaveBeenCalledTimes(1)
+
+        await state.toggleIncludeSubfolders(false)
+        await flush()
+        expect(router.currentRoute.value.query).toEqual({ folder: 'f1', flat: '1' })
+        expect(state.includeSubfolders.value).toBe(false)
+
+        await state.toggleIncludeSubfolders(true)
+        await flush()
+        expect(router.currentRoute.value.query).toEqual({ folder: 'f1' })
+
+        await state.setSearchQuery('моталка')
+        await flush()
+        expect(router.currentRoute.value.query).toEqual({ folder: 'f1', q: 'моталка' })
+        expect(state.searchQuery.value).toBe('моталка')
+
         await state.openPrintDetail(p1)
         await flush()
-        expect(router.currentRoute.value.query).toEqual({ folder: 'f1', print: 'p1' })
+        expect(router.currentRoute.value.query).toEqual({
+          folder: 'f1',
+          q: 'моталка',
+          print: 'p1',
+        })
         expect(state.isDetailOpen.value).toBe(true)
-        // Открытие модалки не сбрасывает скролл.
-        expect(scrollTo).not.toHaveBeenCalled()
 
-        // Переход по крошке в f2 закрывает модалку и переводит в f2.
-        await state.navigateFolder('f2')
+        // Закрытие модалки возвращает в ту же папку без вылета со страницы /prints.
+        await state.closePrintDetail()
         await flush()
-        expect(router.currentRoute.value.query).toEqual({ folder: 'f2' })
+        expect(router.currentRoute.value.path).toBe('/prints')
+        expect(router.currentRoute.value.query).toEqual({ folder: 'f1', q: 'моталка' })
         expect(state.isDetailOpen.value).toBe(false)
-        expect(state.activePrint.value).toBeNull()
-        // А смена папки скроллит вверх.
-        expect(scrollTo).toHaveBeenCalledTimes(1)
+
+        // Ещё одно нажатие Back в браузере возвращает из папки f1 обратно во «Все принты».
+        router.back()
+        await flush()
+        expect(router.currentRoute.value.path).toBe('/prints')
+        expect(router.currentRoute.value.query).toEqual({})
       },
     )
   })
 
-  it('fetches deep-linked ?print=<id> outside current list via GET /api/prints/:id and never leaks stale lastOpenedPrint', async () => {
+  it('fetches deep-linked ?print=<id> outside current list via GET /api/prints/:id and stays on /prints when closed directly', async () => {
     const p1 = makePrint('p1', 'f1')
     const p2 = makePrint('p2', 'f2')
 
     await withPrintsEnv(
-      '/prints?folder=f1',
+      '/prints?folder=f1&print=p2',
       (url) => {
         if (url.endsWith('/api/prints/p2')) {
           return new Response(JSON.stringify(p2), {
@@ -197,15 +225,13 @@ describe('usePrintsRouteState', () => {
         prints.value = [p1]
         await flush()
 
-        await state.openPrintDetail(p1)
-        await flush()
-        expect(state.activePrint.value?.id).toBe('p1')
-
-        // Смена ?print на другой ID вне текущего списка не показывает p1, а подгружает p2.
-        await router.replace({ query: { folder: 'f1', print: 'p2' } })
-        expect(state.activePrint.value?.id).not.toBe('p1')
-        await flush()
         expect(state.activePrint.value?.id).toBe('p2')
+
+        // Закрытие deep-link модалки заменяет URL на папку f1, не уводя пользователя на `/`.
+        await state.closePrintDetail()
+        await flush()
+        expect(router.currentRoute.value.path).toBe('/prints')
+        expect(router.currentRoute.value.query).toEqual({ folder: 'f1' })
 
         // Временная ошибка 503 не должна стирать ?print= из адресной строки.
         await router.replace({ query: { folder: 'f1', print: 'transient' } })

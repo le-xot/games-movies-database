@@ -1,26 +1,35 @@
 import { describe, expect, it } from 'bun:test'
 import {
   buildFolderTree,
+  formatBuildFileLabel,
   formatFileSize,
   formatFolderOptions,
   formatSourceHost,
+  getBuildFileFormatHint,
   getChildFolders,
   getDescendantFolderIds,
   getFolderBreadcrumbs,
+  getNextSiblingSortOrder,
   getPrintsSectionState,
   summarizePrintFiles,
-} from '@/pages/prints/composables/print-tree'
+} from '@/composables/print-tree'
 import type { PrintFileDto, PrintFolderDto } from '@/lib/api'
 
 const NOW = '2026-12-28T00:00:00.000Z'
 
-function folder(id: string, parentId: string | null, name: string, printCount = 0): PrintFolderDto {
+function folder(
+  id: string,
+  parentId: string | null,
+  name: string,
+  printCount = 0,
+  sortOrder = 0,
+): PrintFolderDto {
   return {
     id,
     parentId,
     name,
     slug: id,
-    sortOrder: 0,
+    sortOrder,
     printCount,
     createdAt: NOW,
     updatedAt: NOW,
@@ -28,14 +37,18 @@ function folder(id: string, parentId: string | null, name: string, printCount = 
 }
 
 const FOLDERS: PrintFolderDto[] = [
-  folder('root-1', null, 'Органайзеры', 2),
-  folder('child-1', 'root-1', 'Стол', 3),
-  folder('leaf-1', 'child-1', 'Кабели', 4),
-  folder('root-2', null, 'Декор', 1),
+  folder('root-1', null, 'Органайзеры', 2, 0),
+  folder('child-1', 'root-1', 'Стол', 3, 0),
+  folder('leaf-1', 'child-1', 'Кабели', 4, 0),
+  folder('root-2', null, 'Декор', 1, 10),
 ]
 
 describe('print-tree helpers', () => {
-  it('builds hierarchical tree with recursive totalPrintCount', () => {
+  it('builds hierarchical tree with recursive totalPrintCount and sortOrder ordering', () => {
+    const unordered = [folder('b', null, 'Б', 1, 20), folder('a', null, 'А', 2, 10)]
+    const sortedTree = buildFolderTree(unordered)
+    expect(sortedTree.map((n) => n.folder.id)).toEqual(['a', 'b'])
+
     const tree = buildFolderTree(FOLDERS)
     expect(tree).toHaveLength(2)
     expect(tree[0]?.folder.id).toBe('root-1')
@@ -43,6 +56,12 @@ describe('print-tree helpers', () => {
     expect(tree[0]?.children[0]?.totalPrintCount).toBe(7)
     expect(tree[0]?.children[0]?.children[0]?.totalPrintCount).toBe(4)
     expect(tree[1]?.totalPrintCount).toBe(1)
+  })
+
+  it('computes next sibling sortOrder automatically', () => {
+    expect(getNextSiblingSortOrder([], null)).toBe(0)
+    expect(getNextSiblingSortOrder(FOLDERS, null)).toBe(20)
+    expect(getNextSiblingSortOrder(FOLDERS, 'root-1')).toBe(10)
   })
 
   it('builds breadcrumbs from root to target folder', () => {
@@ -76,6 +95,18 @@ describe('print-tree helpers', () => {
     const excluded = getDescendantFolderIds(FOLDERS, 'child-1')
     const filtered = formatFolderOptions(FOLDERS, excluded)
     expect(filtered.map((o) => o.id)).toEqual(['root-1', 'root-2'])
+  })
+
+  it('strips redundant file extension while keeping plate suffixes and explains formats', () => {
+    expect(formatBuildFileLabel('Моталка для пряжи 150% — Стол 1.3mf', '3mf')).toBe(
+      'Моталка для пряжи 150% — Стол 1',
+    )
+    expect(formatBuildFileLabel('Штангенциркуль - бегунок v2.3MF', '.3mf')).toBe(
+      'Штангенциркуль - бегунок v2',
+    )
+    expect(formatBuildFileLabel('.3mf', '3mf')).toBe('.3mf')
+    expect(getBuildFileFormatHint('3mf')).toContain('слайсера')
+    expect(getBuildFileFormatHint('stl')).toContain('геометрия')
   })
 
   it('formats file sizes, file summaries, and source hosts', () => {
@@ -165,8 +196,8 @@ describe('print-tree helpers', () => {
 
     expect(state.showPrintsSection).toBe(true)
     expect(state.summary).toBe('2 папки · 0 принтов')
-    expect(state.emptyTitle).toBe('Здесь пока нет карточек')
-    expect(state.emptyDescription).toBe('В этой папке и её подпапках пока нет 3D-принтов.')
+    expect(state.emptyTitle).toBe('Здесь пока пусто')
+    expect(state.emptyDescription).toBe('В этой папке и её подпапках пока нет 3D-принтов')
   })
 
   it('shows leaf-folder empty state without subfolder hint when folder has no subfolders or prints', () => {
@@ -185,35 +216,46 @@ describe('print-tree helpers', () => {
 
       expect(state.showPrintsSection).toBe(true)
       expect(state.summary).toBe('0 принтов')
-      expect(state.emptyTitle).toBe('Здесь пока нет карточек')
-      expect(state.emptyDescription).toBe('В этой папке пока нет 3D-принтов.')
+      expect(state.emptyTitle).toBe('Здесь пока пусто')
+      expect(state.emptyDescription).toBe('В этой папке пока нет 3D-принтов')
     }
   })
 
-  it('shows collection empty state on all prints even when empty folders exist', () => {
-    for (const childFolderCount of [0, 2]) {
-      const state = getPrintsSectionState({
-        childFolderCount,
-        printCount: 0,
-        isPrintsLoading: false,
-        isFoldersLoading: false,
-        hasPrintsError: false,
-        hasFoldersError: false,
-        hasSearch: false,
-        selectedFolderId: undefined,
-        includeSubfolders: false,
-      })
+  it('separates guest and admin empty-collection copy on all prints', () => {
+    const guestState = getPrintsSectionState({
+      childFolderCount: 0,
+      printCount: 0,
+      isPrintsLoading: false,
+      isFoldersLoading: false,
+      hasPrintsError: false,
+      hasFoldersError: false,
+      hasSearch: false,
+      selectedFolderId: undefined,
+      includeSubfolders: false,
+      isAdmin: false,
+    })
+    expect(guestState.emptyDescription).toBe('В этом разделе пока нет 3D-принтов')
 
-      expect(state.showPrintsSection).toBe(true)
-      expect(state.summary).toBe(childFolderCount > 0 ? '2 папки · 0 принтов' : '0 принтов')
-      expect(state.emptyTitle).toBe('Здесь пока нет карточек')
-      expect(state.emptyDescription).toBe(
-        'Добавьте первую карточку 3D-принта, чтобы начать коллекцию.',
-      )
-    }
+    const adminState = getPrintsSectionState({
+      childFolderCount: 2,
+      printCount: 0,
+      isPrintsLoading: false,
+      isFoldersLoading: false,
+      hasPrintsError: false,
+      hasFoldersError: false,
+      hasSearch: false,
+      selectedFolderId: undefined,
+      includeSubfolders: false,
+      isAdmin: true,
+    })
+    expect(adminState.showPrintsSection).toBe(true)
+    expect(adminState.summary).toBe('2 папки · 0 принтов')
+    expect(adminState.emptyDescription).toBe(
+      'Добавь первую карточку 3D-принта, чтобы начать коллекцию',
+    )
   })
 
-  it('shows search empty state even while folders are loading or errored', () => {
+  it('shows search empty state in informal site voice even while folders are loading or errored', () => {
     const state = getPrintsSectionState({
       childFolderCount: 0,
       printCount: 0,
@@ -228,8 +270,8 @@ describe('print-tree helpers', () => {
 
     expect(state.showPrintsSection).toBe(true)
     expect(state.summary).toBe('0 принтов')
-    expect(state.emptyTitle).toBe('По вашему запросу ничего не нашлось')
-    expect(state.emptyDescription).toBe('Попробуйте другой запрос или очистите фильтр поиска.')
+    expect(state.emptyTitle).toBe('Ничего не нашлось')
+    expect(state.emptyDescription).toBe('Попробуй изменить запрос или сбросить поиск')
   })
 
   it('handles loading and error states without flashing false empty state or 0 prints', () => {

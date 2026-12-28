@@ -13,6 +13,9 @@ export type CoalescerKey =
   | 'studio-records'
   | 'studio-users'
   | 'account-connections'
+  | 'prints-folders'
+  | 'prints-list'
+  | 'prints-detail'
   | RecordsCoalescerKey
 
 export const RECORD_GENRES = Object.values(RecordGenre)
@@ -29,6 +32,9 @@ export const COALESCER_KEYS: CoalescerKey[] = [
   'studio-records',
   'studio-users',
   'account-connections',
+  'prints-folders',
+  'prints-list',
+  'prints-detail',
   ...RECORD_GENRES.map((genre): RecordsCoalescerKey => `records:${genre}`),
 ]
 

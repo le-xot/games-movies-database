@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { History, Pencil, Search, X } from '@lucide/vue'
+import { Box, History, Pencil, Search, X } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -10,14 +10,20 @@ import { useCommandPaletteSearch } from '@/components/palette/composables/use-co
 import { PALETTE_SHORTCUT_HINT } from '@/components/palette/constants/palette-constants'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { formatFileSize, summarizePrintFiles } from '@/composables/print-tree'
 import { genreLabel } from '@/lib/genre-registry'
+import { ROUTER_PATHS } from '@/router/router-paths'
 import { useCommandPalette } from '@/stores/use-command-palette'
+import { usePrintEditor } from '@/stores/use-print-editor'
 import { useRecordEditor } from '@/stores/use-record-editor'
 import { useUser } from '@/stores/use-user'
 import { generateWatchLink, toSafeHttpUrl } from '@/utils/generate-watch-link'
 import { getImageUrl } from '@/utils/image'
-import type { RecordEntity, RecordGrade } from '@/lib/api'
+import { pluralRu } from '@/utils/plural-ru'
+import type { PrintItemDto, RecordEntity, RecordGrade } from '@/lib/api'
 import type { NavItemEntry } from '@/lib/workspaces'
+
+const FILE_FORMS = ['файл', 'файла', 'файлов'] as const
 
 interface PaletteRecentItem {
   kind: 'recent'
@@ -29,17 +35,23 @@ interface PaletteCommandItem {
   command: NavItemEntry
 }
 
+interface PalettePrintItem {
+  kind: 'print'
+  print: PrintItemDto
+}
+
 interface PaletteRecordItem {
   kind: 'record'
   record: RecordEntity
 }
 
-type PaletteItem = PaletteRecentItem | PaletteCommandItem | PaletteRecordItem
+type PaletteItem = PaletteRecentItem | PaletteCommandItem | PalettePrintItem | PaletteRecordItem
 
 const router = useRouter()
 const palette = useCommandPalette()
 const user = useUser()
 const recordEditor = useRecordEditor()
+const printEditor = usePrintEditor()
 const { isOpen } = storeToRefs(palette)
 const { paletteCommands: commands } = useAppNavigation()
 const { gradeTags } = useBadgeSelect()
@@ -48,6 +60,7 @@ const {
   query,
   commandResults,
   records,
+  prints,
   isLoading,
   error,
   isSearching,
@@ -67,17 +80,20 @@ const {
 
 const visibleRecentSearches = computed(() => (isSearching.value ? [] : recentSearches.value))
 const commandOffset = computed(() => visibleRecentSearches.value.length)
-const recordOffset = computed(() => commandOffset.value + commandResults.value.length)
+const printOffset = computed(() => commandOffset.value + commandResults.value.length)
+const recordOffset = computed(() => printOffset.value + prints.value.length)
 
 const items = computed<PaletteItem[]>(() => [
   ...visibleRecentSearches.value.map((recent): PaletteItem => ({ kind: 'recent', query: recent })),
   ...commandResults.value.map((command): PaletteItem => ({ kind: 'command', command })),
+  ...prints.value.map((print): PaletteItem => ({ kind: 'print', print })),
   ...records.value.map((record): PaletteItem => ({ kind: 'record', record })),
 ])
 
 function itemKey(item: PaletteItem): string {
   if (item.kind === 'recent') return `recent:${item.query}`
   if (item.kind === 'command') return `command:${item.command.path}`
+  if (item.kind === 'print') return `print:${item.print.id}`
   return `record:${item.record.id}`
 }
 
@@ -161,6 +177,21 @@ function editRecord(record: RecordEntity) {
   recordEditor.open(record)
 }
 
+function editPrint(print: PrintItemDto) {
+  addRecentSearch(query.value)
+  palette.close()
+  printEditor.openEdit(print)
+}
+
+function formatPrintSubtitle(print: PrintItemDto): string {
+  const summary = summarizePrintFiles(print.files)
+  if (summary.count === 0) return '3D-мастерская · без файлов'
+  const formatPart = summary.exts.slice(0, 2).join('/')
+  const countPart =
+    summary.count > 1 ? ` · ${summary.count} ${pluralRu(summary.count, FILE_FORMS)}` : ''
+  return `${formatPart}${countPart} · ${formatFileSize(summary.totalBytes)}`
+}
+
 function selectAt(index: number, options?: { edit?: boolean }) {
   const item = items.value[index]
   if (!item) return
@@ -177,6 +208,18 @@ function selectAt(index: number, options?: { edit?: boolean }) {
 
   if (item.kind === 'command') {
     void router.push(item.command.path)
+    return
+  }
+
+  if (item.kind === 'print') {
+    if (options?.edit && user.isRealAdmin) {
+      printEditor.openEdit(item.print)
+      return
+    }
+    void router.push({
+      path: ROUTER_PATHS.prints,
+      query: { print: item.print.id },
+    })
     return
   }
 
@@ -236,7 +279,7 @@ const emptyText = computed(() => {
           ref="inputRef"
           v-model="query"
           data-testid="palette-input"
-          placeholder="Поиск по записям и страницам…"
+          placeholder="Поиск по записям, 3D-принтам и страницам…"
           class="h-12 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
           @keydown="handleInputKeydown"
         />
@@ -312,6 +355,55 @@ const emptyText = computed(() => {
               {{ command.workspaceLabel }}
             </span>
           </button>
+        </template>
+
+        <template v-if="prints.length">
+          <p class="text-muted-foreground px-2 pt-3 pb-1 text-xs font-medium">3D-мастерская</p>
+          <div
+            v-for="(print, index) in prints"
+            :key="print.id"
+            data-testid="palette-print"
+            :data-active="isActive(printOffset + index)"
+            class="flex w-full items-center gap-2 rounded-md pr-1 text-left text-sm"
+            :class="isActive(printOffset + index) ? 'bg-accent text-accent-foreground' : ''"
+            @mousemove="activeIndex = printOffset + index"
+          >
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-2 py-2 text-left"
+              @click="selectAt(printOffset + index)"
+            >
+              <img
+                v-if="print.covers[0]"
+                :src="print.covers[0].url"
+                alt=""
+                class="h-8 w-10 shrink-0 rounded object-cover"
+              />
+              <span
+                v-else
+                class="bg-muted text-muted-foreground flex h-8 w-10 shrink-0 items-center justify-center rounded"
+              >
+                <Box class="size-4" aria-hidden="true" />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate">{{ print.title }}</span>
+                <span class="text-muted-foreground block truncate text-xs">
+                  {{ formatPrintSubtitle(print) }}
+                </span>
+              </span>
+            </button>
+
+            <button
+              v-if="user.isRealAdmin"
+              type="button"
+              data-testid="palette-print-edit"
+              title="Редактировать принт (Alt+Enter)"
+              class="text-muted-foreground hover:text-foreground flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-white/[0.08]"
+              @click.stop="editPrint(print)"
+            >
+              <Pencil class="size-3.5" />
+            </button>
+          </div>
         </template>
 
         <template v-if="records.length">

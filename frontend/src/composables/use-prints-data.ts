@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import { getDescendantFolderIds } from '@/composables/print-tree'
 import {
   fetchPrintsList,
   normalizePrintsParams,
@@ -15,7 +16,6 @@ import {
   PRINTS_LIST_QUERY_KEY,
 } from '@/composables/query-keys'
 import { assertOk, unwrap } from '@/lib/api'
-import { getDescendantFolderIds } from '@/pages/prints/composables/print-tree'
 import { useApi } from '@/stores/use-api'
 import type { PrintCoverDto, PrintFileDto, PrintFolderDto, PrintItemDto } from '@/lib/api'
 
@@ -111,6 +111,28 @@ export function usePrintsList(params: MaybeRefOrGetter<PrintsFilterParams>) {
     isFetching: query.isLoading,
     error: query.error,
     refetch: query.refetch,
+  }
+}
+
+/**
+ * Сводные счётчики всего каталога («Все принты» и карточки без папки) из общего
+ * запроса списка — переиспользует тот же кэш, что и `derivePrintsFromAllCache`.
+ */
+export function usePrintsCatalogTotals() {
+  const { prints, isInitialLoading } = usePrintsList(() => ({
+    folderId: undefined,
+    includeSubfolders: false,
+    search: '',
+  }))
+
+  const totalCount = computed(() => prints.value.length)
+  const unfiledCount = computed(() => prints.value.filter((item) => item.folderId === null).length)
+
+  return {
+    allPrints: prints,
+    totalCount,
+    unfiledCount,
+    isInitialLoading,
   }
 }
 

@@ -22,15 +22,16 @@ frontend/src/
 │   ├── layout/    # app/ (AppLayout, AppTopBar, AppSidebar, AppBody, AppNavItem, use-app-navigation) + home/ (LayoutHome)
 │   ├── media/     # DataCards, MediaCard, MediaCardFriendsRating, filters, search, badge/ (статический use-badge-select)
 │   ├── palette/   # CommandPalette + composables/ + constants/
+│   ├── prints/    # PrintsSidebarNav, PrintsSidebarTreeNode, PrintEditSheet, PrintFolderDialog
 │   ├── studio/    # RecordEditSheet
 │   ├── suggestion/# SuggestionCard, SuggestionItemCard (общие для pages/suggestion и pages/studio)
 │   ├── ui/        # shadcn-vue primitives (managed, do not edit)
 │   └── user/      # UserAvatar
-├── composables/   # Plain composables (useWebSocket, ws-handlers, websocket-resync, useTelegramLink, useWordleNotification, useStats, useSuggestion, suggestion-groups, media-prefetch, prints-prefetch, useRecordMutations, useScrollContainer, useLazyMount, query-keys, factories/)
+├── composables/   # Plain composables (useWebSocket, ws-handlers, websocket-resync, useTelegramLink, useWordleNotification, useStats, useSuggestion, suggestion-groups, media-prefetch, prints-prefetch, print-tree, use-prints-data, useRecordMutations, useScrollContainer, useLazyMount, query-keys, factories/)
 ├── lib/           # Eden API client (api.ts), реестры (genre-keys, genre-registry, platform-registry, workspaces, record-vocabulary, storage-keys, user-customization), cn()
 ├── pages/         # Route components (изолированные feature-папки, PascalCase .vue; админка — pages/studio/*, жанры — pages/media/MediaPage.vue + genre-stores.ts)
 ├── router/        # Vue Router config + route paths
-├── stores/        # Pinia stores (user, owner, rating, like, confirm-dialog, record-editor, dialogs, title, new-records) + plain useApi helper
+├── stores/        # Pinia stores (user, owner, rating, like, confirm-dialog, record-editor, print-editor, dialogs, title, new-records) + plain useApi helper
 ├── types/         # RouteMeta / RouteNamedMap augmentation (vue-router.d.ts)
 └── utils/         # Image proxy, watch link generation, optimistic-sync, friends-rating, plural-ru, time, api-error
 ```
@@ -66,6 +67,7 @@ frontend/src/
 | `useLike`               | Оптимистичные лайки записей в предложке (PUT/DELETE `/likes` via Eden)               |
 | `useConfirmDialog`      | Глобальный confirm-диалог (`Dialog.vue`), один владелец подтверждений                |
 | `useRecordEditor`       | Состояние `RecordEditSheet` в Студии (открытие, текущая запись, lastChange)          |
+| `usePrintEditor`        | Состояние `PrintEditSheet` и `PrintFolderDialog` (создание/правка принтов и папок)   |
 | `useAccountDialog`      | Account modal open state (`ACCOUNT_DIALOG_ON_LOAD_KEY`); из `createDialogStore`      |
 | `useAccountMergeDialog` | Self-service merge modal state (`ACCOUNT_MERGE_ON_LOAD_KEY`); из `createDialogStore` |
 | `useLoginDialog`        | Login modal open state; из `createDialogStore`                                       |
@@ -95,6 +97,8 @@ frontend/src/
 | `suggestion-groups`     | Чистая группировка и сортировка ленты советов                                   |
 | `media-prefetch`        | Прогрев записей и первых постеров жанра до клика                                |
 | `prints-prefetch`       | Прогрев папок, списков и первых обложек 3D-мастерской до клика                  |
+| `print-tree`            | Дерево папок, крошки, форматирование файлов/размеров и состояния 3D-мастерской  |
+| `use-prints-data`       | Общие запросы и мутации `@pinia/colada` для папок и карточек 3D-мастерской      |
 | `createEventCoalescer`  | Debounced event batching for WebSocket updates                                  |
 | `websocket-resync`      | Догоняющий рефетч после реконнекта                                              |
 | `query-keys`            | Канонические корни ключей кэша `@pinia/colada`                                  |
@@ -120,7 +124,7 @@ frontend/src/
 
 - **Setup**: Always use `<script setup lang="ts">`.
 - **Naming**: `.vue` files use PascalCase (e.g., `AnimePage.vue`, `DataCards.vue`). `.ts` files use kebab-case (e.g., `use-api.ts`). Exception: `app.vue` (root component).
-- **Import paths**: `@/` alias for all internal paths. Feature directories import by file (`@/components/media/DataCards.vue`); barrels (`index.ts`) exist only for `components/ui/*` primitives. Directories without barrels: `components/{account,form,palette,media,layout,dialog,suggestion}`, `composables/`, `stores/`, `utils/`.
+- **Import paths**: `@/` alias for all internal paths. Feature directories import by file (`@/components/media/DataCards.vue`); barrels (`index.ts`) exist only for `components/ui/*` primitives. Directories without barrels: `components/{account,form,palette,prints,media,layout,dialog,suggestion}`, `composables/`, `stores/`, `utils/`.
 - **Imports**: `.vue` imports MUST keep extension; `.ts` imports MUST NOT have extension.
 - **UI Primitives**: shadcn-vue + reka-ui. Import via barrel: `import { Button } from '@/components/ui/button'`.
 - **Toasts**: vue-sonner (wrapper in `components/ui/sonner`).

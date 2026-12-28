@@ -4,6 +4,16 @@ import type { PrintFileDto, PrintFolderDto } from '@/lib/api'
 export const PRINT_FORMS = ['принт', 'принта', 'принтов'] as const
 const FOLDER_FORMS = ['папка', 'папки', 'папок'] as const
 
+const FORMAT_HINTS: Record<string, string> = {
+  '3mf': 'Готовый проект для слайсера с раскладкой на столе и настройками печати',
+  stl: 'Чистая 3D-геометрия модели без настроек печати',
+  step: 'Инженерная CAD-модель для точного редактирования',
+  stp: 'Инженерная CAD-модель для точного редактирования',
+  obj: 'Полигональная 3D-модель',
+  gcode: 'Готовый управляющий код для конкретного принтера',
+  zip: 'Архив с исходниками или набором деталей',
+}
+
 export interface PrintsSectionStateInput {
   childFolderCount: number
   printCount: number
@@ -14,6 +24,7 @@ export interface PrintsSectionStateInput {
   hasSearch: boolean
   selectedFolderId: string | undefined
   includeSubfolders: boolean
+  isAdmin?: boolean
 }
 
 export interface PrintsSectionState {
@@ -52,6 +63,10 @@ export function buildFolderTree(folders: readonly PrintFolderDto[]): PrintFolder
     const list = byParent.get(key) ?? []
     list.push(folder)
     byParent.set(key, list)
+  }
+
+  for (const list of byParent.values()) {
+    list.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'ru'))
   }
 
   const visited = new Set<string>()
@@ -105,7 +120,19 @@ export function getChildFolders(
   folders: readonly PrintFolderDto[],
   parentId: string | null,
 ): PrintFolderDto[] {
-  return folders.filter((folder) => folder.parentId === parentId)
+  return folders
+    .filter((folder) => folder.parentId === parentId)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'ru'))
+}
+
+export function getNextSiblingSortOrder(
+  folders: readonly PrintFolderDto[],
+  parentId: string | null,
+): number {
+  const siblings = folders.filter((folder) => folder.parentId === parentId)
+  if (siblings.length === 0) return 0
+  const maxOrder = Math.max(...siblings.map((folder) => folder.sortOrder))
+  return Math.min(100_000, maxOrder + 10)
 }
 
 export function getDescendantFolderIds(
@@ -169,6 +196,28 @@ export function formatFileSize(bytes: number): string {
   return `${gb.toFixed(2)} ГБ`
 }
 
+/**
+ * Убирает дублирующийся суффикс `.ext` из отображаемого имени файла (расширение
+ * уже вынесено на бейдж `.3MF`/`.STL`), сохраняя важные хвосты вроде `— Стол 1`.
+ */
+export function formatBuildFileLabel(fileName: string, ext: string): string {
+  const trimmedName = fileName.trim()
+  const cleanExt = ext.trim().replace(/^\./, '').toLowerCase()
+  if (!trimmedName || !cleanExt) return trimmedName
+
+  const suffix = `.${cleanExt}`
+  if (trimmedName.length > suffix.length && trimmedName.toLowerCase().endsWith(suffix)) {
+    return trimmedName.slice(0, -suffix.length)
+  }
+
+  return trimmedName
+}
+
+export function getBuildFileFormatHint(ext: string): string {
+  const cleanExt = ext.trim().replace(/^\./, '').toLowerCase()
+  return FORMAT_HINTS[cleanExt] ?? `Файл формата .${cleanExt.toUpperCase()}`
+}
+
 export function summarizePrintFiles(files: readonly PrintFileDto[]): PrintFilesSummary {
   const exts: string[] = []
   let totalBytes = 0
@@ -213,17 +262,17 @@ export function getPrintsSectionState(input: PrintsSectionStateInput): PrintsSec
 
   const showPrintsSection = !input.isPrintsLoading && (input.printCount > 0 || canShowEmptyPrints)
 
-  const emptyTitle = input.hasSearch
-    ? 'По вашему запросу ничего не нашлось'
-    : 'Здесь пока нет карточек'
+  const emptyTitle = input.hasSearch ? 'Ничего не нашлось' : 'Здесь пока пусто'
 
   const emptyDescription = input.hasSearch
-    ? 'Попробуйте другой запрос или очистите фильтр поиска.'
+    ? 'Попробуй изменить запрос или сбросить поиск'
     : input.selectedFolderId === undefined
-      ? 'Добавьте первую карточку 3D-принта, чтобы начать коллекцию.'
+      ? input.isAdmin
+        ? 'Добавь первую карточку 3D-принта, чтобы начать коллекцию'
+        : 'В этом разделе пока нет 3D-принтов'
       : input.includeSubfolders && input.childFolderCount > 0
-        ? 'В этой папке и её подпапках пока нет 3D-принтов.'
-        : 'В этой папке пока нет 3D-принтов.'
+        ? 'В этой папке и её подпапках пока нет 3D-принтов'
+        : 'В этой папке пока нет 3D-принтов'
 
   return {
     summary: parts.join(' · '),

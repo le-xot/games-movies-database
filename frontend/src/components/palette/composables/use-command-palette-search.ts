@@ -2,7 +2,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { RecordDirection, RecordOrderBy, RecordType, unwrap } from '@/lib/api'
 import { useApi } from '@/stores/use-api'
 import { parseApiError } from '@/utils/api-error'
-import type { RecordEntity } from '@/lib/api'
+import type { PrintItemDto, RecordEntity } from '@/lib/api'
 import type { NavItemEntry } from '@/lib/workspaces'
 import type { Ref } from 'vue'
 
@@ -39,6 +39,7 @@ export function createLatestGuard(): LatestGuard {
 
 export const PALETTE_RECORD_LIMIT = 8
 export const PALETTE_RECENT_LIMIT = 6
+export const PALETTE_PRINT_LIMIT = 6
 
 const SEARCH_DEBOUNCE_MS = 300
 
@@ -47,6 +48,7 @@ export function useCommandPaletteSearch(options: {
   commands: Ref<NavItemEntry[]>
   debounceMs?: number
   fetchRecords?: (search: string) => Promise<RecordEntity[]>
+  fetchPrints?: (search: string) => Promise<PrintItemDto[]>
 }) {
   const debounceMs = options.debounceMs ?? SEARCH_DEBOUNCE_MS
   const fetchRecords =
@@ -67,8 +69,27 @@ export function useCommandPaletteSearch(options: {
       return data.records ?? []
     })
 
+  const fetchPrints =
+    options.fetchPrints ??
+    (options.fetchRecords
+      ? () => Promise.resolve([])
+      : async (search: string) => {
+          if (!search) return []
+          const api = useApi()
+          const items = await unwrap(
+            api.prints.get({
+              query: {
+                includeSubfolders: true,
+                search,
+              },
+            }),
+          )
+          return items.slice(0, PALETTE_PRINT_LIMIT)
+        })
+
   const query = ref('')
   const records = ref<RecordEntity[]>([])
+  const prints = ref<PrintItemDto[]>([])
   const isLoading = ref(false)
   const error = ref<string | null>(null)
 
@@ -85,7 +106,7 @@ export function useCommandPaletteSearch(options: {
     debounceTimer = null
   }
 
-  async function loadRecords(search: string) {
+  async function loadResults(search: string) {
     const normalized = search.trim()
     lastRequestedQuery = normalized
     const token = guard.next()
@@ -93,15 +114,20 @@ export function useCommandPaletteSearch(options: {
     error.value = null
 
     try {
-      const nextRecords = await fetchRecords(normalized)
+      const [nextRecords, nextPrints] = await Promise.all([
+        fetchRecords(normalized),
+        fetchPrints(normalized),
+      ])
 
       if (!guard.isLatest(token)) return
       records.value = nextRecords
+      prints.value = nextPrints
     } catch (err) {
       if (!guard.isLatest(token)) return
       const message = await parseApiError(err, 'Не удалось выполнить поиск')
       if (!guard.isLatest(token)) return
       records.value = []
+      prints.value = []
       error.value = message
       lastRequestedQuery = null
     } finally {
@@ -115,7 +141,7 @@ export function useCommandPaletteSearch(options: {
     query.value = normalized
     if (!options.isOpen.value) return
     if (normalized === lastRequestedQuery) return
-    void loadRecords(normalized)
+    void loadResults(normalized)
   }
 
   function hasExecutedSearch(search: string): boolean {
@@ -134,7 +160,7 @@ export function useCommandPaletteSearch(options: {
       debounceTimer = null
       if (!options.isOpen.value) return
       if (normalized === lastRequestedQuery) return
-      void loadRecords(normalized)
+      void loadResults(normalized)
     }, debounceMs)
   })
 
@@ -148,7 +174,7 @@ export function useCommandPaletteSearch(options: {
         return
       }
       query.value = ''
-      void loadRecords('')
+      void loadResults('')
     },
     { immediate: true },
   )
@@ -159,6 +185,7 @@ export function useCommandPaletteSearch(options: {
     query,
     commandResults,
     records,
+    prints,
     isLoading,
     error,
     isSearching,

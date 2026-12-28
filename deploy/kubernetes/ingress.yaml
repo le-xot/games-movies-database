@@ -1,6 +1,23 @@
 # Traefik ingress for `le-xot.dev` (HTTPS via Hetzner LB -> Traefik `websecure` with cert-manager
 # TLS, plus HTTP on `web` for ACME HTTP-01 coexistence and zero-downtime migration from cloudflared).
+# Uses a namespace-scoped ACME Issuer with `serviceType: ClusterIP` because `tenant-lexot`
+# forbids `NodePort` services (which the cluster-wide `ClusterIssuer/letsencrypt-prod` creates by default).
 # `dbx` is intentionally NOT exposed here — it is served privately through `cloudflared -> http://dbx:4224`.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: gmd-letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: gmd-letsencrypt-prod-account-key
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik
+            serviceType: ClusterIP
+---
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -8,8 +25,8 @@ metadata:
 spec:
   secretName: gmd-tls
   issuerRef:
-    name: letsencrypt-prod
-    kind: ClusterIssuer
+    name: gmd-letsencrypt-prod
+    kind: Issuer
   dnsNames:
     - le-xot.dev
 ---

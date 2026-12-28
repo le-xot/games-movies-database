@@ -114,20 +114,23 @@ describe('print-tree helpers', () => {
     expect(formatSourceHost('https://www.makerworld.com/en/models/123')).toBe('makerworld.com')
   })
 
-  it('hides empty prints section and 0 prints summary when folder has subfolders and no direct prints', () => {
-    const state = getPrintsSectionState({
-      childFolderCount: 2,
-      printCount: 0,
-      isPrintsLoading: false,
-      isFoldersLoading: false,
-      hasPrintsError: false,
-      hasFoldersError: false,
-      hasSearch: false,
-      selectedFolderId: 'root-1',
-    })
+  it('hides empty prints section and 0 prints summary in filesystem mode when folder or root has subfolders', () => {
+    for (const selectedFolderId of ['root-1', 'root'] as const) {
+      const state = getPrintsSectionState({
+        childFolderCount: 2,
+        printCount: 0,
+        isPrintsLoading: false,
+        isFoldersLoading: false,
+        hasPrintsError: false,
+        hasFoldersError: false,
+        hasSearch: false,
+        selectedFolderId,
+        includeSubfolders: false,
+      })
 
-    expect(state.showPrintsSection).toBe(false)
-    expect(state.summary).toBe('2 папки')
+      expect(state.showPrintsSection).toBe(false)
+      expect(state.summary).toBe('2 папки')
+    }
   })
 
   it('shows prints section and combined summary when folder has both subfolders and prints', () => {
@@ -140,48 +143,74 @@ describe('print-tree helpers', () => {
       hasFoldersError: false,
       hasSearch: false,
       selectedFolderId: 'root-1',
+      includeSubfolders: false,
     })
 
     expect(state.showPrintsSection).toBe(true)
     expect(state.summary).toBe('2 папки · 3 принта')
   })
 
-  it('shows leaf-folder empty state without subfolder hint when folder has no subfolders or prints', () => {
+  it('shows recursive empty state and 0 prints when includeSubfolders is on and all subfolders are empty', () => {
     const state = getPrintsSectionState({
-      childFolderCount: 0,
+      childFolderCount: 2,
       printCount: 0,
       isPrintsLoading: false,
       isFoldersLoading: false,
       hasPrintsError: false,
       hasFoldersError: false,
       hasSearch: false,
-      selectedFolderId: 'leaf-1',
+      selectedFolderId: 'root-1',
+      includeSubfolders: true,
     })
 
     expect(state.showPrintsSection).toBe(true)
-    expect(state.summary).toBe('0 принтов')
+    expect(state.summary).toBe('2 папки · 0 принтов')
     expect(state.emptyTitle).toBe('Здесь пока нет карточек')
-    expect(state.emptyDescription).toBe('В этой папке пока нет 3D-принтов.')
+    expect(state.emptyDescription).toBe('В этой папке и её подпапках пока нет 3D-принтов.')
   })
 
-  it('shows collection empty state on all prints when there are no folders or prints', () => {
-    const state = getPrintsSectionState({
-      childFolderCount: 0,
-      printCount: 0,
-      isPrintsLoading: false,
-      isFoldersLoading: false,
-      hasPrintsError: false,
-      hasFoldersError: false,
-      hasSearch: false,
-      selectedFolderId: undefined,
-    })
+  it('shows leaf-folder empty state without subfolder hint when folder has no subfolders or prints', () => {
+    for (const includeSubfolders of [false, true]) {
+      const state = getPrintsSectionState({
+        childFolderCount: 0,
+        printCount: 0,
+        isPrintsLoading: false,
+        isFoldersLoading: false,
+        hasPrintsError: false,
+        hasFoldersError: false,
+        hasSearch: false,
+        selectedFolderId: 'leaf-1',
+        includeSubfolders,
+      })
 
-    expect(state.showPrintsSection).toBe(true)
-    expect(state.summary).toBe('0 принтов')
-    expect(state.emptyTitle).toBe('Здесь пока нет карточек')
-    expect(state.emptyDescription).toBe(
-      'Добавьте первую карточку 3D-принта, чтобы начать коллекцию.',
-    )
+      expect(state.showPrintsSection).toBe(true)
+      expect(state.summary).toBe('0 принтов')
+      expect(state.emptyTitle).toBe('Здесь пока нет карточек')
+      expect(state.emptyDescription).toBe('В этой папке пока нет 3D-принтов.')
+    }
+  })
+
+  it('shows collection empty state on all prints even when empty folders exist', () => {
+    for (const childFolderCount of [0, 2]) {
+      const state = getPrintsSectionState({
+        childFolderCount,
+        printCount: 0,
+        isPrintsLoading: false,
+        isFoldersLoading: false,
+        hasPrintsError: false,
+        hasFoldersError: false,
+        hasSearch: false,
+        selectedFolderId: undefined,
+        includeSubfolders: false,
+      })
+
+      expect(state.showPrintsSection).toBe(true)
+      expect(state.summary).toBe(childFolderCount > 0 ? '2 папки · 0 принтов' : '0 принтов')
+      expect(state.emptyTitle).toBe('Здесь пока нет карточек')
+      expect(state.emptyDescription).toBe(
+        'Добавьте первую карточку 3D-принта, чтобы начать коллекцию.',
+      )
+    }
   })
 
   it('shows search empty state even while folders are loading or errored', () => {
@@ -194,6 +223,7 @@ describe('print-tree helpers', () => {
       hasFoldersError: true,
       hasSearch: true,
       selectedFolderId: 'root-1',
+      includeSubfolders: false,
     })
 
     expect(state.showPrintsSection).toBe(true)
@@ -212,6 +242,7 @@ describe('print-tree helpers', () => {
       hasFoldersError: false,
       hasSearch: false,
       selectedFolderId: 'root-1',
+      includeSubfolders: false,
     })
     expect(printsLoading.showPrintsSection).toBe(true)
     expect(printsLoading.summary).toBe('2 папки')
@@ -225,6 +256,7 @@ describe('print-tree helpers', () => {
       hasFoldersError: false,
       hasSearch: false,
       selectedFolderId: 'root-1',
+      includeSubfolders: false,
     })
     expect(foldersStillLoading.showPrintsSection).toBe(false)
     expect(foldersStillLoading.summary).toBe('')
@@ -238,6 +270,7 @@ describe('print-tree helpers', () => {
       hasFoldersError: false,
       hasSearch: false,
       selectedFolderId: 'leaf-1',
+      includeSubfolders: false,
     })
     expect(printsErrored.showPrintsSection).toBe(false)
     expect(printsErrored.summary).toBe('')
@@ -251,6 +284,7 @@ describe('print-tree helpers', () => {
       hasFoldersError: true,
       hasSearch: false,
       selectedFolderId: undefined,
+      includeSubfolders: false,
     })
     expect(foldersErroredWithPrints.showPrintsSection).toBe(true)
     expect(foldersErroredWithPrints.summary).toBe('3 принта')

@@ -29,7 +29,7 @@ export function usePrintsFolders() {
   })
 
   const folders = computed(() => query.data.value ?? [])
-  const isInitialLoading = computed(() => query.isLoading.value && query.data.value === undefined)
+  const isInitialLoading = computed(() => query.isPending.value && query.data.value === undefined)
   const isFetched = computed(() => query.status.value === 'success')
 
   return {
@@ -72,13 +72,21 @@ export function usePrintsList(params: MaybeRefOrGetter<PrintsFilterParams>) {
         }),
       )
     },
-    placeholderData: (previous) => previous,
+    placeholderData: (previous, previousEntry) => {
+      if (!previous || previous.length === 0) return undefined
+      const currentFolderKey = normalized.value.folderId ?? 'all'
+      const currentDepthKey = normalized.value.includeSubfolders ? 'deep' : 'flat'
+      if (previousEntry?.key[1] !== currentFolderKey || previousEntry?.key[2] !== currentDepthKey) {
+        return undefined
+      }
+      return previous
+    },
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,
   })
 
   const prints = computed(() => query.data.value ?? [])
-  const isInitialLoading = computed(() => query.isLoading.value && query.data.value === undefined)
+  const isInitialLoading = computed(() => query.isPending.value && query.data.value === undefined)
 
   return {
     prints,

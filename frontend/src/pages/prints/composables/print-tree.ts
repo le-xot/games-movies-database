@@ -13,6 +13,7 @@ export interface PrintsSectionStateInput {
   hasFoldersError: boolean
   hasSearch: boolean
   selectedFolderId: string | undefined
+  includeSubfolders: boolean
 }
 
 export interface PrintsSectionState {
@@ -195,9 +196,11 @@ export function formatSourceHost(sourceUrl: string): string {
 }
 
 export function getPrintsSectionState(input: PrintsSectionStateInput): PrintsSectionState {
+  const isFilesystemMode = input.selectedFolderId !== undefined && !input.includeSubfolders
   const canShowEmptyPrints =
     !input.hasPrintsError &&
     (input.hasSearch ||
+      !isFilesystemMode ||
       (input.childFolderCount === 0 && !input.isFoldersLoading && !input.hasFoldersError))
 
   const parts: string[] = []
@@ -216,9 +219,11 @@ export function getPrintsSectionState(input: PrintsSectionStateInput): PrintsSec
 
   const emptyDescription = input.hasSearch
     ? 'Попробуйте другой запрос или очистите фильтр поиска.'
-    : input.selectedFolderId !== undefined
-      ? 'В этой папке пока нет 3D-принтов.'
-      : 'Добавьте первую карточку 3D-принта, чтобы начать коллекцию.'
+    : input.selectedFolderId === undefined
+      ? 'Добавьте первую карточку 3D-принта, чтобы начать коллекцию.'
+      : input.includeSubfolders && input.childFolderCount > 0
+        ? 'В этой папке и её подпапках пока нет 3D-принтов.'
+        : 'В этой папке пока нет 3D-принтов.'
 
   return {
     summary: parts.join(' · '),

@@ -357,6 +357,7 @@ const sectionState = computed(() =>
     hasFoldersError: Boolean(foldersError.value),
     hasSearch: hasSearch.value,
     selectedFolderId: selectedFolderId.value,
+    includeSubfolders: includeSubfolders.value,
   }),
 )
 </script>

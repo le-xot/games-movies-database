@@ -1,6 +1,18 @@
-# Traefik ingress for `le-xot.dev` behind lexot's Cloudflare Tunnel (`cloudflared -> http://traefik.traefik.svc:80`).
-# TLS is terminated at Cloudflare Edge; no cert-manager Certificate is needed.
+# Traefik ingress for `le-xot.dev` (HTTPS via Hetzner LB -> Traefik `websecure` with cert-manager
+# TLS, plus HTTP on `web` for ACME HTTP-01 coexistence and zero-downtime migration from cloudflared).
 # `dbx` is intentionally NOT exposed here — it is served privately through `cloudflared -> http://dbx:4224`.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: gmd-tls
+spec:
+  secretName: gmd-tls
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  dnsNames:
+    - le-xot.dev
+---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
@@ -35,3 +47,33 @@ spec:
       services:
         - name: frontend
           port: 8080
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: gmd-https
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`le-xot.dev`) && PathPrefix(`/api`)
+      kind: Rule
+      middlewares:
+        - name: gmd-compress
+      services:
+        - name: backend
+          port: 3000
+    - match: Host(`le-xot.dev`) && PathPrefix(`/ws`)
+      kind: Rule
+      services:
+        - name: backend
+          port: 3000
+    - match: Host(`le-xot.dev`)
+      kind: Rule
+      middlewares:
+        - name: gmd-compress
+      services:
+        - name: frontend
+          port: 8080
+  tls:
+    secretName: gmd-tls

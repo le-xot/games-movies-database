@@ -1,32 +1,61 @@
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import {
+  fetchPrintsList,
+  normalizePrintsParams,
+  printsFoldersQueryOptions,
+  printsListQueryKey,
+  PRINTS_GC_TIME_MS,
+  PRINTS_STALE_TIME_MS,
+  type PrintsFilterParams,
+} from '@/composables/prints-prefetch'
+import {
   PRINTS_DETAIL_QUERY_KEY,
   PRINTS_FOLDERS_QUERY_KEY,
   PRINTS_LIST_QUERY_KEY,
 } from '@/composables/query-keys'
 import { assertOk, unwrap } from '@/lib/api'
+import { getDescendantFolderIds } from '@/pages/prints/composables/print-tree'
 import { useApi } from '@/stores/use-api'
 import type { PrintCoverDto, PrintFileDto, PrintFolderDto, PrintItemDto } from '@/lib/api'
 
-export interface PrintsFilterParams {
-  folderId: string | undefined
-  includeSubfolders: boolean
-  search: string
-}
+function derivePrintsFromAllCache(
+  queryCache: ReturnType<typeof useQueryCache>,
+  params: PrintsFilterParams,
+): PrintItemDto[] | undefined {
+  if (params.search !== '') return undefined
 
-const STALE_TIME_MS = 60_000
-const GC_TIME_MS = 5 * 60_000
+  const allEntry = queryCache.get<PrintItemDto[]>(
+    printsListQueryKey({ folderId: undefined, includeSubfolders: false, search: '' }),
+  )
+  if (!allEntry || allEntry.state.value.status !== 'success' || allEntry.stale) {
+    return undefined
+  }
+
+  const allPrints = allEntry.state.value.data
+  if (params.folderId === undefined) return allPrints
+
+  if (params.folderId === 'root') {
+    return params.includeSubfolders ? allPrints : allPrints.filter((item) => item.folderId === null)
+  }
+
+  if (!params.includeSubfolders) {
+    return allPrints.filter((item) => item.folderId === params.folderId)
+  }
+
+  const foldersEntry = queryCache.get<PrintFolderDto[]>([PRINTS_FOLDERS_QUERY_KEY])
+  if (!foldersEntry || foldersEntry.state.value.status !== 'success' || foldersEntry.stale) {
+    return undefined
+  }
+
+  const descendantIds = getDescendantFolderIds(foldersEntry.state.value.data, params.folderId)
+  return allPrints.filter((item) => item.folderId !== null && descendantIds.has(item.folderId))
+}
 
 export function usePrintsFolders() {
   const api = useApi()
 
-  const query = useQuery<PrintFolderDto[]>({
-    key: [PRINTS_FOLDERS_QUERY_KEY],
-    query: () => unwrap(api.prints.folders.get()),
-    staleTime: STALE_TIME_MS,
-    gcTime: GC_TIME_MS,
-  })
+  const query = useQuery<PrintFolderDto[]>(printsFoldersQueryOptions(api))
 
   const folders = computed(() => query.data.value ?? [])
   const isInitialLoading = computed(
@@ -45,46 +74,30 @@ export function usePrintsFolders() {
 
 export function usePrintsList(params: MaybeRefOrGetter<PrintsFilterParams>) {
   const api = useApi()
+  const queryCache = useQueryCache()
 
-  const normalized = computed(() => {
-    const raw = toValue(params)
-    return {
-      folderId: raw.folderId,
-      includeSubfolders: raw.includeSubfolders,
-      search: raw.search.trim(),
-    }
-  })
+  const normalized = computed(() => normalizePrintsParams(toValue(params)))
 
   const query = useQuery<PrintItemDto[]>({
-    key: () => [
-      PRINTS_LIST_QUERY_KEY,
-      normalized.value.folderId ?? 'all',
-      normalized.value.includeSubfolders ? 'deep' : 'flat',
-      normalized.value.search,
-    ],
-    query: () => {
-      const current = normalized.value
-      return unwrap(
-        api.prints.get({
-          query: {
-            ...(current.folderId !== undefined ? { folderId: current.folderId } : {}),
-            includeSubfolders: current.includeSubfolders,
-            ...(current.search !== '' ? { search: current.search } : {}),
-          },
-        }),
-      )
-    },
+    key: () => printsListQueryKey(normalized.value),
+    query: () => fetchPrintsList(api, normalized.value),
     placeholderData: (previous, previousEntry) => {
-      if (!previous || previous.length === 0) return undefined
-      const currentFolderKey = normalized.value.folderId ?? 'all'
-      const currentDepthKey = normalized.value.includeSubfolders ? 'deep' : 'flat'
-      if (previousEntry?.key[1] !== currentFolderKey || previousEntry?.key[2] !== currentDepthKey) {
-        return undefined
+      const current = normalized.value
+      const [, currentFolderKey, currentDepthKey] = printsListQueryKey(current)
+
+      if (
+        previous &&
+        previous.length > 0 &&
+        previousEntry?.key[1] === currentFolderKey &&
+        previousEntry?.key[2] === currentDepthKey
+      ) {
+        return previous
       }
-      return previous
+
+      return derivePrintsFromAllCache(queryCache, current)
     },
-    staleTime: STALE_TIME_MS,
-    gcTime: GC_TIME_MS,
+    staleTime: PRINTS_STALE_TIME_MS,
+    gcTime: PRINTS_GC_TIME_MS,
   })
 
   const prints = computed(() => query.data.value ?? [])
@@ -110,8 +123,8 @@ export function usePrintDetail(printId: MaybeRefOrGetter<string | undefined>) {
     key: () => [PRINTS_DETAIL_QUERY_KEY, normalizedId.value],
     query: () => unwrap(api.prints({ id: normalizedId.value }).get()),
     enabled: () => normalizedId.value.length > 0,
-    staleTime: STALE_TIME_MS,
-    gcTime: GC_TIME_MS,
+    staleTime: PRINTS_STALE_TIME_MS,
+    gcTime: PRINTS_GC_TIME_MS,
   })
 
   return {

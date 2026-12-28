@@ -28,16 +28,14 @@ const warmedImageUrls = new Set<string>()
 const inflightImages = new Set<HTMLImageElement>()
 
 /**
- * Прогревает картинку в memory cache браузера до появления `<img>` в DOM,
- * чтобы `isImageReady()` сразу вернул `true` и постер открылся без фейда.
- * При ошибке загрузки URL снимается из кэша прогретых, чтобы следующая попытка
- * могла повторить загрузку.
+ * Прогревает картинку по готовому URL (например `/api/prints/covers/...` или `/api/img?...`)
+ * в memory cache браузера до появления `<img>` в DOM, чтобы `isImageReady()` сразу
+ * вернул `true` и картинка открылась в первом же кадре. При ошибке URL снимается
+ * из кэша прогретых, чтобы следующая попытка могла повторить загрузку.
  */
-export function preloadImage(originalUrl?: string | null, variant?: ImageVariant): void {
-  if (!originalUrl || typeof Image === 'undefined') return
-
-  const src = getImageUrl(originalUrl, variant)
-  if (!src || warmedImageUrls.has(src)) return
+export function preloadImageUrl(src?: string | null): void {
+  if (!src || typeof Image === 'undefined') return
+  if (warmedImageUrls.has(src)) return
 
   warmedImageUrls.add(src)
 
@@ -70,4 +68,12 @@ export function preloadImage(originalUrl?: string | null, variant?: ImageVariant
   if (isImageReady(image)) {
     cleanup()
   }
+}
+
+/**
+ * Прогревает внешнюю картинку через `/api/img` прокси в memory cache браузера.
+ */
+export function preloadImage(originalUrl?: string | null, variant?: ImageVariant): void {
+  if (!originalUrl) return
+  preloadImageUrl(getImageUrl(originalUrl, variant))
 }

@@ -26,7 +26,7 @@ frontend/src/
 │   ├── suggestion/# SuggestionCard, SuggestionItemCard (общие для pages/suggestion и pages/studio)
 │   ├── ui/        # shadcn-vue primitives (managed, do not edit)
 │   └── user/      # UserAvatar
-├── composables/   # Plain composables (useWebSocket, ws-handlers, websocket-resync, useTelegramLink, useWordleNotification, useStats, useSuggestion, suggestion-groups, media-prefetch, useRecordMutations, useScrollContainer, useLazyMount, query-keys, factories/)
+├── composables/   # Plain composables (useWebSocket, ws-handlers, websocket-resync, useTelegramLink, useWordleNotification, useStats, useSuggestion, suggestion-groups, media-prefetch, prints-prefetch, useRecordMutations, useScrollContainer, useLazyMount, query-keys, factories/)
 ├── lib/           # Eden API client (api.ts), реестры (genre-keys, genre-registry, platform-registry, workspaces, record-vocabulary, storage-keys, user-customization), cn()
 ├── pages/         # Route components (изолированные feature-папки, PascalCase .vue; админка — pages/studio/*, жанры — pages/media/MediaPage.vue + genre-stores.ts)
 ├── router/        # Vue Router config + route paths
@@ -94,6 +94,7 @@ frontend/src/
 | `useSuggestion`         | Разделяемый `defineQuery` предложки и её мутаций (Suggestion + Studio)          |
 | `suggestion-groups`     | Чистая группировка и сортировка ленты советов                                   |
 | `media-prefetch`        | Прогрев записей и первых постеров жанра до клика                                |
+| `prints-prefetch`       | Прогрев папок, списков и первых обложек 3D-мастерской до клика                  |
 | `createEventCoalescer`  | Debounced event batching for WebSocket updates                                  |
 | `websocket-resync`      | Догоняющий рефетч после реконнекта                                              |
 | `query-keys`            | Канонические корни ключей кэша `@pinia/colada`                                  |

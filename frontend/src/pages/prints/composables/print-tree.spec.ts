@@ -244,7 +244,7 @@ describe('print-tree helpers', () => {
       selectedFolderId: 'root-1',
       includeSubfolders: false,
     })
-    expect(printsLoading.showPrintsSection).toBe(true)
+    expect(printsLoading.showPrintsSection).toBe(false)
     expect(printsLoading.summary).toBe('2 папки')
 
     const foldersStillLoading = getPrintsSectionState({

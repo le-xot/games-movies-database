@@ -2,7 +2,6 @@
 import { FolderRoot, FolderPlus, Layers } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { Skeleton } from '@/components/ui/skeleton'
 import PrintFolderTreeNode from '@/pages/prints/components/PrintFolderTreeNode.vue'
 import type { PrintFolderDto } from '@/lib/api'
 import type { PrintFolderNode } from '@/pages/prints/composables/print-tree'
@@ -17,6 +16,7 @@ defineProps<{
 
 const emit = defineEmits<{
   select: [folderId: string | undefined]
+  prefetch: [folderId: string | undefined]
   toggleExpand: [folderId: string]
   createFolder: [parentId: string | null]
   editFolder: [folder: PrintFolderDto]
@@ -55,6 +55,8 @@ const emit = defineEmits<{
             ? 'text-foreground bg-sky-500/15 font-medium ring-1 ring-sky-500/30 ring-inset'
             : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
         "
+        @mouseenter="emit('prefetch', undefined)"
+        @focusin="emit('prefetch', undefined)"
         @click="emit('select', undefined)"
       >
         <Layers class="size-4 shrink-0 text-sky-400" aria-hidden="true" />
@@ -69,6 +71,8 @@ const emit = defineEmits<{
             ? 'text-foreground bg-sky-500/15 font-medium ring-1 ring-sky-500/30 ring-inset'
             : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.06]'
         "
+        @mouseenter="emit('prefetch', 'root')"
+        @focusin="emit('prefetch', 'root')"
         @click="emit('select', 'root')"
       >
         <FolderRoot class="size-4 shrink-0 text-sky-400/80" aria-hidden="true" />
@@ -76,17 +80,13 @@ const emit = defineEmits<{
       </button>
     </nav>
 
-    <Separator class="bg-white/[0.06]" />
+    <Separator v-if="!isLoading || tree.length > 0" class="bg-white/[0.06]" />
 
-    <div v-if="isLoading" class="flex flex-col gap-1.5 px-1">
-      <Skeleton v-for="n in 4" :key="n" class="h-7 w-full rounded-md" aria-hidden="true" />
-    </div>
-
-    <div v-else-if="tree.length === 0" class="text-muted-foreground px-2 py-2 text-xs">
+    <div v-if="!isLoading && tree.length === 0" class="text-muted-foreground px-2 py-2 text-xs">
       Папок пока нет
     </div>
 
-    <div v-else class="flex flex-col gap-0.5">
+    <div v-else-if="tree.length > 0" class="flex flex-col gap-0.5">
       <PrintFolderTreeNode
         v-for="node in tree"
         :key="node.folder.id"
@@ -96,6 +96,7 @@ const emit = defineEmits<{
         :depth="0"
         :is-admin="isAdmin"
         @select="emit('select', $event)"
+        @prefetch="emit('prefetch', $event)"
         @toggle-expand="emit('toggleExpand', $event)"
         @create-child="emit('createFolder', $event)"
         @edit-folder="emit('editFolder', $event)"

@@ -22,6 +22,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   select: [folderId: string]
+  prefetch: [folderId: string]
   toggleExpand: [folderId: string]
   createChild: [parentId: string]
   editFolder: [folder: PrintFolderDto]
@@ -59,6 +60,8 @@ const isSelected = computed(() => props.selectedFolderId === props.node.folder.i
       <button
         type="button"
         class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1.5 text-left text-sm"
+        @mouseenter="emit('prefetch', node.folder.id)"
+        @focusin="emit('prefetch', node.folder.id)"
         @click="emit('select', node.folder.id)"
       >
         <FolderOpen
@@ -121,6 +124,7 @@ const isSelected = computed(() => props.selectedFolderId === props.node.folder.i
         :depth="depth + 1"
         :is-admin="isAdmin"
         @select="emit('select', $event)"
+        @prefetch="emit('prefetch', $event)"
         @toggle-expand="emit('toggleExpand', $event)"
         @create-child="emit('createChild', $event)"
         @edit-folder="emit('editFolder', $event)"

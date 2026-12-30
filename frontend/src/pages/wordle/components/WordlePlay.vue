@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ArrowRight, ChevronUp, LogIn } from '@lucide/vue'
+import { ArrowRight, ChevronUp, Clock, LogIn } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue'
+import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -37,6 +39,7 @@ const {
   leaderboard,
   practiceState,
   practiceError,
+  practiceStartError,
   isPracticeLoading,
   isStartingPractice,
   guessCells,
@@ -48,16 +51,21 @@ const {
 } = toRefs(wordle)
 
 const loginDialog = useLoginDialog()
+const isDesktopRail = useMediaQuery('(min-width: 1024px)')
 
 const railTab = ref<WordleRailTab>('today')
 const isMobileSheetOpen = ref(false)
-const timeLeft = ref<number | null>(null)
+const nextWordAt = ref<number | null>(null)
+const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
 
 watch(
   () => state.value?.msUntilNextWord,
   (ms) => {
-    if (typeof ms === 'number') timeLeft.value = ms
+    if (typeof ms === 'number') {
+      now.value = Date.now()
+      nextWordAt.value = now.value + ms
+    }
   },
   { immediate: true },
 )
@@ -73,9 +81,9 @@ watch(
 
 // Автостарт тренировки только когда раунда точно нет (`null`), не пока запрос ещё грузится (`undefined`).
 watch(
-  [isPractice, practiceState, practiceError, isPracticeLoading],
+  [isPractice, practiceState, practiceError, practiceStartError, isPracticeLoading],
   () => {
-    if (!isPractice.value || practiceError.value) return
+    if (!isPractice.value || practiceError.value || practiceStartError.value) return
     if (practiceState.value === null && !isPracticeLoading.value && !isStartingPractice.value) {
       void wordle.startNewPracticeRound()
     }
@@ -83,24 +91,42 @@ watch(
   { immediate: true },
 )
 
+const shouldTickCountdown = computed(
+  () => !isGuest.value && !isPractice.value && nextWordAt.value !== null,
+)
+
+function stopCountdownTimer() {
+  if (timer) {
+    clearInterval(timer)
+    timer = undefined
+  }
+}
+
+function tickCountdown() {
+  now.value = Date.now()
+  if (nextWordAt.value !== null && nextWordAt.value <= now.value) {
+    nextWordAt.value = now.value + 60_000
+    wordle.resetLocalInput()
+    void wordle.refreshAll()
+  }
+}
+
+watch(
+  shouldTickCountdown,
+  (active) => {
+    stopCountdownTimer()
+    if (!active) return
+    tickCountdown()
+    timer = setInterval(tickCountdown, 1000)
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
   if (state.value) void wordle.refreshAll()
-
-  timer = setInterval(() => {
-    if (timeLeft.value === null || timeLeft.value <= 0) return
-
-    timeLeft.value -= 1000
-    if (timeLeft.value <= 0) {
-      timeLeft.value = 60_000
-      wordle.resetLocalInput()
-      void wordle.refreshAll()
-    }
-  }, 1000)
 })
 
-onBeforeUnmount(() => {
-  if (timer) clearInterval(timer)
-})
+onBeforeUnmount(stopCountdownTimer)
 
 const isGuestDailyLocked = computed(() => isGuest.value && !isPractice.value)
 
@@ -124,8 +150,9 @@ useWordleKeyboard({
 })
 
 const countdown = computed(() => {
-  if (timeLeft.value === null) return ''
-  const totalSeconds = Math.floor(timeLeft.value / 1000)
+  if (nextWordAt.value === null) return ''
+  const remainingMs = Math.max(nextWordAt.value - now.value, 0)
+  const totalSeconds = Math.floor(remainingMs / 1000)
   const hours = Math.floor(totalSeconds / 3600)
   const minutes = Math.floor((totalSeconds % 3600) / 60)
   const seconds = totalSeconds % 60
@@ -148,11 +175,7 @@ function openSheet(tab: WordleRailTab) {
 <template>
   <div
     class="wordle-play flex flex-col overflow-hidden"
-    :class="
-      props.miniApp
-        ? 'h-[calc(var(--tg-viewport-stable-height,100dvh)-16px)]'
-        : 'h-[calc(100dvh-49px)]'
-    "
+    :class="props.miniApp ? 'min-h-0 flex-1' : 'h-[calc(100dvh-3rem-1px)]'"
     :data-wordle-practice="isPractice ? '' : undefined"
   >
     <h1 class="sr-only">Вордли — слово дня</h1>
@@ -170,11 +193,14 @@ function openSheet(tab: WordleRailTab) {
         <WordleCommandBar :countdown="countdown" :mini-app="props.miniApp" />
 
         <section
+          id="wordle-mode-panel"
+          role="tabpanel"
+          :aria-labelledby="isPractice ? 'wordle-mode-tab-practice' : 'wordle-mode-tab-daily'"
           class="flex min-h-0 flex-1 flex-col items-center justify-between gap-2.5 pt-2 sm:py-4"
           :class="
             props.miniApp
               ? 'px-0 pb-1'
-              : 'px-3 pb-[max(8px,env(safe-area-inset-bottom))] sm:px-6 lg:justify-center lg:gap-4'
+              : 'px-1.5 pb-[max(8px,env(safe-area-inset-bottom))] sm:px-4 lg:justify-center lg:gap-4'
           "
         >
           <WordleVerdictRow v-if="!isGuestDailyLocked" />
@@ -195,7 +221,10 @@ function openSheet(tab: WordleRailTab) {
                   {{ dailySummary.total }}
                 </strong>
                 чел. ·
-                <strong class="font-mono font-semibold text-[#68b062] tabular-nums">
+                <strong
+                  class="font-mono font-semibold tabular-nums"
+                  :class="dailySummary.winRate > 0 ? 'text-[#68b062]' : 'text-muted-foreground'"
+                >
                   {{ dailySummary.winRate }}%
                 </strong>
                 угадали. Войди, чтобы тоже попасть в таблицу и копить серию.
@@ -206,10 +235,7 @@ function openSheet(tab: WordleRailTab) {
               </p>
             </div>
             <div class="flex flex-wrap items-center justify-center gap-3">
-              <Button
-                class="bg-foreground text-background hover:bg-foreground/90 gap-2"
-                @click="loginDialog.open()"
-              >
+              <Button class="gap-2" @click="loginDialog.open()">
                 <LogIn class="size-4" aria-hidden="true" />
                 Войти и сыграть
               </Button>
@@ -223,19 +249,37 @@ function openSheet(tab: WordleRailTab) {
           <!-- Ошибка загрузки слова дня -->
           <div
             v-else-if="!isPractice && stateError && !state"
-            class="flex flex-1 flex-col items-center justify-center gap-3"
+            class="flex flex-1 items-center justify-center"
           >
-            <p class="text-muted-foreground text-sm">Не удалось загрузить игру</p>
-            <Button variant="secondary" @click="wordle.refetchState()">Повторить</Button>
+            <ErrorRetry
+              variant="block"
+              message="Не удалось загрузить игру"
+              @retry="wordle.refetchState()"
+            />
           </div>
 
           <!-- Ошибка загрузки тренировки -->
           <div
-            v-else-if="isPractice && practiceError"
-            class="flex flex-1 flex-col items-center justify-center gap-3"
+            v-else-if="isPractice && practiceError && !practiceState"
+            class="flex flex-1 items-center justify-center"
           >
-            <p class="text-muted-foreground text-sm">Не удалось загрузить тренировку</p>
-            <Button variant="secondary" @click="wordle.refetchPractice()">Повторить</Button>
+            <ErrorRetry
+              variant="block"
+              message="Не удалось загрузить тренировку"
+              @retry="wordle.refetchPractice()"
+            />
+          </div>
+
+          <!-- Ошибка старта нового раунда тренировки -->
+          <div
+            v-else-if="isPractice && !practiceState && practiceStartError"
+            class="flex flex-1 items-center justify-center"
+          >
+            <ErrorRetry
+              variant="block"
+              message="Не удалось начать тренировку"
+              @retry="wordle.startNewPracticeRound()"
+            />
           </div>
 
           <!-- 100% сохранённый игровой блок: WordleBoard + WordleKeyboard -->
@@ -273,7 +317,7 @@ function openSheet(tab: WordleRailTab) {
             <div class="flex items-center gap-1">
               <button
                 type="button"
-                class="hover:text-foreground inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2 transition-colors"
+                class="hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 @click="openSheet('today')"
               >
                 <ChevronUp class="text-muted-foreground size-3.5" aria-hidden="true" />
@@ -286,7 +330,7 @@ function openSheet(tab: WordleRailTab) {
               <button
                 v-if="!isGuest"
                 type="button"
-                class="hover:text-foreground inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2 transition-colors"
+                class="hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 @click="openSheet('stats')"
               >
                 <span>Статистика</span>
@@ -300,7 +344,7 @@ function openSheet(tab: WordleRailTab) {
 
               <button
                 type="button"
-                class="hover:text-foreground inline-flex min-h-11 cursor-pointer items-center rounded-md px-2 transition-colors"
+                class="hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 cursor-pointer items-center rounded-md px-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 @click="openSheet('leaders')"
               >
                 Лидеры
@@ -308,9 +352,11 @@ function openSheet(tab: WordleRailTab) {
             </div>
 
             <span
-              v-if="!isGuest && countdown"
-              class="text-muted-foreground pr-1 font-mono text-xs tabular-nums sm:hidden"
+              v-if="!isPractice && !isGuest && countdown"
+              aria-label="До нового слова"
+              class="text-muted-foreground inline-flex items-center gap-1 pr-1 font-mono text-xs tabular-nums sm:hidden"
             >
+              <Clock class="size-3" aria-hidden="true" />
               {{ countdown }}
             </span>
           </div>
@@ -318,7 +364,7 @@ function openSheet(tab: WordleRailTab) {
       </div>
 
       <!-- ПРАВАЯ КОЛОНКА НА ДЕСКТОПЕ: начинается вровень от AppTopBar -->
-      <aside v-if="!props.miniApp" aria-label="Сводка Вордли" class="hidden min-h-0 lg:block">
+      <aside v-if="!props.miniApp && isDesktopRail" aria-label="Сводка Вордли" class="min-h-0">
         <WordleRail v-model="railTab" preview-mode="popover" />
       </aside>
     </div>
@@ -343,19 +389,19 @@ function openSheet(tab: WordleRailTab) {
 <style scoped>
 .wordle-play {
   --wordle-gap: clamp(4px, 0.55dvh, 6px);
-  --wordle-tile: clamp(34px, calc((100dvh - 255px) / 9.8), 52px);
+  --wordle-tile: clamp(32px, calc((100dvh - 275px) / 9.2), 52px);
   --wordle-tile-sm: clamp(40px, calc((100dvh - 250px) / 9.4), 68px);
-  --wordle-letter: clamp(17px, calc(var(--wordle-tile) * 0.46), 24px);
+  --wordle-letter: clamp(16px, calc(var(--wordle-tile) * 0.46), 24px);
   --wordle-letter-sm: clamp(20px, calc(var(--wordle-tile-sm) * 0.46), 32px);
-  --wordle-key: clamp(34px, calc((100dvh - 255px) / 11.2), 48px);
-  --wordle-key-text: clamp(12px, calc(var(--wordle-key) * 0.3), 15px);
-  --wordle-key-icon: clamp(16px, calc(var(--wordle-key) * 0.42), 20px);
+  --wordle-key: clamp(44px, calc((100dvh - 255px) / 10.2), 50px);
+  --wordle-key-text: clamp(13px, calc(var(--wordle-key) * 0.3), 15px);
+  --wordle-key-icon: clamp(17px, calc(var(--wordle-key) * 0.42), 20px);
   --wordle-keyboard-width: 580px;
 }
 
 @media (min-width: 640px) {
   .wordle-play {
-    --wordle-key: clamp(36px, calc((100dvh - 250px) / 11.0), 62px);
+    --wordle-key: clamp(44px, calc((100dvh - 250px) / 11.0), 62px);
     --wordle-key-text: clamp(13px, calc(var(--wordle-key) * 0.28), 17px);
     --wordle-key-icon: clamp(18px, calc(var(--wordle-key) * 0.38), 24px);
   }

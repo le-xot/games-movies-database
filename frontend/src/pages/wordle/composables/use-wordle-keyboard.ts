@@ -40,6 +40,13 @@ export function isNonKeyboardInteractiveTarget(target: unknown): boolean {
   )
 }
 
+export function hasOpenOverlay(): boolean {
+  if (typeof document === 'undefined') return false
+  return Boolean(
+    document.querySelector('[role="dialog"], [data-slot="popover-content"][data-state="open"]'),
+  )
+}
+
 export function resolveWordleLetter(event: Pick<KeyboardEvent, 'key' | 'code'>): string | null {
   const key = event.key.toLowerCase()
   if (/^[а-яё]$/.test(key)) return key
@@ -50,6 +57,7 @@ export function resolveWordleLetter(event: Pick<KeyboardEvent, 'key' | 'code'>):
 export function useWordleKeyboard(handlers: WordleKeyboardHandlers) {
   function handleKeydown(event: KeyboardEvent) {
     if (isEditableTarget(event.target)) return
+    if (hasOpenOverlay()) return
     if (event.ctrlKey || event.metaKey || event.altKey) return
 
     if (event.key === 'Enter') {

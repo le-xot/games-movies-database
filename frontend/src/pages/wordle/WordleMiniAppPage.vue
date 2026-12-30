@@ -3,6 +3,7 @@ import { storeToRefs } from 'pinia'
 import { ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { prepareTelegramMiniApp } from '@/lib/telegram-webapp'
+import WordleLoadingSkeleton from '@/pages/wordle/components/WordleLoadingSkeleton.vue'
 import WordlePlay from '@/pages/wordle/components/WordlePlay.vue'
 import { ROUTER_PATHS } from '@/router/router-paths'
 import { useUser } from '@/stores/use-user'
@@ -37,8 +38,10 @@ async function retry() {
   <div class="wordle-miniapp">
     <WordlePlay v-if="isLoggedIn" mini-app />
 
-    <div v-else-if="!isPending" class="wordle-fallback">
-      <p class="text-base font-medium">Не удалось подтвердить вход через Telegram</p>
+    <WordleLoadingSkeleton v-else-if="isPending" mini-app />
+
+    <div v-else class="wordle-fallback">
+      <h1 class="text-base font-semibold">Не удалось подтвердить вход через Telegram</h1>
       <p class="text-muted-foreground text-sm">
         Открой игру из бота — или продолжи на сайте, там всё то же самое.
       </p>
@@ -56,20 +59,13 @@ async function retry() {
 
 <style scoped>
 /* Mini App сам себе оболочка: ни шапки, ни сайдбара, только доска и клавиатура.
-   Отступы — под «чёлку» снизу у iPhone, её Telegram не компенсирует. */
-/* Telegram кладёт в `--tg-viewport-stable-height` высоту окна без скачков при
-   появлении нижней панели; вне Telegram остаётся 100dvh. */
+   Отступы учитывают безопасные зоны сверху (Telegram content inset / notch) и снизу. */
 .wordle-miniapp {
   display: flex;
   flex-direction: column;
-  min-height: var(--tg-viewport-stable-height, 100dvh);
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-}
-
-/* На сайте высота считается за вычетом шапки и паддингов контейнера — здесь их
-   нет, поэтому отдаём почти весь экран игре. */
-.wordle-miniapp :deep(.wordle-play) {
-  min-height: calc(var(--tg-viewport-stable-height, 100dvh) - 60px);
+  height: var(--tg-viewport-stable-height, 100dvh);
+  padding: calc(8px + var(--tg-content-safe-area-inset-top, env(safe-area-inset-top, 0px))) 10px
+    calc(8px + env(safe-area-inset-bottom));
 }
 
 .wordle-fallback {

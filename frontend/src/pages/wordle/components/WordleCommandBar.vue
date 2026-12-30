@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Flag, Flame, Lock, RotateCcw } from '@lucide/vue'
-import { computed, onBeforeUnmount, ref, toRefs, watch } from 'vue'
+import { computed, nextTick, ref, toRefs } from 'vue'
 import { WordleGameStatus } from '@/lib/api'
 import WordleNotificationPopover from '@/pages/wordle/components/WordleNotificationPopover.vue'
 import WordleRulesDialog from '@/pages/wordle/components/WordleRulesDialog.vue'
+import { usePracticeConfirm } from '@/pages/wordle/composables/use-practice-confirm'
 import { useWordle } from '@/pages/wordle/composables/use-wordle'
 import { formatWordleDateLong } from '@/pages/wordle/constants/wordle-constants'
 import type { WordleMode } from '@/pages/wordle/composables/use-wordle'
@@ -26,52 +27,10 @@ const {
   isGivingUpPractice,
 } = toRefs(wordle)
 
-// Двухшаговое подтверждение для «Сдаться» / «Другое слово», если уже сделаны попытки или есть серия.
-const pendingAction = ref<'give-up' | 'next' | null>(null)
-let confirmTimer: ReturnType<typeof setTimeout> | undefined
+const { pendingAction, canGiveUp, handleGiveUp, handleNextPractice } = usePracticeConfirm()
 
-function clearPendingAction() {
-  if (confirmTimer) {
-    clearTimeout(confirmTimer)
-    confirmTimer = undefined
-  }
-  pendingAction.value = null
-}
-
-function armConfirm(action: 'give-up' | 'next') {
-  clearPendingAction()
-  pendingAction.value = action
-  confirmTimer = setTimeout(() => {
-    pendingAction.value = null
-  }, 3000)
-}
-
-const hasActivePracticeProgress = computed(
-  () =>
-    !isFinished.value &&
-    ((practiceState.value?.attempts ?? 0) > 0 || (practiceState.value?.sessionStreak ?? 0) > 0),
-)
-
-function handleGiveUp() {
-  if (hasActivePracticeProgress.value && pendingAction.value !== 'give-up') {
-    armConfirm('give-up')
-    return
-  }
-  clearPendingAction()
-  void wordle.giveUpCurrentPractice()
-}
-
-function handleNextPractice() {
-  if (hasActivePracticeProgress.value && pendingAction.value !== 'next') {
-    armConfirm('next')
-    return
-  }
-  clearPendingAction()
-  void wordle.startNewPracticeRound()
-}
-
-watch([mode, () => practiceState.value?.attempts, isFinished], clearPendingAction)
-onBeforeUnmount(clearPendingAction)
+const dailyTabRef = ref<HTMLButtonElement | null>(null)
+const practiceTabRef = ref<HTMLButtonElement | null>(null)
 
 const dailyBadge = computed(() => {
   const current = state.value
@@ -83,17 +42,27 @@ const dailyBadge = computed(() => {
 
 const practiceStreak = computed(() => practiceState.value?.sessionStreak ?? 0)
 const dateLabel = computed(() => (state.value?.date ? formatWordleDateLong(state.value.date) : ''))
-const canGiveUp = computed(
-  () =>
-    isPractice.value &&
-    !isFinished.value &&
-    !isPracticeLoading.value &&
-    !isStartingPractice.value &&
-    Boolean(practiceState.value),
-)
 
 function selectMode(next: WordleMode) {
   wordle.setMode(next)
+}
+
+function onModeTabKeydown(event: KeyboardEvent) {
+  let target: WordleMode | null = null
+  if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+    target = mode.value === 'daily' ? 'practice' : 'daily'
+  } else if (event.key === 'Home') {
+    target = 'daily'
+  } else if (event.key === 'End') {
+    target = 'practice'
+  }
+  if (!target) return
+  event.preventDefault()
+  selectMode(target)
+  void nextTick(() => {
+    const el = target === 'daily' ? dailyTabRef.value : practiceTabRef.value
+    el?.focus()
+  })
 }
 </script>
 
@@ -102,11 +71,20 @@ function selectMode(next: WordleMode) {
     class="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08]"
     :class="miniApp ? 'px-1' : 'px-3 sm:px-5'"
   >
-    <div role="tablist" aria-label="Режим игры" class="flex h-full items-center gap-4 sm:gap-5">
+    <div
+      role="tablist"
+      aria-label="Режим игры"
+      class="flex h-full items-center gap-4 sm:gap-5"
+      @keydown="onModeTabKeydown"
+    >
       <button
+        id="wordle-mode-tab-daily"
+        ref="dailyTabRef"
         type="button"
         role="tab"
+        aria-controls="wordle-mode-panel"
         :aria-selected="mode === 'daily'"
+        :tabindex="mode === 'daily' ? 0 : -1"
         class="focus-visible:ring-ring relative flex h-full cursor-pointer items-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none"
         :class="
           mode === 'daily'
@@ -116,7 +94,12 @@ function selectMode(next: WordleMode) {
         @click="selectMode('daily')"
       >
         <span>Слово дня</span>
-        <Lock v-if="isGuest" class="text-muted-foreground size-3" aria-label="Требуется вход" />
+        <Lock
+          v-if="isGuest"
+          class="text-muted-foreground size-3"
+          role="img"
+          aria-label="Требуется вход"
+        />
         <span
           v-else-if="dailyBadge"
           class="font-mono text-xs font-semibold tabular-nums"
@@ -126,13 +109,17 @@ function selectMode(next: WordleMode) {
         >
           {{ dailyBadge }}
         </span>
-        <span v-if="mode === 'daily'" class="absolute inset-x-0 -bottom-px h-0.5 bg-[#538d4e]" />
+        <span v-if="mode === 'daily'" class="absolute inset-x-0 -bottom-px h-0.5 bg-violet-400" />
       </button>
 
       <button
+        id="wordle-mode-tab-practice"
+        ref="practiceTabRef"
         type="button"
         role="tab"
+        aria-controls="wordle-mode-panel"
         :aria-selected="mode === 'practice'"
+        :tabindex="mode === 'practice' ? 0 : -1"
         class="focus-visible:ring-ring relative flex h-full cursor-pointer items-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none"
         :class="
           mode === 'practice'
@@ -150,7 +137,10 @@ function selectMode(next: WordleMode) {
           <Flame class="size-3" aria-hidden="true" />
           <span class="sr-only">Серия: </span>{{ practiceStreak }}
         </span>
-        <span v-if="mode === 'practice'" class="absolute inset-x-0 -bottom-px h-0.5 bg-[#538d4e]" />
+        <span
+          v-if="mode === 'practice'"
+          class="absolute inset-x-0 -bottom-px h-0.5 bg-violet-400"
+        />
       </button>
     </div>
 
@@ -161,8 +151,7 @@ function selectMode(next: WordleMode) {
           <button
             v-if="canGiveUp"
             type="button"
-            aria-label="Сдаться"
-            class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 font-medium transition-colors disabled:pointer-events-none disabled:opacity-40"
+            class="focus-visible:ring-ring inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
             :class="
               pendingAction === 'give-up'
                 ? 'bg-amber-500/15 text-amber-300'
@@ -176,7 +165,7 @@ function selectMode(next: WordleMode) {
           </button>
           <button
             type="button"
-            class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 font-medium transition-colors disabled:pointer-events-none disabled:opacity-40"
+            class="focus-visible:ring-ring inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
             :class="
               pendingAction === 'next'
                 ? 'bg-amber-500/15 text-amber-300'

@@ -5,11 +5,13 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -67,23 +69,34 @@ function submit() {
     <DialogContent class="sm:max-w-md">
       <DialogHeader>
         <DialogTitle>Добавить запись по ссылке</DialogTitle>
+        <DialogDescription>
+          Вставь ссылку на Steam, Кинопоиск, IGDB или IMDb и выбери стартовый статус.
+        </DialogDescription>
       </DialogHeader>
-      <div class="flex flex-col gap-3">
-        <Input
-          v-model="link"
-          placeholder="https://store.steampowered.com/app/... или Кинопоиск / IGDB / IMDb"
-          @keydown.enter="submit"
-        />
-        <Select :model-value="status" @update:model-value="handleStatusChange">
-          <SelectTrigger>
-            <SelectValue placeholder="Статус" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="option in CREATE_STATUS_OPTIONS" :key="option" :value="option">
-              {{ STATUS_VOCABULARY[option].name }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
+      <div class="flex flex-col gap-3.5">
+        <div class="flex flex-col gap-1.5">
+          <Label for="studio-add-link" class="text-xs">Ссылка на тайтл</Label>
+          <Input
+            id="studio-add-link"
+            v-model="link"
+            placeholder="https://store.steampowered.com/app/... или Кинопоиск / IGDB / IMDb"
+            class="h-9 border-white/[0.1] bg-white/[0.03] focus-visible:border-white/25"
+            @keydown.enter="submit"
+          />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <Label for="studio-add-status" class="text-xs">Статус</Label>
+          <Select :model-value="status" @update:model-value="handleStatusChange">
+            <SelectTrigger id="studio-add-status" class="h-9 border-white/[0.1] bg-white/[0.03]">
+              <SelectValue placeholder="Статус" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="option in CREATE_STATUS_OPTIONS" :key="option" :value="option">
+                {{ STATUS_VOCABULARY[option].name }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
       <DialogFooter>
         <Button variant="outline" @click="emit('update:open', false)">Отмена</Button>

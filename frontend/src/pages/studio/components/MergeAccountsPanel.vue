@@ -46,7 +46,10 @@ const {
         @clear="clearTarget"
       />
 
-      <ArrowRightIcon class="text-muted-foreground mx-auto hidden size-5 shrink-0 lg:block" />
+      <ArrowRightIcon
+        class="text-muted-foreground mx-auto hidden size-5 shrink-0 lg:block"
+        aria-hidden="true"
+      />
 
       <MergeUserPicker
         v-model:query="sourceQuery"
@@ -63,9 +66,9 @@ const {
     <div v-if="targetUser && sourceUser" class="mt-4 flex flex-col gap-3">
       <div
         v-if="conflictingAccounts.length"
-        class="border-destructive/40 bg-destructive/5 flex gap-2 rounded-lg border p-3 text-sm"
+        class="flex gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm"
       >
-        <TriangleAlertIcon class="text-destructive mt-0.5 size-4 shrink-0" />
+        <TriangleAlertIcon class="mt-0.5 size-4 shrink-0 text-red-400" aria-hidden="true" />
         <div>
           <div class="font-medium">Конфликт привязок</div>
           <div class="text-muted-foreground">
@@ -82,8 +85,8 @@ const {
     </div>
 
     <Button class="mt-4 w-fit" variant="destructive" :disabled="!canMerge" @click="confirmMerge()">
-      <Loader2Icon v-if="isMerging" class="mr-2 size-4 animate-spin" />
-      <MergeIcon v-else class="mr-2 size-4" />
+      <Loader2Icon v-if="isMerging" class="mr-2 size-4 animate-spin" aria-hidden="true" />
+      <MergeIcon v-else class="mr-2 size-4" aria-hidden="true" />
       Объединить аккаунты
     </Button>
   </div>

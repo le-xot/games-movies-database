@@ -229,14 +229,21 @@ function adminActions(item: RecordEntity) {
             </div>
           </div>
 
-          <div v-if="isAdmin" class="border-border/60 flex items-center gap-1.5 border-t pt-2">
+          <div
+            v-if="isAdmin"
+            class="flex flex-wrap items-center gap-1.5 border-t border-white/[0.07] pt-2"
+          >
             <Button
               v-for="action in adminActions(item)"
               :key="action.key"
               :variant="action.variant"
               size="sm"
               class="h-7 flex-1 gap-1.5 px-2 text-xs"
-              :class="action.destructive ? 'text-muted-foreground hover:text-red-400' : ''"
+              :class="
+                action.destructive
+                  ? 'text-muted-foreground hover:bg-red-500/10 hover:text-red-400'
+                  : ''
+              "
               :title="action.label"
               @click="action.action()"
             >

@@ -3,9 +3,9 @@ import { SearchIcon, XIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import UserAvatar from '@/components/user/UserAvatar.vue'
+import { UserRole, type UserEntity } from '@/lib/api'
 import PlatformBadge from '@/pages/studio/components/PlatformBadge.vue'
 import { sortUserAccounts } from '@/pages/studio/composables/studio-users-helpers'
-import type { UserEntity } from '@/lib/api'
 import type { UserAccount } from '@/pages/studio/composables/use-studio-users'
 
 defineProps<{
@@ -33,7 +33,10 @@ const query = defineModel<string>('query', { required: true })
       <span class="text-muted-foreground text-xs">{{ hint }}</span>
     </div>
 
-    <div v-if="selected" class="flex items-center gap-3 rounded-lg border px-3 py-2">
+    <div
+      v-if="selected"
+      class="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2.5"
+    >
       <UserAvatar
         :profile-image-url="selected.profileImageUrl"
         :login="selected.login"
@@ -41,7 +44,15 @@ const query = defineModel<string>('query', { required: true })
         size="size-8"
       />
       <div class="min-w-0 flex-1">
-        <div class="truncate text-sm font-medium">{{ selected.login }}</div>
+        <div class="flex items-center gap-1.5">
+          <span class="truncate text-sm font-medium">{{ selected.login }}</span>
+          <span
+            v-if="selected.role === UserRole.ADMIN"
+            class="inline-flex shrink-0 items-center rounded-md bg-red-500/15 px-1.5 py-0.5 text-[0.6875rem] font-medium text-red-300"
+          >
+            Админ
+          </span>
+        </div>
         <div class="mt-1 flex flex-wrap gap-1">
           <PlatformBadge
             v-for="account in sortUserAccounts(accounts[selected.id])"
@@ -56,34 +67,48 @@ const query = defineModel<string>('query', { required: true })
       <Button
         variant="ghost"
         size="icon"
-        class="text-muted-foreground size-7 shrink-0"
+        class="text-muted-foreground hover:text-foreground size-8 shrink-0"
         title="Убрать"
+        :aria-label="`Убрать выбранный: ${label}`"
         @click="emit('clear')"
       >
-        <XIcon class="size-3.5" />
+        <XIcon class="size-4" aria-hidden="true" />
       </Button>
     </div>
 
     <template v-else>
       <div class="relative">
         <SearchIcon
-          class="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+          class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+          aria-hidden="true"
         />
         <Input
           v-model="query"
           placeholder="Поиск: логин, ID или привязанный аккаунт"
-          class="h-9 pl-8"
+          :aria-label="`Найти: ${label}`"
+          class="placeholder:text-muted-foreground/80 h-9 border-white/[0.1] bg-white/[0.03] pr-9 pl-9 focus-visible:border-white/25"
         />
+        <button
+          v-if="query.length > 0"
+          type="button"
+          aria-label="Очистить поиск"
+          class="text-muted-foreground hover:text-foreground focus-visible:ring-ring focus-visible:text-foreground absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center rounded-md px-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          @click="query = ''"
+        >
+          <XIcon class="size-4" aria-hidden="true" />
+        </button>
       </div>
-      <div class="max-h-56 overflow-y-auto rounded-lg border">
-        <div v-if="!results.length" class="text-muted-foreground px-3 py-3 text-sm">
+      <div
+        class="max-h-56 divide-y divide-white/[0.07] overflow-y-auto rounded-xl border border-white/[0.08] bg-white/[0.025]"
+      >
+        <div v-if="!results.length" class="text-muted-foreground px-3 py-4 text-center text-sm">
           Никого не найдено
         </div>
         <button
           v-for="user in results"
           :key="user.id"
           type="button"
-          class="hover:bg-accent flex w-full items-center gap-3 px-3 py-2 text-left transition-colors"
+          class="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
           @click="emit('select', user.id)"
         >
           <UserAvatar
@@ -96,10 +121,10 @@ const query = defineModel<string>('query', { required: true })
             <span class="flex items-center gap-1.5">
               <span class="truncate text-sm font-medium">{{ user.login }}</span>
               <span
-                v-if="user.role === 'ADMIN'"
-                class="text-destructive text-[0.625rem] font-semibold uppercase"
+                v-if="user.role === UserRole.ADMIN"
+                class="inline-flex shrink-0 items-center rounded-md bg-red-500/15 px-1.5 py-0.5 text-[0.6875rem] font-medium text-red-300"
               >
-                admin
+                Админ
               </span>
             </span>
             <span class="mt-1 flex flex-wrap gap-1">

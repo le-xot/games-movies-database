@@ -74,7 +74,8 @@ function toggleGenreCollapse(genre: string) {
         <transition name="collapse">
           <div
             v-if="genre === 'queued' || !collapsedGenres.has(genre)"
-            class="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3"
+            class="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2"
+            :class="editable ? '2xl:grid-cols-3' : 'xl:grid-cols-3'"
           >
             <SuggestionItemCard
               v-for="item in groupItems"

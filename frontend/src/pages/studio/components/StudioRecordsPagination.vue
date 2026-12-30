@@ -44,11 +44,19 @@ function handleLimitChange(value: unknown) {
     <div class="text-muted-foreground flex items-center gap-2.5 text-xs">
       <span class="tabular-nums">Показано {{ rangeStart }}–{{ rangeEnd }} из {{ total }}</span>
       <Select :model-value="String(limit)" @update:model-value="handleLimitChange">
-        <SelectTrigger class="h-8 w-[108px] text-xs">
+        <SelectTrigger
+          aria-label="Записей на странице"
+          class="h-8 w-[108px] border-white/[0.1] bg-white/[0.03] text-xs tabular-nums"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem v-for="size in STUDIO_PAGE_SIZES" :key="size" :value="String(size)">
+          <SelectItem
+            v-for="size in STUDIO_PAGE_SIZES"
+            :key="size"
+            :value="String(size)"
+            class="tabular-nums"
+          >
             {{ size }} на стр.
           </SelectItem>
         </SelectContent>
@@ -64,7 +72,7 @@ function handleLimitChange(value: unknown) {
         aria-label="Предыдущая страница"
         @click="emit('update:page', page - 1)"
       >
-        <ChevronLeft class="size-4" />
+        <ChevronLeft class="size-4" aria-hidden="true" />
       </Button>
 
       <template v-for="(entry, idx) in pageRange" :key="`${entry}-${idx}`">
@@ -94,7 +102,7 @@ function handleLimitChange(value: unknown) {
         aria-label="Следующая страница"
         @click="emit('update:page', page + 1)"
       >
-        <ChevronRight class="size-4" />
+        <ChevronRight class="size-4" aria-hidden="true" />
       </Button>
     </nav>
   </div>

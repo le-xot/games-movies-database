@@ -70,18 +70,19 @@ function handleSortChange(value: unknown) {
     <div
       role="tablist"
       aria-label="Быстрые подборки записей"
-      class="border-border bg-card/60 inline-flex w-full flex-wrap gap-1 rounded-lg border p-1 sm:w-fit"
+      class="inline-flex w-full flex-wrap gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] p-1 sm:w-fit"
     >
       <button
         v-for="item in STUDIO_PRESETS"
         :key="item.id"
+        type="button"
         role="tab"
         :aria-selected="preset === item.id"
         :data-testid="`studio-preset-${item.id}`"
-        class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors"
+        class="focus-visible:ring-ring inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
         :class="
           preset === item.id
-            ? 'bg-secondary text-foreground shadow-xs'
+            ? 'text-foreground bg-white/[0.1] ring-1 ring-white/20 ring-inset'
             : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.04]'
         "
         @click="emit('select-preset', item.id)"
@@ -129,7 +130,7 @@ function handleSortChange(value: unknown) {
         "
         @click="emit('select-genre', entry.genre)"
       >
-        <component :is="entry.icon" class="size-3.5" />
+        <component :is="entry.icon" class="size-3.5" aria-hidden="true" />
         <span>{{ entry.label }}</span>
         <span
           v-if="genrePillCount(entry.genre) !== null"
@@ -154,8 +155,11 @@ function handleSortChange(value: unknown) {
 
       <div class="flex items-center gap-2">
         <Select :model-value="sort" @update:model-value="handleSortChange">
-          <SelectTrigger class="h-10 w-full gap-1.5 sm:w-[190px]">
-            <ArrowUpDown class="text-muted-foreground size-3.5 shrink-0" />
+          <SelectTrigger
+            aria-label="Сортировка записей"
+            class="h-9 w-full gap-1.5 border-white/[0.1] bg-white/[0.03] sm:w-[190px]"
+          >
+            <ArrowUpDown class="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -169,11 +173,12 @@ function handleSortChange(value: unknown) {
           v-if="hasCustomFilters"
           variant="ghost"
           size="icon"
-          class="text-muted-foreground hover:text-foreground size-10 shrink-0"
+          class="text-muted-foreground hover:text-foreground size-9 shrink-0"
           title="Сбросить фильтры"
+          aria-label="Сбросить фильтры"
           @click="emit('reset')"
         >
-          <RotateCcw class="size-4" />
+          <RotateCcw class="size-4" aria-hidden="true" />
         </Button>
       </div>
     </div>

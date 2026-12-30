@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 import {
   Sheet,
   SheetContent,
@@ -132,7 +131,7 @@ function confirmDelete() {
   const genreEntry = item.genre ? GENRE_REGISTRY[item.genre] : null
   dialog.openConfirm({
     title: genreEntry?.deleteConfirmTitle ?? 'Удалить запись?',
-    description: `Вы уверены, что хотите удалить «${item.title}»?`,
+    description: `Точно удалить «${item.title}»?`,
     destructive: true,
     onConfirm: async () => {
       const deleted = await mutations.deleteRecord(item.id)
@@ -147,10 +146,10 @@ function confirmDelete() {
     <SheetContent
       side="right"
       data-testid="record-edit-sheet"
-      class="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-md"
+      class="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
     >
       <template v-if="record">
-        <SheetHeader class="border-border border-b p-5 pr-12 text-left">
+        <SheetHeader class="shrink-0 border-b border-white/[0.08] p-5 pr-12 text-left">
           <div class="flex items-start gap-3.5">
             <MediaPoster
               :url="record.posterUrl"
@@ -168,11 +167,13 @@ function confirmDelete() {
                 <Badge
                   v-if="hasEpisode && record.episode"
                   variant="secondary"
-                  class="h-5 px-1.5 text-[0.6875rem] font-normal"
+                  class="h-5 px-1.5 font-mono text-[0.6875rem] font-normal tabular-nums"
                 >
                   {{ record.episode }}
                 </Badge>
-                <span class="text-muted-foreground text-xs">#{{ record.id }}</span>
+                <span class="text-muted-foreground font-mono text-xs tabular-nums">
+                  #{{ record.id }}
+                </span>
               </SheetDescription>
 
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
@@ -181,9 +182,9 @@ function confirmDelete() {
                   :href="toSafeHttpUrl(record.link) ?? undefined"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="border-border text-muted-foreground hover:text-foreground inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs transition-colors hover:bg-white/[0.06]"
+                  class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.03] px-2 text-xs transition-colors hover:border-white/[0.18] hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:outline-none"
                 >
-                  <ExternalLink class="size-3" />
+                  <ExternalLink class="size-3" aria-hidden="true" />
                   <span>Источник</span>
                 </a>
                 <a
@@ -191,9 +192,9 @@ function confirmDelete() {
                   :href="watchLink"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="border-border text-muted-foreground hover:text-foreground inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs transition-colors hover:bg-white/[0.06]"
+                  class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.03] px-2 text-xs transition-colors hover:border-white/[0.18] hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:outline-none"
                 >
-                  <Play class="size-3" />
+                  <Play class="size-3" aria-hidden="true" />
                   <span>Смотреть</span>
                 </a>
               </div>
@@ -201,7 +202,7 @@ function confirmDelete() {
           </div>
         </SheetHeader>
 
-        <div class="flex flex-1 flex-col gap-5 p-5">
+        <div class="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
           <!-- Статус -->
           <section class="flex flex-col gap-2">
             <div class="flex items-center justify-between">
@@ -214,7 +215,7 @@ function confirmDelete() {
                 :key="status"
                 type="button"
                 :disabled="isSavingStatus"
-                class="flex h-9 cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-semibold text-white/90 transition-all"
+                class="focus-visible:ring-ring flex h-9 cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-semibold text-white/90 transition-all focus-visible:ring-2 focus-visible:outline-none"
                 :class="[
                   statusBadgeClass(status),
                   record.status === status
@@ -238,10 +239,10 @@ function confirmDelete() {
                   v-if="record.grade"
                   type="button"
                   :disabled="isSavingGrade"
-                  class="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs"
+                  class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-xs focus-visible:ring-2 focus-visible:outline-none"
                   @click="setGrade(null)"
                 >
-                  <X class="size-3" />
+                  <X class="size-3" aria-hidden="true" />
                   <span>Сбросить</span>
                 </button>
               </div>
@@ -252,7 +253,7 @@ function confirmDelete() {
                 :key="grade"
                 type="button"
                 :disabled="isSavingGrade"
-                class="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 text-xs font-medium text-white/90 transition-all"
+                class="focus-visible:ring-ring flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 text-xs font-medium text-white/90 transition-all focus-visible:ring-2 focus-visible:outline-none"
                 :class="[
                   GRADE_VOCABULARY[grade].badgeClass,
                   record.grade === grade
@@ -280,12 +281,13 @@ function confirmDelete() {
                 id="record-edit-episode"
                 v-model="episodeInput"
                 placeholder="S01E12"
+                class="h-9 border-white/[0.1] bg-white/[0.03] font-mono tabular-nums focus-visible:border-white/25"
                 @keydown.enter="saveEpisode"
               />
               <Button
                 variant="secondary"
                 size="sm"
-                class="h-10 shrink-0 px-3"
+                class="h-9 shrink-0 px-3"
                 :disabled="!episodeChanged || isSavingEpisode"
                 @click="saveEpisode"
               >
@@ -308,36 +310,37 @@ function confirmDelete() {
                 id="record-edit-poster"
                 v-model="posterInput"
                 placeholder="https://example.com/poster.jpg"
+                class="h-9 border-white/[0.1] bg-white/[0.03] focus-visible:border-white/25"
                 @keydown.enter="savePoster"
               />
               <Button
                 variant="secondary"
                 size="sm"
-                class="h-10 shrink-0 gap-1.5 px-3"
+                class="h-9 shrink-0 gap-1.5 px-3"
                 :disabled="!posterInput.trim() || isSavingPoster"
                 @click="savePoster"
               >
                 <Loader2 v-if="isSavingPoster" class="size-3.5 animate-spin" />
-                <Image v-else class="size-3.5" />
+                <Image v-else class="size-3.5" aria-hidden="true" />
                 <span>Обновить</span>
               </Button>
             </div>
           </section>
+        </div>
 
-          <Separator class="mt-auto" />
-
-          <div class="flex items-center justify-between gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              class="text-destructive hover:bg-destructive/10 hover:text-destructive gap-1.5"
-              @click="confirmDelete"
-            >
-              <Trash2 class="size-4" />
-              <span>Удалить запись</span>
-            </Button>
-            <Button variant="outline" size="sm" @click="editor.close()">Закрыть</Button>
-          </div>
+        <div
+          class="bg-background flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.08] px-5 py-3.5"
+        >
+          <Button
+            variant="ghost"
+            size="sm"
+            class="gap-1.5 text-red-400 hover:bg-red-500/10 hover:text-red-300"
+            @click="confirmDelete"
+          >
+            <Trash2 class="size-4" aria-hidden="true" />
+            <span>Удалить запись</span>
+          </Button>
+          <Button variant="outline" size="sm" @click="editor.close()">Закрыть</Button>
         </div>
       </template>
     </SheetContent>

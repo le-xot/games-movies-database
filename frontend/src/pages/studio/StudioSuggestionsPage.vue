@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpDown, Loader2 } from '@lucide/vue'
+import { ArrowUpDown, Inbox, Loader2 } from '@lucide/vue'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { useLocalStorage } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
@@ -161,7 +161,7 @@ async function saveSuggestionLimit() {
             class="h-4 w-12"
             aria-hidden="true"
           />
-          <span v-else class="text-muted-foreground text-sm">
+          <span v-else class="text-muted-foreground text-sm tabular-nums">
             {{ suggestion.suggestions?.length ?? 0 }}
           </span>
         </div>
@@ -182,7 +182,7 @@ async function saveSuggestionLimit() {
       </Button>
     </header>
 
-    <Card>
+    <Card class="border-white/[0.08] bg-white/[0.025] shadow-none">
       <CardContent class="flex flex-col gap-5 pt-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex flex-col gap-0.5">
@@ -214,17 +214,17 @@ async function saveSuggestionLimit() {
               step="1"
               placeholder="5"
               aria-label="Лимит предложек"
-              class="w-24"
+              class="h-9 w-24 border-white/[0.1] bg-white/[0.03] tabular-nums focus-visible:border-white/25"
               :disabled="isSavingLimit"
             />
             <Button type="submit" variant="outline" :disabled="isSavingLimit || isLimitUnchanged">
-              <Loader2 v-if="isSavingLimit" class="mr-2 size-4 animate-spin" />
+              <Loader2 v-if="isSavingLimit" class="mr-2 size-4 animate-spin" aria-hidden="true" />
               <span>Сохранить</span>
             </Button>
           </form>
         </div>
 
-        <div class="border-border/60 flex flex-col gap-3 border-t pt-4">
+        <div class="flex flex-col gap-3 border-t border-white/[0.07] pt-4">
           <div class="flex flex-col gap-0.5">
             <span class="text-sm font-medium">Приём советов по категориям</span>
             <span class="text-muted-foreground text-xs">
@@ -242,20 +242,26 @@ async function saveSuggestionLimit() {
             @retry="refetchRules()"
           />
           <div v-else class="flex flex-wrap gap-2.5">
-            <div
+            <label
               v-for="entry in GENRES"
               :key="entry.genre"
-              class="border-border/60 bg-background/40 flex items-center gap-2.5 rounded-lg border px-3 py-2"
+              :for="`suggestion-rule-${entry.genre}`"
+              class="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 transition-colors hover:border-white/[0.14] hover:bg-white/[0.05]"
             >
-              <component :is="entry.icon" class="text-muted-foreground size-4 shrink-0" />
-              <span class="text-sm">{{ entry.label }}</span>
+              <component
+                :is="entry.icon"
+                class="text-muted-foreground size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span class="text-sm select-none">{{ entry.label }}</span>
               <Switch
+                :id="`suggestion-rule-${entry.genre}`"
                 :model-value="isGenreAllowed(entry.genre)"
                 :disabled="togglingGenres.has(entry.genre)"
                 :aria-label="`Приём советов: ${entry.label}`"
                 @update:model-value="toggleGenreRule(entry.genre)"
               />
-            </div>
+            </label>
           </div>
         </div>
       </CardContent>
@@ -277,9 +283,14 @@ async function saveSuggestionLimit() {
 
     <div
       v-else-if="!(suggestion.isLoading && !suggestion.suggestions)"
-      class="text-muted-foreground py-16 text-center"
+      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
     >
-      Входящих советов пока нет
+      <span
+        class="flex size-11 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04]"
+      >
+        <Inbox class="text-muted-foreground size-5" aria-hidden="true" />
+      </span>
+      <p class="text-muted-foreground text-sm">Входящих советов пока нет</p>
     </div>
   </div>
 </template>

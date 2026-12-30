@@ -113,9 +113,20 @@ export function useCocktailBar() {
   })
 
   const ingredientIds = computed(() => (mode.value === 'guest' ? guestIds.value : mineIds.value))
+  const guestIngredientIds = computed(() => guestIds.value)
   const isSaving = computed(() => hasPendingSave.value || isMutationPending.value)
   /** Скелетон уместен только пока своего бара ещё нет — на рефетче он мигает. */
   const isBarInitialLoading = computed(() => isBarLoading.value && bar.value === undefined)
+  const canImportGuestBar = computed(
+    () =>
+      mode.value === 'mine' &&
+      canUseOwnBar.value &&
+      Boolean(bar.value) &&
+      !isBarInitialLoading.value &&
+      !barLoadError.value &&
+      mineIds.value.length === 0 &&
+      guestIds.value.length > 0,
+  )
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -194,18 +205,19 @@ export function useCocktailBar() {
       return
     }
 
-    barLoadError.value = 'Не удалось загрузить ваш бар'
+    barLoadError.value = 'Не удалось загрузить бар'
   })
 
   async function flushSave() {
     clearSaveTimer()
-    if (!hasPendingSave.value) return
+    if (!hasPendingSave.value && !hasUnsavedChanges.value) return
 
     if (mode.value !== 'mine' || !canUseOwnBar.value) {
       hasPendingSave.value = false
       return
     }
 
+    hasPendingSave.value = true
     const snapshot = [...mineIds.value]
     const requestUserId = currentUserId.value
 
@@ -224,11 +236,16 @@ export function useCocktailBar() {
       if (requestUserId !== currentUserId.value) return
 
       // Локальный набор остаётся как есть: пользователь не должен терять выбор
-      // из-за сети. Повторим на следующем изменении, `saveError` чистится только
-      // успешной синхронизацией.
+      // из-за сети. Повторим на следующем изменении или по кнопке «Повторить».
       hasPendingSave.value = false
       saveError.value = 'Не удалось сохранить бар'
     }
+  }
+
+  function retrySave() {
+    if (!hasUnsavedChanges.value || isMutationPending.value) return
+    saveError.value = null
+    void flushSave()
   }
 
   function scheduleSave() {
@@ -295,16 +312,23 @@ export function useCocktailBar() {
     void refetchBar()
   }
 
+  function importGuestBar() {
+    if (!canImportGuestBar.value) return
+    setAll(guestIds.value)
+  }
+
   onScopeDispose(() => {
     // Уходя со страницы, не теряем последние галочки: отправляем отложенное
-    // сохранение сразу, не дожидаясь дебаунса.
-    if (hasPendingSave.value) void flushSave()
+    // или несохранённое изменение сразу, не дожидаясь дебаунса.
+    if (hasPendingSave.value || hasUnsavedChanges.value) void flushSave()
     clearSaveTimer()
   })
 
   return {
     mode,
     ingredientIds,
+    guestIngredientIds,
+    canImportGuestBar,
     isSaving,
     saveError,
     barLoadError,
@@ -315,5 +339,7 @@ export function useCocktailBar() {
     setAll,
     switchMode,
     reloadBar,
+    retrySave,
+    importGuestBar,
   }
 }

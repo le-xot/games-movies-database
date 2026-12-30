@@ -71,14 +71,14 @@ spec:
   entryPoints:
     - websecure
   routes:
-    - match: Host(`le-xot.dev`) && (Path(`/api`) || PathPrefix(`/api/`))
+    - match: (Host(`le-xot.dev`) && Path(`/api`)) || (Host(`le-xot.dev`) && PathPrefix(`/api/`))
       kind: Rule
       middlewares:
         - name: gmd-compress
       services:
         - name: backend
           port: 3000
-    - match: Host(`le-xot.dev`) && (Path(`/ws`) || PathPrefix(`/ws/`))
+    - match: (Host(`le-xot.dev`) && Path(`/ws`)) || (Host(`le-xot.dev`) && PathPrefix(`/ws/`))
       kind: Rule
       services:
         - name: backend

@@ -89,7 +89,12 @@ interface K8sDocument {
   }
   spec?: K8sPodSpec & {
     revisionHistoryLimit?: number
-    routes?: { match?: string }[]
+    routes?: {
+      match?: string
+      priority?: number
+      services?: { namespace?: string }[]
+      middlewares?: { namespace?: string }[]
+    }[]
     template?: { spec?: K8sPodSpec }
     jobTemplate?: { spec?: { template?: { spec?: K8sPodSpec } } }
   }
@@ -143,8 +148,48 @@ function validateTenantDocument(fileLabel: string, doc: K8sDocument): string[] {
   }
 
   if (kind === 'IngressRoute') {
-    for (const route of doc.spec?.routes ?? []) {
+    const routes = doc.spec?.routes ?? []
+    if (routes.length === 0) {
+      errors.push(
+        `${id}: tenant-lexot-ingressroute-guard: IngressRoute must define at least one route.`,
+      )
+    }
+    for (const route of routes) {
       const match = route.match ?? ''
+      if (!match.split('||').every((branch) => /\bHost\s*\(/i.test(branch))) {
+        errors.push(
+          `${id}: tenant-lexot-ingressroute-guard: Every IngressRoute rule (and every || branch) must include an explicit Host(...) matcher (got "${match}").`,
+        )
+      }
+      if (/\bHostRegexp\s*\(/i.test(match)) {
+        errors.push(
+          `${id}: tenant-lexot-ingressroute-guard: HostRegexp(...) is forbidden in IngressRoute match "${match}".`,
+        )
+      }
+      if (/(^|[^a-z0-9-])twir\.app([^a-z0-9-]|$)/i.test(match)) {
+        errors.push(
+          `${id}: tenant-lexot-ingressroute-guard: twir.app domain is forbidden in IngressRoute match "${match}".`,
+        )
+      }
+      if (route.priority !== undefined && route.priority !== 0) {
+        errors.push(
+          `${id}: tenant-lexot-ingressroute-guard: custom route priority (${route.priority}) is forbidden.`,
+        )
+      }
+      for (const svc of route.services ?? []) {
+        if (svc.namespace && svc.namespace !== 'lexot') {
+          errors.push(
+            `${id}: tenant-lexot-ingressroute-guard: cross-namespace service reference ("${svc.namespace}") is forbidden.`,
+          )
+        }
+      }
+      for (const mw of route.middlewares ?? []) {
+        if (mw.namespace && mw.namespace !== 'lexot') {
+          errors.push(
+            `${id}: tenant-lexot-ingressroute-guard: cross-namespace middleware reference ("${mw.namespace}") is forbidden.`,
+          )
+        }
+      }
       for (const prefixMatch of match.matchAll(/PathPrefix\(`([^`]*)`\)/g)) {
         const prefix = prefixMatch[1] ?? ''
         if (!prefix.endsWith('/')) {
@@ -487,10 +532,18 @@ describe('deploy/kubernetes manifest invariants', () => {
         routes: [
           { match: 'Host(`le-xot.dev`) && PathPrefix(`/api`)' },
           { match: 'Host(`le-xot.dev`) && PathPrefix(`/ws`)' },
+          { match: 'Host(`le-xot.dev`) && (Path(`/api`) || PathPrefix(`/api/`))' },
         ],
       },
     })
     expect(ingressErrors.some((msg) => msg.includes('PathPrefix(`/api`)'))).toBe(true)
     expect(ingressErrors.some((msg) => msg.includes('PathPrefix(`/ws`)'))).toBe(true)
+    expect(
+      ingressErrors.some(
+        (msg) =>
+          msg.includes('tenant-lexot-ingressroute-guard') &&
+          msg.includes('Host(`le-xot.dev`) && (Path(`/api`) || PathPrefix(`/api/`))'),
+      ),
+    ).toBe(true)
   })
 })

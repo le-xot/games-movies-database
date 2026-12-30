@@ -25,7 +25,7 @@ const emit = defineEmits<{
 <template>
   <table class="hidden w-full border-collapse md:table">
     <thead>
-      <tr class="border-border text-muted-foreground border-b text-[11px] font-medium">
+      <tr class="border-border text-muted-foreground border-b text-xs font-medium">
         <th class="w-36 py-2 pr-3 text-left font-medium">Жанр</th>
         <th class="w-28 py-2 pr-4 text-right font-medium">{{ countColumnTitle }}</th>
         <th class="py-2 pr-4 text-left font-medium">{{ barColumnTitle }}</th>
@@ -41,7 +41,7 @@ const emit = defineEmits<{
         <td class="py-2.5 pr-3">
           <button
             type="button"
-            class="text-foreground hover:text-primary focus-visible:ring-ring inline-flex cursor-pointer items-center gap-2 rounded-sm text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            class="text-foreground hover:text-primary focus-visible:ring-ring inline-flex min-h-6 cursor-pointer items-center gap-2 rounded-sm text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
             @click="emit('select-genre', row.genre)"
           >
             <component
@@ -69,7 +69,7 @@ const emit = defineEmits<{
                 v-for="segment in row.segments"
                 :key="segment.key"
                 type="button"
-                class="focus-visible:ring-ring flex h-full cursor-pointer items-center justify-center overflow-hidden font-mono text-[11px] font-semibold whitespace-nowrap text-white/95 transition-[opacity,filter] duration-150 focus-visible:z-10 focus-visible:ring-2 focus-visible:outline-none"
+                class="focus-visible:ring-ring flex h-full cursor-pointer items-center justify-center overflow-hidden font-mono text-[11px] font-semibold whitespace-nowrap text-white/95 tabular-nums transition-[opacity,filter] duration-150 focus-visible:z-10 focus-visible:ring-2 focus-visible:outline-none"
                 :class="
                   hoveredKey && hoveredKey !== segment.key ? 'opacity-25' : 'hover:brightness-115'
                 "

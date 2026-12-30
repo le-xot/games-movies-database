@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BarChart3 } from '@lucide/vue'
 import { computed, ref, toRefs } from 'vue'
 import { useRouter } from 'vue-router'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
@@ -151,6 +152,8 @@ async function handleSelectSegment(payload: { genre: RecordGenre; key: string })
 
 <template>
   <div class="flex flex-col gap-6">
+    <h1 class="sr-only">Статистика</h1>
+
     <template v-if="isInitialLoading">
       <div class="border-border flex flex-col gap-4 border-b pb-6">
         <div class="flex items-baseline justify-between gap-4">
@@ -178,8 +181,19 @@ async function handleSelectSegment(payload: { genre: RecordGenre; key: string })
 
     <ErrorRetry v-else-if="error" variant="block" :message="error" @retry="statsStore.refetch()" />
 
-    <div v-else-if="isEmpty" class="text-muted-foreground py-16 text-center">
-      Пока нечего считать — в кладовке нет записей
+    <div
+      v-else-if="isEmpty"
+      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
+    >
+      <div
+        class="text-muted-foreground flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"
+      >
+        <BarChart3 class="size-5" aria-hidden="true" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <p class="text-foreground text-sm font-medium">Пока нечего считать</p>
+        <p class="text-muted-foreground text-xs">В кладовке пока нет записей</p>
+      </div>
     </div>
 
     <template v-else>
@@ -207,7 +221,7 @@ async function handleSelectSegment(payload: { genre: RecordGenre; key: string })
         @select-segment="handleSelectSegment"
       />
 
-      <p class="text-muted-foreground text-xs">
+      <p class="text-muted-foreground text-xs text-pretty">
         Оценки друзей считаются без записей «Не интересно» и советов.
       </p>
     </template>

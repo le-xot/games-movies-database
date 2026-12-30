@@ -49,20 +49,27 @@ function toggleGenreCollapse(genre: string) {
       <Separator v-if="genre !== 'queued' && index > 0" class="mb-5" />
       <div class="mb-6">
         <div v-if="genre === 'queued'" class="mb-3 flex items-center gap-2">
-          <Crown class="size-4 text-amber-400" />
+          <Crown class="size-4 text-amber-400" aria-hidden="true" />
           <h2 class="text-base font-semibold text-amber-400">В очереди</h2>
-          <span class="text-muted-foreground text-xs">{{ groupItems.length }}</span>
+          <span class="text-muted-foreground text-xs tabular-nums">{{ groupItems.length }}</span>
         </div>
         <button
           v-else
           type="button"
+          :aria-expanded="!collapsedGenres.has(genre)"
           class="text-foreground mb-3 flex cursor-pointer items-center gap-2 text-base font-semibold transition-opacity select-none"
           :class="{ 'opacity-60': collapsedGenres.has(genre) }"
           @click="toggleGenreCollapse(genre)"
         >
-          <component :is="genreIcons[genre as GenreValue]" class="text-muted-foreground size-4" />
+          <component
+            :is="genreIcons[genre as GenreValue]"
+            class="text-muted-foreground size-4"
+            aria-hidden="true"
+          />
           <span>{{ getGroupTitle(genre as GenreValue) }}</span>
-          <span class="text-muted-foreground text-xs font-normal">{{ groupItems.length }}</span>
+          <span class="text-muted-foreground text-xs font-normal tabular-nums">
+            {{ groupItems.length }}
+          </span>
         </button>
         <transition name="collapse">
           <div
@@ -107,5 +114,12 @@ function toggleGenreCollapse(genre: string) {
 .collapse-leave-from {
   max-height: 2000px;
   opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapse-enter-active,
+  .collapse-leave-active {
+    transition: none;
+  }
 }
 </style>

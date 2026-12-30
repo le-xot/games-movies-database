@@ -49,6 +49,8 @@ const selectedCount = computed(() => props.value?.length ?? 0)
       <Button
         variant="outline"
         size="sm"
+        :aria-label="props.label"
+        :title="props.label"
         class="relative h-9 gap-1.5 text-xs transition-colors"
         :class="
           selectedCount > 0
@@ -56,7 +58,7 @@ const selectedCount = computed(() => props.value?.length ?? 0)
             : 'text-muted-foreground hover:text-foreground border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08]'
         "
       >
-        <component :is="props.icon ?? ListFilter" class="size-3.5" />
+        <component :is="props.icon ?? ListFilter" class="size-3.5" aria-hidden="true" />
         <span v-if="props.label" class="hidden md:inline">{{ props.label }}</span>
         <span
           v-if="selectedCount > 0"

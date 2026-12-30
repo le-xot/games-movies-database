@@ -94,10 +94,11 @@ function adminActions(item: RecordEntity) {
 
 <template>
   <Card
-    class="group overflow-hidden transition-colors"
+    class="group overflow-hidden border-white/[0.08] bg-white/[0.025] shadow-none transition-colors hover:border-white/[0.16] hover:bg-white/[0.04]"
     :class="{
-      'border-amber-500/45 bg-amber-500/[0.03]': isQueued,
-      'border-primary/60': isNew && !isQueued,
+      'border-amber-500/45 bg-amber-500/[0.03] hover:border-amber-500/60 hover:bg-amber-500/[0.05]':
+        isQueued,
+      'border-primary/60 hover:border-primary/75': isNew && !isQueued,
     }"
     @mouseenter="newRecords.markRecordAsViewed(item.id)"
   >
@@ -161,11 +162,12 @@ function adminActions(item: RecordEntity) {
                 v-if="isOwnSuggestion"
                 variant="ghost"
                 size="icon"
-                class="text-muted-foreground hover:text-destructive size-8"
+                class="text-muted-foreground size-8 hover:bg-red-500/10 hover:text-red-400"
                 title="Удалить свой совет"
+                aria-label="Удалить свой совет"
                 @click="suggestion.handleDeleteOwnSuggestion(item.id)"
               >
-                <Trash2 class="size-4" />
+                <Trash2 class="size-4" aria-hidden="true" />
               </Button>
 
               <span
@@ -181,6 +183,12 @@ function adminActions(item: RecordEntity) {
                   <button
                     type="button"
                     :data-like-btn="item.id"
+                    :aria-pressed="isLiked"
+                    :aria-label="
+                      isLiked
+                        ? `Убрать лайк с «${item.title}» (${effectiveLikes.length})`
+                        : `Поставить лайк «${item.title}» (${effectiveLikes.length})`
+                    "
                     class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors"
                     :class="
                       isLiked
@@ -192,6 +200,7 @@ function adminActions(item: RecordEntity) {
                     <Heart
                       class="size-3.5 shrink-0"
                       :class="isLiked ? 'fill-red-500 text-red-500' : ''"
+                      aria-hidden="true"
                     />
                     <span class="tabular-nums">{{ effectiveLikes.length }}</span>
                   </button>
@@ -227,7 +236,7 @@ function adminActions(item: RecordEntity) {
               :variant="action.variant"
               size="sm"
               class="h-7 flex-1 gap-1.5 px-2 text-xs"
-              :class="action.destructive ? 'text-muted-foreground hover:text-destructive' : ''"
+              :class="action.destructive ? 'text-muted-foreground hover:text-red-400' : ''"
               :title="action.label"
               @click="action.action()"
             >

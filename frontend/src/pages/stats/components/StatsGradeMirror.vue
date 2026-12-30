@@ -167,7 +167,7 @@ function toggleMobileGrade(grade: RecordGrade) {
                 v-show="row.myCount > 0"
                 :key="row.grade"
                 type="button"
-                class="flex h-full items-center justify-center overflow-hidden font-mono text-[11px] font-semibold text-white/95 transition-opacity duration-150"
+                class="flex h-full items-center justify-center overflow-hidden font-mono text-[11px] font-semibold text-white/95 tabular-nums transition-opacity duration-150"
                 :class="isDimmed(row.grade) ? 'opacity-25' : ''"
                 :style="{
                   width: `${stackedShare(row.myCount, myTotal) * 100}%`,
@@ -191,7 +191,7 @@ function toggleMobileGrade(grade: RecordGrade) {
                 v-show="row.friendsCount > 0"
                 :key="row.grade"
                 type="button"
-                class="flex h-full items-center justify-center overflow-hidden font-mono text-[11px] font-semibold text-white/95 transition-opacity duration-150"
+                class="flex h-full items-center justify-center overflow-hidden font-mono text-[11px] font-semibold text-white/95 tabular-nums transition-opacity duration-150"
                 :class="isDimmed(row.grade) ? 'opacity-25' : ''"
                 :style="{
                   width: `${stackedShare(row.friendsCount, friendsTotal) * 100}%`,

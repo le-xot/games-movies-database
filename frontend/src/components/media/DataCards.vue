@@ -151,6 +151,8 @@ watch([() => props.items.length, () => props.hasNextPage, () => props.isLoadingN
 
 <template>
   <div ref="containerRef" class="w-full">
+    <h2 class="sr-only">Список записей</h2>
+
     <div v-if="!items.length && showSkeleton" :class="skeletonGridClass" class="data-fade-in">
       <RecordCardSkeleton
         v-for="n in initialSkeletonCount"

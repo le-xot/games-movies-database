@@ -39,10 +39,10 @@ function clearSearch() {
         v-if="searchValue.length > 0"
         type="button"
         aria-label="Очистить поиск"
-        class="text-muted-foreground hover:text-foreground focus-visible:text-foreground absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center px-2.5 transition-colors focus-visible:outline-none"
+        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring focus-visible:text-foreground absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center rounded-md px-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
         @click="clearSearch"
       >
-        <X class="size-4" />
+        <X class="size-4" aria-hidden="true" />
       </button>
     </div>
 

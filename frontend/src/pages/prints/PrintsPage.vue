@@ -16,6 +16,7 @@ import { computed, ref, watch } from 'vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   buildFolderTree,
   getChildFolders,
@@ -265,7 +266,8 @@ function prefetchFolder(folderId: string | undefined, recursive?: boolean) {
           <h1 class="text-foreground truncate text-2xl font-semibold tracking-tight">
             {{ pageHeading }}
           </h1>
-          <span v-if="headerCountText" class="text-muted-foreground text-sm tabular-nums">
+          <Skeleton v-if="isPrintsLoading" class="h-4 w-16" aria-hidden="true" />
+          <span v-else-if="headerCountText" class="text-muted-foreground text-sm tabular-nums">
             {{ headerCountText }}
           </span>
         </div>
@@ -286,7 +288,7 @@ function prefetchFolder(folderId: string | undefined, recursive?: boolean) {
               v-if="searchInput.length > 0"
               type="button"
               aria-label="Очистить поиск"
-              class="text-muted-foreground hover:text-foreground focus-visible:text-foreground absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center px-2.5 transition-colors focus-visible:outline-none"
+              class="text-muted-foreground hover:text-foreground focus-visible:ring-ring focus-visible:text-foreground absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center rounded-md px-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
               @click="clearSearch"
             >
               <X class="size-4" aria-hidden="true" />
@@ -383,7 +385,28 @@ function prefetchFolder(folderId: string | undefined, recursive?: boolean) {
       </div>
     </header>
 
-    <section v-if="sectionState.showPrintsSection" class="flex min-w-0 flex-1 flex-col">
+    <section v-if="isPrintsLoading" aria-busy="true" class="flex min-w-0 flex-1 flex-col">
+      <h2 class="sr-only">Список принтов</h2>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <div
+          v-for="n in 8"
+          :key="n"
+          class="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.025]"
+        >
+          <Skeleton class="aspect-[4/3] w-full rounded-none" />
+          <div class="flex flex-col gap-2.5 p-3">
+            <Skeleton class="h-4 w-4/5" />
+            <Skeleton class="h-3.5 w-1/2" />
+            <div class="mt-1 flex items-center justify-between border-t border-white/[0.07] pt-2.5">
+              <Skeleton class="h-4 w-16" />
+              <Skeleton class="h-4 w-12" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section v-else-if="sectionState.showPrintsSection" class="flex min-w-0 flex-1 flex-col">
       <h2 class="sr-only">Список принтов</h2>
 
       <div

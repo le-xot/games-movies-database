@@ -22,20 +22,25 @@ const emit = defineEmits<{ retry: [] }>()
 </script>
 
 <template>
-  <div v-if="variant === 'block'" class="flex flex-col items-center gap-3 py-8 text-center">
-    <p class="text-destructive text-sm">{{ message }}</p>
+  <div
+    v-if="variant === 'block'"
+    role="alert"
+    class="flex flex-col items-center gap-3 py-8 text-center"
+  >
+    <p class="text-sm text-red-400">{{ message }}</p>
     <Button variant="outline" size="sm" @click="emit('retry')">
-      <RotateCw class="size-4" />
+      <RotateCw class="size-4" aria-hidden="true" />
       Повторить
     </Button>
   </div>
   <div
     v-else
-    class="flex items-center justify-between gap-3 rounded-lg border border-white/10 px-4 py-3"
+    role="alert"
+    class="flex items-center justify-between gap-3 rounded-lg border border-red-500/25 bg-red-500/[0.06] px-4 py-3"
   >
-    <span class="text-destructive text-sm">{{ message }}</span>
+    <span class="text-sm text-red-400">{{ message }}</span>
     <Button variant="outline" size="sm" @click="emit('retry')">
-      <RotateCw class="size-4" />
+      <RotateCw class="size-4" aria-hidden="true" />
       Повторить
     </Button>
   </div>

@@ -1,25 +1,34 @@
 <script setup lang="ts">
-import { Search } from '@lucide/vue'
+import { Lock, Martini, RotateCcw, Search, SearchX, X } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import CocktailAddDialog from '@/pages/cocktails/components/CocktailAddDialog.vue'
 import CocktailBarField from '@/pages/cocktails/components/CocktailBarField.vue'
 import CocktailCard from '@/pages/cocktails/components/CocktailCard.vue'
-import CocktailEmptyState from '@/pages/cocktails/components/CocktailEmptyState.vue'
 import CocktailFilters from '@/pages/cocktails/components/CocktailFilters.vue'
 import CocktailModeSwitch from '@/pages/cocktails/components/CocktailModeSwitch.vue'
-import { filterMatches, searchMatches } from '@/pages/cocktails/composables/cocktail-filter'
+import {
+  filterMatches,
+  rankMatchedCocktails,
+  searchMatches,
+} from '@/pages/cocktails/composables/cocktail-filter'
 import { useCocktailBar } from '@/pages/cocktails/composables/use-cocktail-bar'
 import { useCocktailCatalog } from '@/pages/cocktails/composables/use-cocktail-catalog'
 import {
   MATCH_MAX_MISSING,
   useCocktailMatch,
 } from '@/pages/cocktails/composables/use-cocktail-match'
+import { useLoginDialog } from '@/stores/use-login-dialog'
 import { pluralRu } from '@/utils/plural-ru'
 
 const COCKTAIL_FORMS = ['коктейль', 'коктейля', 'коктейлей'] as const
+const INGREDIENT_FORMS = ['ингредиент', 'ингредиента', 'ингредиентов'] as const
+
+const loginDialog = useLoginDialog()
 
 const query = ref('')
 // По умолчанию — только то, что можно смешать прямо сейчас.
@@ -38,14 +47,18 @@ const {
 const {
   mode,
   ingredientIds,
+  guestImportCount,
   isSaving,
   saveError,
   barLoadError,
   canUseOwnBar,
   isBarInitialLoading,
   toggle: toggleIngredient,
+  setAll,
   switchMode,
   reloadBar,
+  retrySave,
+  importGuestBar,
 } = useCocktailBar()
 
 const {
@@ -65,21 +78,27 @@ const {
 
 const trimmedQuery = computed(() => query.value.trim())
 const isSearching = computed(() => trimmedQuery.value !== '')
-/** Первый ответ поиска ещё не пришёл: показываем скелетоны, а не «ничего не нашлось». */
+/** Первый ответ поиска ещё не пришёл: показываем скелетоны только если кэша ещё нет. */
 const isSearchPending = computed(
-  () => isSearching.value && (submittedSearch.value === '' || isSearchInitialLoading.value),
+  () =>
+    isSearching.value &&
+    (isSearchInitialLoading.value ||
+      (submittedSearch.value === '' && searchCocktails.value.length === 0)),
 )
 
 /**
  * В режиме поиска источник другой: полная выдача с `maxMissing: 50`, фильтры
- * докупки и «по желанию» не применяются. Пока поиск отвечает, держим прошлую
- * выдачу, чтобы карточки не мигали на каждой букве.
+ * докупки и допов не применяются. При докупке `+1..+3` выше поднимаем рецепты,
+ * где уже больше совпадающих базовых ингредиентов.
  */
-const visibleCocktails = computed(() =>
-  isSearching.value
-    ? searchMatches(searchCocktails.value, submittedSearch.value)
-    : filterMatches(cocktails.value, maxMissing.value, query.value, strictExtras.value),
-)
+const visibleCocktails = computed(() => {
+  if (isSearching.value) {
+    return searchMatches(searchCocktails.value, trimmedQuery.value)
+  }
+
+  const matched = filterMatches(cocktails.value, maxMissing.value, query.value, strictExtras.value)
+  return maxMissing.value === 0 ? matched : rankMatchedCocktails(matched)
+})
 
 const ingredientNames = computed(() => {
   const names = new Map<string, string>()
@@ -100,6 +119,7 @@ const hasMatchError = computed(() =>
   isSearching.value ? Boolean(searchError.value) : Boolean(matchError.value),
 )
 const hasBarLoadError = computed(() => Boolean(barLoadError.value))
+const isBarReadonly = computed(() => needsLogin.value || hasBarLoadError.value)
 
 /** Текст ошибки выбирает самый «ближний» сломанный источник. */
 const barErrorText = computed(() => {
@@ -118,6 +138,17 @@ const hasEmptyBar = computed(
     !needsLogin.value &&
     !hasBarLoadError.value &&
     ingredientIds.value.length === 0,
+)
+
+const headerSummary = computed(() => {
+  if (needsLogin.value || hasBarLoadError.value || isBarInitialLoading.value) return ''
+  const count = ingredientIds.value.length
+  if (count === 0) return ''
+  return `${count} ${pluralRu(count, INGREDIENT_FORMS)} на полке`
+})
+
+const sectionHeading = computed(() =>
+  isSearching.value ? 'Результаты поиска' : 'Что можно смешать',
 )
 
 const resultsSummary = computed(() => {
@@ -141,17 +172,32 @@ const resultsSummary = computed(() => {
     strictExtras.value,
   ).length
   const shown = visibleCocktails.value.length
-  if (shown === total) return `${total} ${pluralRu(total, COCKTAIL_FORMS)}`
-
-  // «194» — не размер справочника, а всё, что нашлось при докупке до максимума.
+  const readyCount = visibleCocktails.value.filter((item) => item.missingCore.length === 0).length
   const hidden = total - shown
-  return `${shown} ${pluralRu(shown, COCKTAIL_FORMS)} сейчас · ещё ${hidden} с докупкой`
+
+  if (maxMissing.value === 0) {
+    if (shown === total) return `${total} ${pluralRu(total, COCKTAIL_FORMS)} сейчас`
+    return `${shown} ${pluralRu(shown, COCKTAIL_FORMS)} сейчас · ещё ${hidden} с докупкой`
+  }
+
+  const shownPart = `${shown} ${pluralRu(shown, COCKTAIL_FORMS)} (${readyCount} сейчас)`
+  return hidden > 0 ? `${shownPart} · ещё ${hidden}` : shownPart
 })
+
+const nextMaxMissing = computed(() => Math.min(MATCH_MAX_MISSING, maxMissing.value + 1))
 
 const emptySearchDescription = computed(() => {
-  if (query.value.trim() !== '') return `По запросу «${query.value.trim()}» ничего не нашлось.`
-  return 'Разрешите докупку или добавьте ингредиенты'
+  if (trimmedQuery.value !== '') return `По запросу «${trimmedQuery.value}» ничего не нашлось.`
+  if (strictExtras.value) {
+    return 'С текущим набором и строгими допами совпадений нет — ослабь фильтры или добавь ингредиенты.'
+  }
+  return 'С текущей полкой совпадений нет — разреши докупку или добавь ингредиенты.'
 })
+
+function addIngredientFromCard(id: string) {
+  if (isBarReadonly.value || ingredientIds.value.includes(id)) return
+  toggleIngredient(id)
+}
 
 function retry() {
   if (hasCatalogError.value) void refetchCatalog()
@@ -164,31 +210,58 @@ function retry() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
-    <header class="flex flex-col gap-4">
-      <div class="flex flex-col gap-1">
-        <h1 class="text-2xl font-semibold tracking-tight">Бар</h1>
+  <div class="flex flex-col gap-5">
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div class="flex min-w-0 flex-col gap-1">
+        <div class="flex flex-wrap items-baseline gap-2.5">
+          <h1 class="text-foreground text-2xl font-semibold tracking-tight">Бар</h1>
+          <span v-if="headerSummary" class="text-muted-foreground text-sm tabular-nums">
+            {{ headerSummary }}
+          </span>
+        </div>
         <p class="text-muted-foreground text-sm">
-          Отметьте, что стоит у вас на полке, и посмотрите, какие коктейли можно смешать.
+          Отметь, что стоит на полке — покажу, что можно смешать.
         </p>
       </div>
 
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div class="flex shrink-0 flex-col items-start gap-2 sm:items-end">
         <CocktailModeSwitch :model-value="mode" @update:model-value="switchMode" />
 
-        <div v-if="isSaving || saveError" class="flex flex-col items-start gap-1 sm:items-end">
-          <span v-if="isSaving" class="text-muted-foreground text-xs">Сохраняем…</span>
-          <span v-else-if="saveError" class="text-destructive text-xs">{{ saveError }}</span>
+        <span
+          v-if="isSaving"
+          role="status"
+          aria-live="polite"
+          class="text-muted-foreground text-xs"
+        >
+          Сохраняем…
+        </span>
+        <div
+          v-else-if="saveError"
+          role="alert"
+          class="flex items-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs text-red-400"
+        >
+          <span>{{ saveError }}</span>
+          <button
+            type="button"
+            class="focus-visible:ring-ring cursor-pointer rounded-sm font-medium text-red-300 underline underline-offset-2 transition-colors hover:text-red-200 focus-visible:ring-2 focus-visible:outline-none"
+            @click="retrySave"
+          >
+            Повторить
+          </button>
         </div>
       </div>
     </header>
 
     <CocktailBarField
+      v-if="!needsLogin"
       :chips="barChips"
       :is-loading="isBarInitialLoading || isCatalogLoading"
-      :readonly="needsLogin"
+      :readonly="isBarReadonly"
+      :has-load-error="hasBarLoadError"
+      :guest-import-count="guestImportCount"
       @remove="toggleIngredient"
       @add="isAddDialogOpen = true"
+      @import-guest="importGuestBar"
     />
 
     <CocktailAddDialog
@@ -196,7 +269,10 @@ function retry() {
       :shelves="shelves"
       :selected-ids="ingredientIds"
       :is-loading="isCatalogLoading"
+      :has-error="hasCatalogError"
       @toggle="toggleIngredient"
+      @clear="setAll([])"
+      @retry="refetchCatalog()"
     />
 
     <section class="flex min-w-0 flex-col gap-4">
@@ -206,26 +282,40 @@ function retry() {
         @retry="retry"
       />
 
-      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-            Что можно смешать
+      <div
+        v-if="!needsLogin"
+        class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+      >
+        <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <h2 class="text-foreground text-[0.9375rem] font-semibold tracking-[-0.025em]">
+            {{ sectionHeading }}
           </h2>
-          <span class="text-muted-foreground text-xs">{{ resultsSummary }}</span>
+          <span v-if="resultsSummary" class="text-muted-foreground text-xs tabular-nums">
+            {{ resultsSummary }}
+          </span>
         </div>
 
-        <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-          <div class="relative sm:w-44">
+        <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          <div class="relative w-full sm:w-56">
             <Search
+              aria-hidden="true"
               class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
             />
             <Input
               v-model="query"
-              type="search"
               placeholder="Найти коктейль"
               aria-label="Найти коктейль"
-              class="pl-9"
+              class="placeholder:text-muted-foreground/80 h-9 border-white/[0.1] bg-white/[0.03] pr-9 pl-9 focus-visible:border-white/25"
             />
+            <button
+              v-if="query.length > 0"
+              type="button"
+              aria-label="Очистить поиск"
+              class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center rounded-r-md px-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              @click="query = ''"
+            >
+              <X class="size-4" aria-hidden="true" />
+            </button>
           </div>
 
           <CocktailFilters
@@ -240,29 +330,79 @@ function retry() {
         <Skeleton v-for="n in 4" :key="n" class="h-64 w-full rounded-xl" aria-hidden="true" />
       </div>
 
-      <CocktailEmptyState
+      <EmptyState
         v-else-if="needsLogin"
         title="Мой бар доступен после входа"
-        description="Войдите через Twitch, Kick, Telegram или GitHub — и набор ингредиентов сохранится в аккаунте. Пока можно пользоваться гостевым режимом."
-      />
+        description="Войди через Twitch, Kick, Telegram или GitHub — полка сохранится в аккаунте. Пока можно пользоваться гостевым режимом."
+        :icon="Lock"
+        icon-class="text-amber-400"
+      >
+        <Button size="sm" @click="loginDialog.open()">Войти</Button>
+        <Button
+          variant="outline"
+          size="sm"
+          class="border-white/15 bg-white/[0.03] hover:bg-white/[0.08]"
+          @click="switchMode('guest')"
+        >
+          Открыть гостевой бар
+        </Button>
+      </EmptyState>
 
-      <CocktailEmptyState
+      <EmptyState
         v-else-if="hasEmptyBar && !isSearching"
         title="Бар пока пуст"
-        description="Добавьте то, что стоит у вас на полке"
-      />
+        description="Отметь, что стоит на полке — сразу покажу, что можно смешать."
+        :icon="Martini"
+        icon-class="text-amber-400"
+      >
+        <Button size="sm" @click="isAddDialogOpen = true">Выбрать ингредиенты</Button>
+      </EmptyState>
 
-      <CocktailEmptyState
+      <EmptyState
         v-else-if="visibleCocktails.length === 0 && !hasMatchError && !hasBarLoadError"
         title="Ничего не нашлось"
         :description="emptySearchDescription"
-      />
+        :icon="isSearching ? SearchX : Martini"
+      >
+        <Button
+          v-if="isSearching"
+          variant="outline"
+          size="sm"
+          class="gap-1.5 border-white/15 bg-white/[0.03] hover:bg-white/[0.08]"
+          @click="query = ''"
+        >
+          <RotateCcw class="size-3.5" aria-hidden="true" />
+          <span>Сбросить поиск</span>
+        </Button>
+        <template v-else>
+          <Button
+            v-if="maxMissing < MATCH_MAX_MISSING"
+            variant="outline"
+            size="sm"
+            class="border-white/15 bg-white/[0.03] hover:bg-white/[0.08]"
+            @click="maxMissing = nextMaxMissing"
+          >
+            Показать с докупкой (+{{ nextMaxMissing }})
+          </Button>
+          <Button
+            v-if="strictExtras"
+            variant="outline"
+            size="sm"
+            class="border-white/15 bg-white/[0.03] hover:bg-white/[0.08]"
+            @click="strictExtras = false"
+          >
+            Отключить строгие допы
+          </Button>
+        </template>
+      </EmptyState>
 
       <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <CocktailCard
           v-for="cocktail in visibleCocktails"
           :key="cocktail.id"
           :cocktail="cocktail"
+          :readonly="isBarReadonly"
+          @add-ingredient="addIngredientFromCard"
         />
       </div>
     </section>

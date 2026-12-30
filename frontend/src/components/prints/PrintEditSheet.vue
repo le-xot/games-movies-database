@@ -596,7 +596,11 @@ function requestDeletePrint() {
               />
             </div>
 
-            <p v-if="formError" class="text-destructive text-sm" role="alert">
+            <p
+              v-if="formError"
+              class="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400"
+              role="alert"
+            >
               {{ formError }}
             </p>
 
@@ -709,7 +713,7 @@ function requestDeletePrint() {
                   <button
                     type="button"
                     aria-label="Убрать обложку из очереди"
-                    class="text-muted-foreground hover:text-destructive inline-flex size-6 cursor-pointer items-center justify-center rounded"
+                    class="text-muted-foreground inline-flex size-6 cursor-pointer items-center justify-center rounded hover:bg-red-500/10 hover:text-red-400"
                     @click="removeQueuedCover(idx)"
                   >
                     <X class="size-3.5" aria-hidden="true" />
@@ -778,7 +782,7 @@ function requestDeletePrint() {
                     title="Удалить обложку"
                     aria-label="Удалить обложку"
                     :disabled="deletingCoverId === cover.id"
-                    class="text-muted-foreground hover:text-destructive hover:bg-destructive/10 inline-flex size-6 cursor-pointer items-center justify-center rounded"
+                    class="text-muted-foreground inline-flex size-6 cursor-pointer items-center justify-center rounded hover:bg-red-500/10 hover:text-red-400"
                     @click="requestDeleteCover(cover)"
                   >
                     <Loader2
@@ -889,7 +893,7 @@ function requestDeletePrint() {
                   <button
                     type="button"
                     aria-label="Убрать файл из очереди"
-                    class="text-muted-foreground hover:text-destructive inline-flex size-7 cursor-pointer items-center justify-center rounded hover:bg-white/[0.08]"
+                    class="text-muted-foreground inline-flex size-7 cursor-pointer items-center justify-center rounded hover:bg-red-500/10 hover:text-red-400"
                     @click="removeQueuedFile(idx)"
                   >
                     <X class="size-3.5" aria-hidden="true" />
@@ -932,7 +936,7 @@ function requestDeletePrint() {
                     type="button"
                     size="icon"
                     variant="ghost"
-                    class="text-muted-foreground hover:text-destructive hover:bg-destructive/10 size-8 shrink-0"
+                    class="text-muted-foreground size-8 shrink-0 hover:bg-red-500/10 hover:text-red-400"
                     :title="`Удалить ${file.fileName}`"
                     :aria-label="`Удалить ${file.fileName}`"
                     :disabled="deletingFileId === file.id"
@@ -957,7 +961,7 @@ function requestDeletePrint() {
             type="button"
             variant="ghost"
             size="sm"
-            class="text-destructive hover:bg-destructive/10 hover:text-destructive gap-1.5"
+            class="gap-1.5 text-red-400 hover:bg-red-500/10 hover:text-red-400"
             :disabled="isBusy"
             @click="requestDeletePrint"
           >

@@ -30,18 +30,28 @@ let pending: {
   owner: symbol
 } | null = null
 let suppressClickElement: HTMLElement | null = null
+let suppressClickTimer: ReturnType<typeof setTimeout> | undefined
+
+function clearClickSuppression() {
+  if (suppressClickTimer) {
+    clearTimeout(suppressClickTimer)
+    suppressClickTimer = undefined
+  }
+  suppressClickElement = null
+  window.removeEventListener('click', handleSuppressingClick, { capture: true })
+}
 
 /** Браузер шлёт click после перетаскивания; гасим только первый клик с элемента-источника. */
 function suppressNextClickFrom(element: HTMLElement) {
+  clearClickSuppression()
   suppressClickElement = element
-  window.removeEventListener('click', handleSuppressingClick, { capture: true })
   window.addEventListener('click', handleSuppressingClick, { capture: true })
+  suppressClickTimer = setTimeout(clearClickSuppression, 300)
 }
 
 function handleSuppressingClick(event: MouseEvent) {
   const source = suppressClickElement
-  suppressClickElement = null
-  window.removeEventListener('click', handleSuppressingClick, { capture: true })
+  clearClickSuppression()
   if (source && event.target instanceof Node && source.contains(event.target)) {
     event.preventDefault()
     event.stopPropagation()
@@ -89,17 +99,18 @@ function cleanup(wasDragging: boolean) {
   window.removeEventListener('pointermove', handlePointerMove)
   window.removeEventListener('pointerup', handlePointerUp)
   window.removeEventListener('pointercancel', handlePointerCancel)
+  window.removeEventListener('blur', handleWindowBlur)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 }
 
 function handlePointerMove(event: PointerEvent) {
   if (!pending || event.pointerId !== pending.pointerId) return
 
-  const drop = resolveDrop(event.clientX, event.clientY)
-
   if (!dragState.value) {
     const dx = event.clientX - pending.x
     const dy = event.clientY - pending.y
     if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return
+    const drop = resolveDrop(event.clientX, event.clientY)
     dragState.value = {
       letter: pending.letter,
       source: pending.source,
@@ -110,6 +121,7 @@ function handlePointerMove(event: PointerEvent) {
       size: pending.size,
     }
   } else {
+    const drop = resolveDrop(event.clientX, event.clientY)
     dragState.value.x = event.clientX
     dragState.value.y = event.clientY
     dragState.value.targetCell = drop.cell
@@ -131,6 +143,15 @@ function handlePointerCancel(event: PointerEvent) {
   cleanup(false)
 }
 
+function handleWindowBlur() {
+  if (!pending) return
+  cleanup(false)
+}
+
+function handleVisibilityChange() {
+  if (document.hidden && pending) cleanup(false)
+}
+
 export function useWordleDrag() {
   const owner = Symbol('wordle-drag-scope')
 
@@ -138,10 +159,7 @@ export function useWordleDrag() {
     if (pending?.owner === owner) {
       cleanup(false)
     }
-    if (suppressClickElement) {
-      suppressClickElement = null
-      window.removeEventListener('click', handleSuppressingClick, { capture: true })
-    }
+    clearClickSuppression()
   })
 
   function startDrag(
@@ -150,6 +168,7 @@ export function useWordleDrag() {
   ) {
     if (event.pointerType === 'mouse' && event.button !== 0) return
     if (pending) return
+    clearClickSuppression()
 
     const rect = payload.element.getBoundingClientRect()
     pending = {
@@ -165,6 +184,8 @@ export function useWordleDrag() {
     window.addEventListener('pointermove', handlePointerMove, { passive: false })
     window.addEventListener('pointerup', handlePointerUp)
     window.addEventListener('pointercancel', handlePointerCancel)
+    window.addEventListener('blur', handleWindowBlur)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
   }
 
   return { dragState: readonly(dragState), startDrag }

@@ -101,7 +101,7 @@ function runMenuAction(fn: () => void) {
       <button
         type="button"
         :aria-current="isSelected ? 'page' : undefined"
-        class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left text-sm focus-visible:outline-none"
+        class="focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-sm text-left text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
         :class="isTopLevel ? 'min-h-9 py-1.5' : 'min-h-8 py-1'"
         @mouseenter="emit('prefetch', node.folder.id)"
         @focusin="emit('prefetch', node.folder.id)"
@@ -130,7 +130,7 @@ function runMenuAction(fn: () => void) {
           type="button"
           :aria-expanded="isExpanded"
           :aria-label="`${isExpanded ? 'Свернуть' : 'Развернуть'} папку «${node.folder.name}»`"
-          class="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-zinc-100 focus-visible:outline-none"
+          class="focus-visible:ring-ring inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-zinc-100 focus-visible:ring-2 focus-visible:outline-none"
           @click.stop="emit('toggleExpand', node.folder.id)"
         >
           <ChevronDown v-if="isExpanded" class="size-4" aria-hidden="true" />
@@ -158,7 +158,7 @@ function runMenuAction(fn: () => void) {
                 type="button"
                 :title="`Действия с папкой «${node.folder.name}»`"
                 :aria-label="`Действия с папкой «${node.folder.name}»`"
-                class="text-muted-foreground hover:text-foreground absolute inset-y-0 -right-0.5 my-auto inline-flex size-6 cursor-pointer items-center justify-center rounded opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-white/[0.08] focus-visible:opacity-100 focus-visible:outline-none"
+                class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 -right-0.5 my-auto inline-flex size-6 cursor-pointer items-center justify-center rounded opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-white/[0.08] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none"
                 :class="isMenuOpen ? 'text-foreground bg-white/[0.08] opacity-100' : ''"
                 @click.stop
               >
@@ -210,7 +210,7 @@ function runMenuAction(fn: () => void) {
 
                 <button
                   type="button"
-                  class="text-destructive hover:bg-destructive/10 flex w-full cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-left transition-colors"
+                  class="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-red-400 transition-colors hover:bg-red-500/10"
                   @click="runMenuAction(() => emit('deleteFolder', node.folder))"
                 >
                   <Trash2 class="size-3.5 shrink-0" aria-hidden="true" />

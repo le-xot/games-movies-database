@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { Star } from '@lucide/vue'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import DataCards from '@/components/media/DataCards.vue'
 import FilterGrade from '@/components/media/FilterGrade.vue'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useUserRatings } from '@/pages/ratings/composables/use-user-ratings'
 
 const {
@@ -21,22 +24,34 @@ const {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h1 class="text-xl font-semibold">
-        {{
-          isMine ? 'Мои оценки' : profileLogin ? `Оценки ${profileLogin}` : 'Оценки пользователя'
-        }}
-        <span class="text-muted-foreground">· {{ total }}</span>
-      </h1>
+  <div class="flex flex-col gap-5">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-baseline gap-2.5">
+        <h1 class="text-foreground text-2xl font-semibold tracking-tight">
+          {{
+            isMine ? 'Мои оценки' : profileLogin ? `Оценки ${profileLogin}` : 'Оценки пользователя'
+          }}
+        </h1>
+        <Skeleton v-if="isLoading && items.length === 0" class="h-4 w-12" aria-hidden="true" />
+        <span v-else-if="!error" class="text-muted-foreground text-sm tabular-nums">
+          {{ total }}
+        </span>
+      </div>
       <FilterGrade :value="gradeFilter" @update="setGradeFilter" />
-    </div>
+    </header>
 
     <ErrorRetry v-if="error" variant="block" :message="error" @retry="refetch()" />
 
-    <div v-else-if="!isLoading && total === 0" class="text-muted-foreground py-16 text-center">
-      {{ isMine ? 'Ты пока ничего не оценил' : 'У пользователя пока нет оценок' }}
-    </div>
+    <EmptyState
+      v-else-if="!isLoading && total === 0 && !gradeFilter?.length"
+      :icon="Star"
+      :title="isMine ? 'Ты пока ничего не оценил' : 'У пользователя пока нет оценок'"
+      :description="
+        isMine
+          ? 'Ставь оценки играм, фильмам и сериалам в каталоге — они появятся здесь'
+          : 'Когда появятся оценки записей в каталоге, они отобразятся здесь'
+      "
+    />
 
     <template v-else>
       <DataCards
@@ -46,7 +61,9 @@ const {
         :has-next-page="hasNextPage"
         :has-episode-column="true"
         :suppress-empty-state="!!error"
+        :has-active-filters="Boolean(gradeFilter?.length)"
         @load-more="loadNextPage"
+        @reset-filters="setGradeFilter(null)"
       />
     </template>
   </div>

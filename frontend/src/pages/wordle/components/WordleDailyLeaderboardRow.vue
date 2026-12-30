@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
           <span
             v-if="rank !== undefined"
             class="w-4 shrink-0 text-right font-mono text-xs tabular-nums"
-            :class="rank === 1 ? 'font-bold text-amber-400' : 'text-muted-foreground'"
+            :class="rank === 1 && isWin ? 'font-bold text-amber-400' : 'text-muted-foreground'"
           >
             {{ rank }}
           </span>
@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
           </span>
           <ChevronDown
             v-if="previewMode === 'inline'"
-            class="text-muted-foreground size-3.5 shrink-0 transition-transform duration-150"
+            class="text-muted-foreground size-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none"
             :class="isOpen ? 'rotate-180' : ''"
             aria-hidden="true"
           />
@@ -137,7 +137,8 @@ onBeforeUnmount(() => {
         side="left"
         align="center"
         :side-offset="12"
-        class="w-auto rounded-xl border-zinc-800 bg-[#0c0c0e] p-3.5 shadow-2xl"
+        data-wordle-nonblocking=""
+        class="bg-popover w-auto rounded-lg border border-white/[0.1] p-3.5 shadow-md"
         @mouseenter="openPreview"
         @mouseleave="scheduleClose"
         @open-auto-focus.prevent

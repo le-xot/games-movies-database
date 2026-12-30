@@ -12,7 +12,7 @@ const { users, accounts, isLoading, error, fetchUsers } = useStudioUsers()
     <header class="flex flex-col gap-1">
       <h1 class="text-2xl font-semibold tracking-tight">Склейка аккаунтов</h1>
       <p class="text-muted-foreground text-sm">
-        Выберите основной аккаунт (останется) и поглощаемый (будет удалён, его привязки и данные
+        Выбери основной аккаунт (останется) и поглощаемый (будет удалён, его привязки и данные
         перейдут к основному).
       </p>
     </header>

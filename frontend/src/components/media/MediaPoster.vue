@@ -66,8 +66,8 @@ function handleImageError() {
       @load="handleImageLoad"
       @error="handleImageError"
     />
-    <div v-else class="absolute inset-0 flex items-center justify-center p-2">
-      <span class="text-center font-bold text-white opacity-40">{{ label }}</span>
+    <div v-else aria-hidden="true" class="absolute inset-0 flex items-center justify-center p-2">
+      <span class="text-center font-bold text-white opacity-60">{{ label }}</span>
     </div>
     <slot />
   </div>

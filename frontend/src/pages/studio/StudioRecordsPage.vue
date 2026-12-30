@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Loader2, Plus } from '@lucide/vue'
+import { Database, Loader2, Plus } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -104,7 +105,7 @@ function confirmDelete(item: RecordEntity) {
   const genreEntry = item.genre ? GENRE_REGISTRY[item.genre] : null
   dialog.openConfirm({
     title: genreEntry?.deleteConfirmTitle ?? 'Удалить запись?',
-    description: `Вы уверены, что хотите удалить «${item.title}»?`,
+    description: `Точно удалить «${item.title}»?`,
     destructive: true,
     onConfirm: async () => {
       const deleted = await deleteRecord(item.id)
@@ -128,9 +129,12 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
       <div class="flex flex-col gap-1">
         <div class="flex items-baseline gap-2.5">
           <h1 class="text-2xl font-semibold tracking-tight">Записи</h1>
-          <span v-if="countLabel" class="text-muted-foreground text-sm">{{ countLabel }}</span>
+          <Skeleton v-if="isLoading" class="h-4 w-16" aria-hidden="true" />
+          <span v-else-if="countLabel" class="text-muted-foreground text-sm tabular-nums">
+            {{ countLabel }}
+          </span>
           <Loader2
-            v-if="isFetching"
+            v-if="isFetching && !isLoading"
             class="text-muted-foreground size-3.5 animate-spin"
             aria-label="Обновление списка"
           />
@@ -167,7 +171,10 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
       @reset="resetFilters"
     />
 
-    <Card v-if="isLoading" class="divide-border/60 divide-y overflow-hidden">
+    <Card
+      v-if="isLoading"
+      class="divide-y divide-white/[0.07] overflow-hidden border-white/[0.08] bg-white/[0.025] shadow-none"
+    >
       <div v-for="n in 8" :key="n" class="flex items-center gap-3 px-3 py-2.5">
         <Skeleton class="h-11 w-8 shrink-0 rounded" />
         <div class="flex flex-1 flex-col gap-1.5">
@@ -186,35 +193,29 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
       @retry="fetchRecords({ initialSkeleton: true })"
     />
 
-    <Card
+    <EmptyState
       v-else-if="records.length === 0"
-      class="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center"
+      :icon="Database"
+      :title="
+        preset === 'active' && !hasCustomFilters
+          ? 'Сейчас в процессе и очереди пусто — отличное время выбрать следующий тайтл.'
+          : 'Записей по таким фильтрам не нашлось.'
+      "
     >
-      <p class="text-muted-foreground text-sm">
-        <template v-if="preset === 'active' && !hasCustomFilters">
-          Сейчас в процессе и очереди пусто — отличное время выбрать следующий тайтл.
-        </template>
-        <template v-else>Записей по таким фильтрам не нашлось.</template>
-      </p>
-      <div class="flex flex-wrap items-center justify-center gap-2">
-        <Button
-          v-if="preset === 'active'"
-          variant="secondary"
-          size="sm"
-          @click="selectPreset('all')"
-        >
-          Открыть весь архив
-          <template v-if="presetCounts.all !== null"> ({{ presetCounts.all }})</template>
-        </Button>
-        <Button v-if="hasCustomFilters" variant="outline" size="sm" @click="resetFilters">
-          Сбросить фильтры
-        </Button>
-        <Button size="sm" class="gap-1.5" @click="addOpen = true">
-          <Plus class="size-3.5" />
-          <span>Добавить по ссылке</span>
-        </Button>
-      </div>
-    </Card>
+      <Button v-if="preset === 'active'" variant="secondary" size="sm" @click="selectPreset('all')">
+        <span>Открыть весь архив</span>
+        <span v-if="presetCounts.all !== null" class="tabular-nums">
+          ({{ presetCounts.all }})
+        </span>
+      </Button>
+      <Button v-if="hasCustomFilters" variant="outline" size="sm" @click="resetFilters">
+        Сбросить фильтры
+      </Button>
+      <Button size="sm" class="gap-1.5" @click="addOpen = true">
+        <Plus class="size-3.5" aria-hidden="true" />
+        <span>Добавить по ссылке</span>
+      </Button>
+    </EmptyState>
 
     <div v-else class="flex flex-col gap-3">
       <StudioRecordsTable

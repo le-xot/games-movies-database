@@ -422,6 +422,34 @@ test.describe('daily leaderboard preview', () => {
     await expect(visibleGrids).toHaveCount(1)
     await expect(visibleGrids.locator('..')).toContainText('e2e-wordle-rival')
   })
+
+  test('hover preview keeps physical typing active while rules popover blocks it', async ({
+    page,
+  }) => {
+    await page.goto('/wordle')
+    await expect(page.getByRole('grid', { name: 'Игровое поле' })).toBeVisible()
+
+    const cells = page.locator('[data-wordle-drop]')
+    await expect(cells).toHaveCount(5)
+
+    await page.getByRole('button', { name: /e2e-wordle-player/ }).hover()
+    await expect(page.getByRole('img', { name: 'Сетка попыток' })).toBeVisible()
+
+    await page.keyboard.press('KeyT')
+    await expect(cells.nth(0)).toHaveText('е')
+
+    await page.getByRole('button', { name: 'Правила игры' }).click()
+    await expect(page.getByText('Как играть')).toBeVisible()
+
+    await page.keyboard.press('KeyF')
+    await expect(cells.nth(1)).toHaveText('')
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByText('Как играть')).toBeHidden()
+
+    await page.keyboard.press('KeyF')
+    await expect(cells.nth(1)).toHaveText('а')
+  })
 })
 
 test.describe('telegram notification switches', () => {

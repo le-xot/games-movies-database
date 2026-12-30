@@ -83,15 +83,23 @@ export const KEYBOARD_CODE_MAP: Record<string, string> = {
 }
 
 export const LETTER_STATE_CLASS: Record<WordleLetterState, string> = {
-  [WordleLetterState.CORRECT]: 'border-[#538d4e] bg-[#538d4e] text-white',
-  [WordleLetterState.PRESENT]: 'border-[#b59f3b] bg-[#b59f3b] text-white',
+  [WordleLetterState.CORRECT]: 'border-[#3f7a3a] bg-[#3f7a3a] text-white',
+  [WordleLetterState.PRESENT]:
+    'border-[#c9b458] bg-[#c9b458] text-neutral-950 underline decoration-neutral-950/45 decoration-2 underline-offset-4',
   [WordleLetterState.ABSENT]: 'border-zinc-700 bg-zinc-700 text-white',
 }
 
 export const KEY_STATE_CLASS: Record<WordleLetterState, string> = {
-  [WordleLetterState.CORRECT]: 'bg-[#538d4e] text-white',
-  [WordleLetterState.PRESENT]: 'bg-[#b59f3b] text-white',
+  [WordleLetterState.CORRECT]: 'bg-[#3f7a3a] text-white',
+  [WordleLetterState.PRESENT]:
+    'bg-[#c9b458] text-neutral-950 underline decoration-neutral-950/45 decoration-2 underline-offset-2',
   [WordleLetterState.ABSENT]: 'bg-zinc-700 text-white',
+}
+
+export const LETTER_STATE_ARIA_LABEL: Record<WordleLetterState, string> = {
+  [WordleLetterState.CORRECT]: 'на своём месте',
+  [WordleLetterState.PRESENT]: 'есть в слове, но в другой клетке',
+  [WordleLetterState.ABSENT]: 'нет в слове',
 }
 
 export const LETTER_STATE_RANK: Record<WordleLetterState, number> = {

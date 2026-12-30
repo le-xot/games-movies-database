@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { Search } from '@lucide/vue'
+import { RotateCcw, Search, SearchX, Users, X } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 import { RouterLink } from 'vue-router'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import { GRADE_VOCABULARY } from '@/lib/record-vocabulary'
 import { useFriends } from '@/pages/friends/composables/use-friends'
@@ -71,24 +73,36 @@ function retry() {
 
 <template>
   <div class="flex flex-col gap-6">
-    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div class="flex flex-col gap-1">
-        <h1 class="text-2xl font-semibold tracking-tight">Друзья</h1>
-        <p class="text-muted-foreground text-sm">{{ participantsLabel }}</p>
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-baseline gap-2.5">
+        <h1 class="text-foreground text-2xl font-semibold tracking-tight">Друзья</h1>
+        <Skeleton v-if="isInitialLoading" class="h-4 w-20" aria-hidden="true" />
+        <span v-else-if="participantsLabel" class="text-muted-foreground text-sm tabular-nums">
+          {{ participantsLabel }}
+        </span>
       </div>
 
       <div v-if="items.length" class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div class="relative">
           <Search
+            aria-hidden="true"
             class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
           />
           <Input
             v-model="query"
-            type="search"
             placeholder="Найти по логину"
             aria-label="Найти по логину"
-            class="pl-9 sm:w-56"
+            class="placeholder:text-muted-foreground/80 h-9 border-white/[0.1] bg-white/[0.03] pr-9 pl-9 focus-visible:border-white/25 sm:w-56"
           />
+          <button
+            v-if="query.length > 0"
+            type="button"
+            aria-label="Очистить поиск"
+            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring focus-visible:text-foreground absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center rounded-md px-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            @click="query = ''"
+          >
+            <X class="size-4" aria-hidden="true" />
+          </button>
         </div>
         <div
           class="inline-flex self-start rounded-md border p-0.5"
@@ -134,13 +148,30 @@ function retry() {
       </li>
     </ul>
 
-    <div v-else-if="items.length === 0" class="text-muted-foreground py-16 text-center">
-      Пока никто не голосовал — стань первым
-    </div>
+    <EmptyState
+      v-else-if="items.length === 0"
+      :icon="Users"
+      title="Пока никто не голосовал"
+      description="Оцени любую запись в каталоге — стань первым"
+    />
 
-    <div v-else-if="visible.length === 0" class="text-muted-foreground py-16 text-center">
-      Никого не нашли по запросу «{{ query }}»
-    </div>
+    <EmptyState
+      v-else-if="visible.length === 0"
+      :icon="SearchX"
+      title="Никого не нашлось"
+      :description="`По запросу «${query}» участников нет`"
+    >
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        class="h-8 gap-1.5 text-xs"
+        @click="query = ''"
+      >
+        <RotateCcw class="size-3.5" aria-hidden="true" />
+        <span>Сбросить поиск</span>
+      </Button>
+    </EmptyState>
 
     <ul v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <li v-for="member in visible" :key="member.userId" class="flex">
@@ -187,7 +218,9 @@ function retry() {
                   ты
                 </span>
               </div>
-              <span class="text-muted-foreground text-sm">{{ ratingsLabel(member.total) }}</span>
+              <span class="text-muted-foreground text-sm tabular-nums">
+                {{ ratingsLabel(member.total) }}
+              </span>
             </div>
           </div>
 

@@ -2,8 +2,10 @@
 import { Flame, Trophy } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
+import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
+import { Skeleton } from '@/components/ui/skeleton'
 import UserAvatar from '@/components/user/UserAvatar.vue'
-import { useWordle } from '@/pages/wordle/composables/use-wordle'
+import { isInitialStateLoad, useWordle } from '@/pages/wordle/composables/use-wordle'
 import {
   WORDLE_LEADERBOARD_SORT_OPTIONS,
   formatLeaderboardStreakSummary,
@@ -16,10 +18,14 @@ import type { WordleLeaderboardEntryDTO } from '@/lib/api'
 import type { WordleLeaderboardSort } from '@/pages/wordle/constants/wordle-constants'
 
 const wordle = useWordle()
-const { leaderboard } = toRefs(wordle)
+const { leaderboard, isLeaderboardLoading, leaderboardError } = toRefs(wordle)
 const { currentUserId } = storeToRefs(useUser())
 
 const leaderSort = ref<WordleLeaderboardSort>('wins')
+
+const isInitialLoading = computed(() =>
+  isInitialStateLoad(isLeaderboardLoading.value, leaderboard.value),
+)
 
 const allTimeEntries = computed<WordleLeaderboardEntryDTO[]>(() =>
   sortWordleLeaderboard(leaderboard.value?.entries ?? [], leaderSort.value),
@@ -74,8 +80,23 @@ function isTopLeader(entry: WordleLeaderboardEntryDTO, index: number): boolean {
       </span>
     </div>
 
+    <div v-if="isInitialLoading" class="flex flex-1 flex-col gap-2">
+      <Skeleton v-for="item in 6" :key="item" class="h-12 w-full rounded-lg" />
+    </div>
+
+    <div
+      v-else-if="leaderboardError && !leaderboard"
+      class="flex flex-1 items-center justify-center"
+    >
+      <ErrorRetry
+        variant="block"
+        message="Не удалось загрузить таблицу лидеров"
+        @retry="wordle.refetchLeaderboard()"
+      />
+    </div>
+
     <ul
-      v-if="allTimeEntries.length > 0"
+      v-else-if="allTimeEntries.length > 0"
       class="-mx-2.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pr-1"
     >
       <li
@@ -139,8 +160,8 @@ function isTopLeader(entry: WordleLeaderboardEntryDTO, index: number): boolean {
               aria-hidden="true"
             />
             <span>
-              {{ entry.currentStreak
-              }}<span class="text-muted-foreground ml-0.5 text-[0.6875rem] font-normal">дн.</span>
+              {{ entry.currentStreak }}
+              <span class="text-muted-foreground text-[0.6875rem] font-normal">дн.</span>
             </span>
           </span>
           <span
@@ -173,8 +194,8 @@ function isTopLeader(entry: WordleLeaderboardEntryDTO, index: number): boolean {
               aria-hidden="true"
             />
             <span>
-              {{ entry.maxStreak
-              }}<span class="text-muted-foreground ml-0.5 text-[0.6875rem] font-normal">дн.</span>
+              {{ entry.maxStreak }}
+              <span class="text-muted-foreground text-[0.6875rem] font-normal">дн.</span>
             </span>
           </span>
           <span

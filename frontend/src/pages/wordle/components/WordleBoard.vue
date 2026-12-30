@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useWordleDrag } from '@/pages/wordle/composables/use-wordle-drag'
 import {
+  LETTER_STATE_ARIA_LABEL,
   LETTER_STATE_CLASS,
   emptyGuessCells,
   hintLetters,
@@ -66,8 +67,23 @@ const rows = computed<BoardCell[][]>(() => {
 
 const animatedRow = ref(-1)
 const isMounted = ref(false)
+const lastGuessAnnouncement = ref('')
 
 const { dragState, startDrag } = useWordleDrag()
+
+function cellAriaLabel(cell: BoardCell, cellIndex: number): string {
+  const position = cellIndex + 1
+  if (cell.state && cell.letter) {
+    return `${cell.letter.toUpperCase()} — ${LETTER_STATE_ARIA_LABEL[cell.state]}`
+  }
+  if (cell.letter) {
+    return `Буква ${cell.letter.toUpperCase()}, клетка ${position}`
+  }
+  if (cell.hint) {
+    return `Подсказка ${cell.hint.toUpperCase()}, клетка ${position}`
+  }
+  return `Пусто, клетка ${position}`
+}
 
 const activeRowIndex = computed(() => props.guesses.length)
 const canDrag = computed(() => !props.disabled && activeRowIndex.value < props.maxAttempts)
@@ -103,6 +119,19 @@ watch(
   () => props.guesses.length,
   (length, previous) => {
     if (!isMounted.value || length <= previous) return
+    const latest = props.guesses[length - 1]
+    if (latest) {
+      const parts = latest.word
+        .split('')
+        .map((letter, idx) => {
+          const st = latest.states[idx]
+          return st
+            ? `${letter.toUpperCase()} — ${LETTER_STATE_ARIA_LABEL[st]}`
+            : letter.toUpperCase()
+        })
+        .join(', ')
+      lastGuessAnnouncement.value = `Попытка ${length}: ${parts}`
+    }
     animatedRow.value = length - 1
     setTimeout(() => {
       animatedRow.value = -1
@@ -116,43 +145,51 @@ onMounted(() => {
 </script>
 
 <template>
-  <div
-    class="flex flex-col gap-[var(--wordle-gap,6px)]"
-    role="grid"
-    aria-label="Игровое поле"
-    data-wordle-board
-  >
+  <div>
+    <p class="sr-only" aria-live="polite" aria-atomic="true">
+      {{ lastGuessAnnouncement }}
+    </p>
     <div
-      v-for="(row, rowIndex) in rows"
-      :key="rowIndex"
-      class="flex justify-center gap-[var(--wordle-gap,6px)]"
-      :class="{ 'animate-shake': shaking && rowIndex === props.guesses.length }"
+      class="flex flex-col gap-[var(--wordle-gap,6px)]"
+      role="grid"
+      aria-label="Игровое поле"
+      data-wordle-board
     >
       <div
-        v-for="(cell, cellIndex) in row"
-        :key="cellIndex"
-        class="flex size-[var(--wordle-tile,52px)] items-center justify-center border-2 text-[length:var(--wordle-letter,24px)] font-bold uppercase sm:size-[var(--wordle-tile-sm,62px)] sm:text-[length:var(--wordle-letter-sm,30px)]"
-        :class="[
-          cell.state
-            ? LETTER_STATE_CLASS[cell.state]
-            : cell.letter
-              ? 'border-zinc-500 bg-transparent text-white'
-              : cell.hint
-                ? 'border-zinc-700 bg-transparent text-zinc-500'
-                : 'border-zinc-700 bg-transparent text-white',
-          animatedRow === rowIndex ? 'animate-flip' : '',
-          isDropTarget(cellIndex, rowIndex) ? 'ring-2 ring-zinc-300' : '',
-          isDragSource(cellIndex, rowIndex) ? 'opacity-40' : '',
-          isDragRow(rowIndex) && cell.letter
-            ? 'cursor-grab touch-none select-none active:cursor-grabbing'
-            : '',
-        ]"
-        :data-wordle-drop="isDragRow(rowIndex) ? cellIndex : undefined"
-        :data-wordle-hint="!cell.letter && cell.hint ? cell.hint : undefined"
-        :style="animatedRow === rowIndex ? { animationDelay: `${cellIndex * 120}ms` } : undefined"
-        @pointerdown="onCellPointerDown($event, cell, cellIndex, rowIndex)"
+        v-for="(row, rowIndex) in rows"
+        :key="rowIndex"
+        role="row"
+        class="flex justify-center gap-[var(--wordle-gap,6px)]"
+        :class="{ 'animate-shake': shaking && rowIndex === props.guesses.length }"
       >
-        {{ cell.letter || cell.hint }}
+        <div
+          v-for="(cell, cellIndex) in row"
+          :key="cellIndex"
+          role="gridcell"
+          :aria-label="cellAriaLabel(cell, cellIndex)"
+          class="flex size-[var(--wordle-tile,52px)] items-center justify-center border-2 text-[length:var(--wordle-letter,24px)] font-bold uppercase sm:size-[var(--wordle-tile-sm,62px)] sm:text-[length:var(--wordle-letter-sm,30px)]"
+          :class="[
+            cell.state
+              ? LETTER_STATE_CLASS[cell.state]
+              : cell.letter
+                ? 'border-zinc-500 bg-transparent text-white'
+                : cell.hint
+                  ? 'border-zinc-700 bg-transparent text-zinc-500'
+                  : 'border-zinc-700 bg-transparent text-white',
+            animatedRow === rowIndex ? 'animate-flip' : '',
+            isDropTarget(cellIndex, rowIndex) ? 'ring-2 ring-zinc-300' : '',
+            isDragSource(cellIndex, rowIndex) ? 'opacity-40' : '',
+            isDragRow(rowIndex) && cell.letter
+              ? 'cursor-grab touch-none select-none active:cursor-grabbing'
+              : '',
+          ]"
+          :data-wordle-drop="isDragRow(rowIndex) ? cellIndex : undefined"
+          :data-wordle-hint="!cell.letter && cell.hint ? cell.hint : undefined"
+          :style="animatedRow === rowIndex ? { animationDelay: `${cellIndex * 120}ms` } : undefined"
+          @pointerdown="onCellPointerDown($event, cell, cellIndex, rowIndex)"
+        >
+          {{ cell.letter || cell.hint }}
+        </div>
       </div>
     </div>
   </div>

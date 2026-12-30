@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRefs, watch } from 'vue'
+import { computed, nextTick, ref, toRefs, useId, watch } from 'vue'
 import WordleLeaderboardPanel from '@/pages/wordle/components/WordleLeaderboardPanel.vue'
 import WordleStatsPanel from '@/pages/wordle/components/WordleStatsPanel.vue'
 import WordleTodayPanel from '@/pages/wordle/components/WordleTodayPanel.vue'
@@ -27,7 +27,13 @@ const emit = defineEmits<{
 const wordle = useWordle()
 const { isGuest, leaderboard } = toRefs(wordle)
 
+const idPrefix = useId()
 const activeTab = ref<WordleRailTab>(props.modelValue)
+const tabRefs = ref<Partial<Record<WordleRailTab, HTMLButtonElement | null>>>({})
+
+const availableTabs = computed<WordleRailTab[]>(() =>
+  isGuest.value ? ['today', 'leaders'] : ['today', 'stats', 'leaders'],
+)
 
 watch(
   () => props.modelValue,
@@ -47,6 +53,44 @@ function setTab(tab: WordleRailTab) {
   emit('update:modelValue', tab)
 }
 
+function tabId(tab: WordleRailTab): string {
+  return `${idPrefix}-tab-${tab}`
+}
+
+function panelId(tab: WordleRailTab): string {
+  return `${idPrefix}-panel-${tab}`
+}
+
+function setTabRef(tab: WordleRailTab, el: unknown) {
+  tabRefs.value[tab] = el instanceof HTMLButtonElement ? el : null
+}
+
+function onTablistKeydown(event: KeyboardEvent) {
+  const tabs = availableTabs.value
+  const currentIndex = tabs.indexOf(activeTab.value)
+  if (currentIndex === -1) return
+
+  let nextIndex: number | null = null
+  if (event.key === 'ArrowRight') {
+    nextIndex = (currentIndex + 1) % tabs.length
+  } else if (event.key === 'ArrowLeft') {
+    nextIndex = (currentIndex - 1 + tabs.length) % tabs.length
+  } else if (event.key === 'Home') {
+    nextIndex = 0
+  } else if (event.key === 'End') {
+    nextIndex = tabs.length - 1
+  }
+  if (nextIndex === null) return
+
+  const nextTab = tabs[nextIndex]
+  if (!nextTab) return
+  event.preventDefault()
+  setTab(nextTab)
+  void nextTick(() => {
+    tabRefs.value[nextTab]?.focus()
+  })
+}
+
 const dailySummary = computed(() => computeDailySummary(leaderboard.value?.today?.entries ?? []))
 </script>
 
@@ -61,11 +105,16 @@ const dailySummary = computed(() => computeDailySummary(leaderboard.value?.today
       aria-label="Сводка Вордли"
       class="flex h-11 shrink-0 items-center gap-5 border-b border-white/[0.08] pl-5"
       :class="inSheet ? 'pr-12' : 'pr-5'"
+      @keydown="onTablistKeydown"
     >
       <button
+        :id="tabId('today')"
+        :ref="(el) => setTabRef('today', el)"
         type="button"
         role="tab"
+        :aria-controls="panelId('today')"
         :aria-selected="activeTab === 'today'"
+        :tabindex="activeTab === 'today' ? 0 : -1"
         class="focus-visible:ring-ring relative flex h-full cursor-pointer items-center gap-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
         :class="
           activeTab === 'today'
@@ -80,15 +129,19 @@ const dailySummary = computed(() => computeDailySummary(leaderboard.value?.today
         </span>
         <span
           v-if="activeTab === 'today'"
-          class="bg-foreground absolute inset-x-0 -bottom-px h-0.5"
+          class="absolute inset-x-0 -bottom-px h-0.5 bg-violet-400"
         />
       </button>
 
       <button
         v-if="!isGuest"
+        :id="tabId('stats')"
+        :ref="(el) => setTabRef('stats', el)"
         type="button"
         role="tab"
+        :aria-controls="panelId('stats')"
         :aria-selected="activeTab === 'stats'"
+        :tabindex="activeTab === 'stats' ? 0 : -1"
         class="focus-visible:ring-ring relative flex h-full cursor-pointer items-center text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
         :class="
           activeTab === 'stats'
@@ -100,14 +153,18 @@ const dailySummary = computed(() => computeDailySummary(leaderboard.value?.today
         <span>Статистика</span>
         <span
           v-if="activeTab === 'stats'"
-          class="bg-foreground absolute inset-x-0 -bottom-px h-0.5"
+          class="absolute inset-x-0 -bottom-px h-0.5 bg-violet-400"
         />
       </button>
 
       <button
+        :id="tabId('leaders')"
+        :ref="(el) => setTabRef('leaders', el)"
         type="button"
         role="tab"
+        :aria-controls="panelId('leaders')"
         :aria-selected="activeTab === 'leaders'"
+        :tabindex="activeTab === 'leaders' ? 0 : -1"
         class="focus-visible:ring-ring relative flex h-full cursor-pointer items-center text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
         :class="
           activeTab === 'leaders'
@@ -119,13 +176,22 @@ const dailySummary = computed(() => computeDailySummary(leaderboard.value?.today
         <span>Лидеры</span>
         <span
           v-if="activeTab === 'leaders'"
-          class="bg-foreground absolute inset-x-0 -bottom-px h-0.5"
+          class="absolute inset-x-0 -bottom-px h-0.5 bg-violet-400"
         />
       </button>
     </div>
 
-    <WordleTodayPanel v-if="activeTab === 'today'" :preview-mode="previewMode" />
-    <WordleStatsPanel v-else-if="activeTab === 'stats' && !isGuest" />
-    <WordleLeaderboardPanel v-else />
+    <WordleTodayPanel
+      v-if="activeTab === 'today'"
+      :id="panelId('today')"
+      :aria-labelledby="tabId('today')"
+      :preview-mode="previewMode"
+    />
+    <WordleStatsPanel
+      v-else-if="activeTab === 'stats' && !isGuest"
+      :id="panelId('stats')"
+      :aria-labelledby="tabId('stats')"
+    />
+    <WordleLeaderboardPanel v-else :id="panelId('leaders')" :aria-labelledby="tabId('leaders')" />
   </div>
 </template>

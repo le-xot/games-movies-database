@@ -10,10 +10,12 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  X,
 } from '@lucide/vue'
 import { useClipboard } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -115,11 +117,12 @@ async function copyUrl(artifact: ArtifactItemDto) {
 
 <template>
   <div class="flex flex-col gap-5">
-    <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div class="flex flex-col gap-1">
         <div class="flex items-baseline gap-2.5">
           <h1 class="text-2xl font-semibold tracking-tight">Артефакты</h1>
-          <span v-if="countLabel" class="text-muted-foreground text-sm tabular-nums">
+          <Skeleton v-if="isLoading" class="h-4 w-16" aria-hidden="true" />
+          <span v-else-if="countLabel" class="text-muted-foreground text-sm tabular-nums">
             {{ countLabel }}
           </span>
         </div>
@@ -131,7 +134,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
       <Button
         variant="outline"
         size="sm"
-        class="h-9 gap-2 self-start"
+        class="h-9 gap-2 self-start sm:self-auto"
         :disabled="isLoading || isRefreshing || isLoadingMore"
         @click="fetchArtifacts({ silent: true })"
       >
@@ -155,15 +158,26 @@ async function copyUrl(artifact: ArtifactItemDto) {
         />
         <Input
           v-model="query"
-          type="search"
           placeholder="Найти по названию или ID"
           aria-label="Найти артефакт"
-          class="h-9 pl-9"
+          class="placeholder:text-muted-foreground/80 h-9 border-white/[0.1] bg-white/[0.03] pr-9 pl-9 focus-visible:border-white/25"
         />
+        <button
+          v-if="query.length > 0"
+          type="button"
+          aria-label="Очистить поиск"
+          class="text-muted-foreground hover:text-foreground focus-visible:ring-ring focus-visible:text-foreground absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center rounded-md px-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          @click="query = ''"
+        >
+          <X class="size-4" aria-hidden="true" />
+        </button>
       </div>
     </div>
 
-    <Card v-if="isLoading" class="divide-border/60 divide-y overflow-hidden">
+    <Card
+      v-if="isLoading"
+      class="divide-y divide-white/[0.07] overflow-hidden border-white/[0.08] bg-white/[0.025] shadow-none"
+    >
       <div v-for="n in 6" :key="n" class="flex items-center gap-4 px-4 py-3.5">
         <Skeleton class="size-9 shrink-0 rounded-lg" />
         <div class="flex flex-1 flex-col gap-1.5">
@@ -178,42 +192,33 @@ async function copyUrl(artifact: ArtifactItemDto) {
 
     <ErrorRetry v-else-if="error" variant="block" :message="error" @retry="fetchArtifacts()" />
 
-    <Card
-      v-else-if="artifacts.length === 0"
-      class="text-muted-foreground flex flex-col items-center justify-center gap-2 px-6 py-14 text-center text-sm"
-    >
-      <FileCode2 class="text-muted-foreground/50 size-8" aria-hidden="true" />
-      <span>Артефактов пока нет</span>
-    </Card>
+    <EmptyState v-else-if="artifacts.length === 0" :icon="FileCode2" title="Артефактов пока нет" />
 
-    <Card
+    <EmptyState
       v-else-if="filteredArtifacts.length === 0"
-      class="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center"
+      :icon="Search"
+      :title="
+        hasMore
+          ? `Среди загруженных ничего не нашли по запросу «${query.trim()}»`
+          : `Ничего не нашли по запросу «${query.trim()}»`
+      "
     >
-      <p class="text-muted-foreground text-sm">
-        <template v-if="hasMore">
-          Среди загруженных ничего не нашли по запросу «{{ query.trim() }}»
-        </template>
-        <template v-else>Ничего не нашли по запросу «{{ query.trim() }}»</template>
-      </p>
-      <div class="flex flex-wrap items-center justify-center gap-2">
-        <Button
-          v-if="hasMore"
-          variant="secondary"
-          size="sm"
-          :disabled="isLoadingMore || isRefreshing"
-          @click="loadMore"
-        >
-          <Loader2 v-if="isLoadingMore" class="mr-2 size-4 animate-spin" aria-hidden="true" />
-          <span>Загрузить ещё</span>
-        </Button>
-        <Button variant="outline" size="sm" @click="query = ''">Сбросить поиск</Button>
-      </div>
-    </Card>
+      <Button
+        v-if="hasMore"
+        variant="secondary"
+        size="sm"
+        :disabled="isLoadingMore || isRefreshing"
+        @click="loadMore"
+      >
+        <Loader2 v-if="isLoadingMore" class="mr-2 size-4 animate-spin" aria-hidden="true" />
+        <span>Загрузить ещё</span>
+      </Button>
+      <Button variant="outline" size="sm" @click="query = ''">Сбросить поиск</Button>
+    </EmptyState>
 
-    <Card v-else class="overflow-hidden">
+    <Card v-else class="overflow-hidden border-white/[0.08] bg-white/[0.025] shadow-none">
       <div
-        class="border-border/80 text-muted-foreground hidden grid-cols-[minmax(0,1fr)_96px_124px_140px] items-center gap-4 border-b bg-white/[0.02] px-4 py-2.5 text-[0.6875rem] font-medium tracking-wider uppercase md:grid"
+        class="text-muted-foreground hidden grid-cols-[minmax(0,1fr)_96px_124px_140px] items-center gap-4 border-b border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-[0.6875rem] font-medium tracking-wider uppercase md:grid"
       >
         <span>Артефакт</span>
         <span>Размер</span>
@@ -221,12 +226,12 @@ async function copyUrl(artifact: ArtifactItemDto) {
         <span class="text-right">Действия</span>
       </div>
 
-      <div class="divide-border/60 divide-y">
+      <div class="divide-y divide-white/[0.07]">
         <div
           v-for="artifact in filteredArtifacts"
           :key="artifact.id"
           data-testid="artifact-row"
-          class="flex flex-col gap-3 px-4 py-3 transition-colors hover:bg-white/[0.025] md:grid md:grid-cols-[minmax(0,1fr)_96px_124px_140px] md:items-center md:gap-4"
+          class="flex flex-col gap-3 px-4 py-3 transition-colors hover:bg-white/[0.04] md:grid md:grid-cols-[minmax(0,1fr)_96px_124px_140px] md:items-center md:gap-4"
         >
           <button
             type="button"
@@ -234,7 +239,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
             @click="openPreview(artifact)"
           >
             <span
-              class="border-border/70 text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg border bg-white/[0.03]"
+              class="text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04]"
             >
               <FileCode2 class="size-4" aria-hidden="true" />
             </span>
@@ -282,7 +287,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
               title="Просмотреть"
               @click="openPreview(artifact)"
             >
-              <Eye class="size-4" />
+              <Eye class="size-4" aria-hidden="true" />
             </Button>
 
             <Button
@@ -293,8 +298,12 @@ async function copyUrl(artifact: ArtifactItemDto) {
               :title="isUrlCopied(artifact.url) ? 'Скопировано' : 'Скопировать ссылку'"
               @click="copyUrl(artifact)"
             >
-              <Check v-if="isUrlCopied(artifact.url)" class="size-4 text-emerald-400" />
-              <Copy v-else class="size-4" />
+              <Check
+                v-if="isUrlCopied(artifact.url)"
+                class="text-foreground size-4"
+                aria-hidden="true"
+              />
+              <Copy v-else class="size-4" aria-hidden="true" />
             </Button>
 
             <Button
@@ -307,7 +316,7 @@ async function copyUrl(artifact: ArtifactItemDto) {
               title="Открыть в новой вкладке"
             >
               <a :href="artifact.url" target="_blank" rel="noopener noreferrer">
-                <ExternalLink class="size-4" />
+                <ExternalLink class="size-4" aria-hidden="true" />
               </a>
             </Button>
 
@@ -315,14 +324,18 @@ async function copyUrl(artifact: ArtifactItemDto) {
               variant="ghost"
               size="icon"
               data-testid="artifact-delete"
-              class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8 shrink-0"
+              class="text-muted-foreground size-8 shrink-0 hover:bg-red-500/10 hover:text-red-400"
               :disabled="isDeleting(artifact.id)"
               :aria-label="`Удалить артефакт ${artifact.title || artifact.id}`"
               title="Удалить артефакт"
               @click="handleDelete(artifact)"
             >
-              <Loader2 v-if="isDeleting(artifact.id)" class="size-4 animate-spin" />
-              <Trash2 v-else class="size-4" />
+              <Loader2
+                v-if="isDeleting(artifact.id)"
+                class="size-4 animate-spin"
+                aria-hidden="true"
+              />
+              <Trash2 v-else class="size-4" aria-hidden="true" />
             </Button>
           </div>
         </div>

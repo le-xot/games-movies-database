@@ -40,6 +40,19 @@ export function isNonKeyboardInteractiveTarget(target: unknown): boolean {
   )
 }
 
+export interface OverlayQueryRoot {
+  querySelector: (selector: string) => Element | null
+}
+
+export const BLOCKING_OVERLAY_SELECTOR =
+  '[role="dialog"]:not([data-state="closed"]):not([data-wordle-nonblocking]):not(dialog:not([open])), [role="alertdialog"]:not([data-state="closed"]):not(dialog:not([open]))'
+
+export function hasOpenOverlay(
+  root: OverlayQueryRoot | undefined = typeof document !== 'undefined' ? document : undefined,
+): boolean {
+  return Boolean(root?.querySelector(BLOCKING_OVERLAY_SELECTOR))
+}
+
 export function resolveWordleLetter(event: Pick<KeyboardEvent, 'key' | 'code'>): string | null {
   const key = event.key.toLowerCase()
   if (/^[а-яё]$/.test(key)) return key
@@ -50,6 +63,7 @@ export function resolveWordleLetter(event: Pick<KeyboardEvent, 'key' | 'code'>):
 export function useWordleKeyboard(handlers: WordleKeyboardHandlers) {
   function handleKeydown(event: KeyboardEvent) {
     if (isEditableTarget(event.target)) return
+    if (hasOpenOverlay()) return
     if (event.ctrlKey || event.metaKey || event.altKey) return
 
     if (event.key === 'Enter') {

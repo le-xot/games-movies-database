@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ArrowRight, Flag, RotateCcw, Share2 } from '@lucide/vue'
-import { computed, onBeforeUnmount, ref, toRefs, watch } from 'vue'
+import { computed, toRefs } from 'vue'
 import { Button } from '@/components/ui/button'
 import { WordleGameStatus } from '@/lib/api'
+import { usePracticeConfirm } from '@/pages/wordle/composables/use-practice-confirm'
 import { useWordle } from '@/pages/wordle/composables/use-wordle'
 import { useWordleShare } from '@/pages/wordle/composables/use-wordle-share'
 import { formatAttemptOrdinal } from '@/pages/wordle/constants/wordle-constants'
@@ -21,52 +22,7 @@ const {
   feedbackMessage,
 } = toRefs(wordle)
 const { shareResult, isSharing } = useWordleShare()
-
-const pendingAction = ref<'give-up' | 'next' | null>(null)
-let confirmTimer: ReturnType<typeof setTimeout> | undefined
-
-function clearPendingAction() {
-  if (confirmTimer) {
-    clearTimeout(confirmTimer)
-    confirmTimer = undefined
-  }
-  pendingAction.value = null
-}
-
-function armConfirm(action: 'give-up' | 'next') {
-  clearPendingAction()
-  pendingAction.value = action
-  confirmTimer = setTimeout(() => {
-    pendingAction.value = null
-  }, 3000)
-}
-
-const hasActivePracticeProgress = computed(
-  () =>
-    !isFinished.value &&
-    ((practiceState.value?.attempts ?? 0) > 0 || (practiceState.value?.sessionStreak ?? 0) > 0),
-)
-
-function handleGiveUp() {
-  if (hasActivePracticeProgress.value && pendingAction.value !== 'give-up') {
-    armConfirm('give-up')
-    return
-  }
-  clearPendingAction()
-  void wordle.giveUpCurrentPractice()
-}
-
-function handleNextPractice() {
-  if (hasActivePracticeProgress.value && pendingAction.value !== 'next') {
-    armConfirm('next')
-    return
-  }
-  clearPendingAction()
-  void wordle.startNewPracticeRound()
-}
-
-watch([isPractice, () => practiceState.value?.attempts, isFinished], clearPendingAction)
-onBeforeUnmount(clearPendingAction)
+const { pendingAction, canGiveUp, handleGiveUp, handleNextPractice } = usePracticeConfirm()
 
 const dailyAnswer = computed(() => (state.value?.answer ?? '').toUpperCase())
 const practiceAnswer = computed(() => (practiceState.value?.answer ?? '').toUpperCase())
@@ -102,39 +58,20 @@ const practiceVerdictSub = computed(() => {
   }
   return 'Попробуй следующее слово'
 })
-
-const canMobileGiveUp = computed(
-  () =>
-    isPractice.value &&
-    !isFinished.value &&
-    !isPracticeLoading.value &&
-    !isStartingPractice.value &&
-    Boolean(practiceState.value),
-)
 </script>
 
 <template>
   <!-- Постоянный слот фиксированной минимальной высоты: доска не прыгает при появлении ошибок или финала -->
   <div
-    class="flex min-h-11 w-full max-w-[var(--wordle-keyboard-width,580px)] items-center justify-center"
-    role="status"
-    aria-live="polite"
+    class="relative flex min-h-11 w-full max-w-[var(--wordle-keyboard-width,580px)] items-center justify-center"
   >
-    <!-- 1. Живой inline-фидбек ошибки / подсказки ввода -->
-    <p
-      v-if="feedbackMessage"
-      class="text-foreground rounded-md bg-white/[0.07] px-3 py-1.5 text-center text-xs font-medium"
-    >
-      {{ feedbackMessage }}
-    </p>
-
-    <!-- 2. Финал тренировки -->
     <div
-      v-else-if="isPractice && isFinished && practiceState"
+      v-if="isPractice && isFinished && practiceState && !feedbackMessage"
+      role="status"
       class="flex w-full items-center justify-between gap-3 border-b pb-2.5"
-      :class="isPracticeWon ? 'border-[#538d4e]/50' : 'border-white/[0.08]'"
+      :class="isPracticeWon ? 'border-[#3f7a3a]/60' : 'border-white/[0.08]'"
     >
-      <div class="flex min-w-0 flex-col gap-0.5">
+      <div aria-live="polite" class="flex min-w-0 flex-col gap-0.5">
         <p class="text-muted-foreground text-sm">
           Слово:
           <span
@@ -148,7 +85,7 @@ const canMobileGiveUp = computed(
       </div>
       <Button
         size="sm"
-        class="bg-foreground text-background hover:bg-foreground/90 h-9 shrink-0 gap-1.5 px-3.5 text-xs font-semibold sm:h-8"
+        class="h-9 shrink-0 gap-1.5 px-3.5 text-xs font-semibold sm:h-8"
         :disabled="isStartingPractice"
         @click="wordle.startNewPracticeRound()"
       >
@@ -158,13 +95,12 @@ const canMobileGiveUp = computed(
       </Button>
     </div>
 
-    <!-- 3. Финал «Слова дня» -->
     <div
-      v-else-if="!isPractice && !isGuest && isFinished && state"
-      class="flex w-full items-center justify-between gap-3 border-b pb-2.5"
-      :class="isDailyWon ? 'border-[#538d4e]/50' : 'border-white/[0.08]'"
+      v-else-if="!isPractice && !isGuest && isFinished && state && !feedbackMessage"
+      class="flex w-full items-center justify-between gap-2 border-b pb-2.5 sm:gap-3"
+      :class="isDailyWon ? 'border-[#3f7a3a]/60' : 'border-white/[0.08]'"
     >
-      <div class="flex min-w-0 flex-col gap-0.5">
+      <div role="status" aria-live="polite" class="flex min-w-0 flex-col gap-0.5">
         <span
           class="font-mono text-sm font-bold tracking-[0.14em]"
           :class="isDailyWon ? 'text-[#68b062]' : 'text-foreground'"
@@ -174,10 +110,10 @@ const canMobileGiveUp = computed(
         <span class="text-muted-foreground truncate text-xs">{{ dailyVerdictSub }}</span>
       </div>
 
-      <div class="flex shrink-0 items-center gap-3">
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-3">
         <button
           type="button"
-          class="text-muted-foreground hover:text-foreground hidden cursor-pointer items-center gap-1 text-xs font-medium transition-colors sm:inline-flex"
+          class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none sm:min-h-8 sm:px-1"
           @click="wordle.setMode('practice')"
         >
           Тренировка
@@ -185,7 +121,7 @@ const canMobileGiveUp = computed(
         </button>
         <Button
           size="sm"
-          class="bg-foreground text-background hover:bg-foreground/90 h-9 gap-1.5 px-3.5 text-xs font-semibold sm:h-8"
+          class="h-9 gap-1.5 px-3 text-xs font-semibold sm:h-8 sm:px-3.5"
           :disabled="isSharing"
           @click="shareResult"
         >
@@ -195,16 +131,16 @@ const canMobileGiveUp = computed(
       </div>
     </div>
 
-    <!-- 4. Мобильные действия тренировки (<sm): здесь вместо тесной шапки -->
     <div
       v-else-if="isPractice && !isFinished"
-      class="flex w-full items-center justify-between gap-2 sm:hidden"
+      class="flex w-full items-center justify-between gap-2 transition-opacity sm:hidden"
+      :class="feedbackMessage ? 'pointer-events-none opacity-0' : ''"
+      :inert="Boolean(feedbackMessage)"
     >
       <button
-        v-if="canMobileGiveUp"
+        v-if="canGiveUp"
         type="button"
-        aria-label="Сдаться"
-        class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-40"
+        class="focus-visible:ring-ring inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
         :class="
           pendingAction === 'give-up'
             ? 'bg-amber-500/15 text-amber-300'
@@ -220,7 +156,7 @@ const canMobileGiveUp = computed(
 
       <button
         type="button"
-        class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-40"
+        class="focus-visible:ring-ring inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
         :class="
           pendingAction === 'next'
             ? 'bg-amber-500/15 text-amber-300'
@@ -233,5 +169,16 @@ const canMobileGiveUp = computed(
         <span>{{ pendingAction === 'next' ? 'Сменить слово?' : 'Другое слово' }}</span>
       </button>
     </div>
+
+    <p
+      v-if="feedbackMessage"
+      role="status"
+      aria-live="polite"
+      class="text-foreground pointer-events-none absolute inset-x-0 flex justify-center"
+    >
+      <span class="rounded-md bg-white/[0.08] px-3 py-1.5 text-center text-xs font-medium">
+        {{ feedbackMessage }}
+      </span>
+    </p>
   </div>
 </template>

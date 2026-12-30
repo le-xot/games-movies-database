@@ -65,7 +65,7 @@ export function useStudioUsers() {
   function deleteUser(userId: string, username: string) {
     dialog.openConfirm({
       title: 'Удалить пользователя?',
-      description: `Вы уверены, что хотите удалить пользователя ${username}?`,
+      description: `Точно удалить пользователя «${username}»?`,
       destructive: true,
       onConfirm: async () => {
         try {

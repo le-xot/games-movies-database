@@ -136,7 +136,7 @@ async function copyUrl() {
     <DialogContent class="flex h-[90vh] w-[96vw] max-w-[1400px] flex-col gap-0 overflow-hidden p-0">
       <DialogHeader
         v-if="displayedArtifact"
-        class="border-border/80 flex flex-col gap-3 border-b px-5 py-3.5 pr-12 sm:flex-row sm:items-center sm:justify-between"
+        class="flex flex-col gap-3 border-b border-white/[0.08] px-5 py-3.5 pr-12 sm:flex-row sm:items-center sm:justify-between"
       >
         <div class="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
           <DialogTitle class="truncate text-base font-semibold">
@@ -176,7 +176,7 @@ async function copyUrl() {
             class="h-8 gap-1.5"
             @click="copyUrl"
           >
-            <Check v-if="isUrlCopied" class="size-3.5 text-emerald-400" aria-hidden="true" />
+            <Check v-if="isUrlCopied" class="text-foreground size-3.5" aria-hidden="true" />
             <Copy v-else class="size-3.5" aria-hidden="true" />
             <span>{{ isUrlCopied ? 'Скопировано' : 'Ссылка' }}</span>
           </Button>
@@ -190,10 +190,10 @@ async function copyUrl() {
         </div>
       </DialogHeader>
 
-      <div class="relative flex-1 bg-zinc-950">
+      <div class="bg-background relative flex-1">
         <div
           v-if="isFrameLoading"
-          class="text-muted-foreground pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-zinc-950/80 text-sm"
+          class="bg-background/80 text-muted-foreground pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-sm"
         >
           <Loader2 class="mr-2 size-4 animate-spin" aria-hidden="true" />
           Загружаем артефакт…
@@ -206,7 +206,7 @@ async function copyUrl() {
           :title="artifact.title || artifact.id"
           sandbox="allow-scripts allow-popups"
           referrerpolicy="no-referrer"
-          class="h-full w-full border-0 bg-zinc-950"
+          class="bg-background h-full w-full border-0"
           @load="finishFrameLoading"
           @error="finishFrameLoading"
         />

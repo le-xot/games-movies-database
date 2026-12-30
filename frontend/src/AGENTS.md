@@ -17,7 +17,7 @@ frontend/src/
 ├── components/    # Shared components (PascalCase .vue) + ui/ (shadcn-vue, DO NOT EDIT)
 │   ├── account/   # AccountDialog, AccountMergeDialog, AccountHeader, AccountNickname, AccountCustomization, ConnectedAccounts, AccountDangerZone, AccountNotifications, AccountWeatherNotification, TimeInput24
 │   ├── dialog/    # Dialog (подключён к useConfirmDialog)
-│   ├── feedback/  # ErrorRetry
+│   ├── feedback/  # EmptyState, ErrorRetry
 │   ├── form/      # LoginForm, LoginDialog
 │   ├── layout/    # app/ (AppLayout, AppTopBar, AppSidebar, AppBody, AppNavItem, use-app-navigation) + home/ (LayoutHome)
 │   ├── media/     # DataCards, MediaCard, MediaCardFriendsRating, filters, search, badge/ (статический use-badge-select)

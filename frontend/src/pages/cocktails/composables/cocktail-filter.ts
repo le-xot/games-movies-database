@@ -1,3 +1,4 @@
+import { CocktailTier } from '@/lib/api'
 import type { MatchedCocktail } from '@/pages/cocktails/types'
 
 /**
@@ -37,4 +38,27 @@ export function searchMatches(cocktails: MatchedCocktail[], query: string): Matc
   if (needle === '') return [...cocktails]
 
   return cocktails.filter((cocktail) => cocktail.name.toLowerCase().includes(needle))
+}
+
+function countPresentCore(cocktail: MatchedCocktail): number {
+  let count = 0
+  for (const ingredient of cocktail.ingredients) {
+    if (ingredient.tier === CocktailTier.CORE && ingredient.present) count += 1
+  }
+  return count
+}
+
+/**
+ * Ранжирование выдачи с докупкой (`+1..+3`): сначала меньше недостающих базовых,
+ * затем больше уже совпадающих базовых ингредиентов, при равенстве — по имени.
+ */
+export function rankMatchedCocktails(cocktails: readonly MatchedCocktail[]): MatchedCocktail[] {
+  return [...cocktails].sort((a, b) => {
+    if (a.missingCore.length !== b.missingCore.length) {
+      return a.missingCore.length - b.missingCore.length
+    }
+    const presentDiff = countPresentCore(b) - countPresentCore(a)
+    if (presentDiff !== 0) return presentDiff
+    return a.name.localeCompare(b.name, 'ru')
+  })
 }

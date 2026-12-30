@@ -59,6 +59,7 @@ export const useWordle = defineQuery(() => {
   const guessCells = ref(emptyGuessCells(WORDLE_WORD_LENGTH))
   const isShaking = ref(false)
   const feedbackMessage = ref<string | null>(null)
+  const practiceStartError = ref<string | null>(null)
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined
 
   function clearFeedback() {
@@ -79,6 +80,7 @@ export const useWordle = defineQuery(() => {
 
   watch(isLoggedIn, (loggedIn) => {
     mode.value = loggedIn ? 'daily' : 'practice'
+    practiceStartError.value = null
     resetGuessCells()
   })
 
@@ -94,14 +96,24 @@ export const useWordle = defineQuery(() => {
     gcTime: false,
   })
 
-  const { data: stats, refetch: refetchStats } = useQuery<WordleStatsDTO>({
+  const {
+    data: stats,
+    isLoading: isStatsLoading,
+    error: statsError,
+    refetch: refetchStats,
+  } = useQuery<WordleStatsDTO>({
     key: statsQueryKey,
     query: () => unwrap(api.wordle.stats.get()),
     enabled: () => isLoggedIn.value,
     gcTime: false,
   })
 
-  const { data: leaderboard, refetch: refetchLeaderboard } = useQuery<WordleLeaderboardDTO>({
+  const {
+    data: leaderboard,
+    isLoading: isLeaderboardLoading,
+    error: leaderboardError,
+    refetch: refetchLeaderboard,
+  } = useQuery<WordleLeaderboardDTO>({
     key: [WORDLE_LEADERBOARD_KEY],
     query: () => unwrap(api.wordle.leaderboard.get()),
     gcTime: false,
@@ -296,13 +308,16 @@ export const useWordle = defineQuery(() => {
 
   /** Старт нового раунда тренировки — работает и как «Ещё слово», и как «Другое слово». */
   async function startNewPracticeRound() {
+    practiceStartError.value = null
     try {
       await startPracticeRound()
       resetGuessCells()
     } catch (error) {
+      const message = await parseApiError(error, 'Не удалось начать тренировку')
+      practiceStartError.value = message
       shake()
       toast.error('Ошибка', {
-        description: await parseApiError(error, 'Не удалось начать тренировку'),
+        description: message,
       })
     }
   }
@@ -323,6 +338,7 @@ export const useWordle = defineQuery(() => {
   function setMode(next: WordleMode) {
     if (mode.value === next) return
     mode.value = next
+    practiceStartError.value = null
     resetGuessCells()
   }
 
@@ -380,12 +396,17 @@ export const useWordle = defineQuery(() => {
     state,
     stateError,
     stats,
+    isStatsLoading,
+    statsError,
     leaderboard,
+    isLeaderboardLoading,
+    leaderboardError,
     mode,
     setMode,
     isPractice,
     practiceState,
     practiceError,
+    practiceStartError,
     isPracticeLoading,
     refetchPractice,
     isStartingPractice,

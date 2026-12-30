@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { BarChart3 } from '@lucide/vue'
 import { computed, ref, toRefs } from 'vue'
 import { useRouter } from 'vue-router'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { useStats } from '@/composables/use-stats'
 import { RecordGenre, RecordGrade, RecordStatus } from '@/lib/api'
@@ -151,6 +153,8 @@ async function handleSelectSegment(payload: { genre: RecordGenre; key: string })
 
 <template>
   <div class="flex flex-col gap-6">
+    <h1 class="sr-only">Статистика</h1>
+
     <template v-if="isInitialLoading">
       <div class="border-border flex flex-col gap-4 border-b pb-6">
         <div class="flex items-baseline justify-between gap-4">
@@ -178,9 +182,12 @@ async function handleSelectSegment(payload: { genre: RecordGenre; key: string })
 
     <ErrorRetry v-else-if="error" variant="block" :message="error" @retry="statsStore.refetch()" />
 
-    <div v-else-if="isEmpty" class="text-muted-foreground py-16 text-center">
-      Пока нечего считать — в кладовке нет записей
-    </div>
+    <EmptyState
+      v-else-if="isEmpty"
+      :icon="BarChart3"
+      title="Пока нечего считать"
+      description="В кладовке пока нет записей"
+    />
 
     <template v-else>
       <StatsArchiveHeader
@@ -207,7 +214,7 @@ async function handleSelectSegment(payload: { genre: RecordGenre; key: string })
         @select-segment="handleSelectSegment"
       />
 
-      <p class="text-muted-foreground text-xs">
+      <p class="text-muted-foreground text-xs text-pretty">
         Оценки друзей считаются без записей «Не интересно» и советов.
       </p>
     </template>

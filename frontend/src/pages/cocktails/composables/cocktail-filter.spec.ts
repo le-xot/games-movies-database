@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'bun:test'
-import { filterMatches, searchMatches } from '@/pages/cocktails/composables/cocktail-filter'
+import { CocktailTier } from '@/lib/api'
+import {
+  filterMatches,
+  rankMatchedCocktails,
+  searchMatches,
+} from '@/pages/cocktails/composables/cocktail-filter'
 import type { MatchedCocktail } from '@/pages/cocktails/types'
 
 function cocktail(
   name: string,
   missingCore: string[] = [],
   missingExtra: string[] = [],
+  ingredients: MatchedCocktail['ingredients'] = [],
 ): MatchedCocktail {
   return {
     id: name.toLowerCase(),
@@ -16,9 +22,23 @@ function cocktail(
     note: null,
     sourceName: 'Сборник',
     sourceUrl: null,
-    ingredients: [],
+    ingredients,
     missingCore,
     missingExtra,
+  }
+}
+
+function ingredient(
+  id: string,
+  tier: CocktailTier,
+  present: boolean,
+): MatchedCocktail['ingredients'][number] {
+  return {
+    id,
+    name: id,
+    amount: '50 мл',
+    tier,
+    present,
   }
 }
 
@@ -115,5 +135,82 @@ describe('searchMatches', () => {
     searchMatches(input, 'нег')
 
     expect(input).toHaveLength(1)
+  })
+})
+
+describe('rankMatchedCocktails', () => {
+  it('ranks by missingCore ASC, then presentCore DESC, then Russian name ASC', () => {
+    const input = [
+      cocktail(
+        'Ямайка',
+        ['Сироп'],
+        [],
+        [ingredient('rom', CocktailTier.CORE, true), ingredient('ice', CocktailTier.EXTRA, true)],
+      ),
+      cocktail(
+        'Беллини',
+        ['Персик', 'Просекко'],
+        [],
+        [
+          ingredient('a', CocktailTier.CORE, true),
+          ingredient('b', CocktailTier.CORE, true),
+          ingredient('c', CocktailTier.CORE, true),
+        ],
+      ),
+      cocktail(
+        'Негрони',
+        ['Кампари'],
+        [],
+        [
+          ingredient('gin', CocktailTier.CORE, true),
+          ingredient('vermouth', CocktailTier.CORE, true),
+        ],
+      ),
+      cocktail(
+        'Авиация',
+        ['Ликёр'],
+        [],
+        [ingredient('gin', CocktailTier.CORE, true), ingredient('lemon', CocktailTier.CORE, true)],
+      ),
+      cocktail('Мохито', [], [], [ingredient('rom', CocktailTier.CORE, true)]),
+    ]
+
+    expect(rankMatchedCocktails(input).map((item) => item.name)).toEqual([
+      'Мохито',
+      'Авиация',
+      'Негрони',
+      'Ямайка',
+      'Беллини',
+    ])
+  })
+
+  it('ignores EXTRA ingredients when counting present core matches', () => {
+    const withManyExtras = cocktail(
+      'Сприц',
+      ['Апероль'],
+      [],
+      [
+        ingredient('a', CocktailTier.CORE, true),
+        ingredient('b', CocktailTier.EXTRA, true),
+        ingredient('c', CocktailTier.EXTRA, true),
+      ],
+    )
+    const withMoreCore = cocktail(
+      'Яблочный сауэр',
+      ['Лимон'],
+      [],
+      [ingredient('a', CocktailTier.CORE, true), ingredient('b', CocktailTier.CORE, true)],
+    )
+
+    expect(rankMatchedCocktails([withManyExtras, withMoreCore]).map((item) => item.name)).toEqual([
+      'Яблочный сауэр',
+      'Сприц',
+    ])
+  })
+
+  it('does not mutate the input array', () => {
+    const input = [cocktail('Негрони', ['Кампари']), cocktail('Мохито', [])]
+    rankMatchedCocktails(input)
+    expect(input.map((item) => item.name)).toEqual(['Негрони', 'Мохито'])
   })
 })

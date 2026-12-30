@@ -3,6 +3,7 @@ import { ArrowUpDown, EyeOff, HandPlatter, ListPlus } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import SuggestionCard from '@/components/suggestion/SuggestionCard.vue'
 import { Button } from '@/components/ui/button'
@@ -66,14 +67,14 @@ function handleMarkAllAsViewed() {
     <SuggestionCard :items="suggestion.suggestions || []" :sort-by="sortBy">
       <template #title>
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-baseline gap-2">
-            <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">Советы</h1>
+          <div class="flex items-baseline gap-2.5">
+            <h1 class="text-foreground text-2xl font-semibold tracking-tight">Советы</h1>
             <Skeleton
               v-if="suggestion.isLoading && !suggestion.suggestions"
               class="h-4 w-8"
               aria-hidden="true"
             />
-            <span v-else class="text-muted-foreground text-sm">
+            <span v-else class="text-muted-foreground text-sm tabular-nums">
               {{ suggestion.suggestions?.length ?? 0 }}
             </span>
           </div>
@@ -83,9 +84,10 @@ function handleMarkAllAsViewed() {
               size="icon"
               class="size-9"
               title="Отметить все как просмотренные"
+              aria-label="Отметить все как просмотренные"
               @click="handleMarkAllAsViewed"
             >
-              <EyeOff class="size-4" />
+              <EyeOff class="size-4" aria-hidden="true" />
             </Button>
             <Button
               variant="secondary"
@@ -115,33 +117,47 @@ function handleMarkAllAsViewed() {
     </SuggestionCard>
 
     <div
-      v-if="
-        !(suggestion.isLoading && !suggestion.suggestions) &&
-        !suggestion.error &&
-        (suggestion.suggestions?.length ?? 0) === 0
-      "
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
+      v-if="suggestion.isLoading && !suggestion.suggestions"
+      aria-busy="true"
+      class="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3"
     >
       <div
-        class="text-muted-foreground flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"
+        v-for="n in 6"
+        :key="n"
+        class="flex overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.025]"
       >
-        <HandPlatter class="size-5" aria-hidden="true" />
+        <Skeleton class="aspect-[2/3] w-24 shrink-0 rounded-none sm:w-28" />
+        <div class="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3 sm:p-3.5">
+          <div class="flex flex-col gap-1.5">
+            <Skeleton class="h-5 w-4/5" />
+            <Skeleton class="h-3.5 w-1/2" />
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <div class="flex items-center gap-2">
+              <Skeleton class="size-6 rounded-full" />
+              <Skeleton class="h-3.5 w-20" />
+            </div>
+            <Skeleton class="h-7 w-12 rounded-full" />
+          </div>
+        </div>
       </div>
-      <div class="flex flex-col gap-1">
-        <p class="text-foreground text-sm font-medium">Пока советов нет</p>
-        <p class="text-muted-foreground text-xs">
-          Предложи игру, фильм, сериал или аниме — оно появится здесь
-        </p>
-      </div>
-      <Button size="sm" class="mt-1 h-9 px-3" @click="handleSuggestClick">
+    </div>
+
+    <EmptyState
+      v-else-if="!suggestion.error && (suggestion.suggestions?.length ?? 0) === 0"
+      :icon="HandPlatter"
+      title="Пока советов нет"
+      description="Предложи игру, фильм, сериал или аниме — оно появится здесь"
+    >
+      <Button size="sm" class="h-9 px-3" @click="handleSuggestClick">
         <Skeleton v-if="!user.isInitialized" class="h-4 w-32" aria-hidden="true" />
         <span v-else-if="user.isLoggedIn" class="flex items-center gap-1.5">
-          <ListPlus class="size-4" />
+          <ListPlus class="size-4" aria-hidden="true" />
           <span>Посоветовать</span>
         </span>
-        <span v-else>Авторизуйтесь, чтобы посоветовать</span>
+        <span v-else>Войти, чтобы посоветовать</span>
       </Button>
-    </div>
+    </EmptyState>
 
     <Dialog v-model:open="isSuggestDialogOpen">
       <DialogContent>

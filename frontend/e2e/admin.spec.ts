@@ -67,6 +67,6 @@ test.describe('logout', () => {
     await page.goto('/db/games')
     await page.getByText('e2e-logout').first().click()
     await page.getByRole('button', { name: 'Выйти' }).click()
-    await expect(page.getByRole('button', { name: 'Войти' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Войти', exact: true })).toBeVisible()
   })
 })

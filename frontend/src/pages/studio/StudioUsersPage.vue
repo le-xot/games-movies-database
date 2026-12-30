@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Check, Copy, Search, Trash2 } from '@lucide/vue'
+import { Check, Copy, Search, Trash2, Users, X } from '@lucide/vue'
 import { useClipboard } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -115,7 +116,8 @@ async function copyId(id: string) {
     <header class="flex flex-col gap-1">
       <div class="flex items-baseline gap-2.5">
         <h1 class="text-2xl font-semibold tracking-tight">Пользователи</h1>
-        <span v-if="usersCountLabel" class="text-muted-foreground text-sm tabular-nums">
+        <Skeleton v-if="isLoading" class="h-4 w-16" aria-hidden="true" />
+        <span v-else-if="usersCountLabel" class="text-muted-foreground text-sm tabular-nums">
           {{ usersCountLabel }}
         </span>
       </div>
@@ -169,15 +171,26 @@ async function copyId(id: string) {
         />
         <Input
           v-model="query"
-          type="search"
           placeholder="Найти по логину или ID"
           aria-label="Найти пользователя"
-          class="h-9 pl-9"
+          class="placeholder:text-muted-foreground/80 h-9 border-white/[0.1] bg-white/[0.03] pr-9 pl-9 focus-visible:border-white/25"
         />
+        <button
+          v-if="query.length > 0"
+          type="button"
+          aria-label="Очистить поиск"
+          class="text-muted-foreground hover:text-foreground focus-visible:ring-ring focus-visible:text-foreground absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center rounded-md px-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          @click="query = ''"
+        >
+          <X class="size-4" aria-hidden="true" />
+        </button>
       </div>
     </div>
 
-    <Card v-if="isLoading" class="divide-border/60 divide-y overflow-hidden">
+    <Card
+      v-if="isLoading"
+      class="divide-y divide-white/[0.07] overflow-hidden border-white/[0.08] bg-white/[0.025] shadow-none"
+    >
       <div v-for="n in 6" :key="n" class="flex items-center gap-4 px-4 py-3">
         <Skeleton class="size-9 shrink-0 rounded-full" />
         <div class="flex flex-1 flex-col gap-1.5">
@@ -194,27 +207,23 @@ async function copyId(id: string) {
 
     <ErrorRetry v-else-if="error" variant="block" :message="error" @retry="fetchUsers()" />
 
-    <Card
-      v-else-if="users.length === 0"
-      class="text-muted-foreground flex flex-col items-center justify-center px-6 py-14 text-center text-sm"
-    >
-      Пользователей пока нет
-    </Card>
+    <EmptyState v-else-if="users.length === 0" :icon="Users" title="Пользователей пока нет" />
 
-    <Card
+    <EmptyState
       v-else-if="filteredUsers.length === 0"
-      class="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center"
+      :icon="Search"
+      :title="
+        query.trim()
+          ? `Никого не нашли по запросу «${query.trim()}»`
+          : 'Пользователей с выбранной платформой нет'
+      "
     >
-      <p class="text-muted-foreground text-sm">
-        <template v-if="query.trim()">Никого не нашли по запросу «{{ query.trim() }}»</template>
-        <template v-else>Пользователей с выбранной платформой нет</template>
-      </p>
       <Button variant="outline" size="sm" @click="resetFilters">Сбросить фильтры</Button>
-    </Card>
+    </EmptyState>
 
-    <Card v-else class="overflow-hidden">
+    <Card v-else class="overflow-hidden border-white/[0.08] bg-white/[0.025] shadow-none">
       <div
-        class="border-border/80 text-muted-foreground hidden grid-cols-[minmax(0,1.25fr)_minmax(0,1.55fr)_116px_44px] items-center gap-4 border-b bg-white/[0.02] px-4 py-2.5 text-[0.6875rem] font-medium tracking-wider uppercase md:grid"
+        class="text-muted-foreground hidden grid-cols-[minmax(0,1.25fr)_minmax(0,1.55fr)_116px_44px] items-center gap-4 border-b border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-[0.6875rem] font-medium tracking-wider uppercase md:grid"
       >
         <span>Пользователь</span>
         <span>Платформы</span>
@@ -222,12 +231,12 @@ async function copyId(id: string) {
         <span class="sr-only">Действия</span>
       </div>
 
-      <div class="divide-border/60 divide-y">
+      <div class="divide-y divide-white/[0.07]">
         <div
           v-for="user in filteredUsers"
           :key="user.id"
           data-testid="user-card"
-          class="relative flex flex-col gap-2.5 px-4 py-3 transition-colors hover:bg-white/[0.025] md:grid md:grid-cols-[minmax(0,1.25fr)_minmax(0,1.55fr)_116px_44px] md:items-center md:gap-4"
+          class="relative flex flex-col gap-2.5 px-4 py-3 transition-colors hover:bg-white/[0.04] md:grid md:grid-cols-[minmax(0,1.25fr)_minmax(0,1.55fr)_116px_44px] md:items-center md:gap-4"
         >
           <div class="flex min-w-0 items-center gap-3 pr-10 md:pr-0">
             <UserAvatar
@@ -253,7 +262,7 @@ async function copyId(id: string) {
               <div class="text-muted-foreground flex min-w-0 items-center gap-1 text-[0.6875rem]">
                 <button
                   type="button"
-                  class="hover:text-foreground focus-visible:ring-ring inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded text-left font-mono transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  class="hover:text-foreground focus-visible:ring-ring -ml-1 inline-flex min-h-7 max-w-full min-w-0 cursor-pointer items-center gap-1 rounded px-1 text-left font-mono transition-colors focus-visible:ring-2 focus-visible:outline-none"
                   :aria-pressed="revealedIds.has(user.id)"
                   :title="revealedIds.has(user.id) ? 'Скрыть ID' : 'Показать ID'"
                   @click="toggleId(user.id)"
@@ -273,13 +282,17 @@ async function copyId(id: string) {
 
                 <button
                   type="button"
-                  class="text-muted-foreground/70 hover:text-foreground focus-visible:ring-ring inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:outline-none"
+                  class="text-muted-foreground/70 hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:outline-none"
                   :title="isIdCopied(user.id) ? 'Скопировано' : 'Скопировать ID'"
                   :aria-label="`Скопировать ID пользователя ${user.login}`"
                   @click="copyId(user.id)"
                 >
-                  <Check v-if="isIdCopied(user.id)" class="size-3 text-emerald-400" />
-                  <Copy v-else class="size-3" />
+                  <Check
+                    v-if="isIdCopied(user.id)"
+                    class="text-foreground size-3.5"
+                    aria-hidden="true"
+                  />
+                  <Copy v-else class="size-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -312,12 +325,12 @@ async function copyId(id: string) {
               variant="ghost"
               size="icon"
               data-testid="user-delete"
-              class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8 shrink-0"
+              class="text-muted-foreground size-8 shrink-0 hover:bg-red-500/10 hover:text-red-400"
               :aria-label="`Удалить пользователя ${user.login}`"
               title="Удалить пользователя"
               @click="deleteUser(user.id, user.login)"
             >
-              <Trash2 class="size-4" />
+              <Trash2 class="size-4" aria-hidden="true" />
             </Button>
           </div>
         </div>

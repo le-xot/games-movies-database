@@ -11,6 +11,15 @@ describe('Scheduler', () => {
     const scheduler = new Scheduler()
     expect(() => scheduler.register({ name: 'bad', everyMinutes: 0, run: () => {} })).toThrow()
     expect(() => scheduler.register({ name: 'bad', everyMinutes: 1.5, run: () => {} })).toThrow()
+    expect(() =>
+      scheduler.register({ name: 'bad-neg', everyMinutes: 5, offsetMinutes: -1, run: () => {} }),
+    ).toThrow()
+    expect(() =>
+      scheduler.register({ name: 'bad-high', everyMinutes: 5, offsetMinutes: 5, run: () => {} }),
+    ).toThrow()
+    expect(() =>
+      scheduler.register({ name: 'bad-frac', everyMinutes: 5, offsetMinutes: 1.5, run: () => {} }),
+    ).toThrow()
 
     scheduler.register({ name: 'dup', everyMinutes: 1, run: () => {} })
     expect(() => scheduler.register({ name: 'dup', everyMinutes: 5, run: () => {} })).toThrow()
@@ -33,6 +42,33 @@ describe('Scheduler', () => {
     calls.length = 0
     await scheduler.tick(new Date('2026-09-20T11:00:00.000Z'))
     expect(calls).toEqual(['1', '5', '60'])
+  })
+
+  it('shifts periodic jobs by offsetMinutes without affecting zero-offset jobs', async () => {
+    const calls: string[] = []
+    const scheduler = new Scheduler()
+      .register({ name: 'every-1', everyMinutes: 1, run: () => void calls.push('1') })
+      .register({
+        name: 'weather',
+        everyMinutes: 5,
+        offsetMinutes: 3,
+        run: () => void calls.push('weather'),
+      })
+
+    await scheduler.tick(new Date('2026-09-20T10:00:00.000Z'))
+    expect(calls).toEqual(['1'])
+
+    calls.length = 0
+    await scheduler.tick(new Date('2026-09-20T10:03:00.000Z'))
+    expect(calls).toEqual(['1', 'weather'])
+
+    calls.length = 0
+    await scheduler.tick(new Date('2026-09-20T10:05:00.000Z'))
+    expect(calls).toEqual(['1'])
+
+    calls.length = 0
+    await scheduler.tick(new Date('2026-09-20T10:08:00.000Z'))
+    expect(calls).toEqual(['1', 'weather'])
   })
 
   it('isolates errors so a failing job does not block other jobs', async () => {

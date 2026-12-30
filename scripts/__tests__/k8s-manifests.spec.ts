@@ -89,6 +89,7 @@ interface K8sDocument {
   }
   spec?: K8sPodSpec & {
     revisionHistoryLimit?: number
+    routes?: { match?: string }[]
     template?: { spec?: K8sPodSpec }
     jobTemplate?: { spec?: { template?: { spec?: K8sPodSpec } } }
   }
@@ -139,6 +140,20 @@ function validateTenantDocument(fileLabel: string, doc: K8sDocument): string[] {
     errors.push(
       `${id}: omit metadata.namespace in resource manifests; kustomization.yaml is the single owner of namespace: lexot.`,
     )
+  }
+
+  if (kind === 'IngressRoute') {
+    for (const route of doc.spec?.routes ?? []) {
+      const match = route.match ?? ''
+      for (const prefixMatch of match.matchAll(/PathPrefix\(`([^`]*)`\)/g)) {
+        const prefix = prefixMatch[1] ?? ''
+        if (!prefix.endsWith('/')) {
+          errors.push(
+            `${id}: IngressRoute PathPrefix(\`${prefix}\`) must end with "/" so paths like "${prefix}keys.json" do not match outside segment boundaries.`,
+          )
+        }
+      }
+    }
   }
 
   if (!WORKLOAD_KINDS.has(kind)) {
@@ -463,5 +478,19 @@ describe('deploy/kubernetes manifest invariants', () => {
     expect(badSecretErrors.some((msg) => msg.includes('missing sops metadata'))).toBe(true)
     expect(badSecretErrors.some((msg) => msg.includes('JWT_SECRET'))).toBe(true)
     expect(badSecretErrors.some((msg) => msg.includes('TRUNCATED'))).toBe(true)
+
+    const ingressErrors = validateTenantDocument('ingress.yaml', {
+      apiVersion: 'traefik.io/v1alpha1',
+      kind: 'IngressRoute',
+      metadata: { name: 'gmd-https' },
+      spec: {
+        routes: [
+          { match: 'Host(`le-xot.dev`) && PathPrefix(`/api`)' },
+          { match: 'Host(`le-xot.dev`) && PathPrefix(`/ws`)' },
+        ],
+      },
+    })
+    expect(ingressErrors.some((msg) => msg.includes('PathPrefix(`/api`)'))).toBe(true)
+    expect(ingressErrors.some((msg) => msg.includes('PathPrefix(`/ws`)'))).toBe(true)
   })
 })

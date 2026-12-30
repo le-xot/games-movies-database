@@ -77,7 +77,7 @@ const {
 
     <template v-if="steamLoaded">
       <div
-        role="tablist"
+        role="group"
         aria-label="Фильтр игр Steam"
         class="mb-4 inline-flex w-full flex-wrap gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] p-1 sm:w-fit"
       >
@@ -85,8 +85,7 @@ const {
           v-for="option in filters"
           :key="option.key"
           type="button"
-          role="tab"
-          :aria-selected="filter === option.key"
+          :aria-pressed="filter === option.key"
           class="focus-visible:ring-ring inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
           :class="
             filter === option.key

@@ -135,7 +135,7 @@ const practiceVerdictSub = computed(() => {
       v-else-if="isPractice && !isFinished"
       class="flex w-full items-center justify-between gap-2 transition-opacity sm:hidden"
       :class="feedbackMessage ? 'pointer-events-none opacity-0' : ''"
-      :aria-hidden="feedbackMessage ? 'true' : undefined"
+      :inert="Boolean(feedbackMessage)"
     >
       <button
         v-if="canGiveUp"

@@ -24,7 +24,6 @@ const isOpen = ref(false)
     <PopoverContent
       align="end"
       :side-offset="8"
-      data-slot="popover-content"
       class="bg-popover w-72 rounded-lg border border-white/[0.1] p-4 shadow-md"
     >
       <div class="text-muted-foreground flex flex-col gap-3 text-xs leading-relaxed">

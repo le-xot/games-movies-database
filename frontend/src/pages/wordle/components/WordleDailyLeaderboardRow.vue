@@ -137,6 +137,7 @@ onBeforeUnmount(() => {
         side="left"
         align="center"
         :side-offset="12"
+        data-wordle-nonblocking=""
         class="bg-popover w-auto rounded-lg border border-white/[0.1] p-3.5 shadow-md"
         @mouseenter="openPreview"
         @mouseleave="scheduleClose"

@@ -80,6 +80,7 @@ export const useWordle = defineQuery(() => {
 
   watch(isLoggedIn, (loggedIn) => {
     mode.value = loggedIn ? 'daily' : 'practice'
+    practiceStartError.value = null
     resetGuessCells()
   })
 

@@ -15,6 +15,13 @@ export const BAR_SAVE_DEBOUNCE_MS = 600
 
 export type CocktailBarMode = 'mine' | 'guest'
 
+export interface CocktailBarApi {
+  get: () => Promise<{ data?: CocktailBar | null; error?: unknown; status: number }>
+  put: (input: {
+    ingredientIds: string[]
+  }) => Promise<{ data?: CocktailBar | null; error?: unknown; status: number }>
+}
+
 export function parseGuestBar(raw: string | null | undefined): string[] {
   if (!raw) return []
 
@@ -33,12 +40,6 @@ export function serializeGuestBar(ids: readonly string[]): string {
 
 export function withToggled(ids: readonly string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]
-}
-
-function sameSet(left: readonly string[], right: readonly string[]): boolean {
-  if (left.length !== right.length) return false
-  const rightSet = new Set(right)
-  return left.every((id) => rightSet.has(id))
 }
 
 function readGuestBar(): string[] {
@@ -70,8 +71,7 @@ function isUnauthorized(error: unknown): boolean {
  * ответ `GET /bar` его не перетирает; следующее изменение снова запустит
  * сохранение.
  */
-export function useCocktailBar() {
-  const api = useApi()
+export function useCocktailBar(barApi: CocktailBarApi = useApi().cocktails.bar) {
   const queryCache = useQueryCache()
   const userStore = useUser()
   const isLoggedIn = computed(() => userStore.isLoggedIn)
@@ -100,7 +100,7 @@ export function useCocktailBar() {
     refetch: refetchBar,
   } = useQuery<CocktailBar>({
     key: [COCKTAIL_BAR_KEY],
-    query: () => unwrap(api.cocktails.bar.get()),
+    query: () => unwrap(barApi.get()),
     // `refetch` игнорирует `enabled`, поэтому все ручные вызовы тоже проверяют
     // авторизацию: гостю `GET /bar` гарантированно отвечает 401.
     enabled: () => isLoggedIn.value,
@@ -109,7 +109,7 @@ export function useCocktailBar() {
 
   const { mutateAsync: saveBar, isLoading: isMutationPending } = useMutation({
     key: [COCKTAIL_BAR_KEY, 'save'],
-    mutation: (input: { ingredientIds: string[] }) => unwrap(api.cocktails.bar.put(input)),
+    mutation: (input: { ingredientIds: string[] }) => unwrap(barApi.put(input)),
   })
 
   const ingredientIds = computed(() => (mode.value === 'guest' ? guestIds.value : mineIds.value))
@@ -128,6 +128,10 @@ export function useCocktailBar() {
   )
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null
+  let isSaveInFlight = false
+  let flushAfterInFlight = false
+  let editVersion = 0
+  let activeSaveToken = 0
 
   function clearSaveTimer() {
     if (saveTimer === null) return
@@ -159,6 +163,10 @@ export function useCocktailBar() {
    */
   function resetOwnBar() {
     clearSaveTimer()
+    activeSaveToken += 1
+    editVersion += 1
+    isSaveInFlight = false
+    flushAfterInFlight = false
     hasPendingSave.value = false
     hasUnsavedChanges.value = false
     saveError.value = null
@@ -207,42 +215,76 @@ export function useCocktailBar() {
     barLoadError.value = 'Не удалось загрузить бар'
   })
 
-  async function flushSave() {
+  async function flushSave(options?: { immediateAfterInFlight?: boolean }) {
     clearSaveTimer()
     if (!hasPendingSave.value && !hasUnsavedChanges.value) return
 
-    if (mode.value !== 'mine' || !canUseOwnBar.value) {
+    if (!canUseOwnBar.value) {
       hasPendingSave.value = false
+      flushAfterInFlight = false
       return
     }
 
+    if (isSaveInFlight) {
+      hasPendingSave.value = true
+      if (options?.immediateAfterInFlight) flushAfterInFlight = true
+      return
+    }
+
+    isSaveInFlight = true
+    flushAfterInFlight = false
     hasPendingSave.value = true
     const snapshot = [...mineIds.value]
     const requestUserId = currentUserId.value
+    const requestVersion = editVersion
+    const requestToken = ++activeSaveToken
+    const isCurrentSession = () =>
+      requestUserId === currentUserId.value && requestToken === activeSaveToken
 
     try {
       const saved = await saveBar({ ingredientIds: snapshot })
       // Пока летел `PUT`, пользователь мог выйти или смениться: чужой ответ не
       // должен ни попасть в кэш, ни вернуть набор в `mineIds`.
-      if (requestUserId !== currentUserId.value) return
+      if (!isCurrentSession()) return
 
-      queryCache.setQueryData([COCKTAIL_BAR_KEY], saved)
-      hasPendingSave.value = false
-      hasUnsavedChanges.value = false
-      saveError.value = null
-      if (!sameSet(mineIds.value, snapshot)) scheduleSave()
+      if (editVersion === requestVersion) {
+        queryCache.setQueryData([COCKTAIL_BAR_KEY], saved)
+        hasPendingSave.value = false
+        hasUnsavedChanges.value = false
+        saveError.value = null
+      } else {
+        // Пока шёл `PUT`, набор изменился — старый ответ не должен откатить
+        // кэш и снять флаг несохранённых правок.
+        saveError.value = null
+      }
     } catch {
-      if (requestUserId !== currentUserId.value) return
+      if (!isCurrentSession()) return
 
       // Локальный набор остаётся как есть: пользователь не должен терять выбор
       // из-за сети. Повторим на следующем изменении или по кнопке «Повторить».
       hasPendingSave.value = false
+      flushAfterInFlight = false
       saveError.value = 'Не удалось сохранить бар'
+    } finally {
+      if (requestToken === activeSaveToken) isSaveInFlight = false
+
+      if (
+        isCurrentSession() &&
+        editVersion !== requestVersion &&
+        canUseOwnBar.value &&
+        hasUnsavedChanges.value
+      ) {
+        if (flushAfterInFlight) {
+          void flushSave({ immediateAfterInFlight: true })
+        } else if (saveTimer === null && mode.value === 'mine') {
+          scheduleSave()
+        }
+      }
     }
   }
 
   function retrySave() {
-    if (!hasUnsavedChanges.value || isMutationPending.value) return
+    if (!hasUnsavedChanges.value || isSaveInFlight || isMutationPending.value) return
     saveError.value = null
     void flushSave()
   }
@@ -274,6 +316,7 @@ export function useCocktailBar() {
     if (!bar.value && !hasUnsavedChanges.value) return
 
     mineIds.value = next
+    editVersion += 1
     hasUnsavedChanges.value = true
     queryCache.setQueryData([COCKTAIL_BAR_KEY], { ingredientIds: next })
     scheduleSave()
@@ -287,7 +330,9 @@ export function useCocktailBar() {
     if (mode.value === next) return
 
     isUserModeChosen.value = true
-    if (hasPendingSave.value) void flushSave()
+    if (mode.value === 'mine' && (hasPendingSave.value || hasUnsavedChanges.value)) {
+      void flushSave({ immediateAfterInFlight: true })
+    }
     mode.value = next
 
     if (next === 'guest') return
@@ -297,7 +342,7 @@ export function useCocktailBar() {
 
     // Несохранённый набор не перечитываем и не перетираем — пробуем отправить снова.
     if (hasUnsavedChanges.value) {
-      scheduleSave()
+      if (!isSaveInFlight) scheduleSave()
       return
     }
 
@@ -319,7 +364,9 @@ export function useCocktailBar() {
   onScopeDispose(() => {
     // Уходя со страницы, не теряем последние галочки: отправляем отложенное
     // или несохранённое изменение сразу, не дожидаясь дебаунса.
-    if (hasPendingSave.value || hasUnsavedChanges.value) void flushSave()
+    if (hasPendingSave.value || hasUnsavedChanges.value) {
+      void flushSave({ immediateAfterInFlight: true })
+    }
     clearSaveTimer()
   })
 

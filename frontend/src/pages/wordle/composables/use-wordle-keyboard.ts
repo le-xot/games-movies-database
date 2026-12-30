@@ -40,11 +40,17 @@ export function isNonKeyboardInteractiveTarget(target: unknown): boolean {
   )
 }
 
-function hasOpenOverlay(): boolean {
-  if (typeof document === 'undefined') return false
-  return Boolean(
-    document.querySelector('[role="dialog"], [data-slot="popover-content"][data-state="open"]'),
-  )
+export interface OverlayQueryRoot {
+  querySelector: (selector: string) => Element | null
+}
+
+export const BLOCKING_OVERLAY_SELECTOR =
+  '[role="dialog"]:not([data-state="closed"]):not([data-wordle-nonblocking]):not(dialog:not([open])), [role="alertdialog"]:not([data-state="closed"]):not(dialog:not([open]))'
+
+export function hasOpenOverlay(
+  root: OverlayQueryRoot | undefined = typeof document !== 'undefined' ? document : undefined,
+): boolean {
+  return Boolean(root?.querySelector(BLOCKING_OVERLAY_SELECTOR))
 }
 
 export function resolveWordleLetter(event: Pick<KeyboardEvent, 'key' | 'code'>): string | null {

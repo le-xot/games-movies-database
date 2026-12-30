@@ -1,11 +1,26 @@
-import { computed, onBeforeUnmount, ref, toRefs, watch } from 'vue'
-import { useWordle } from '@/pages/wordle/composables/use-wordle'
+import { computed, onScopeDispose, ref, toRefs, watch } from 'vue'
+import { useWordle, type WordleMode } from '@/pages/wordle/composables/use-wordle'
 
 type WordlePracticeAction = 'give-up' | 'next'
 
+export interface PracticeConfirmTarget {
+  mode: WordleMode
+  isPractice: boolean
+  practiceState: { attempts: number; sessionStreak: number } | null | undefined
+  isFinished: boolean
+  isPracticeLoading: boolean
+  isStartingPractice: boolean
+  giveUpCurrentPractice: () => Promise<void> | void
+  startNewPracticeRound: () => Promise<void> | void
+}
+
+export const PRACTICE_CONFIRM_TIMEOUT_MS = 3000
+
 /** Двухшаговое подтверждение для «Сдаться» / «Другое слово», если уже сделаны попытки или есть серия. */
-export function usePracticeConfirm() {
-  const wordle = useWordle()
+export function usePracticeConfirm(
+  wordle: PracticeConfirmTarget = useWordle(),
+  confirmTimeoutMs = PRACTICE_CONFIRM_TIMEOUT_MS,
+) {
   const { mode, isPractice, practiceState, isFinished, isPracticeLoading, isStartingPractice } =
     toRefs(wordle)
 
@@ -25,7 +40,7 @@ export function usePracticeConfirm() {
     pendingAction.value = action
     confirmTimer = setTimeout(() => {
       pendingAction.value = null
-    }, 3000)
+    }, confirmTimeoutMs)
   }
 
   const hasActivePracticeProgress = computed(
@@ -62,7 +77,7 @@ export function usePracticeConfirm() {
   }
 
   watch([mode, () => practiceState.value?.attempts, isFinished], clearPendingAction)
-  onBeforeUnmount(clearPendingAction)
+  onScopeDispose(clearPendingAction)
 
   return {
     pendingAction,

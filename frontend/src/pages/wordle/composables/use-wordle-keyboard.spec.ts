@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import {
+  BLOCKING_OVERLAY_SELECTOR,
+  hasOpenOverlay,
   isEditableTarget,
   isNonKeyboardInteractiveTarget,
   resolveWordleLetter,
+  type OverlayQueryRoot,
 } from './use-wordle-keyboard'
 
 describe('isEditableTarget', () => {
@@ -74,5 +77,103 @@ describe('isNonKeyboardInteractiveTarget', () => {
     const body = { closest: () => null }
     expect(isNonKeyboardInteractiveTarget(body)).toBe(false)
     expect(isNonKeyboardInteractiveTarget(null)).toBe(false)
+  })
+})
+
+interface MockOverlayElement {
+  tagName: string
+  attrs: Record<string, string>
+}
+
+function matchesSelectorBranch(el: MockOverlayElement, branch: string): boolean {
+  const roleMatch = branch.match(/\[role="([^"]+)"\]/)
+  if (roleMatch && el.attrs.role !== roleMatch[1]) return false
+
+  if (branch.includes(':not([data-state="closed"])') && el.attrs['data-state'] === 'closed') {
+    return false
+  }
+
+  if (branch.includes(':not([data-wordle-nonblocking])') && 'data-wordle-nonblocking' in el.attrs) {
+    return false
+  }
+
+  if (
+    branch.includes(':not(dialog:not([open]))') &&
+    el.tagName.toLowerCase() === 'dialog' &&
+    !('open' in el.attrs)
+  ) {
+    return false
+  }
+
+  return true
+}
+
+function createFakeRoot(elements: MockOverlayElement[]): OverlayQueryRoot {
+  return {
+    querySelector(selector: string) {
+      const branches = selector.split(',').map((part) => part.trim())
+      const found = elements.find((el) =>
+        branches.some((branch) => matchesSelectorBranch(el, branch)),
+      )
+      return (found as unknown as Element) ?? null
+    },
+  }
+}
+
+describe('hasOpenOverlay', () => {
+  it('passes BLOCKING_OVERLAY_SELECTOR to querySelector and handles missing root', () => {
+    let seenSelector = ''
+    const root: OverlayQueryRoot = {
+      querySelector(selector: string) {
+        seenSelector = selector
+        return null
+      },
+    }
+
+    expect(hasOpenOverlay(root)).toBe(false)
+    expect(seenSelector).toBe(BLOCKING_OVERLAY_SELECTOR)
+    expect(hasOpenOverlay(undefined)).toBe(false)
+  })
+
+  it('detects open role="dialog" and role="alertdialog" overlays', () => {
+    expect(
+      hasOpenOverlay(
+        createFakeRoot([{ tagName: 'div', attrs: { role: 'dialog', 'data-state': 'open' } }]),
+      ),
+    ).toBe(true)
+    expect(
+      hasOpenOverlay(createFakeRoot([{ tagName: 'div', attrs: { role: 'alertdialog' } }])),
+    ).toBe(true)
+    expect(
+      hasOpenOverlay(createFakeRoot([{ tagName: 'dialog', attrs: { role: 'dialog', open: '' } }])),
+    ).toBe(true)
+  })
+
+  it('ignores closing, non-blocking, and closed native dialog elements', () => {
+    expect(
+      hasOpenOverlay(
+        createFakeRoot([{ tagName: 'div', attrs: { role: 'dialog', 'data-state': 'closed' } }]),
+      ),
+    ).toBe(false)
+    expect(
+      hasOpenOverlay(
+        createFakeRoot([
+          {
+            tagName: 'div',
+            attrs: { role: 'dialog', 'data-state': 'open', 'data-wordle-nonblocking': '' },
+          },
+        ]),
+      ),
+    ).toBe(false)
+    expect(
+      hasOpenOverlay(
+        createFakeRoot([
+          { tagName: 'div', attrs: { role: 'alertdialog', 'data-state': 'closed' } },
+        ]),
+      ),
+    ).toBe(false)
+    expect(hasOpenOverlay(createFakeRoot([{ tagName: 'dialog', attrs: { role: 'dialog' } }]))).toBe(
+      false,
+    )
   })
 })

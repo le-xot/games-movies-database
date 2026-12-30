@@ -6,13 +6,16 @@ import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CocktailTier } from '@/lib/api'
 import CocktailAddDialog from '@/pages/cocktails/components/CocktailAddDialog.vue'
 import CocktailBarField from '@/pages/cocktails/components/CocktailBarField.vue'
 import CocktailCard from '@/pages/cocktails/components/CocktailCard.vue'
 import CocktailFilters from '@/pages/cocktails/components/CocktailFilters.vue'
 import CocktailModeSwitch from '@/pages/cocktails/components/CocktailModeSwitch.vue'
-import { filterMatches, searchMatches } from '@/pages/cocktails/composables/cocktail-filter'
+import {
+  filterMatches,
+  rankMatchedCocktails,
+  searchMatches,
+} from '@/pages/cocktails/composables/cocktail-filter'
 import { useCocktailBar } from '@/pages/cocktails/composables/use-cocktail-bar'
 import { useCocktailCatalog } from '@/pages/cocktails/composables/use-cocktail-catalog'
 import {
@@ -21,7 +24,6 @@ import {
 } from '@/pages/cocktails/composables/use-cocktail-match'
 import { useLoginDialog } from '@/stores/use-login-dialog'
 import { pluralRu } from '@/utils/plural-ru'
-import type { MatchedCocktail } from '@/pages/cocktails/types'
 
 const COCKTAIL_FORMS = ['коктейль', 'коктейля', 'коктейлей'] as const
 const INGREDIENT_FORMS = ['ингредиент', 'ингредиента', 'ингредиентов'] as const
@@ -84,14 +86,6 @@ const isSearchPending = computed(
       (submittedSearch.value === '' && searchCocktails.value.length === 0)),
 )
 
-function countPresentCore(cocktail: MatchedCocktail): number {
-  let count = 0
-  for (const ingredient of cocktail.ingredients) {
-    if (ingredient.tier === CocktailTier.CORE && ingredient.present) count += 1
-  }
-  return count
-}
-
 /**
  * В режиме поиска источник другой: полная выдача с `maxMissing: 50`, фильтры
  * докупки и допов не применяются. При докупке `+1..+3` выше поднимаем рецепты,
@@ -103,16 +97,7 @@ const visibleCocktails = computed(() => {
   }
 
   const matched = filterMatches(cocktails.value, maxMissing.value, query.value, strictExtras.value)
-  if (maxMissing.value === 0) return matched
-
-  return [...matched].sort((a, b) => {
-    if (a.missingCore.length !== b.missingCore.length) {
-      return a.missingCore.length - b.missingCore.length
-    }
-    const presentDiff = countPresentCore(b) - countPresentCore(a)
-    if (presentDiff !== 0) return presentDiff
-    return a.name.localeCompare(b.name, 'ru')
-  })
+  return maxMissing.value === 0 ? matched : rankMatchedCocktails(matched)
 })
 
 const ingredientNames = computed(() => {

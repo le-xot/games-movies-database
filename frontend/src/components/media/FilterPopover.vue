@@ -49,7 +49,13 @@ const selectedCount = computed(() => props.value?.length ?? 0)
       <Button
         variant="outline"
         size="sm"
-        :aria-label="props.label"
+        :aria-label="
+          props.label
+            ? selectedCount > 0
+              ? `${props.label} (${selectedCount})`
+              : props.label
+            : undefined
+        "
         :title="props.label"
         class="relative h-9 gap-1.5 text-xs transition-colors"
         :class="

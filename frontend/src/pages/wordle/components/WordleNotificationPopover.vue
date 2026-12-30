@@ -104,7 +104,6 @@ function connectTelegram() {
     <PopoverContent
       align="end"
       :side-offset="8"
-      data-slot="popover-content"
       class="bg-popover w-80 rounded-lg border border-white/[0.1] p-3 shadow-md"
     >
       <div class="flex flex-col gap-2.5">
@@ -117,7 +116,7 @@ function connectTelegram() {
             :class="
               confirmDisconnect
                 ? 'bg-amber-500/15 font-medium text-amber-300'
-                : 'text-muted-foreground hover:text-destructive'
+                : 'text-muted-foreground hover:text-red-400'
             "
             :disabled="isDisconnecting"
             @click="handleDisconnectClick"

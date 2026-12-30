@@ -13,6 +13,7 @@ import {
 } from '@lucide/vue'
 import { refDebounced } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -409,31 +410,18 @@ function prefetchFolder(folderId: string | undefined, recursive?: boolean) {
     <section v-else-if="sectionState.showPrintsSection" class="flex min-w-0 flex-1 flex-col">
       <h2 class="sr-only">Список принтов</h2>
 
-      <div
+      <EmptyState
         v-if="prints.length === 0 && !printsError"
-        class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
+        :icon="hasSearch ? SearchX : Box"
+        :title="sectionState.emptyTitle"
+        :description="sectionState.emptyDescription"
       >
-        <div
-          class="text-muted-foreground flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"
-        >
-          <SearchX v-if="hasSearch" class="size-5" aria-hidden="true" />
-          <Box v-else class="size-5" aria-hidden="true" />
-        </div>
-        <div class="flex flex-col gap-1">
-          <p class="text-foreground text-sm font-medium">
-            {{ sectionState.emptyTitle }}
-          </p>
-          <p class="text-muted-foreground max-w-md text-xs">
-            {{ sectionState.emptyDescription }}
-          </p>
-        </div>
-
         <Button
           v-if="hasSearch"
           type="button"
           variant="outline"
           size="sm"
-          class="mt-1 h-8 gap-1.5 text-xs"
+          class="h-8 gap-1.5 text-xs"
           @click="clearSearch"
         >
           <RotateCcw class="size-3.5" aria-hidden="true" />
@@ -444,13 +432,13 @@ function prefetchFolder(folderId: string | undefined, recursive?: boolean) {
           v-else-if="isAdmin"
           type="button"
           size="sm"
-          class="mt-1 h-8 gap-1.5 text-xs"
+          class="h-8 gap-1.5 text-xs"
           @click="printEditor.openCreate(currentRealFolderId)"
         >
           <Plus class="size-3.5" aria-hidden="true" />
           <span>Добавить принт</span>
         </Button>
-      </div>
+      </EmptyState>
 
       <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         <PrintCard

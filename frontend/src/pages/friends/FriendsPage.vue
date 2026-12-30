@@ -3,6 +3,7 @@ import { RotateCcw, Search, SearchX, Users, X } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 import { RouterLink } from 'vue-router'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { useBadgeSelect } from '@/components/media/badge/composables/use-badge-select'
 import { Button } from '@/components/ui/button'
@@ -147,45 +148,30 @@ function retry() {
       </li>
     </ul>
 
-    <div
+    <EmptyState
       v-else-if="items.length === 0"
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
-    >
-      <div
-        class="text-muted-foreground flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"
-      >
-        <Users class="size-5" aria-hidden="true" />
-      </div>
-      <div class="flex flex-col gap-1">
-        <p class="text-foreground text-sm font-medium">Пока никто не голосовал</p>
-        <p class="text-muted-foreground text-xs">Оцени любую запись в каталоге — стань первым</p>
-      </div>
-    </div>
+      :icon="Users"
+      title="Пока никто не голосовал"
+      description="Оцени любую запись в каталоге — стань первым"
+    />
 
-    <div
+    <EmptyState
       v-else-if="visible.length === 0"
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
+      :icon="SearchX"
+      title="Никого не нашлось"
+      :description="`По запросу «${query}» участников нет`"
     >
-      <div
-        class="text-muted-foreground flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"
-      >
-        <SearchX class="size-5" aria-hidden="true" />
-      </div>
-      <div class="flex flex-col gap-1">
-        <p class="text-foreground text-sm font-medium">Никого не нашлось</p>
-        <p class="text-muted-foreground text-xs">По запросу «{{ query }}» участников нет</p>
-      </div>
       <Button
         type="button"
         variant="outline"
         size="sm"
-        class="mt-1 h-8 gap-1.5 text-xs"
+        class="h-8 gap-1.5 text-xs"
         @click="query = ''"
       >
         <RotateCcw class="size-3.5" aria-hidden="true" />
         <span>Сбросить поиск</span>
       </Button>
-    </div>
+    </EmptyState>
 
     <ul v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <li v-for="member in visible" :key="member.userId" class="flex">

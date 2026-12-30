@@ -110,7 +110,6 @@ function historyCellClass(status: WordleHistoryStatus): string {
     </div>
 
     <template v-else>
-      <!-- 4 крупные цифры без рамок -->
       <div class="grid grid-cols-4 gap-2 border-b border-white/[0.08] pb-4">
         <div class="flex flex-col gap-0.5">
           <span class="text-foreground font-mono text-xl leading-tight font-bold tabular-nums">
@@ -141,7 +140,6 @@ function historyCellClass(status: WordleHistoryStatus): string {
         </div>
       </div>
 
-      <!-- Прогресс до золотой рамки аватара (реальный чекпоинт из @gmdb/contract) -->
       <div class="flex flex-col gap-1.5">
         <div class="flex items-center justify-between gap-2 text-xs">
           <span class="font-medium text-amber-400">
@@ -171,7 +169,6 @@ function historyCellClass(status: WordleHistoryStatus): string {
         </p>
       </div>
 
-      <!-- Распределение попыток 1–6 (нативный CSS без @unovis/d3) -->
       <div class="flex flex-col gap-2">
         <h3 class="text-muted-foreground text-xs font-medium">Распределение попыток</h3>
         <div class="flex flex-col gap-1.5">
@@ -199,7 +196,6 @@ function historyCellClass(status: WordleHistoryStatus): string {
         </div>
       </div>
 
-      <!-- 14-дневный календарь -->
       <div v-if="history.length > 0" class="flex flex-col gap-2">
         <h3 class="text-muted-foreground text-xs font-medium">
           Последние {{ history.length }} дней

@@ -15,6 +15,7 @@ import {
 import { useClipboard } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -191,47 +192,29 @@ async function copyUrl(artifact: ArtifactItemDto) {
 
     <ErrorRetry v-else-if="error" variant="block" :message="error" @retry="fetchArtifacts()" />
 
-    <div
-      v-else-if="artifacts.length === 0"
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
-    >
-      <span
-        class="flex size-11 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04]"
-      >
-        <FileCode2 class="text-muted-foreground size-5" aria-hidden="true" />
-      </span>
-      <p class="text-muted-foreground text-sm">Артефактов пока нет</p>
-    </div>
+    <EmptyState v-else-if="artifacts.length === 0" :icon="FileCode2" title="Артефактов пока нет" />
 
-    <div
+    <EmptyState
       v-else-if="filteredArtifacts.length === 0"
-      class="flex flex-col items-center justify-center gap-4 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
+      :icon="Search"
+      :title="
+        hasMore
+          ? `Среди загруженных ничего не нашли по запросу «${query.trim()}»`
+          : `Ничего не нашли по запросу «${query.trim()}»`
+      "
     >
-      <span
-        class="flex size-11 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04]"
+      <Button
+        v-if="hasMore"
+        variant="secondary"
+        size="sm"
+        :disabled="isLoadingMore || isRefreshing"
+        @click="loadMore"
       >
-        <Search class="text-muted-foreground size-5" aria-hidden="true" />
-      </span>
-      <p class="text-muted-foreground text-sm">
-        <template v-if="hasMore">
-          Среди загруженных ничего не нашли по запросу «{{ query.trim() }}»
-        </template>
-        <template v-else>Ничего не нашли по запросу «{{ query.trim() }}»</template>
-      </p>
-      <div class="flex flex-wrap items-center justify-center gap-2">
-        <Button
-          v-if="hasMore"
-          variant="secondary"
-          size="sm"
-          :disabled="isLoadingMore || isRefreshing"
-          @click="loadMore"
-        >
-          <Loader2 v-if="isLoadingMore" class="mr-2 size-4 animate-spin" aria-hidden="true" />
-          <span>Загрузить ещё</span>
-        </Button>
-        <Button variant="outline" size="sm" @click="query = ''">Сбросить поиск</Button>
-      </div>
-    </div>
+        <Loader2 v-if="isLoadingMore" class="mr-2 size-4 animate-spin" aria-hidden="true" />
+        <span>Загрузить ещё</span>
+      </Button>
+      <Button variant="outline" size="sm" @click="query = ''">Сбросить поиск</Button>
+    </EmptyState>
 
     <Card v-else class="overflow-hidden border-white/[0.08] bg-white/[0.025] shadow-none">
       <div

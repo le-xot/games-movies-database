@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Database, Loader2, Plus } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -192,42 +193,29 @@ function handleGradeUpdate(item: RecordEntity, grade: RecordGrade | undefined) {
       @retry="fetchRecords({ initialSkeleton: true })"
     />
 
-    <div
+    <EmptyState
       v-else-if="records.length === 0"
-      class="flex flex-col items-center justify-center gap-4 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
+      :icon="Database"
+      :title="
+        preset === 'active' && !hasCustomFilters
+          ? 'Сейчас в процессе и очереди пусто — отличное время выбрать следующий тайтл.'
+          : 'Записей по таким фильтрам не нашлось.'
+      "
     >
-      <span
-        class="flex size-11 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04]"
-      >
-        <Database class="text-muted-foreground size-5" aria-hidden="true" />
-      </span>
-      <p class="text-muted-foreground max-w-md text-sm">
-        <template v-if="preset === 'active' && !hasCustomFilters">
-          Сейчас в процессе и очереди пусто — отличное время выбрать следующий тайтл.
-        </template>
-        <template v-else>Записей по таким фильтрам не нашлось.</template>
-      </p>
-      <div class="flex flex-wrap items-center justify-center gap-2">
-        <Button
-          v-if="preset === 'active'"
-          variant="secondary"
-          size="sm"
-          @click="selectPreset('all')"
-        >
-          <span>Открыть весь архив</span>
-          <span v-if="presetCounts.all !== null" class="tabular-nums">
-            ({{ presetCounts.all }})
-          </span>
-        </Button>
-        <Button v-if="hasCustomFilters" variant="outline" size="sm" @click="resetFilters">
-          Сбросить фильтры
-        </Button>
-        <Button size="sm" class="gap-1.5" @click="addOpen = true">
-          <Plus class="size-3.5" aria-hidden="true" />
-          <span>Добавить по ссылке</span>
-        </Button>
-      </div>
-    </div>
+      <Button v-if="preset === 'active'" variant="secondary" size="sm" @click="selectPreset('all')">
+        <span>Открыть весь архив</span>
+        <span v-if="presetCounts.all !== null" class="tabular-nums">
+          ({{ presetCounts.all }})
+        </span>
+      </Button>
+      <Button v-if="hasCustomFilters" variant="outline" size="sm" @click="resetFilters">
+        Сбросить фильтры
+      </Button>
+      <Button size="sm" class="gap-1.5" @click="addOpen = true">
+        <Plus class="size-3.5" aria-hidden="true" />
+        <span>Добавить по ссылке</span>
+      </Button>
+    </EmptyState>
 
     <div v-else class="flex flex-col gap-3">
       <StudioRecordsTable

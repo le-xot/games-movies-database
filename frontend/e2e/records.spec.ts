@@ -26,6 +26,8 @@ test('admin updates status and deletes the seeded record from studio', async ({ 
   await reloaded.getByTestId('record-action-delete').click()
   await expect(page.getByRole('alertdialog').getByText('Удалить игру?')).toBeVisible()
   await page.getByRole('button', { name: 'Подтвердить' }).click()
-  await expect(page.getByText('Studio Delete Target')).toBeHidden()
+  await expect(
+    page.getByTestId('studio-record-row').filter({ hasText: 'Studio Delete Target' }),
+  ).toBeHidden()
   await expect(page.getByPlaceholder('Искать по названию')).toBeVisible()
 })

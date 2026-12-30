@@ -211,7 +211,7 @@ components:
 5. **Search, Filters & Chips (`Search.vue`, `FilterPopover.vue`)**: Инпут `h-9 border-white/[0.1] bg-white/[0.03]` с лупой и очисткой; фильтр `h-9 text-xs` (активный `border-white/25 bg-white/[0.08]` + счётчик); чипы `rounded-full border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs` + `Сбросить`.
 6. **Catalog Cards (`MediaCard.vue`, `PrintCard.vue`)**: `rounded-xl border border-white/[0.08] bg-white/[0.025] shadow-none hover:border-white/[0.16] hover:bg-white/[0.04]`, тело `p-3 gap-2.5`, подвал `border-t border-white/[0.07] pt-2.5`.
 7. **Dialogs & Sheets**: `bg-background border-border` поверх `bg-black/80`; формы редактирования — правый `Sheet` (`sm:max-w-lg p-0`) с липкой шапкой и футером.
-8. **Loading, Empty & Error States**: Первичная загрузка (`isLoading && data === undefined`) — скелетоны (`Skeleton`, `RecordCardSkeleton`). Ошибки — только `ErrorRetry` (`bar` / `block`). Пустое состояние — `rounded-xl border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center` с круглым колодцем иконки (`44×44px`).
+8. **Loading, Empty & Error States**: Первичная загрузка (`isLoading && data === undefined`) — скелетоны (`Skeleton`, `RecordCardSkeleton`). Ошибки — только `ErrorRetry` (`bar` / `block`). Пустое состояние — `EmptyState` (`rounded-xl border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center` с круглым колодцем иконки `44×44px`).
 
 ## Do's and Don'ts
 

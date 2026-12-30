@@ -270,7 +270,6 @@ function openSheet(tab: WordleRailTab) {
             />
           </div>
 
-          <!-- Ошибка старта нового раунда тренировки -->
           <div
             v-else-if="isPractice && !practiceState && practiceStartError"
             class="flex flex-1 items-center justify-center"

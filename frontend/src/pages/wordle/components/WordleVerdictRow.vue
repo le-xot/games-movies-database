@@ -65,7 +65,6 @@ const practiceVerdictSub = computed(() => {
   <div
     class="relative flex min-h-11 w-full max-w-[var(--wordle-keyboard-width,580px)] items-center justify-center"
   >
-    <!-- 1. Финал тренировки (role="status" на блоке сохраняет контракт E2E, живое объявление — на тексте) -->
     <div
       v-if="isPractice && isFinished && practiceState && !feedbackMessage"
       role="status"
@@ -96,7 +95,6 @@ const practiceVerdictSub = computed(() => {
       </Button>
     </div>
 
-    <!-- 2. Финал «Слова дня» -->
     <div
       v-else-if="!isPractice && !isGuest && isFinished && state && !feedbackMessage"
       class="flex w-full items-center justify-between gap-2 border-b pb-2.5 sm:gap-3"
@@ -133,7 +131,6 @@ const practiceVerdictSub = computed(() => {
       </div>
     </div>
 
-    <!-- 3. Мобильные действия тренировки (<sm): остаются в DOM даже при показе подсказки -->
     <div
       v-else-if="isPractice && !isFinished"
       class="flex w-full items-center justify-between gap-2 transition-opacity sm:hidden"
@@ -173,7 +170,6 @@ const practiceVerdictSub = computed(() => {
       </button>
     </div>
 
-    <!-- 4. Живой inline-фидбек ошибки / подсказки ввода поверх слота без размонтирования кнопок -->
     <p
       v-if="feedbackMessage"
       role="status"

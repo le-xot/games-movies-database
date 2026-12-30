@@ -2,6 +2,7 @@
 import { BarChart3 } from '@lucide/vue'
 import { computed, ref, toRefs } from 'vue'
 import { useRouter } from 'vue-router'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { useStats } from '@/composables/use-stats'
 import { RecordGenre, RecordGrade, RecordStatus } from '@/lib/api'
@@ -181,20 +182,12 @@ async function handleSelectSegment(payload: { genre: RecordGenre; key: string })
 
     <ErrorRetry v-else-if="error" variant="block" :message="error" @retry="statsStore.refetch()" />
 
-    <div
+    <EmptyState
       v-else-if="isEmpty"
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
-    >
-      <div
-        class="text-muted-foreground flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"
-      >
-        <BarChart3 class="size-5" aria-hidden="true" />
-      </div>
-      <div class="flex flex-col gap-1">
-        <p class="text-foreground text-sm font-medium">Пока нечего считать</p>
-        <p class="text-muted-foreground text-xs">В кладовке пока нет записей</p>
-      </div>
-    </div>
+      :icon="BarChart3"
+      title="Пока нечего считать"
+      description="В кладовке пока нет записей"
+    />
 
     <template v-else>
       <StatsArchiveHeader

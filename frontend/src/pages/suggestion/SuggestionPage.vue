@@ -3,6 +3,7 @@ import { ArrowUpDown, EyeOff, HandPlatter, ListPlus } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import SuggestionCard from '@/components/suggestion/SuggestionCard.vue'
 import { Button } from '@/components/ui/button'
@@ -142,34 +143,25 @@ function handleMarkAllAsViewed() {
       </div>
     </div>
 
-    <div
+    <EmptyState
       v-else-if="
         !(suggestion.isLoading && !suggestion.suggestions) &&
         !suggestion.error &&
         (suggestion.suggestions?.length ?? 0) === 0
       "
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
+      :icon="HandPlatter"
+      title="Пока советов нет"
+      description="Предложи игру, фильм, сериал или аниме — оно появится здесь"
     >
-      <div
-        class="text-muted-foreground flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"
-      >
-        <HandPlatter class="size-5" aria-hidden="true" />
-      </div>
-      <div class="flex flex-col gap-1">
-        <p class="text-foreground text-sm font-medium">Пока советов нет</p>
-        <p class="text-muted-foreground text-xs">
-          Предложи игру, фильм, сериал или аниме — оно появится здесь
-        </p>
-      </div>
-      <Button size="sm" class="mt-1 h-9 px-3" @click="handleSuggestClick">
+      <Button size="sm" class="h-9 px-3" @click="handleSuggestClick">
         <Skeleton v-if="!user.isInitialized" class="h-4 w-32" aria-hidden="true" />
         <span v-else-if="user.isLoggedIn" class="flex items-center gap-1.5">
-          <ListPlus class="size-4" />
+          <ListPlus class="size-4" aria-hidden="true" />
           <span>Посоветовать</span>
         </span>
         <span v-else>Войти, чтобы посоветовать</span>
       </Button>
-    </div>
+    </EmptyState>
 
     <Dialog v-model:open="isSuggestDialogOpen">
       <DialogContent>

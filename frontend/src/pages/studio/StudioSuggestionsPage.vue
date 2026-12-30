@@ -4,6 +4,7 @@ import { useQuery, useQueryCache } from '@pinia/colada'
 import { useLocalStorage } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import SuggestionCard from '@/components/suggestion/SuggestionCard.vue'
 import { Button } from '@/components/ui/button'
@@ -281,16 +282,10 @@ async function saveSuggestionLimit() {
       editable
     />
 
-    <div
+    <EmptyState
       v-else-if="!(suggestion.isLoading && !suggestion.suggestions)"
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
-    >
-      <span
-        class="flex size-11 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04]"
-      >
-        <Inbox class="text-muted-foreground size-5" aria-hidden="true" />
-      </span>
-      <p class="text-muted-foreground text-sm">Входящих советов пока нет</p>
-    </div>
+      :icon="Inbox"
+      title="Входящих советов пока нет"
+    />
   </div>
 </template>

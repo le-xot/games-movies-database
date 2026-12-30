@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { DownloadIcon, EyeIcon, EyeOffIcon, Gamepad2Icon, Loader2Icon } from '@lucide/vue'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -120,17 +121,11 @@ const {
         </Button>
       </div>
 
-      <div
+      <EmptyState
         v-if="filteredGames.length === 0"
-        class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
-      >
-        <span
-          class="flex size-11 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04]"
-        >
-          <Gamepad2Icon class="text-muted-foreground size-5" aria-hidden="true" />
-        </span>
-        <p class="text-muted-foreground text-sm">В этом разделе игр нет.</p>
-      </div>
+        :icon="Gamepad2Icon"
+        title="В этом разделе игр нет."
+      />
 
       <div v-else class="space-y-2">
         <div

@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, ref, toRefs, watch } from 'vue'
 import { useWordle } from '@/pages/wordle/composables/use-wordle'
 
-export type WordlePracticeAction = 'give-up' | 'next'
+type WordlePracticeAction = 'give-up' | 'next'
 
 /** Двухшаговое подтверждение для «Сдаться» / «Другое слово», если уже сделаны попытки или есть серия. */
 export function usePracticeConfirm() {
@@ -69,6 +69,5 @@ export function usePracticeConfirm() {
     canGiveUp,
     handleGiveUp,
     handleNextPractice,
-    clearPendingAction,
   }
 }

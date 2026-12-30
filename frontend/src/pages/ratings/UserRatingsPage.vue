@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Star } from '@lucide/vue'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import DataCards from '@/components/media/DataCards.vue'
 import FilterGrade from '@/components/media/FilterGrade.vue'
@@ -41,28 +42,16 @@ const {
 
     <ErrorRetry v-if="error" variant="block" :message="error" @retry="refetch()" />
 
-    <div
+    <EmptyState
       v-else-if="!isLoading && total === 0 && !gradeFilter?.length"
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
-    >
-      <div
-        class="text-muted-foreground flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"
-      >
-        <Star class="size-5" aria-hidden="true" />
-      </div>
-      <div class="flex flex-col gap-1">
-        <p class="text-foreground text-sm font-medium">
-          {{ isMine ? 'Ты пока ничего не оценил' : 'У пользователя пока нет оценок' }}
-        </p>
-        <p class="text-muted-foreground text-xs">
-          {{
-            isMine
-              ? 'Ставь оценки играм, фильмам и сериалам в каталоге — они появятся здесь'
-              : 'Когда появятся оценки записей в каталоге, они отобразятся здесь'
-          }}
-        </p>
-      </div>
-    </div>
+      :icon="Star"
+      :title="isMine ? 'Ты пока ничего не оценил' : 'У пользователя пока нет оценок'"
+      :description="
+        isMine
+          ? 'Ставь оценки играм, фильмам и сериалам в каталоге — они появятся здесь'
+          : 'Когда появятся оценки записей в каталоге, они отобразятся здесь'
+      "
+    />
 
     <template v-else>
       <DataCards

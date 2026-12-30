@@ -3,6 +3,7 @@ import { Check, Copy, Search, Trash2, Users, X } from '@lucide/vue'
 import { useClipboard } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -206,33 +207,19 @@ async function copyId(id: string) {
 
     <ErrorRetry v-else-if="error" variant="block" :message="error" @retry="fetchUsers()" />
 
-    <div
-      v-else-if="users.length === 0"
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
-    >
-      <span
-        class="flex size-11 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04]"
-      >
-        <Users class="text-muted-foreground size-5" aria-hidden="true" />
-      </span>
-      <p class="text-muted-foreground text-sm">Пользователей пока нет</p>
-    </div>
+    <EmptyState v-else-if="users.length === 0" :icon="Users" title="Пользователей пока нет" />
 
-    <div
+    <EmptyState
       v-else-if="filteredUsers.length === 0"
-      class="flex flex-col items-center justify-center gap-4 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
+      :icon="Search"
+      :title="
+        query.trim()
+          ? `Никого не нашли по запросу «${query.trim()}»`
+          : 'Пользователей с выбранной платформой нет'
+      "
     >
-      <span
-        class="flex size-11 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04]"
-      >
-        <Search class="text-muted-foreground size-5" aria-hidden="true" />
-      </span>
-      <p class="text-muted-foreground text-sm">
-        <template v-if="query.trim()">Никого не нашли по запросу «{{ query.trim() }}»</template>
-        <template v-else>Пользователей с выбранной платформой нет</template>
-      </p>
       <Button variant="outline" size="sm" @click="resetFilters">Сбросить фильтры</Button>
-    </div>
+    </EmptyState>
 
     <Card v-else class="overflow-hidden border-white/[0.08] bg-white/[0.025] shadow-none">
       <div

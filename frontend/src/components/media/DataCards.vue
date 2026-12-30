@@ -3,6 +3,7 @@ import { RotateCcw, SearchX } from '@lucide/vue'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { computed, nextTick, onMounted, ref, watch, type ComponentPublicInstance } from 'vue'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import MediaCard from '@/components/media/MediaCard.vue'
 import RecordCardSkeleton from '@/components/media/RecordCardSkeleton.vue'
 import { Button } from '@/components/ui/button'
@@ -189,37 +190,28 @@ watch([() => props.items.length, () => props.hasNextPage, () => props.isLoadingN
       </div>
     </div>
 
-    <div
+    <EmptyState
       v-else-if="!suppressEmptyState && !isLoading"
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center"
+      :icon="SearchX"
+      title="Ничего не нашлось"
+      :description="
+        hasActiveFilters
+          ? 'Попробуй изменить запрос или сбросить активные фильтры'
+          : 'В этом разделе пока нет записей'
+      "
     >
-      <div
-        class="text-muted-foreground flex size-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"
-      >
-        <SearchX class="size-5" aria-hidden="true" />
-      </div>
-      <div class="flex flex-col gap-1">
-        <p class="text-foreground text-sm font-medium">Ничего не нашлось</p>
-        <p class="text-muted-foreground text-xs">
-          {{
-            hasActiveFilters
-              ? 'Попробуй изменить запрос или сбросить активные фильтры'
-              : 'В этом разделе пока нет записей'
-          }}
-        </p>
-      </div>
       <Button
         v-if="hasActiveFilters"
         type="button"
         variant="outline"
         size="sm"
-        class="mt-1 h-8 gap-1.5 text-xs"
+        class="h-8 gap-1.5 text-xs"
         @click="emit('resetFilters')"
       >
-        <RotateCcw class="size-3.5" />
+        <RotateCcw class="size-3.5" aria-hidden="true" />
         <span>Сбросить фильтры</span>
       </Button>
-    </div>
+    </EmptyState>
   </div>
 </template>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Lock, Martini, RotateCcw, Search, SearchX, X } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import EmptyState from '@/components/feedback/EmptyState.vue'
 import ErrorRetry from '@/components/feedback/ErrorRetry.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,7 +10,6 @@ import { CocktailTier } from '@/lib/api'
 import CocktailAddDialog from '@/pages/cocktails/components/CocktailAddDialog.vue'
 import CocktailBarField from '@/pages/cocktails/components/CocktailBarField.vue'
 import CocktailCard from '@/pages/cocktails/components/CocktailCard.vue'
-import CocktailEmptyState from '@/pages/cocktails/components/CocktailEmptyState.vue'
 import CocktailFilters from '@/pages/cocktails/components/CocktailFilters.vue'
 import CocktailModeSwitch from '@/pages/cocktails/components/CocktailModeSwitch.vue'
 import { filterMatches, searchMatches } from '@/pages/cocktails/composables/cocktail-filter'
@@ -346,12 +346,12 @@ function retry() {
         <Skeleton v-for="n in 4" :key="n" class="h-64 w-full rounded-xl" aria-hidden="true" />
       </div>
 
-      <CocktailEmptyState
+      <EmptyState
         v-else-if="needsLogin"
         title="Мой бар доступен после входа"
         description="Войди через Twitch, Kick, Telegram или GitHub — полка сохранится в аккаунте. Пока можно пользоваться гостевым режимом."
         :icon="Lock"
-        accent
+        icon-class="text-amber-400"
       >
         <Button size="sm" @click="loginDialog.open()">Войти</Button>
         <Button
@@ -362,19 +362,19 @@ function retry() {
         >
           Открыть гостевой бар
         </Button>
-      </CocktailEmptyState>
+      </EmptyState>
 
-      <CocktailEmptyState
+      <EmptyState
         v-else-if="hasEmptyBar && !isSearching"
         title="Бар пока пуст"
         description="Отметь, что стоит на полке — сразу покажу, что можно смешать."
         :icon="Martini"
-        accent
+        icon-class="text-amber-400"
       >
         <Button size="sm" @click="isAddDialogOpen = true">Выбрать ингредиенты</Button>
-      </CocktailEmptyState>
+      </EmptyState>
 
-      <CocktailEmptyState
+      <EmptyState
         v-else-if="visibleCocktails.length === 0 && !hasMatchError && !hasBarLoadError"
         title="Ничего не нашлось"
         :description="emptySearchDescription"
@@ -410,7 +410,7 @@ function retry() {
             Отключить строгие допы
           </Button>
         </template>
-      </CocktailEmptyState>
+      </EmptyState>
 
       <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <CocktailCard

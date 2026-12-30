@@ -432,21 +432,18 @@ test.describe('daily leaderboard preview', () => {
     const cells = page.locator('[data-wordle-drop]')
     await expect(cells).toHaveCount(5)
 
-    // Non-blocking leaderboard preview popover leaves physical keyboard active.
     await page.getByRole('button', { name: /e2e-wordle-player/ }).hover()
     await expect(page.getByRole('img', { name: 'Сетка попыток' })).toBeVisible()
 
     await page.keyboard.press('KeyT')
     await expect(cells.nth(0)).toHaveText('е')
 
-    // Blocking Rules popover suppresses physical keyboard input.
     await page.getByRole('button', { name: 'Правила игры' }).click()
     await expect(page.getByText('Как играть')).toBeVisible()
 
     await page.keyboard.press('KeyF')
     await expect(cells.nth(1)).toHaveText('')
 
-    // Closing the Rules popover restores physical keyboard input.
     await page.keyboard.press('Escape')
     await expect(page.getByText('Как играть')).toBeHidden()
 

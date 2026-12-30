@@ -74,7 +74,6 @@ describe('usePracticeConfirm', () => {
     expect(confirm.pendingAction.value).toBeNull()
     expect(wordle.giveUpCalls).toBe(1)
 
-    // Session streak alone also requires two-step confirmation.
     wordle.state.practiceState = { attempts: 0, sessionStreak: 3 }
     confirm.handleNextPractice()
     expect(confirm.pendingAction.value).toBe('next')

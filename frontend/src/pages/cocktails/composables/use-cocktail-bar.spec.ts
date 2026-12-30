@@ -18,7 +18,6 @@ import type { CocktailBar } from '@/pages/cocktails/types'
 interface Deferred<T> {
   promise: Promise<T>
   resolve: (value: T) => void
-  reject: (reason?: unknown) => void
 }
 
 type BarApiResponse = { data?: CocktailBar | null; error?: unknown; status: number }
@@ -45,12 +44,10 @@ const USER_B = {
 
 function createDeferred<T>(): Deferred<T> {
   let resolve!: (value: T) => void
-  let reject!: (reason?: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
+  const promise = new Promise<T>((res) => {
     resolve = res
-    reject = rej
   })
-  return { promise, resolve, reject }
+  return { promise, resolve }
 }
 
 function okBar(ingredientIds: string[]): BarApiResponse {
@@ -224,11 +221,9 @@ describe('useCocktailBar', () => {
     await waitFor(() => putCalls.length === 1)
     expect(putCalls[0]).toEqual(['a', 'b'])
 
-    // Toggle 'c' while PUT #1 is still in flight.
     harness.bar.toggle('c')
     expect(harness.bar.ingredientIds.value).toEqual(['a', 'b', 'c'])
 
-    // PUT #1 resolves with stale ['a', 'b']: must NOT revert mineIds or queryCache.
     put1.resolve(okBar(['a', 'b']))
     await nextTick()
     await flushMicrotasks()
@@ -238,7 +233,6 @@ describe('useCocktailBar', () => {
       ingredientIds: ['a', 'b', 'c'],
     })
 
-    // Serialized PUT #2 sends the latest snapshot.
     await waitFor(() => putCalls.length === 2)
     expect(putCalls[1]).toEqual(['a', 'b', 'c'])
 
@@ -305,7 +299,6 @@ describe('useCocktailBar', () => {
     expect(putCalls).toHaveLength(1)
 
     put1.resolve(okBar(['a', 'b']))
-    // Chains immediately without waiting for BAR_SAVE_DEBOUNCE_MS.
     await waitFor(() => putCalls.length === 2, 200)
     expect(putCalls[1]).toEqual(['a', 'b', 'c'])
 
@@ -335,7 +328,6 @@ describe('useCocktailBar', () => {
     await waitFor(() => putCalls.length === 1)
 
     harness.bar.toggle('c')
-    // Wait longer than BAR_SAVE_DEBOUNCE_MS while PUT #1 is still in flight.
     await flushMicrotasks(BAR_SAVE_DEBOUNCE_MS + 80)
     expect(putCalls).toHaveLength(1)
 
@@ -373,18 +365,15 @@ describe('useCocktailBar', () => {
     expect(harness.bar.saveError.value).toBe('Не удалось сохранить бар')
     expect(harness.bar.ingredientIds.value).toEqual(['a', 'b'])
 
-    // Repeat failure keeps unsaved state and error.
     harness.bar.retrySave()
     await waitFor(() => putCalls.length === 2 && harness.bar.saveError.value !== null)
     expect(harness.bar.saveError.value).toBe('Не удалось сохранить бар')
 
-    // Next retry succeeds.
     harness.bar.retrySave()
     await waitFor(() => putCalls.length === 3 && !harness.bar.isSaving.value)
     expect(harness.bar.saveError.value).toBeNull()
     expect(harness.bar.ingredientIds.value).toEqual(['a', 'b'])
 
-    // No-op when clean.
     harness.bar.retrySave()
     await flushMicrotasks(40)
     expect(putCalls).toHaveLength(3)
@@ -422,7 +411,6 @@ describe('useCocktailBar', () => {
     expect(putCalls[1]).toEqual(['gin', 'lime'])
     expect(harness.bar.guestImportCount.value).toBe(0)
 
-    // Guest bar remains untouched.
     harness.bar.switchMode('guest')
     expect(harness.bar.ingredientIds.value).toEqual(['gin', 'lime'])
 
@@ -451,18 +439,16 @@ describe('useCocktailBar', () => {
     await waitFor(() => putCalls.length === 1)
     expect(putCalls[0]).toEqual(['a', 'b'])
 
-    // Switch account while User A's PUT is still stuck.
     serverUser = 'u2'
     await harness.setUser(USER_B)
     await waitFor(() => harness.bar.ingredientIds.value[0] === 'x')
+    expect(harness.bar.isSaving.value).toBe(false)
 
-    // User B edits and triggers an immediate flush without waiting on User A's stuck PUT.
     harness.bar.toggle('y')
     harness.bar.switchMode('guest')
     await waitFor(() => putCalls.length === 2, 200)
     expect(putCalls[1]).toEqual(['x', 'y'])
 
-    // User A's old PUT resolves late: must NOT overwrite User B's cache.
     putA.resolve(okBar(['a', 'b']))
     await nextTick()
     await flushMicrotasks()
@@ -513,5 +499,33 @@ describe('useCocktailBar', () => {
     expect(harness.bar.ingredientIds.value).toEqual(['x'])
 
     harness.scope.stop()
+  })
+
+  it('does not schedule a retry PUT after scope dispose when in-flight PUT fails with newer edits', async () => {
+    const put1 = createDeferred<BarApiResponse>()
+    let putCount = 0
+
+    const harness = await createBarHarness({
+      barApi: {
+        get: async () => okBar(['a']),
+        put: () => {
+          putCount += 1
+          return put1.promise
+        },
+      },
+    })
+
+    await waitFor(() => harness.bar.ingredientIds.value.length === 1)
+
+    harness.bar.toggle('b')
+    await waitFor(() => putCount === 1)
+
+    harness.bar.toggle('c')
+    harness.scope.stop()
+
+    put1.resolve(failBar(500))
+    await flushMicrotasks(BAR_SAVE_DEBOUNCE_MS + 80)
+
+    expect(putCount).toBe(1)
   })
 })

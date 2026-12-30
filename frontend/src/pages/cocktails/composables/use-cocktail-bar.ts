@@ -113,19 +113,18 @@ export function useCocktailBar() {
   })
 
   const ingredientIds = computed(() => (mode.value === 'guest' ? guestIds.value : mineIds.value))
-  const guestIngredientIds = computed(() => guestIds.value)
   const isSaving = computed(() => hasPendingSave.value || isMutationPending.value)
   /** Скелетон уместен только пока своего бара ещё нет — на рефетче он мигает. */
   const isBarInitialLoading = computed(() => isBarLoading.value && bar.value === undefined)
-  const canImportGuestBar = computed(
-    () =>
-      mode.value === 'mine' &&
-      canUseOwnBar.value &&
-      Boolean(bar.value) &&
-      !isBarInitialLoading.value &&
-      !barLoadError.value &&
-      mineIds.value.length === 0 &&
-      guestIds.value.length > 0,
+  const guestImportCount = computed(() =>
+    mode.value === 'mine' &&
+    canUseOwnBar.value &&
+    Boolean(bar.value) &&
+    !isBarInitialLoading.value &&
+    !barLoadError.value &&
+    mineIds.value.length === 0
+      ? guestIds.value.length
+      : 0,
   )
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null
@@ -313,7 +312,7 @@ export function useCocktailBar() {
   }
 
   function importGuestBar() {
-    if (!canImportGuestBar.value) return
+    if (guestImportCount.value === 0) return
     setAll(guestIds.value)
   }
 
@@ -327,8 +326,7 @@ export function useCocktailBar() {
   return {
     mode,
     ingredientIds,
-    guestIngredientIds,
-    canImportGuestBar,
+    guestImportCount,
     isSaving,
     saveError,
     barLoadError,

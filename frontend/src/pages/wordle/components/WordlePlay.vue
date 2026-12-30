@@ -276,7 +276,7 @@ function openSheet(tab: WordleRailTab) {
           >
             <ErrorRetry
               variant="block"
-              message="Не удалось начать тренировку"
+              :message="practiceStartError"
               @retry="wordle.startNewPracticeRound()"
             />
           </div>

@@ -45,8 +45,7 @@ const {
 const {
   mode,
   ingredientIds,
-  guestIngredientIds,
-  canImportGuestBar,
+  guestImportCount,
   isSaving,
   saveError,
   barLoadError,
@@ -274,7 +273,7 @@ function retry() {
       :is-loading="isBarInitialLoading || isCatalogLoading"
       :readonly="isBarReadonly"
       :has-load-error="hasBarLoadError"
-      :guest-import-count="canImportGuestBar ? guestIngredientIds.length : 0"
+      :guest-import-count="guestImportCount"
       @remove="toggleIngredient"
       @add="isAddDialogOpen = true"
       @import-guest="importGuestBar"

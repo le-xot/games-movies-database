@@ -40,7 +40,7 @@ export function isNonKeyboardInteractiveTarget(target: unknown): boolean {
   )
 }
 
-export function hasOpenOverlay(): boolean {
+function hasOpenOverlay(): boolean {
   if (typeof document === 'undefined') return false
   return Boolean(
     document.querySelector('[role="dialog"], [data-slot="popover-content"][data-state="open"]'),

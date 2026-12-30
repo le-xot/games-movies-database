@@ -144,11 +144,7 @@ function handleMarkAllAsViewed() {
     </div>
 
     <EmptyState
-      v-else-if="
-        !(suggestion.isLoading && !suggestion.suggestions) &&
-        !suggestion.error &&
-        (suggestion.suggestions?.length ?? 0) === 0
-      "
+      v-else-if="!suggestion.error && (suggestion.suggestions?.length ?? 0) === 0"
       :icon="HandPlatter"
       title="Пока советов нет"
       description="Предложи игру, фильм, сериал или аниме — оно появится здесь"

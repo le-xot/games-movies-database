@@ -306,6 +306,9 @@ export function createContainer(options: ContainerOptions = {}): Container {
     .register({
       name: 'weather',
       everyMinutes: 5,
+      // Сдвиг на :03/:08/… уводит запросы к Open-Meteo от пикового `:00`/`:05`
+      // и не пересекается с прегенерацией уведомлений за 3 мин (`:57`/`:27`).
+      offsetMinutes: 3,
       onStart: true,
       run: () => weather.refresh(),
     })

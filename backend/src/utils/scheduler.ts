@@ -21,11 +21,17 @@ export interface ScheduledJob {
   /** Период запуска в минутах (целое >= 1). */
   everyMinutes: number
   /**
+   * Смещение по минутам внутри периода (`0 <= offsetMinutes < everyMinutes`, по умолчанию `0`).
+   * Позволяет сдвинуть периодическую задачу с кратных минут (`:00`, `:05`, …) и избежать
+   * thundering herd на внешних API в начале часа.
+   */
+  offsetMinutes?: number
+  /**
    * Однократный запуск при старте шедулера (прогрев кэша, catch-up после рестарта).
    * `true` вызывает `run(now)`, функция — свой стартовый хук.
    */
   onStart?: boolean | ((now: Date) => Promise<void> | void)
-  /** Запускается на границе каждой подходящей минуты (`minute % everyMinutes === 0`). */
+  /** Запускается на границе каждой подходящей минуты (`minute % everyMinutes === offsetMinutes`). */
   run: (now: Date) => Promise<void> | void
 }
 
@@ -72,6 +78,16 @@ export class Scheduler {
     if (!Number.isInteger(job.everyMinutes) || job.everyMinutes < 1) {
       throw new Error(`everyMinutes для задачи «${job.name}» должно быть целым >= 1`)
     }
+    const offsetMinutes = job.offsetMinutes ?? 0
+    if (
+      !Number.isInteger(offsetMinutes) ||
+      offsetMinutes < 0 ||
+      offsetMinutes >= job.everyMinutes
+    ) {
+      throw new Error(
+        `offsetMinutes для задачи «${job.name}» должно быть целым в диапазоне [0, ${job.everyMinutes - 1}]`,
+      )
+    }
     if (this.names.has(job.name)) {
       throw new Error(`Задача «${job.name}» уже зарегистрирована`)
     }
@@ -109,7 +125,9 @@ export class Scheduler {
 
   async tick(at: Date = this.now()): Promise<void> {
     const minute = minuteIndex(at.getTime())
-    const due = this.entries.filter((entry) => minute % entry.job.everyMinutes === 0)
+    const due = this.entries.filter(
+      (entry) => minute % entry.job.everyMinutes === (entry.job.offsetMinutes ?? 0),
+    )
     await Promise.allSettled(due.map((entry) => this.execute(entry, entry.job.run, at)))
   }
 
